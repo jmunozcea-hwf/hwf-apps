@@ -7235,7 +7235,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128203622";
+const HWF_VER = "20261128212349";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10956,15 +10956,14 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
 </script>
 <script>/* patch_grafventas: VENTAS */ { const _pi = pintarInicio; pintarInicio = function () { const r = _pi.apply(this, arguments); try { vmPoner(document.getElementById("crmInicio"), vmDeBase(DB && DB.d)); } catch (e) {} return r; };
   try { if (typeof MODO !== "undefined" && MODO === "inicio") pintarInicio(); } catch (e) {} }</script>
-<script>/* patch_ventas_sintienda: clientes de la tienda (última factura en Tienda Hellywoof) fuera de las listas de Ventas */
+<script>/* patch_ventas_sintienda: clientes que solo compran a la Tienda Hellywoof (con factura) fuera de las listas de Ventas */
 (function () {
   const N = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
   let memo = null, memoB = null;
   window.tiendaFac = function () { const B = (typeof DB !== "undefined" && DB && DB.d) || null; if (!B || !B.rows || !B.clientes || !B.vend) return new Set();
-    if (memo && memoB === B) return memo; const tv = B.vend.indexOf("Tienda Hellywoof"), ult = {};
-    B.rows.forEach(r => { if (!(r[5] > 0)) return; const f = ((r[8] || B.anio) * 100 + r[2]) * 100 + r[3], u = ult[r[0]], t = r[7] === tv;
-      if (!u || f > u.f || (f === u.f && t)) ult[r[0]] = { f, t }; });
-    const s = new Set(); Object.keys(ult).forEach(ci => { if (!ult[ci].t) return; const c = B.clientes[ci]; if (!c) return; const n = N(c[0]); if (n && !/CLIENTE BOLETA/.test(n)) s.add(n); });
+    if (memo && memoB === B) return memo; const tv = B.vend.indexOf("Tienda Hellywoof"), ti = {}, di = {}, fija = {}; Object.keys(B.cartFija || {}).forEach(k => { fija[N(k)] = !/HELLY/i.test(B.cartFija[k]); });
+    B.rows.forEach(r => { if (!(r[5] > 0)) return; (r[7] === tv ? ti : di)[r[0]] = 1; });
+    const s = new Set(); Object.keys(ti).forEach(ci => { if (di[ci]) return; const c = B.clientes[ci]; if (!c) return; const n = N(c[0]); if (n && !/CLIENTE BOLETA/.test(n) && !fija[n]) s.add(n); });
     memo = s; memoB = B; return s; };
   const es = n => !!n && tiendaFac().has(N(n));
   window.esClienteTienda = es;

@@ -1361,6 +1361,7 @@ function npRitmo(cots, Y, M, n, real, lim, ant) {
       <button type="button" data-m="provee" aria-pressed="false">Pago a proveedores</button>
       <button type="button" data-m="catalogo" aria-pressed="false">Documentos</button>
       <button type="button" data-m="eerr" aria-pressed="false">Estado de resultados</button>
+      <button type="button" data-m="fcaja" aria-pressed="false">Flujo de caja</button>
       <button type="button" data-m="info" aria-pressed="false">INFO</button><button type="button" data-m="metricas" aria-pressed="false">Métricas web y B2B</button>
       <button type="button" data-m="instagram" aria-pressed="false">Instagram</button>
       <button type="button" data-m="linkedin" aria-pressed="false">LinkedIn</button>
@@ -5197,7 +5198,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128203622";
+const HWF_VER = "20261128212349";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10188,14 +10189,13 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   if (typeof calcular !== "function") return;
   const N = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
   let memo = null, memoD = null, memoN = -1;
-  /* última factura (venta > 0) de cada cliente: si es de «Tienda Hellywoof» y no es CLIENTE BOLETA, es cliente de la tienda con factura */
+  /* cliente de la tienda con factura (28-11-2026): solo tiene ventas (> 0) de «Tienda Hellywoof», ninguna de la distribuidora; no CLIENTE BOLETA ni cartera fija de un vendedor */
   if (typeof window.tiendaFac !== "function") window.tiendaFac = function () {
     const B = (typeof D !== "undefined" && D) || null; if (!B || !B.rows || !B.clientes || !B.vend) return new Set();
     if (memo && memoD === B && memoN === B.rows.length) return memo;
-    const tv = B.vend.indexOf("Tienda Hellywoof"), ult = {};
-    B.rows.forEach(r => { if (!(r[5] > 0)) return; const f = ((r[8] || B.anio) * 100 + r[2]) * 100 + r[3], u = ult[r[0]], t = r[7] === tv;
-      if (!u || f > u.f || (f === u.f && t)) ult[r[0]] = { f, t }; });
-    const s = new Set(); Object.keys(ult).forEach(ci => { if (!ult[ci].t) return; const c = B.clientes[ci]; if (!c) return; const n = N(c[0]); if (n && !/CLIENTE BOLETA/.test(n)) s.add(n); });
+    const tv = B.vend.indexOf("Tienda Hellywoof"), ti = {}, di = {}, fija = {}; Object.keys(B.cartFija || {}).forEach(k => { fija[N(k)] = !/HELLY/i.test(B.cartFija[k]); });
+    B.rows.forEach(r => { if (!(r[5] > 0)) return; (r[7] === tv ? ti : di)[r[0]] = 1; });
+    const s = new Set(); Object.keys(ti).forEach(ci => { if (di[ci]) return; const c = B.clientes[ci]; if (!c) return; const n = N(c[0]); if (n && !/CLIENTE BOLETA/.test(n) && !fija[n]) s.add(n); });
     memo = s; memoD = B; memoN = B.rows.length; return s; };
   if (typeof window.esClienteTienda !== "function") window.esClienteTienda = n => !!n && window.tiendaFac().has(N(n));
   const es = n => { try { return window.esClienteTienda(n); } catch (e) { return false; } };
@@ -11209,7 +11209,7 @@ body.m-b2b #crmMeta{display:none!important}
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
   const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
-    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
+    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
     ord(); setTimeout(ord, 0); setTimeout(ord, 1500);   /* BI, Catálogos y Técnicas se agregan al cargar */ }
@@ -11565,6 +11565,321 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   let raf = 0; const pronto = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paso(); }); };
   new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   addEventListener("resize", pronto); setInterval(paso, 1000); paso();
+})();
+</script>
+<style>/* patch_flujocaja */
+.fc-h{font-size:.82rem;color:var(--muted,#5B6874);margin:4px 0 8px}
+.fc-av{font-size:.86rem;border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--warn-s,#FFF1DC);color:var(--warn,#9A5B00)}
+.fc-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}@media(min-width:900px){.fc-k{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fc-k div{background:var(--sunk,#EEF2F5);border-radius:12px;padding:10px 12px;font-size:.74rem;color:var(--muted,#5B6874);min-width:0}
+.fc-k b{display:block;font-size:1.2rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fc-k b.n{color:var(--bad,#B42318)}.fc-k small{display:block}
+.fc-g{width:100%;height:auto;display:block;margin-top:6px}.fc-g .ax{stroke:var(--line,#DAE1E7);stroke-width:1}.fc-g .z{stroke:var(--muted,#5B6874);stroke-width:1}
+.fc-g .mn{stroke:var(--bad,#B42318);stroke-width:1;stroke-dasharray:4 4}.fc-g .lr{fill:none;stroke:#1F5673;stroke-width:2.5}.fc-g .lp{fill:none;stroke:#F28C28;stroke-width:2.5;stroke-dasharray:7 5}
+.fc-g text{fill:var(--muted,#5B6874);font-size:11px}.fc-g circle.n{fill:var(--bad,#B42318)}
+.fc-ley{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.76rem;color:var(--muted,#5B6874)}.fc-ley i{display:inline-block;width:18px;height:0;border-top:3px solid #1F5673;vertical-align:middle;margin-right:4px}
+.fc-ley i.p{border-top:3px dashed #F28C28}.fc-ley i.m{border-top:2px dashed var(--bad,#B42318)}
+.fc-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}@media(min-width:900px){.fc-s{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fc-s label{display:grid;gap:3px;align-content:start;font-size:.74rem;color:var(--muted,#5B6874);font-weight:700;min-width:0}.fc-s small{font-weight:400;font-size:.7rem;overflow-wrap:anywhere}
+.fc-s input{font:inherit;font-size:.9rem;padding:8px 10px;border:1px solid var(--line,#D5DEE5);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#0F1E29);min-width:0;width:100%;box-sizing:border-box;min-height:40px}
+.fc-s input.ed{border-color:#F28C28;box-shadow:0 0 0 1px #F28C28}
+.fc-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.fc-bt{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;min-height:44px}
+.fc-bt.p{background:#0B3146;border-color:#0B3146;color:#fff}.fc-bt:focus-visible,.fc-s input:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+.fc-w{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;border:1px solid var(--line,#E3E9EE);border-radius:12px}
+.fc-t{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+.fc-t th,.fc-t td{padding:6px 8px;border-bottom:1px solid var(--line,#E3E9EE);text-align:right;white-space:nowrap;background:var(--surface,#fff)}
+.fc-t th:first-child,.fc-t td:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:150px;max-width:190px;white-space:normal;box-shadow:2px 0 0 var(--line,#E3E9EE)}
+@media(max-width:600px){.fc-t th:first-child,.fc-t td:first-child{min-width:112px;max-width:132px;font-size:.74rem}}
+.fc-t thead th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5B6874)}
+.fc-t thead tr.g th.r{background:#0B3146;color:#fff}.fc-t thead tr.g th.p{background:#F28C28;color:#1B1200}.fc-t thead tr.g th.y{background:var(--sunk,#EEF2F5)}
+.fc-t td.p{background:#FFF8EE;background:color-mix(in srgb,#F28C28 7%,var(--surface,#fff))}.fc-t td.y,.fc-t th.y{background:var(--sunk,#EEF2F5);font-weight:800}
+.fc-t tr.s td{font-weight:800}.fc-t tr.i td{color:var(--muted,#5B6874);font-size:.74rem}.fc-t tr.v td{border-top:2px solid var(--line,#C9D3DB)}
+.fc-t td.neg,.fc-t td.min{background:#FDECEA!important;background:color-mix(in srgb,#B42318 14%,var(--surface,#fff))!important;color:var(--bad,#B42318)}.fc-t td.neg{font-weight:900}
+.fc-det details{border-top:1px solid var(--line,#E3E9EE);padding:6px 0}.fc-det summary{cursor:pointer;font-weight:700;font-size:.86rem;padding:4px 0}
+.fc-det table{border-collapse:collapse;font-size:.78rem;width:100%}.fc-det td{padding:3px 6px;border-bottom:1px solid var(--line,#E3E9EE);vertical-align:top}.fc-det td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fc-det .sc{color:var(--bad,#B42318);font-weight:700}.fc-dw{max-width:100%;overflow-x:auto}
+.fc-nt{margin:6px 0 0;padding-left:18px;font-size:.82rem;line-height:1.45}.fc-nt li{margin:0 0 4px}
+</style>
+<script>/* patch_flujocaja: Gerencia → «Flujo de caja» real desde ene-2026 y proyectado a dic-2027 */
+(function () {
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg") || /\/administracion\//.test(location.pathname)) return;
+/* FC-NUCLEO-INICIO: cálculo puro (sin DOM); lo prueba pruebas/flujocaja.js */
+const FCN = (function () {
+  const IVA = 0.19;
+  const N = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  const PART = [["cob", "Cobranza a clientes"], ["prov", "Pagos a proveedores"], ["rem", "Remuneraciones"], ["imp", "Impuestos (IVA, PPM, retenciones)"], ["gop", "Gastos operacionales"],
+    ["fin", "Financiamiento (préstamos, líneas, leasing, socios)"], ["inv", "Inversión (activo fijo)"], ["otr", "Otros / sin clasificar"]];
+  /* CRITERIO DE CLASIFICACIÓN (por código y nombre de la cuenta, sin tildes; gana la PRIMERA regla que calza).
+     Plan de cuentas HWF: 1… activo (11 corriente, 12 no corriente), 2… pasivo (21, 22) y 23 patrimonio, 3… ingresos (31 ventas), 4… costos y gastos (41 costo de ventas). */
+  const REGLAS = [
+    ["caja", "Efectivo: Caja, Banco, Fondo fijo, Depósitos a plazo, Fondos mutuos (solo cuentas de activo 1…; o código 11101…). Fuera: caja de compensación, préstamos, garantías, fondos por rendir, líneas y tarjetas de crédito.",
+      (k, n) => k[0] === "1" && (/\bCAJA\b|BANCO|\bBCO\b|FONDOS? FIJOS?|DEPOSITOS? A PLAZO|FONDOS? MUTUOS?|EFECTIVO|VALORES NEGOCIABLES/.test(n) || k.indexOf("11101") === 0) && !/COMPENSACION|PRESTAMO|POR COBRAR|GARANTIA|POR RENDIR|LINEA DE CREDITO|TARJETA DE CREDITO/.test(n)],
+    ["imp", "Impuestos: IVA débito y crédito fiscal, remanente, PPM, retenciones, impuesto único, impuesto a la renta, SII/Tesorería.",
+      (k, n) => /\bIVA\b|\bPPM\b|PAGOS? PROVISIONAL|RETENCION|IMPUESTO|IMPTO|REMANENTE|CREDITO FISCAL|DEBITO FISCAL|\bSII\b|TESORERIA/.test(n)],
+    ["rem", "Remuneraciones: sueldos, leyes sociales, cotizaciones, AFP, Isapre/Fonasa, mutual, caja de compensación, seguro de cesantía, finiquitos, gratificaciones, aguinaldos, indemnizaciones, vacaciones, anticipos y préstamos al personal.",
+      (k, n) => /REMUNERAC|SUELDO|SALARIO|LEYES SOCIALES|COTIZACION|IMPOSICION|\bAFP\b|ISAPRE|FONASA|MUTUAL|COMPENSACION|CESANTIA|FINIQUITO|GRATIFICAC|AGUINALDO|INDEMNIZ|VACACIONES|AL PERSONAL|DEL PERSONAL/.test(n)],
+    ["fin", "Financiamiento: préstamos, mutuos, líneas de crédito, créditos bancarios, obligaciones con bancos, leasing, factoring, sobregiros, bancos y tarjetas de crédito en el pasivo (2…), socios, accionistas y relacionadas, capital (23…), retiros, dividendos, intereses, gastos financieros y reajustes.",
+      (k, n) => /PRESTAMO|MUTUO|LINEA DE CREDITO|LINEA CREDITO|CREDITO BANCARIO|OBLIGACIONES CON BANCOS|OBLIGACIONES BANCARIAS|OBLIGACIONES FINANCIERAS|LEASING|ARRENDAMIENTO FINANCIERO|FACTORING|SOBREGIRO|SOCIO|ACCIONISTA|RELACIONAD|RETIRO|DIVIDENDO|INTERES|GASTOS? FINANCIERO|REAJUSTE/.test(n)
+        || (k[0] === "2" && /BANCO|\bBCO\b|TARJETA DE CREDITO/.test(n)) || (k.indexOf("23") === 0 && /CAPITAL/.test(n))],
+    ["inv", "Inversión: activo no corriente (12…), activo fijo, maquinaria, vehículos, equipos, muebles, instalaciones, construcciones, terrenos, intangibles y software; depreciación y amortización (no son caja: el gasto y la cuenta acumulada se anulan dentro de la partida).",
+      (k, n) => k.indexOf("12") === 0 || /DEPRECIA|AMORTIZA/.test(n) || (k[0] === "1" && /ACTIVO FIJO|MAQUINARIA|VEHICULO|EQUIPO|MUEBLE|INSTALACION|CONSTRUCC|TERRENO|EDIFICIO|INTANGIBLE|SOFTWARE|HERRAMIENTA|OBRAS EN CURSO/.test(n))],
+    ["cob", "Cobranza: clientes, deudores por venta, documentos y cheques por cobrar, tarjetas y Transbank/Getnet (activo 1…), anticipos de clientes (pasivo 2…), ventas e ingresos de explotación (31… o «venta» en 3…) y descuentos/devoluciones sobre ventas.",
+      (k, n) => (k[0] === "1" && /CLIENTE|DEUDORES POR VENTA|DOCUMENTOS POR COBRAR|CHEQUES|LETRAS POR COBRAR|TARJETAS? POR COBRAR|TRANSBANK|GETNET|VOUCHER/.test(n)) || (k[0] === "2" && /CLIENTE/.test(n))
+        || k.indexOf("31") === 0 || (k[0] === "3" && /VENTA/.test(n)) || (k[0] === "4" && /DESCUENTOS? (SOBRE |EN )?VENTA|DEVOLUCION(ES)? (SOBRE |EN |DE )?VENTA/.test(n))],
+    ["prov", "Proveedores: existencias/inventario/mercaderías, importaciones en tránsito y anticipos a proveedores (1…), proveedores y facturas por pagar (2…), costo de ventas (41…), compras y mermas.",
+      (k, n) => (k[0] === "1" && /EXISTENCIA|INVENTARIO|MERCADER|PRODUCTOS? TERMINADO|IMPORTACION|EN TRANSITO|PROVEED/.test(n)) || (k[0] === "2" && /PROVEED|ACREEDORES COMERCIALES|FACTURAS POR PAGAR/.test(n))
+        || k.indexOf("41") === 0 || (k[0] === "4" && /COSTO DE (LA )?VENTA|COSTO DE LO VENDIDO|COSTO VENTA|COMPRAS?\b|MERMA/.test(n))],
+    ["gop", "Gastos operacionales: los demás gastos (4…: arriendos, servicios, fletes, combustible, honorarios, marketing, comisiones bancarias…), gastos anticipados, seguros, garantías y fondos por rendir (1…), acreedores varios, cuentas y gastos por pagar, provisiones y honorarios por pagar (2…).",
+      (k, n) => k[0] === "4" || (k[0] === "1" && /ANTICIPADO|GARANTIA|POR RENDIR|SEGURO/.test(n)) || (k[0] === "2" && /ACREEDORES|POR PAGAR|PROVISION|HONORARIO/.test(n))],
+    ["otr", "Otros: demás ingresos (3…), gastos no operacionales (5… en adelante), patrimonio y resultados (23…).",
+      (k, n) => k[0] === "3" || k[0] >= "5" || k.indexOf("23") === 0]];
+  const clasificar = (k, nom) => { k = String(k || "").replace(/\D/g, ""); const n = N(nom); for (const [p, , f] of REGLAS) if (f(k, n)) return { p, regla: p }; return { p: "sin", regla: "sin" }; };
+  const ymSig = (ym, d) => { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) + (d == null ? 1 : d); while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return y + "-" + String(m).padStart(2, "0"); };
+  const rango = (a, b) => { const L = []; for (let x = a; x <= b && L.length < 600; x = ymSig(x)) L.push(x); return L; };
+  const esIva = n => /\bIVA\b|FISCAL|REMANENTE/.test(N(n));
+
+  /* real(CT, {desde, hoy}): flujo mes a mes desde enero 2026 (o desde el primer mes del mayor si empieza después) */
+  function real(CT, o) {
+    o = o || {}; const desde0 = o.desde || "2026-01";
+    if (!CT || !CT.mov || !CT.nom || typeof CT.mov !== "object") return { ok: false, motivo: "sin" };
+    const ks = [...new Set(Object.keys(CT.nom).concat(Object.keys(CT.mov)))].filter(k => k);
+    const todos = [...new Set([].concat(...ks.map(k => Object.keys(CT.mov[k] || {}))))].filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
+    const ult = todos[todos.length - 1]; if (!ult || ult < desde0) return { ok: false, motivo: "sin2026", ult: ult || "" };
+    const desdeArch = /^\d{4}-\d{2}$/.test(CT.desde || "") ? CT.desde : todos[0], ini = todos[0] > desde0 ? todos[0] : desde0, meses = rango(ini, ult), fin1 = ymSig(ult);
+    const mv = (k, m) => Number((CT.mov[k] || {})[m]) || 0;
+    /* saldo de una cuenta al inicio del mes X: saldo anterior del archivo (al inicio de «desde») ± movimientos */
+    const saldoAntes = (k, X) => { let s = Number((CT.ant || {})[k]) || 0; Object.keys(CT.mov[k] || {}).forEach(m => { const v = mv(k, m); if (m >= desdeArch && m < X) s += v; else if (m < desdeArch && m >= X) s -= v; }); return s; };
+    const cls = {}; ks.forEach(k => { cls[k] = clasificar(k, CT.nom[k]); });
+    const caja = ks.filter(k => cls[k].p === "caja");
+    const part = {}, det = {}, z = () => { const x = {}; meses.forEach(m => { x[m] = 0; }); return x; };
+    PART.forEach(([p]) => { part[p] = z(); det[p] = []; });
+    const dCaja = z(), vn = z(), cn = z(), cv = z(), ivaV = z(), ivaC = z(), desc = z();
+    const hayIva = ks.some(k => cls[k].p === "imp" && esIva(CT.nom[k]));
+    meses.forEach(m => { dCaja[m] = caja.reduce((t, k) => t + mv(k, m), 0); });
+    ks.forEach(k => { const c = cls[k]; if (c.p === "caja") return; const p = c.p === "sin" ? "otr" : c.p, pm = {}; let tot = 0, hay = false; const nn = N(CT.nom[k]);
+      meses.forEach(m => { const v = -mv(k, m); if (!v) return; hay = true; part[p][m] += v; pm[m] = v; tot += v;
+        if (c.p === "cob" && (k[0] === "3" || k[0] === "4")) vn[m] += v;                                  /* venta neta (ingresos − descuentos) */
+        if (c.p === "prov" && k[0] === "4") { cv[m] -= v; cn[m] -= v; }                                    /* costo de ventas */
+        if (c.p === "prov" && k[0] === "1" && !/ANTICIPO|PROVEED/.test(nn)) cn[m] -= v; });                /* + aumento de existencias = compras netas */
+      if (hay) det[p].push({ k, n: CT.nom[k] || "", sin: c.p === "sin", tot, pm }); });
+    meses.forEach(m => {
+      if (hayIva) { ivaV[m] = IVA * vn[m]; ivaC[m] = IVA * cn[m]; part.cob[m] += ivaV[m]; part.imp[m] -= ivaV[m]; part.prov[m] -= ivaC[m]; part.imp[m] += ivaC[m]; }
+      let s = 0; PART.forEach(([p]) => { if (p === "otr") return; part[p][m] = Math.round(part[p][m]); s += part[p][m]; });
+      const otr0 = Math.round(part.otr[m]); part.otr[m] = Math.round(dCaja[m]) - s; desc[m] = part.otr[m] - otr0; });   /* cuadre exacto: lo que falta = descuadre del mayor */
+    PART.forEach(([p]) => det[p].sort((a, b) => Math.abs(b.tot) - Math.abs(a.tot)));
+    const sIni = {}, sFin = {}; let s = caja.reduce((t, k) => t + saldoAntes(k, meses[0]), 0);
+    meses.forEach(m => { sIni[m] = Math.round(s); s += Math.round(dCaja[m]); sFin[m] = Math.round(s); });
+    const cierre = f => ks.filter(f).reduce((t, k) => t + saldoAntes(k, fin1), 0);
+    const cli = Math.round(cierre(k => cls[k].p === "cob" && k[0] === "1")), prov = Math.round(-cierre(k => cls[k].p === "prov" && k[0] === "2")), ivaNeto = Math.round(-cierre(k => cls[k].p === "imp" && esIva(CT.nom[k])));
+    const fe = String(o.hoy || CT.fecha || "").slice(0, 10), dm = fe ? new Date(+fe.slice(0, 4), +fe.slice(5, 7), 0).getDate() : 0, parcial = !!fe && fe.slice(0, 7) === ult && +fe.slice(8, 10) < dm;
+    return { ok: true, meses, ult, parcial, completos: parcial ? meses.slice(0, -1) : meses.slice(), desdeArch, fuente: CT.fuente || "", fecha: CT.fecha || "",
+      caja: caja.map(k => ({ k, n: CT.nom[k] || "", ini: Math.round(saldoAntes(k, meses[0])), fin: Math.round(saldoAntes(k, fin1)) })),
+      part, det, desc, dCaja, ini: sIni, fin: sFin, vn, cn, cv, ivaV, ivaC, hayIva, cli, prov, ivaNeto };
+  }
+
+  /* supuestos reales (valores por omisión de la proyección): x = { dcApp (días calle reales de la cobranza), margenBase (0–1, de las ventas de la app) } */
+  function supuestos(R, x) {
+    x = x || {}; const C = R.completos.length ? R.completos : R.meses, u3 = C.slice(-3), u6 = C.slice(-6);
+    const sum = (o, L) => L.reduce((t, m) => t + (o[m] || 0), 0), prom = (o, L) => L.length ? sum(o, L) / L.length : 0, O = {};
+    let mg; const v6 = sum(R.vn, u6), c6 = sum(R.cv, u6);
+    if (v6 > 0 && c6 > 0) { mg = 1 - c6 / v6; O.mg = "margen bruto del Libro Mayor (ventas − costo de ventas), últimos " + u6.length + " meses reales"; }
+    else if (x.margenBase > 0) { mg = x.margenBase; O.mg = "margen bruto de las ventas de la app (costo unitario), últimos 6 meses: el mayor no trae costo de ventas"; }
+    else { mg = 0.3; O.mg = "sin costo de ventas en los datos: 30 % de referencia"; }
+    mg = Math.min(0.8, Math.max(0, mg));
+    let dc; const vd3 = sum(R.vn, u3) * (1 + IVA) / (u3.length * 30 || 1);
+    if (x.dcApp > 0) { dc = x.dcApp; O.dc = "días calle reales: promedio de días entre factura y pago (pagos del Libro Mayor)"; }
+    else if (R.cli > 0 && vd3 > 0) { dc = R.cli / vd3; O.dc = "saldo de Clientes ÷ venta diaria con IVA de los últimos " + u3.length + " meses"; }
+    else { dc = 45; O.dc = "sin datos de cobranza: 45 días de referencia"; }
+    let pp; const cd3 = sum(R.cn, u3) * (1 + IVA) / (u3.length * 30 || 1);
+    if (R.prov > 0 && cd3 > 0) { pp = R.prov / cd3; O.pp = "saldo de Proveedores ÷ compras diarias con IVA de los últimos " + u3.length + " meses (rotación de cuentas por pagar)"; }
+    else { pp = 30; O.pp = "sin datos de proveedores: 30 días de referencia"; }
+    const rem = Math.max(0, -prom(R.part.rem, u3)), gop = Math.max(0, -prom(R.part.gop, u3)), nPag = u3.filter(m => (R.part.fin[m] || 0) < 0).length;
+    const fin = nPag >= 2 ? Math.max(0, -u3.reduce((t, m) => t + Math.min(0, R.part.fin[m] || 0), 0) / u3.length) : 0;
+    O.rem = rem > 0 ? "promedio de los últimos " + u3.length + " meses reales" : "el mayor no muestra pagos de remuneraciones: ingrésalas aquí";
+    O.gop = "promedio de los últimos " + u3.length + " meses reales"; O.fin = nPag >= 2 ? "cuota promedio pagada en los últimos " + u3.length + " meses" : "el mayor no muestra cuotas regulares de préstamos: 0";
+    O.min = "1 mes de gastos fijos (remuneraciones + gastos operacionales + cuota)"; O.aj = "0 % = el plan tal cual";
+    const r = v => Math.round(v);
+    return { dc: r(Math.min(180, Math.max(0, dc))), pp: r(Math.min(180, Math.max(0, pp))), mg: Math.round(mg * 1000) / 10, aj: 0, rem: r(rem), gop: r(gop), fin: r(fin), min: r(rem + gop + fin), o: O, base: u3, base6: u6 };
+  }
+
+  /* proyectar(R, S, plan(ym) → {d, t[, ref]}, cxc [{saldo, fv}]): del mes siguiente al último real hasta S.hasta (dic-2027) */
+  function proyectar(R, S, plan, cxc) {
+    const meses = rango(ymSig(R.ult), S.hasta || "2027-12"), n = meses.length, z = () => meses.map(() => 0), P = {}; PART.forEach(([p]) => { P[p] = z(); });
+    const vd = z(), vt = z(), cobD = z(), cobT = z(), cobC = z(), pagN = z(), pagS = z(), iva = z(), compra = z(), ref = [];
+    const f = 1 + (+S.aj || 0) / 100, mg = Math.min(100, Math.max(0, +S.mg || 0)) / 100;
+    const rez = (arr, i, x, dias) => { const L = Math.max(0, +dias || 0) / 30, a = Math.floor(L), fr = L - a; if (i + a < n) arr[i + a] += x * (1 - fr); if (fr > 0 && i + a + 1 < n) arr[i + a + 1] += x * fr; };
+    meses.forEach((m, i) => { const p = plan(m) || {}; vd[i] = (+p.d || 0) * f; vt[i] = (+p.t || 0) * f; if (p.ref) ref.push(m);
+      rez(cobD, i, vd[i] * (1 + IVA), S.dc); cobT[i] += vt[i] * (1 + IVA);
+      compra[i] = (vd[i] + vt[i]) * (1 - mg); rez(pagN, i, compra[i] * (1 + IVA), S.pp); });
+    const docs = (cxc || []).filter(d => +d.saldo > 0); let cxcT = 0, cxcO = "";
+    if (docs.length) { cxcO = "docs"; docs.forEach(d => { const fv = String(d.fv || "").slice(0, 7); let i = meses.indexOf(fv); if (i < 0) i = /^\d{4}-\d{2}$/.test(fv) && fv > meses[n - 1] ? -1 : 0; if (i >= 0 && n) { cobC[i] += +d.saldo; cxcT += +d.saldo; } }); }
+    else if (R.cli > 0) { cxcO = "mayor"; const k = Math.max(1, Math.ceil((+S.dc || 0) / 30)); for (let i = 0; i < k && i < n; i++) cobC[i] += R.cli / k; cxcT = R.cli; }
+    if (R.prov > 0) { const k = Math.max(1, Math.ceil((+S.pp || 0) / 30)); for (let i = 0; i < k && i < n; i++) pagS[i] += R.prov / k; }
+    let rema = 0; if (n) { const x0 = R.hayIva ? R.ivaNeto : IVA * ((R.vn[R.ult] || 0) - (R.cn[R.ult] || 0)); if (x0 >= 0) iva[0] = x0; else rema = -x0; }
+    for (let i = 1; i < n; i++) { const neto = IVA * (vd[i - 1] + vt[i - 1]) - IVA * compra[i - 1] - rema; if (neto >= 0) { iva[i] = neto; rema = 0; } else { iva[i] = 0; rema = -neto; } }
+    const ini = [], fin = [], al = []; let s = R.fin[R.ult] || 0, minI = -1;
+    meses.forEach((m, i) => { P.cob[i] = cobD[i] + cobT[i] + cobC[i]; P.prov[i] = -(pagN[i] + pagS[i]); P.rem[i] = -(+S.rem || 0); P.gop[i] = -(+S.gop || 0); P.imp[i] = -iva[i]; P.fin[i] = -(+S.fin || 0);
+      PART.forEach(([p]) => { P[p][i] = Math.round(P[p][i]); }); ini[i] = s; s += PART.reduce((t, [p]) => t + P[p][i], 0); fin[i] = s;
+      al[i] = s < 0 ? "neg" : s < (+S.min || 0) ? "min" : ""; if (minI < 0 || s < fin[minI]) minI = i; });
+    return { meses, P, ini, fin, al, minI, vd, vt, compra, iva, cobD, cobT, cobC, pagN, pagS, cxcT, cxcO, ref };
+  }
+  return { PART, REGLAS, clasificar, real, supuestos, proyectar, ymSig, rango, IVA };
+})();
+/* FC-NUCLEO-FIN */
+
+  const PLAN_FC = {"202611":[63.0,10.0],"202612":[65.0,10.0],"202701":[60.4,11.2],"202702":[62.5,11.0],"202703":[65.7,12.8],"202704":[66.2,13.5],"202705":[60.4,14.4],"202706":[73.9,14.4],"202707":[70.1,15.1],"202708":[63.3,15.7],"202709":[80.4,14.8],"202710":[70.5,17.6],"202711":[72.0,15.6],"202712":[79.9,18.6]};   /* {AAAAMM: [distribuidora MM, tienda MM]} de web/patch_plan1000.py */
+  const LS = "hwf-flujo", MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clp = n => (n < -0.5 ? "−$" : "$") + Math.round(Math.abs(n)).toLocaleString("es-CL");
+  const mm = n => { const a = Math.abs(n); return (n < -0.5 ? "−" : "") + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : Math.round(a).toLocaleString("es-CL")); };
+  const lbl = ym => ym ? MES[+ym.slice(5, 7) - 1] + "-" + ym.slice(2, 4) : "";
+  const lblL = ym => ym ? MES[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4) : "";
+  const CAMPOS = [["dc", "Días calle (cobro distribuidora)", "días"], ["pp", "Plazo de pago a proveedores", "días"], ["mg", "Margen bruto", "%"], ["aj", "Ajuste sobre el plan de ventas", "%"],
+    ["rem", "Remuneraciones al mes", "$"], ["gop", "Gastos operacionales al mes", "$"], ["fin", "Cuota de financiamiento al mes", "$"], ["min", "Saldo mínimo de caja", "$"]];
+  let box = null, X = null, ED = {};
+  try { ED = JSON.parse(localStorage.getItem(LS) || "{}") || {}; if (typeof ED !== "object") ED = {}; } catch (e) { ED = {}; }
+  const guarda = () => { try { if (Object.keys(ED).length) localStorage.setItem(LS, JSON.stringify(ED)); else localStorage.removeItem(LS); } catch (e) {} };
+  const base = () => { try { return (window.hwfBi && window.hwfBi.base && window.hwfBi.base()) || {}; } catch (e) { return {}; } };
+  const contab = B => (B && B.contab) || (typeof BASE !== "undefined" && BASE && BASE.contab) || null;
+  /* días calle reales de la cobranza de Gerencia (pagos del Libro Mayor); 0 si no hay pagos */
+  function dcApp() { try { if (typeof dcCalc !== "function" || typeof cxTodos !== "function") return 0; const B = base();
+      const r = dcCalc({ docs: cxTodos(), rows: B.rows || [], clientes: B.clientes || [], anio: B.anio, corte: B.corte, pagos: (window.__dvGet && __dvGet("CXC_PAGOS")) || [], fuente: (window.__dvGet && __dvGet("CXC_PAGOS_FUENTE")) || "cobranza" });
+      return r && r.T && r.conPagos && r.T.real > 0 ? r.T.real : 0; } catch (e) { return 0; } }
+  function margenBase() { try { const B = base(), R = B.rows || []; if (!R.length) return 0; const ym = r => (r[8] || B.anio) * 100 + r[2], L = [...new Set(R.map(ym))].sort((a, b) => a - b).slice(-6); let v = 0, c = 0;
+      R.forEach(r => { if (L.indexOf(ym(r)) < 0) return; v += +r[5] || 0; c += (+r[4] || 0) * (+r[6] || 0); }); return v > 0 && c > 0 ? 1 - c / v : 0; } catch (e) { return 0; } }
+  function cxcDocs() { try { return typeof cxTodos === "function" ? cxTodos().map(d => ({ saldo: d.saldo, fv: d.fv })) : []; } catch (e) { return []; } }
+  /* venta neta del plan: distribuidora + tienda; nov-dic 2026 con el archivo META cuando corresponde al mes; sin plan = promedio real de 3 meses */
+  function planMes(R, B) { const C = R.completos.length ? R.completos : R.meses, u3 = C.slice(-3), prom = u3.reduce((t, m) => t + (R.vn[m] || 0), 0) / (u3.length || 1);
+    return ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7), p = PLAN_FC[String(y * 100 + m)]; if (!p) return { d: Math.max(0, prom), t: 0, ref: true };
+      let d = p[0] * 1e6, t = p[1] * 1e6;
+      if (y * 100 + m <= 202612) { try { if (typeof metaPlan14 === "function") { const a = metaPlan14(y, m); if (a > 0) d = a; } } catch (e) {}
+        try { if (B && B.metas && +B.metaMes === m && (!B.anio || +B.anio === y)) { const mt = Object.entries(B.metas).filter(([k]) => /tienda|hellywoof/i.test(k)).reduce((s, [, v]) => s + (+v || 0), 0); if (mt > 0) t = mt; } } catch (e) {} }
+      return { d, t }; }; }
+
+  function calcular() {
+    const B = base(), R = FCN.real(contab(B)); if (!R.ok) return { R };
+    const D0 = FCN.supuestos(R, { dcApp: dcApp(), margenBase: margenBase() }), S = Object.assign({}, D0);
+    Object.keys(ED).forEach(k => { if (k in D0 && ED[k] !== "" && isFinite(+ED[k])) S[k] = +ED[k]; });
+    if (!("min" in ED)) S.min = Math.round((+S.rem || 0) + (+S.gop || 0) + (+S.fin || 0));
+    const PR = FCN.proyectar(R, S, planMes(R, B), cxcDocs());
+    return { R, D0, S, PR };
+  }
+  /* columnas: meses reales, proyectados y totales 2026 / 2027 */
+  function columnas(R, PR) {
+    const C = []; R.meses.forEach(m => C.push({ t: "r", m })); PR.meses.forEach((m, i) => C.push({ t: "p", m, i }));
+    const out = []; C.forEach((c, j) => { out.push(c); const y = c.m.slice(0, 4), nx = C[j + 1]; if ((y === "2026" || y === "2027") && (!nx || nx.m.slice(0, 4) !== y)) out.push({ t: "y", y }); }); return out;
+  }
+  function filas(X) {
+    const { R, PR } = X, v = (c, f) => c.t === "r" ? f.r(c.m) : f.p(c.i), F = [];
+    F.push({ id: "sini", n: "Saldo inicial de caja", cl: "s", r: m => R.ini[m], p: i => PR.ini[i], y: "ini" });
+    FCN.PART.forEach(([p, n]) => F.push({ id: p, n, r: m => R.part[p][m], p: i => PR.P[p][i], y: "sum" }));
+    F.push({ id: "var", n: "Variación del mes", cl: "s v", r: m => R.fin[m] - R.ini[m], p: i => PR.fin[i] - PR.ini[i], y: "sum" });
+    F.push({ id: "sfin", n: "Saldo final de caja", cl: "s", r: m => R.fin[m], p: i => PR.fin[i], y: "fin" });
+    F.push({ id: "vn", n: "Venta neta del mes (referencia, sin IVA)", cl: "i", r: m => R.vn[m], p: i => PR.vd[i] + PR.vt[i], y: "sum" });
+    const cols = columnas(R, PR);
+    F.forEach(f => { f.vals = cols.map(c => { if (c.t !== "y") return v(c, f); const L = cols.filter(x => x.t !== "y" && x.m.slice(0, 4) === c.y); if (!L.length) return 0;
+      return f.y === "ini" ? v(L[0], f) : f.y === "fin" ? v(L[L.length - 1], f) : L.reduce((t, x) => t + v(x, f), 0); }); });
+    return { cols, F };
+  }
+  function kpis(X) {
+    const { R, PR } = X, hoy = R.fin[R.ult], mi = PR.minI, finDe = ym => { const i = PR.meses.indexOf(ym); return i >= 0 ? PR.fin[i] : ym in R.fin ? R.fin[ym] : null; }, d26 = finDe("2026-12"), d27 = finDe("2027-12");
+    const k = (t, v, s, n) => `<div><span>${t}</span><b class="${n ? "n" : ""}">${v}</b><small>${s}</small></div>`;
+    return `<div class="fc-k" id="fcK">${k("Saldo de caja hoy", mm(hoy), "al cierre de " + lblL(R.ult) + (R.parcial ? " (mes en curso)" : ""), hoy < 0)}
+      ${mi >= 0 ? k("Menor saldo proyectado", mm(PR.fin[mi]), lblL(PR.meses[mi]) + (PR.al[mi] === "neg" ? " · NEGATIVO" : PR.al[mi] === "min" ? " · bajo el mínimo" : ""), PR.fin[mi] < (+X.S.min || 0)) : k("Menor saldo proyectado", "–", "sin meses proyectados")}
+      ${k("Saldo a dic-2026", d26 == null ? "–" : mm(d26), "fin de año", d26 != null && d26 < 0)}${k("Saldo a dic-2027", d27 == null ? "–" : mm(d27), "fin del plan 2027", d27 != null && d27 < 0)}</div>`;
+  }
+  function grafico(X) {
+    const { R, PR, S } = X, cw = (document.getElementById("fcGw") || {}).clientWidth || 760, W = Math.max(300, Math.min(1100, cw)), H = W < 520 ? 210 : 240, l = 54, r = 24, t = 12, b = 26, paso = W < 520 ? 6 : 3, pts = R.meses.map(m => R.fin[m]).concat(PR.fin), n = pts.length; if (!n) return "";
+    let lo = Math.min(0, +S.min || 0, ...pts), hi = Math.max(0, ...pts); if (hi === lo) hi = lo + 1; const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const x = i => l + (n === 1 ? (W - l - r) / 2 : i * (W - l - r) / (n - 1)), y = v => t + (hi - v) * (H - t - b) / (hi - lo), P = (a, c) => a.map((v, i) => (i ? "L" : "M") + x(i + c).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+    const nr = R.meses.length, realP = P(pts.slice(0, nr), 0), proyP = PR.fin.length ? P(pts.slice(nr - 1), nr - 1) : "", meses = R.meses.concat(PR.meses);
+    const ticks = [hi - pad, (hi + lo) / 2, lo + pad].map(v => `<line class="ax" x1="${l}" x2="${W - r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${l - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${es(mm(v).replace(" MM", ""))}</text>`).join("");
+    const xl = meses.map((m, i) => (i % paso === 0 || i === n - 1) ? `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${lbl(m)}</text>` : "").join("");
+    const neg = pts.map((v, i) => v < 0 ? `<circle class="n" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3"/>` : "").join("");
+    return `<svg class="fc-g" viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo de caja mensual: real y proyectado">${ticks}<line class="z" x1="${l}" x2="${W - r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
+      ${+S.min > 0 ? `<line class="mn" x1="${l}" x2="${W - r}" y1="${y(+S.min).toFixed(1)}" y2="${y(+S.min).toFixed(1)}"/>` : ""}<path class="lr" d="${realP}"/>${proyP ? `<path class="lp" d="${proyP}"/>` : ""}${neg}${xl}</svg>
+      <div class="fc-ley"><span><i></i>Real</span><span><i class="p"></i>Proyectado</span>${+S.min > 0 ? `<span><i class="m"></i>Saldo mínimo (${mm(+S.min)})</span>` : ""}<span>Eje en MM de pesos</span></div>`;
+  }
+  function tabla(X) {
+    const { cols, F } = filas(X), { PR } = X, seg = []; cols.forEach(c => { const k = c.t; if (seg.length && seg[seg.length - 1].k === k) seg[seg.length - 1].n++; else seg.push({ k, n: 1 }); });
+    const G = { r: "Real", p: "Proyectado", y: "Total año" };
+    const th1 = `<tr class="g"><th>Partida</th>${seg.map(s => `<th class="${s.k}" colspan="${s.n}">${G[s.k]}</th>`).join("")}</tr>`;
+    const th2 = `<tr><th>CLP</th>${cols.map(c => `<th class="${c.t === "y" ? "y" : ""}" data-ym="${c.m || c.y}">${c.t === "y" ? "Total " + c.y : lbl(c.m)}</th>`).join("")}</tr>`;
+    const body = F.map(f => `<tr class="${f.cl || ""}" data-f="${f.id}"><td>${es(f.n)}</td>${f.vals.map((v, j) => { const c = cols[j];
+      let k = c.t === "p" ? "p" : c.t === "y" ? "y" : ""; if (f.id === "sfin" && c.t === "p" && PR.al[c.i]) k += " " + PR.al[c.i]; if (f.id === "sfin" && c.t === "r" && v < 0) k += " neg";
+      return `<td class="${k}">${clp(v)}</td>`; }).join("")}</tr>`).join("");
+    return `<div class="fc-w" id="fcW"><table class="fc-t" id="fcT"><thead>${th1}${th2}</thead><tbody>${body}</tbody></table></div>`;
+  }
+  function detalle(R) {
+    const L = FCN.PART.map(([p, n]) => { const d = R.det[p], tot = R.meses.reduce((t, m) => t + R.part[p][m], 0), ex = [];
+      if (R.hayIva && p === "cob") ex.push(["", "IVA estimado de las ventas (19 % de la venta neta)", R.meses.reduce((t, m) => t + R.ivaV[m], 0)]);
+      if (R.hayIva && p === "prov") ex.push(["", "IVA estimado de las compras (19 % de costo de ventas + aumento de existencias)", -R.meses.reduce((t, m) => t + R.ivaC[m], 0)]);
+      if (R.hayIva && p === "imp") ex.push(["", "IVA de ventas y compras traspasado a Cobranza y Proveedores", R.meses.reduce((t, m) => t - R.ivaV[m] + R.ivaC[m], 0)]);
+      if (p === "otr") { const dz = R.meses.reduce((t, m) => t + R.desc[m], 0); if (Math.round(dz)) ex.push(["", "Descuadre del Libro Mayor (débitos ≠ créditos o cuentas que no vienen en el resumen)", dz]); }
+      const fil = d.map(a => `<tr><td>${es(a.k)}</td><td>${es(a.n)}${a.sin ? ' <span class="sc">(sin clasificar)</span>' : ""}</td><td class="r">${clp(a.tot)}</td></tr>`).concat(ex.map(e => `<tr><td></td><td><i>${es(e[1])}</i></td><td class="r">${clp(e[2])}</td></tr>`)).join("");
+      return `<details data-p="${p}"><summary>${es(n)} · ${d.length} cuenta${d.length === 1 ? "" : "s"} · ${clp(tot)}</summary><div class="fc-dw"><table><tbody>${fil || '<tr><td colspan="3">Sin cuentas en el período.</td></tr>'}</tbody></table></div></details>`; }).join("");
+    const cj = R.caja.map(c => `<tr><td>${es(c.k)}</td><td>${es(c.n)}</td><td class="r">${clp(c.ini)}</td><td class="r">${clp(c.fin)}</td></tr>`).join("");
+    return `<details data-p="caja" open><summary>Cuentas de efectivo tomadas (${R.caja.length})</summary><div class="fc-dw"><table><tbody><tr><td><b>Código</b></td><td><b>Cuenta</b></td><td class="r"><b>Saldo ${es(lbl(R.meses[0]))}</b></td><td class="r"><b>Saldo ${es(lbl(R.ult))}</b></td></tr>${cj || '<tr><td colspan="4">Ninguna cuenta de Caja/Banco en el mayor: el saldo parte en $0.</td></tr>'}</tbody></table></div></details>
+      ${L}<details data-p="criterio"><summary>Criterio de clasificación de cuentas</summary><ol class="fc-nt">${FCN.REGLAS.map(r => `<li>${es(r[1])}</li>`).join("")}<li>Lo que no calza con ninguna regla queda en «Otros / sin clasificar», marcado en rojo.</li></ol></details>`;
+  }
+  function notas(X) {
+    const { R, PR, S } = X;
+    return `<ul class="fc-nt"><li><b>Real</b>: Libro Mayor de Defontana resumido por cuenta y mes${R.fuente ? " (" + es(R.fuente) + (R.fecha ? ", " + es(R.fecha) : "") + ")" : ""}. Cada partida = −(débito − crédito) de sus cuentas; la suma de las partidas es exactamente la variación de Caja y Bancos.${R.parcial ? " " + es(lblL(R.ult)) + " va con lo contabilizado hasta " + es(String(R.fecha).slice(0, 10)) + "." : ""}${R.meses[0] > "2026-01" ? " El mayor empieza en " + es(lblL(R.meses[0])) + ": antes no hay datos." : ""}</li>
+      <li><b>Aproximado</b>: el mayor viene resumido (sin contrapartida por asiento). Un asiento entre dos cuentas que no son caja (por ejemplo, una provisión) aparece en las dos partidas y se anula; cobros y pagos se deducen por la variación de saldos.</li>
+      <li><b>Proyectado</b>: venta del plan (nov-dic 2026 según META; 2027 = plan $1.000 MM con estacionalidad) ${+S.aj ? "con ajuste de " + es(String(S.aj).replace(".", ",")) + " % " : ""}· distribuidora cobrada a ${es(S.dc)} días · tienda al contado · compras = venta × ${es(String(Math.round((100 - S.mg) * 10) / 10).replace(".", ","))} % pagadas a ${es(S.pp)} días · IVA del mes anterior · gastos fijos constantes.${PR.cxcO === "docs" ? " Cobranza pendiente por vencimiento: " + mm(PR.cxcT) + "." : PR.cxcO === "mayor" ? " Cobranza pendiente (saldo de Clientes del mayor, " + mm(PR.cxcT) + ") repartida en los primeros meses." : ""}${R.prov > 0 ? " Saldo de Proveedores pendiente: " + mm(R.prov) + "." : ""}</li>
+      <li>No se proyectan inversiones, retiros, PPM ni impuesto a la renta${+S.fin ? "" : ", ni cuotas de préstamos (el mayor no las muestra)"}: súmalos en «Gastos operacionales» o «Cuota de financiamiento» si corresponde.${PR.ref.length ? " Meses sin plan (" + PR.ref.map(lbl).join(", ") + "): venta = promedio real de 3 meses." : ""}</li></ul>`;
+  }
+  /* la tabla abre mostrando los últimos meses reales y los primeros proyectados */
+  function inicioScroll(w) { try { const th = w.querySelector('thead tr:nth-child(2) th[data-ym="' + X.PR.meses[0] + '"]'), c0 = w.querySelector("thead tr:nth-child(2) th"); if (!th || !c0) return 0;
+      const libre = w.clientWidth - c0.offsetWidth, corr = Math.min(3 * th.offsetWidth, Math.max(0, libre - 1.6 * th.offsetWidth));   /* en el teléfono, dic-26 queda junto a la columna fija */
+      return Math.max(0, th.offsetLeft - c0.offsetWidth - corr); } catch (e) { return 0; } }
+  function pintarRes() {
+    const q = id => document.getElementById(id); if (!X || !X.PR) return;
+    const k = q("fcKw"), g = q("fcGw"), t = q("fcTw"), n = q("fcNw"); if (k) k.innerHTML = kpis(X); if (g) g.innerHTML = grafico(X); if (t) { const w = q("fcW"), sl = w ? w.scrollLeft : null; t.innerHTML = tabla(X); const w2 = q("fcW"); if (w2) w2.scrollLeft = sl != null ? sl : inicioScroll(w2); } if (n) n.innerHTML = notas(X);
+    CAMPOS.forEach(([c]) => { const i = q("fcS-" + c); if (i) i.classList.toggle("ed", c in ED); });
+    { const i = q("fcS-min"); if (i && !("min" in ED) && document.activeElement !== i) i.value = String(Math.round(X.S.min)); }   /* el mínimo por omisión sigue a los gastos fijos */
+  }
+  function pintar() {
+    if (!box || typeof vistaMas === "undefined" || vistaMas !== "fcaja") return;
+    X = calcular();
+    if (!X.R.ok) { box.innerHTML = `<div class="card"><h2>Flujo de caja</h2><div class="fc-av" id="fcSin">Falta el Libro Mayor en META${X.R.motivo === "sin2026" ? " con movimientos desde enero 2026" + (X.R.ult ? " (el que hay llega a " + es(lblL(X.R.ult)) + ")" : "") : ""}: sube a la carpeta META de Drive el «Informe Libro Mayor con análisis» de Defontana (.csv) del año 2026 y espera la próxima actualización de datos (o Datos → Actualizar). Con él se arma el flujo real y la proyección.</div></div>`; return; }
+    const { D0, S } = X, val = c => c === "mg" || c === "aj" ? String(S[c]) : String(Math.round(S[c]));
+    box.innerHTML = `<div class="card"><h2>Flujo de caja</h2><p class="fc-h">Real desde ${es(lblL(X.R.meses[0]))} (Libro Mayor de Defontana) y proyectado hasta diciembre 2027 con el plan de ventas. Montos en pesos; cobros y pagos con IVA.</p><div id="fcKw"></div><div id="fcGw"></div></div>
+      <div class="card"><h2>Supuestos de la proyección</h2><p class="fc-h">Por omisión, los valores reales de la empresa. Cambia cualquiera y la proyección se recalcula al instante (se guarda en este equipo).</p>
+        <div class="fc-s">${CAMPOS.map(([c, t, u]) => `<label for="fcS-${c}">${es(t)} (${u})<input id="fcS-${c}" data-fc="${c}" type="number" inputmode="decimal" step="${u === "$" ? 100000 : u === "%" ? 0.5 : 1}" value="${es(val(c))}"><small>Real: ${u === "$" ? clp(D0[c]) : es(String(D0[c]).replace(".", ",")) + " " + u} · ${es(D0.o[c] || "")}</small></label>`).join("")}</div>
+        <div class="fc-b"><button type="button" class="fc-bt" data-fcb="reset">Volver a los valores reales</button><button type="button" class="fc-bt p" data-fcb="xls">Descargar Excel</button></div></div>
+      <div class="card"><h2>Mes a mes</h2><p class="fc-h">Entradas en positivo, salidas en negativo. En rojo: saldo bajo 0 o bajo el mínimo. Desliza la tabla hacia los lados.</p><div id="fcTw"></div><div id="fcNw"></div></div>
+      <div class="card fc-det"><h2>¿Qué cuentas hay en cada partida?</h2><p class="fc-h">Aporte de cada cuenta al flujo real (${es(lbl(X.R.meses[0]))} a ${es(lbl(X.R.ult))}).</p>${detalle(X.R)}</div>`;
+    pintarRes();
+  }
+  function recalcular() { const B = base(), R = X && X.R; if (!R || !R.ok) return pintar(); const D0 = X.D0, S = Object.assign({}, D0);
+    Object.keys(ED).forEach(k => { if (k in D0 && ED[k] !== "" && isFinite(+ED[k])) S[k] = +ED[k]; }); if (!("min" in ED)) S.min = Math.round((+S.rem || 0) + (+S.gop || 0) + (+S.fin || 0));
+    X.S = S; X.PR = FCN.proyectar(R, S, planMes(R, B), cxcDocs()); pintarRes(); }
+  function excel() {
+    try { if (!X || !X.PR) throw new Error("no hay datos del Libro Mayor"); if (typeof XLSX === "undefined") throw new Error("falta la librería de Excel");
+      const { cols, F } = filas(X), { R, S, D0 } = X;
+      const A = [["Flujo de caja HWF (CLP; cobros y pagos con IVA)"], ["Real: Libro Mayor de Defontana" + (R.fuente ? " · " + R.fuente : "") + (R.fecha ? " · " + R.fecha : "") + " · Proyectado: plan de ventas y supuestos (hoja Supuestos)"], [],
+        ["Partida"].concat(cols.map(c => c.t === "r" ? "Real" : c.t === "p" ? "Proyectado" : "Total año")), [""].concat(cols.map(c => c.t === "y" ? "Total " + c.y : lbl(c.m)))]
+        .concat(F.map(f => [f.n].concat(f.vals.map(v => Math.round(v)))));
+      const Sp = [["Supuesto", "Valor usado", "Valor real (por omisión)", "Unidad", "Origen del valor real"]].concat(CAMPOS.map(([c, t, u]) => [t, S[c], D0[c], u, D0.o[c] || ""]));
+      const Ct = [["Partida", "Código", "Cuenta", "Aporte real (CLP)", "Sin clasificar"]].concat(...FCN.PART.map(([p, n]) => R.det[p].map(a => [n, a.k, a.n, Math.round(a.tot), a.sin ? "sí" : ""])), R.caja.map(c => ["Efectivo (caja y bancos)", c.k, c.n, c.fin, ""]));
+      const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(A); w1["!cols"] = [{ wch: 44 }].concat(cols.map(() => ({ wch: 14 })));
+      XLSX.utils.book_append_sheet(wb, w1, "Flujo de caja"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Sp), "Supuestos"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Ct), "Cuentas");
+      const h = new Date(), z = v => String(v).padStart(2, "0"); XLSX.writeFile(wb, "Flujo de caja HWF " + h.getFullYear() + "-" + z(h.getMonth() + 1) + "-" + z(h.getDate()) + ".xlsx");
+    } catch (e) { alert("No se pudo generar el Excel: " + e.message); }
+  }
+  const mb = document.getElementById("masBody");
+  if (mb) { mb.addEventListener("click", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "fcaja") return; const b = ev.target.closest("[data-fcb]"); if (!b) return;
+      if (b.dataset.fcb === "xls") excel(); else if (b.dataset.fcb === "reset") { ED = {}; guarda(); pintar(); } });
+    mb.addEventListener("input", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "fcaja") return; const c = ev.target.dataset && ev.target.dataset.fc; if (!c) return;
+      const v = ev.target.value; if (v === "" || !isFinite(+v)) delete ED[c]; else ED[c] = +v; guarda(); recalcular(); }); }
+  const ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mfcj\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3FBF7F\"/><stop offset=\"1\" stop-color=\"#1C7A4E\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mfcj)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v1.5M12 16v1.5\"/></g></svg>";
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.fcaja = "Flujo de caja"; if (typeof NAV_MICO !== "undefined") NAV_MICO.fcaja = '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v1.5M12 16v1.5"/>'; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="fcaja"]'); if (b && !b.querySelector("svg") && typeof NAV_MICO !== "undefined") b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_MICO.fcaja}</svg><span>Flujo de caja</span>`; }
+  /* ícono HWF en el menú lateral (mismo estilo que patch_iconosmenu, que corre antes) */
+  { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="fcaja"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "fcaja") { box = document.getElementById("masBody"); pintar(); return; } return _pm.apply(this, arguments); };
+  window.hwfFlujo = { FCN, calc: () => X, pintar, excel };
 })();
 </script>
 </body>
