@@ -5198,7 +5198,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128214140";
+const HWF_VER = "20261128215405";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11598,6 +11598,17 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
 .fc-det table{border-collapse:collapse;font-size:.78rem;width:100%}.fc-det td{padding:3px 6px;border-bottom:1px solid var(--line,#E3E9EE);vertical-align:top}.fc-det td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fc-det .sc{color:var(--bad,#B42318);font-weight:700}.fc-dw{max-width:100%;overflow-x:auto}
 .fc-nt{margin:6px 0 0;padding-left:18px;font-size:.82rem;line-height:1.45}.fc-nt li{margin:0 0 4px}
+.fc-av p{margin:0 0 6px}.fc-av p:last-child{margin:0}
+.fc-s select{font:inherit;font-size:.86rem;padding:8px 6px;border:1px solid var(--line,#D5DEE5);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#0F1E29);min-width:0;width:100%;box-sizing:border-box;min-height:40px}
+.fc-s label.fc-sal{grid-column:span 2}.fc-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.fc-iv{display:grid;gap:6px}
+.fc-aj{margin-top:10px;border-top:1px solid var(--line,#E3E9EE);padding-top:6px}.fc-aj summary{cursor:pointer;font-weight:700;font-size:.86rem;padding:6px 0;min-height:32px}
+.fc-s .fc-bd{justify-self:start}.fc-bd{display:inline-block;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;border-radius:6px;padding:1px 6px;vertical-align:middle}
+.fc-bd.r{background:#E3EEF5;color:#0B3146}.fc-bd.i{background:#FFF1DC;color:#7A4700}.fc-bd.e{background:#DDF3E8;color:#14613F}
+.fc-t td.o-i::before,.fc-t td.o-e::before,.fc-o{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle;box-sizing:border-box}
+.fc-t td.o-i::before,.fc-o.i{border:2px solid #C27A00}.fc-t td.o-e::before,.fc-o.e{background:#1B7F5A}.fc-o.r{border:1px solid var(--line,#C9D3DB)}
+.fc-oley{margin-top:6px}.fc-ley i.li{border-top:3px dotted #1F5673}.fc-g .lr.li{stroke-dasharray:2 3}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .fc-bd.r{background:#1D3A4C;color:#D6E8F3}:root:not([data-theme="light"]) .fc-bd.i{background:#4A3510;color:#FFD9A0}:root:not([data-theme="light"]) .fc-bd.e{background:#123F2C;color:#BDEBD3}:root:not([data-theme="light"]) .fc-t td.o-i::before,:root:not([data-theme="light"]) .fc-o.i{border-color:#F0A818}:root:not([data-theme="light"]) .fc-t td.o-e::before,:root:not([data-theme="light"]) .fc-o.e{background:#3CC489}}
+:root[data-theme="dark"] .fc-bd.r{background:#1D3A4C;color:#D6E8F3}:root[data-theme="dark"] .fc-bd.i{background:#4A3510;color:#FFD9A0}:root[data-theme="dark"] .fc-bd.e{background:#123F2C;color:#BDEBD3}:root[data-theme="dark"] .fc-t td.o-i::before,:root[data-theme="dark"] .fc-o.i{border-color:#F0A818}:root[data-theme="dark"] .fc-t td.o-e::before,:root[data-theme="dark"] .fc-o.e{background:#3CC489}
 </style>
 <script>/* patch_flujocaja: Gerencia → «Flujo de caja» real desde ene-2026 y proyectado a dic-2027 */
 (function () {
@@ -11676,35 +11687,53 @@ const FCN = (function () {
       part, det, desc, dCaja, ini: sIni, fin: sFin, vn, cn, cv, ivaV, ivaC, hayIva, cli, prov, ivaNeto };
   }
 
-  /* supuestos reales (valores por omisión de la proyección): x = { dcApp (días calle reales de la cobranza), margenBase (0–1, de las ventas de la app) } */
+  /* supuestos (valores por omisión de la proyección): x = { dcApp (días calle reales de la cobranza), margenBase (0–1, de las ventas de la app) }.
+     Cada valor trae su origen: o[c] (de dónde sale) y t[c] ("real" | "inferido"). Con mayor completo (o R de real()) los gastos salen del mayor;
+     sin él, de lo inferido (R.sug, R.fte: supuestos del Estado de resultados). */
   function supuestos(R, x) {
-    x = x || {}; const C = R.completos.length ? R.completos : R.meses, u3 = C.slice(-3), u6 = C.slice(-6);
-    const sum = (o, L) => L.reduce((t, m) => t + (o[m] || 0), 0), prom = (o, L) => L.length ? sum(o, L) / L.length : 0, O = {};
+    x = x || {}; const comp = !R.modo || R.modo === "completo", C = R.completos.length ? R.completos : R.meses, u3 = C.slice(-3), u6 = C.slice(-6);
+    const sum = (o, L) => L.reduce((t, m) => t + (o[m] || 0), 0), prom = (o, L) => L.length ? sum(o, L) / L.length : 0, O = {}, T = {};
     let mg; const v6 = sum(R.vn, u6), c6 = sum(R.cv, u6);
-    if (v6 > 0 && c6 > 0) { mg = 1 - c6 / v6; O.mg = "margen bruto del Libro Mayor (ventas − costo de ventas), últimos " + u6.length + " meses reales"; }
-    else if (x.margenBase > 0) { mg = x.margenBase; O.mg = "margen bruto de las ventas de la app (costo unitario), últimos 6 meses: el mayor no trae costo de ventas"; }
-    else { mg = 0.3; O.mg = "sin costo de ventas en los datos: 30 % de referencia"; }
+    if (v6 > 0 && c6 > 0) { mg = 1 - c6 / v6; O.mg = comp ? "margen bruto del Libro Mayor (ventas − costo de ventas), últimos " + u6.length + " meses reales" : "margen bruto de las ventas de la app (venta − unidades × costo unitario), últimos " + u6.length + " meses"; T.mg = comp ? "real" : "inferido"; }
+    else if (x.margenBase > 0) { mg = x.margenBase; O.mg = "margen bruto de las ventas de la app (costo unitario), últimos 6 meses: el mayor no trae costo de ventas"; T.mg = "inferido"; }
+    else { mg = 0.3; O.mg = "sin costo de ventas en los datos: 30 % de referencia"; T.mg = "inferido"; }
     mg = Math.min(0.8, Math.max(0, mg));
     let dc; const vd3 = sum(R.vn, u3) * (1 + IVA) / (u3.length * 30 || 1);
-    if (x.dcApp > 0) { dc = x.dcApp; O.dc = "días calle reales: promedio de días entre factura y pago (pagos del Libro Mayor)"; }
-    else if (R.cli > 0 && vd3 > 0) { dc = R.cli / vd3; O.dc = "saldo de Clientes ÷ venta diaria con IVA de los últimos " + u3.length + " meses"; }
-    else { dc = 45; O.dc = "sin datos de cobranza: 45 días de referencia"; }
+    if (x.dcApp > 0) { dc = x.dcApp; O.dc = "días calle reales: promedio de días entre factura y pago (pagos del Libro Mayor)"; T.dc = "real"; }
+    else if (R.dcSug) { dc = R.dcSug.v; O.dc = R.dcSug.o; T.dc = R.dcSug.t; }
+    else if (R.cli > 0 && vd3 > 0) { dc = R.cli / vd3; O.dc = "saldo de Clientes ÷ venta diaria con IVA de los últimos " + u3.length + " meses"; T.dc = "real"; }
+    else { dc = 45; O.dc = "sin datos de cobranza: 45 días de referencia"; T.dc = "inferido"; }
     let pp; const cd3 = sum(R.cn, u3) * (1 + IVA) / (u3.length * 30 || 1);
-    if (R.prov > 0 && cd3 > 0) { pp = R.prov / cd3; O.pp = "saldo de Proveedores ÷ compras diarias con IVA de los últimos " + u3.length + " meses (rotación de cuentas por pagar)"; }
-    else { pp = 30; O.pp = "sin datos de proveedores: 30 días de referencia"; }
-    const rem = Math.max(0, -prom(R.part.rem, u3)), gop = Math.max(0, -prom(R.part.gop, u3)), nPag = u3.filter(m => (R.part.fin[m] || 0) < 0).length;
-    const fin = nPag >= 2 ? Math.max(0, -u3.reduce((t, m) => t + Math.min(0, R.part.fin[m] || 0), 0) / u3.length) : 0;
-    O.rem = rem > 0 ? "promedio de los últimos " + u3.length + " meses reales" : "el mayor no muestra pagos de remuneraciones: ingrésalas aquí";
-    O.gop = "promedio de los últimos " + u3.length + " meses reales"; O.fin = nPag >= 2 ? "cuota promedio pagada en los últimos " + u3.length + " meses" : "el mayor no muestra cuotas regulares de préstamos: 0";
-    O.min = "1 mes de gastos fijos (remuneraciones + gastos operacionales + cuota)"; O.aj = "0 % = el plan tal cual";
+    if (R.ppSug) { pp = R.ppSug.v; O.pp = R.ppSug.o; T.pp = R.ppSug.t; }
+    else if (R.prov > 0 && cd3 > 0) { pp = R.prov / cd3; O.pp = "saldo de Proveedores ÷ compras diarias con IVA de los últimos " + u3.length + " meses (rotación de cuentas por pagar)"; T.pp = "real"; }
+    else { pp = 30; O.pp = "sin datos de proveedores: 30 días de referencia"; T.pp = "inferido"; }
+    let rem = Math.max(0, -prom(R.part.rem, u3)), gop = Math.max(0, -prom(R.part.gop, u3)), nPag = u3.filter(m => (R.part.fin[m] || 0) < 0).length;
+    let fin = nPag >= 2 ? Math.max(0, -u3.reduce((t, m) => t + Math.min(0, R.part.fin[m] || 0), 0) / u3.length) : 0;
+    const S = R.sug || {};
+    if (comp) {
+      if (rem > 0) { O.rem = "promedio de los últimos " + u3.length + " meses reales"; T.rem = "real"; }
+      else if (S.rem) { rem = S.rem.v; O.rem = "el mayor no muestra remuneraciones: " + S.rem.o; T.rem = "inferido"; }
+      else { O.rem = "el mayor no muestra pagos de remuneraciones: ingrésalas aquí"; T.rem = "inferido"; }
+      if (gop > 0 || !S.gop) { O.gop = "promedio de los últimos " + u3.length + " meses reales"; T.gop = "real"; } else { gop = S.gop.v; O.gop = "el mayor no muestra gastos: " + S.gop.o; T.gop = "inferido"; }
+      O.fin = nPag >= 2 ? "cuota promedio pagada en los últimos " + u3.length + " meses" : "el mayor no muestra cuotas regulares de préstamos: 0"; T.fin = "real";
+    } else {
+      O.rem = "promedio de " + u3.length + " meses: " + ((R.fte || {}).rem || "estimado"); T.rem = "inferido";
+      O.gop = "promedio de " + u3.length + " meses: " + ((R.fte || {}).gop || "estimado"); T.gop = "inferido";
+      fin = Math.max(0, -prom(R.part.fin, u3)); O.fin = fin > 0 ? "promedio de " + u3.length + " meses registrados en el Libro Mayor" : "sin dato de créditos ni leasing: 0 (ingrésalos si hay)"; T.fin = "inferido";
+    }
+    O.min = "1 mes de gastos fijos (remuneraciones + gastos operacionales + cuota)"; O.aj = "0 % = el plan tal cual"; T.min = T.aj = "inferido";
+    O.ppm = "PPM Pro Pyme: 0,125 % de la venta neta del mes anterior (mismo supuesto del Estado de resultados)"; O.ppmM = "opcional: si lo llenas, reemplaza al %"; O.ret = comp ? "el mayor ya los trae en «Otros»: 0 en la proyección" : "sin dato: 0";
+    O.finN = "vacío = todo el horizonte"; T.ppm = T.ppmM = T.ret = T.finN = "inferido";
     const r = v => Math.round(v);
-    return { dc: r(Math.min(180, Math.max(0, dc))), pp: r(Math.min(180, Math.max(0, pp))), mg: Math.round(mg * 1000) / 10, aj: 0, rem: r(rem), gop: r(gop), fin: r(fin), min: r(rem + gop + fin), o: O, base: u3, base6: u6 };
+    return { dc: r(Math.min(180, Math.max(0, dc))), pp: r(Math.min(180, Math.max(0, pp))), mg: Math.round(mg * 1000) / 10, aj: 0, rem: r(rem), gop: r(gop), fin: r(fin), min: r(rem + gop + fin),
+      ppm: 0.125, ppmM: 0, ret: 0, finN: 0, o: O, t: T, base: u3, base6: u6 };
   }
 
-  /* proyectar(R, S, plan(ym) → {d, t[, ref]}, cxc [{saldo, fv}]): del mes siguiente al último real hasta S.hasta (dic-2027) */
+  /* proyectar(R, S, plan(ym) → {d, t[, ref]}, cxc [{saldo, fv}]): del mes siguiente al último real hasta S.hasta (dic-2027).
+     S.ppm (% de la venta del mes anterior) o S.ppmM (monto fijo) → Impuestos; S.fin durante S.finN meses (0 = todos); S.ret → Otros; S.invs [[AAAA-MM, monto]] → Inversión */
   function proyectar(R, S, plan, cxc) {
     const meses = rango(ymSig(R.ult), S.hasta || "2027-12"), n = meses.length, z = () => meses.map(() => 0), P = {}; PART.forEach(([p]) => { P[p] = z(); });
-    const vd = z(), vt = z(), cobD = z(), cobT = z(), cobC = z(), pagN = z(), pagS = z(), iva = z(), compra = z(), ref = [];
+    const vd = z(), vt = z(), cobD = z(), cobT = z(), cobC = z(), pagN = z(), pagS = z(), iva = z(), ppmV = z(), compra = z(), ref = [];
     const f = 1 + (+S.aj || 0) / 100, mg = Math.min(100, Math.max(0, +S.mg || 0)) / 100;
     const rez = (arr, i, x, dias) => { const L = Math.max(0, +dias || 0) / 30, a = Math.floor(L), fr = L - a; if (i + a < n) arr[i + a] += x * (1 - fr); if (fr > 0 && i + a + 1 < n) arr[i + a + 1] += x * fr; };
     meses.forEach((m, i) => { const p = plan(m) || {}; vd[i] = (+p.d || 0) * f; vt[i] = (+p.t || 0) * f; if (p.ref) ref.push(m);
@@ -11716,13 +11745,151 @@ const FCN = (function () {
     if (R.prov > 0) { const k = Math.max(1, Math.ceil((+S.pp || 0) / 30)); for (let i = 0; i < k && i < n; i++) pagS[i] += R.prov / k; }
     let rema = 0; if (n) { const x0 = R.hayIva ? R.ivaNeto : IVA * ((R.vn[R.ult] || 0) - (R.cn[R.ult] || 0)); if (x0 >= 0) iva[0] = x0; else rema = -x0; }
     for (let i = 1; i < n; i++) { const neto = IVA * (vd[i - 1] + vt[i - 1]) - IVA * compra[i - 1] - rema; if (neto >= 0) { iva[i] = neto; rema = 0; } else { iva[i] = 0; rema = -neto; } }
+    meses.forEach((m, i) => { ppmV[i] = +S.ppmM > 0 ? +S.ppmM : Math.max(0, +S.ppm || 0) / 100 * Math.max(0, i ? vd[i - 1] + vt[i - 1] : (R.vn[R.ult] || 0)); });
+    const nFin = Math.max(0, Math.round(+S.finN || 0)), sinSaldo = R.saldoOrg === "ninguno";
     const ini = [], fin = [], al = []; let s = R.fin[R.ult] || 0, minI = -1;
-    meses.forEach((m, i) => { P.cob[i] = cobD[i] + cobT[i] + cobC[i]; P.prov[i] = -(pagN[i] + pagS[i]); P.rem[i] = -(+S.rem || 0); P.gop[i] = -(+S.gop || 0); P.imp[i] = -iva[i]; P.fin[i] = -(+S.fin || 0);
-      PART.forEach(([p]) => { P[p][i] = Math.round(P[p][i]); }); ini[i] = s; s += PART.reduce((t, [p]) => t + P[p][i], 0); fin[i] = s;
-      al[i] = s < 0 ? "neg" : s < (+S.min || 0) ? "min" : ""; if (minI < 0 || s < fin[minI]) minI = i; });
-    return { meses, P, ini, fin, al, minI, vd, vt, compra, iva, cobD, cobT, cobC, pagN, pagS, cxcT, cxcO, ref };
+    meses.forEach((m, i) => { P.cob[i] = cobD[i] + cobT[i] + cobC[i]; P.prov[i] = -(pagN[i] + pagS[i]); P.rem[i] = -(+S.rem || 0); P.gop[i] = -(+S.gop || 0); P.imp[i] = -(iva[i] + ppmV[i]);
+      P.fin[i] = nFin && i >= nFin ? 0 : -(+S.fin || 0); P.otr[i] = -(+S.ret || 0);
+      (Array.isArray(S.invs) ? S.invs : []).forEach(v => { if (v && v[0] === m) P.inv[i] -= +v[1] || 0; });
+      PART.forEach(([p]) => { P[p][i] = Math.round(P[p][i]) || 0; }); ini[i] = s; s += PART.reduce((t, [p]) => t + P[p][i], 0); fin[i] = s;
+      al[i] = sinSaldo ? "" : s < 0 ? "neg" : s < (+S.min || 0) ? "min" : ""; if (minI < 0 || s < fin[minI]) minI = i; });
+    return { meses, P, ini, fin, al, minI, vd, vt, compra, iva, ppmV, cobD, cobT, cobC, pagN, pagS, cxcT, cxcO, ref };
   }
-  return { PART, REGLAS, clasificar, real, supuestos, proyectar, ymSig, rango, IVA };
+
+  /* ---------- lo que falta: inferencia con los demás datos de la app (28-11-2026, pedido de gerencia:
+     «Para el flujo de caja usa lo que hay, lo demás infiere y deja campos para editar en los que te falta la información») ----------
+     desdeBase(B): venta neta por mes de la distribuidora y de la tienda (BASE.rows), costo de venta (unidades × costo unitario) y compras netas
+     (BASE.compras: PARTE DE ENTRADA, sin traspasos). */
+  const pad2 = n => String(n).padStart(2, "0");
+  function desdeBase(B) {
+    B = B || {}; const L = Array.isArray(B.rows) ? B.rows : [], V = Array.isArray(B.vend) ? B.vend : [], tv = V.findIndex(v => /TIENDA|HELLYWOOF/.test(N(v)));
+    const vd = {}, vt = {}, cv = {}, cp = {}; let cpIni = "", cpUlt = "";
+    L.forEach(r => { if (!Array.isArray(r)) return; const y = +(r[8] || B.anio), mo = +r[2]; if (!(y > 2000) || !(mo >= 1 && mo <= 12)) return;
+      const k = y + "-" + pad2(mo), v = +r[5] || 0, c = (+r[4] || 0) * (+r[6] || 0); if (tv >= 0 && r[7] === tv) vt[k] = (vt[k] || 0) + v; else vd[k] = (vd[k] || 0) + v; cv[k] = (cv[k] || 0) + c; });
+    ((B.compras && Array.isArray(B.compras.rows)) ? B.compras.rows : []).forEach(r => { if (!Array.isArray(r)) return; const ym = String(r[1] || ""), k = ym.slice(0, 4) + "-" + ym.slice(4, 6), v = +r[3] || 0;
+      if (!/^\d{4}-\d{2}$/.test(k) || !v) return; cp[k] = (cp[k] || 0) + v; if (!cpIni || k < cpIni) cpIni = k; if (k > cpUlt) cpUlt = k; });
+    const ks = Object.keys(vd).concat(Object.keys(vt)).filter(k => (vd[k] || 0) + (vt[k] || 0) !== 0).sort();
+    return { vd, vt, cv, cp, cpIni, cpUlt, ultV: ks[ks.length - 1] || "", corte: String(B.corte || "").slice(0, 10) };
+  }
+  /* supuestos de gastos del Estado de resultados (patch_eerr, guardados en «hwf-eerr»): sueldos por cargo (costo empresa), 1,5 % de comisión
+     sobre la venta de la distribuidora, arriendos de contrato, combustible/peajes/fletes 2 % de la distribuidora, otros gastos tienda 1,5 % y Getnet 1,4 % */
+  const RP = [["Vendedores en terreno (sueldo base)", 2, 950000], ["Choferes", 2, 850000], ["Vendedoras de la tienda", 2, 700000], ["Administración y cobranza", 1, 950000]];
+  function estimEerr(E) {
+    E = E && typeof E === "object" ? E : {}; const nv = (v, d) => v === undefined || v === null || v === "" || isNaN(+v) ? d : +v, g = E.gas && typeof E.gas === "object" ? E.gas : {};
+    const L = Array.isArray(E.rem) && E.rem.length ? E.rem : RP, remF = L.reduce((t, r) => t + (Array.isArray(r) ? (+r[1] || 0) * (+r[2] || 0) : 0), 0);
+    return { remF, com: 0.015, arr: nv(E.arrT, 1800000) + nv(E.arrD, 1200000), pD: nv(g.dcom2, 2) / 100, pT: nv(g.totr, 1.5) / 100 + 0.014 };
+  }
+  const nInp = v => v === "" || v == null || !isFinite(+v) ? null : +v;
+  const fmt = v => "$" + Math.round(v).toLocaleString("es-CL");
+  /* saldo de caja ingresado: I.saldo a la fecha I.saldoEn ("ini" = inicio del primer mes, "AAAA-MM" = cierre de ese mes, "hoy" = cierre del último mes); se reconstruye hacia atrás y adelante */
+  function aplicarSaldo(R, I) {
+    const v = nInp(I && I.saldo); if (v == null) return R;
+    const en = String((I && I.saldoEn) || "hoy"); let cur, k = "";
+    if (en === "ini") cur = R.ini[R.meses[0]]; else { k = R.meses.indexOf(en) >= 0 ? en : R.ult; cur = R.fin[k]; }
+    const d = Math.round(v - (cur || 0)); R.meses.forEach(m => { R.ini[m] += d; R.fin[m] += d; }); R.saldoOrg = "ingresado"; R.saldoEn = en === "ini" ? "ini" : k; return R;
+  }
+  function sugEerr(R, A, est) { const C = R.completos.length ? R.completos : R.meses, u = C.slice(-3), av = o => u.length ? u.reduce((t, m) => t + (+(o || {})[m] || 0), 0) / u.length : 0, aD = av(A.vd), aT = av(A.vt);
+    return { rem: { v: Math.round(est.remF + est.com * aD), o: "supuestos del Estado de resultados: sueldos " + fmt(est.remF) + " al mes (costo empresa) + 1,5 % de comisión sobre la venta de la distribuidora" },
+      gop: { v: Math.round(est.arr + est.pD * aD + est.pT * aT), o: "arriendos de contrato " + fmt(est.arr) + " + " + String(Math.round(est.pD * 1000) / 10).replace(".", ",") + " % de la venta de la distribuidora (combustible, peajes, fletes) + " + String(Math.round(est.pT * 1000) / 10).replace(".", ",") + " % de la tienda (Getnet y otros)" } }; }
+
+  /* inferir(CT, A, I, o): flujo mes a mes desde ene-2026 con la mejor fuente de cada partida y su origen (R.org[p][m] = "real" | "inferido" | "ingresado").
+     A = desdeBase(B) + { dcApp, cxcT (saldo de la cobranza pendiente), est (estimEerr) }; I = valores ingresados por el gerente
+     { saldo, saldoEn, rem, gop, fin, ppm, ppmM, ret, invs, dc, pp }.
+     · Mayor completo (Caja/Banco + ventas + proveedores): todo real (real()), con cuadre; lo ingresado solo cambia la proyección (y el saldo, si se ingresa).
+     · Si no: cobranza = venta facturada con IVA − variación de Clientes del mayor (si la cuenta está) o cobrada a «días calle» (tienda al contado);
+       proveedores = compras PARTE DE ENTRADA (o costo de venta) con IVA − variación de Proveedores (si está) o pagadas a «plazo»; impuestos = IVA del mes
+       anterior (débito − crédito, con remanente) + PPM; remuneraciones, gastos, créditos e inversión = lo registrado en el mayor si hay cuentas, si no
+       los supuestos del Estado de resultados; lo ingresado manda. Saldo: real si el mayor trae Caja/Banco («Otros» = diferencia no explicada), ingresado,
+       o 0 al inicio (variación acumulada). */
+  function inferir(CT, A, I, o) {
+    A = A || {}; I = I || {}; o = o || {}; const est = A.est || estimEerr({}), D0 = "2026-01", ok = x => /^\d{4}-\d{2}$/.test(x || "");
+    const R0 = CT ? real(CT, o) : { ok: false, motivo: "sin" };
+    if (R0.ok && R0.caja.length && R0.meses.some(m => R0.vn[m] > 0) && R0.det.prov.length) {
+      const R = R0; R.modo = "completo"; R.org = {}; R.fte = {};
+      PART.forEach(([p]) => { R.org[p] = {}; R.meses.forEach(m => { R.org[p][m] = "real"; }); R.fte[p] = "Libro Mayor (" + R.det[p].length + " cuenta" + (R.det[p].length === 1 ? "" : "s") + ")"; });
+      R.saldoOrg = "real"; R.sug = sugEerr(R, A, est);
+      R.real = { saldo: true, rem: R.det.rem.length > 0, gop: R.det.gop.length > 0, fin: true, imp: true, otr: true, inv: true };
+      return aplicarSaldo(R, I);
+    }
+    const H = CT && CT.mov && CT.nom && typeof CT.mov === "object" ? CT : null;
+    const ks = H ? [...new Set(Object.keys(H.nom).concat(Object.keys(H.mov)))].filter(k => k) : [], cls = {};
+    ks.forEach(k => { cls[k] = clasificar(k, H.nom[k]).p; });
+    const todosM = H ? [...new Set([].concat(...ks.map(k => Object.keys(H.mov[k] || {}))))].filter(ok).sort() : [];
+    const mIni = todosM[0] || "", mUlt = todosM[todosM.length - 1] || "", cub = m => !!mIni && m >= mIni && m <= mUlt;
+    const mv = (k, m) => Number(((H && H.mov[k]) || {})[m]) || 0, sm = (L, m) => L.reduce((t, k) => t + mv(k, m), 0);
+    const desdeArch = H && ok(H.desde) ? H.desde : mIni;
+    const saldoAntes = (k, X) => { let s = Number(((H && H.ant) || {})[k]) || 0; Object.keys((H && H.mov[k]) || {}).forEach(m => { const v = mv(k, m); if (m >= desdeArch && m < X) s += v; else if (m < desdeArch && m >= X) s -= v; }); return s; };
+    const grp = p => ks.filter(k => cls[k] === p), cajaK = grp("caja"), cliK = ks.filter(k => cls[k] === "cob" && k[0] === "1"), provK = ks.filter(k => cls[k] === "prov" && k[0] === "2");
+    const remK = grp("rem"), gopK = grp("gop"), finK = grp("fin"), invK = grp("inv");
+    const corteM = ok(String(A.corte || "").slice(0, 7)) ? String(A.corte).slice(0, 7) : "";
+    let ult = [mUlt, A.ultV || "", corteM].filter(x => ok(x) && x >= D0).sort().pop() || (ok(String(o.hoy || "").slice(0, 7)) ? String(o.hoy).slice(0, 7) : D0);
+    if (ult < D0) ult = D0; if (ult > "2027-11") ult = "2027-11";
+    const meses = rango(D0, ult), fin1 = ymSig(ult);
+    const fe = String(o.hoy || A.corte || (H && H.fecha) || "").slice(0, 10), dm = ok(fe.slice(0, 7)) ? new Date(+fe.slice(0, 4), +fe.slice(5, 7), 0).getDate() : 0;
+    const parcial = ok(fe.slice(0, 7)) && fe.slice(0, 7) === ult && +fe.slice(8, 10) < dm, completos = parcial ? meses.slice(0, -1) : meses.slice();
+    const serie = (S, m) => S && m in S ? (+S[m] || 0) : (m < meses[0] && S ? (+S[meses[0]] || 0) : 0);   /* antes de ene-26 sin dato: igual al primer mes */
+    const vd = m => serie(A.vd, m), vt = m => serie(A.vt, m), Vm = m => vd(m) + vt(m);
+    const usaCp = m => !!A.cpUlt && m >= (A.cpIni || D0) && m <= A.cpUlt, cpra = m => m < meses[0] && !(A.cp && m in A.cp) ? cpra(meses[0]) : usaCp(m) ? serie(A.cp, m) : serie(A.cv, m);
+    const u3 = (completos.length ? completos : meses).slice(-3), av = f => u3.length ? u3.reduce((t, m) => t + f(m), 0) / u3.length : 0;
+    const vdD = av(vd) * (1 + IVA) / 30, cpD = av(cpra) * (1 + IVA) / 30;
+    /* saldos de Clientes y Proveedores al cierre (si el mayor llega al último mes) */
+    const cliM = cliK.length && mUlt >= ult ? cliK.reduce((t, k) => t + saldoAntes(k, fin1), 0) : null, provM = provK.length && mUlt >= ult ? -provK.reduce((t, k) => t + saldoAntes(k, fin1), 0) : null;
+    const lim = v => Math.round(Math.min(180, Math.max(0, v)));
+    let dcSug;
+    if (A.dcApp > 0) dcSug = { v: lim(A.dcApp), o: "días calle reales: promedio de días entre factura y pago (pagos del Libro Mayor)", t: "real" };
+    else if (cliM > 0 && vdD > 0) dcSug = { v: lim(cliM / vdD), o: "saldo de Clientes del Libro Mayor ÷ venta diaria de la distribuidora con IVA (" + u3.length + " meses)", t: "inferido" };
+    else if (A.cxcT > 0 && vdD > 0) dcSug = { v: lim(A.cxcT / vdD), o: "saldo de la cobranza pendiente ÷ venta diaria de la distribuidora con IVA (" + u3.length + " meses)", t: "inferido" };
+    else dcSug = { v: 45, o: "sin datos de cobranza: 45 días de referencia", t: "inferido" };
+    const ppSug = provM > 0 && cpD > 0 ? { v: lim(provM / cpD), o: "saldo de Proveedores del Libro Mayor ÷ compras diarias con IVA (" + u3.length + " meses)", t: "inferido" } : { v: 30, o: "sin datos de proveedores: 30 días de referencia", t: "inferido" };
+    const dcU = nInp(I.dc) != null ? Math.max(0, nInp(I.dc)) : dcSug.v, ppU = nInp(I.pp) != null ? Math.max(0, nInp(I.pp)) : ppSug.v;
+    const rezM = (f, m, d) => { const L = d / 30, a = Math.floor(L), fr = L - a; return f(ymSig(m, -a)) * (1 - fr) + (fr > 0 ? f(ymSig(m, -a - 1)) * fr : 0); };
+    const cola = (f, d) => { const L = d / 30, a = Math.floor(L), fr = L - a; let t = 0; meses.forEach(j => { if (ymSig(j, a) > ult) t += f(j) * (1 - fr); if (fr > 0 && ymSig(j, a + 1) > ult) t += f(j) * fr; }); return t; };
+    const vdI = m => vd(m) * (1 + IVA), cpI = m => cpra(m) * (1 + IVA);
+    const part = {}, org = {}, F = {}, z = () => { const x = {}; meses.forEach(m => { x[m] = 0; }); return x; };
+    PART.forEach(([p]) => { part[p] = z(); org[p] = {}; F[p] = new Set(); });
+    const ppmI = nInp(I.ppm), ppmMI = nInp(I.ppmM), ppmP = ppmI != null ? Math.max(0, ppmI) : 0.125, ingImp = ppmI != null || (ppmMI != null && ppmMI > 0);
+    const invs = (Array.isArray(I.invs) ? I.invs : []).filter(v => v && ok(v[0]) && +v[1] > 0), remI = nInp(I.rem), gopI = nInp(I.gop), finI = nInp(I.fin), retI = nInp(I.ret);
+    const nCp = usaCp(meses[0]) || meses.some(usaCp), nCv = meses.some(m => !usaCp(m));
+    const dCaja = z(), ivaV = z(), ivaC = z(), desc = z(); let rema = 0;
+    meses.forEach(m => {
+      const pon = (p, v, g, f) => { part[p][m] = Math.round(v) || 0; org[p][m] = g; if (f) F[p].add(f); };
+      if (cliK.length && cub(m)) pon("cob", Vm(m) * (1 + IVA) - sm(cliK, m), "inferido", "cli"); else pon("cob", rezM(vdI, m, dcU) + vt(m) * (1 + IVA), "inferido", "rez");
+      if (provK.length && cub(m)) pon("prov", -(cpI(m) + sm(provK, m)), "inferido", "prov"); else pon("prov", -rezM(cpI, m, ppU), "inferido", "prez");
+      { const p0 = ymSig(m, -1), neto = IVA * (Vm(p0) - cpra(p0)) - rema, iv = Math.max(0, neto); rema = Math.max(0, -neto);
+        const pp = ppmMI != null && ppmMI > 0 ? ppmMI : ppmP / 100 * Math.max(0, Vm(p0)); ivaV[m] = IVA * Vm(m); ivaC[m] = IVA * cpra(m); pon("imp", -(iv + pp), ingImp ? "ingresado" : "inferido", "iva"); }
+      if (remI != null) pon("rem", -remI, "ingresado", "ing"); else if (remK.length && cub(m)) pon("rem", -sm(remK, m), "inferido", "mayor"); else pon("rem", -(est.remF + est.com * vd(m)), "inferido", "eerr");
+      if (gopI != null) pon("gop", -gopI, "ingresado", "ing"); else if (gopK.length && cub(m)) pon("gop", -sm(gopK, m), "inferido", "mayor"); else pon("gop", -(est.arr + est.pD * vd(m) + est.pT * vt(m)), "inferido", "eerr");
+      if (finI != null) pon("fin", -finI, "ingresado", "ing"); else if (finK.length && cub(m)) pon("fin", -sm(finK, m), "inferido", "mayor"); else pon("fin", 0, "inferido", "nada");
+      { const iv = invs.filter(v => v[0] === m).reduce((t, v) => t + +v[1], 0), mi = invK.length && cub(m) ? -sm(invK, m) : 0;
+        if (iv) pon("inv", mi - iv, "ingresado", "ing"); else if (invK.length && cub(m)) pon("inv", mi, "inferido", "mayor"); else pon("inv", 0, "inferido", "nada"); }
+      if (retI != null) pon("otr", -retI, "ingresado", "ing"); else pon("otr", 0, "inferido", "nada");
+      if (cajaK.length && cub(m)) { dCaja[m] = Math.round(sm(cajaK, m)); const s = PART.reduce((t, [p]) => t + part[p][m], 0), d = dCaja[m] - s; part.otr[m] += d; desc[m] = d; if (d) { F.otr.add("dif"); if (org.otr[m] !== "ingresado") org.otr[m] = "inferido"; } }
+      else dCaja[m] = PART.reduce((t, [p]) => t + part[p][m], 0);
+    });
+    const ivaNeto = Math.round(IVA * (Vm(ult) - cpra(ult)) - rema);
+    let s = cajaK.length ? cajaK.reduce((t, k) => t + saldoAntes(k, meses[0]), 0) : 0; const sIni = {}, sFin = {};
+    meses.forEach(m => { const v = PART.reduce((t, [p]) => t + part[p][m], 0); sIni[m] = Math.round(s); s += v; sFin[m] = Math.round(s); });
+    let cli, cliOrg; if (cliM != null) { cli = Math.round(cliM); cliOrg = "mayor"; } else if (A.cxcT > 0) { cli = Math.round(A.cxcT); cliOrg = "docs"; } else { cli = Math.round(cola(vdI, dcU)); cliOrg = "cola"; }
+    let prov, provOrg; if (provM != null) { prov = Math.round(provM); provOrg = "mayor"; } else { prov = Math.round(cola(cpI, ppU)); provOrg = "cola"; }
+    const cpTxt = nCp && nCv ? "compras (PARTE DE ENTRADA) y, sin ellas, costo de venta" : nCp ? "compras (PARTE DE ENTRADA)" : "costo de venta de la app (unidades × costo unitario)";
+    const TX = { cli: "venta facturada de la app con IVA − variación de la cuenta Clientes del Libro Mayor", rez: "venta facturada de la distribuidora con IVA cobrada a " + Math.round(dcU) + " días calle; tienda al contado",
+      prov: cpTxt + " con IVA − variación de la cuenta Proveedores del Libro Mayor", prez: cpTxt + " con IVA pagadas a " + Math.round(ppU) + " días",
+      iva: "IVA del mes anterior (19 % de la venta − 19 % de las compras, con remanente) + PPM " + (ppmMI != null && ppmMI > 0 ? fmt(ppmMI) + " al mes" : String(ppmP).replace(".", ",") + " % de la venta"),
+      mayor: "lo registrado en el Libro Mayor (sin cuentas de caja: se supone pagado en el mes)", ing: "ingresado por ti", nada: "sin dato: 0", dif: "diferencia entre la variación real de Caja y Bancos (Libro Mayor) y las partidas inferidas" };
+    const sug = sugEerr({ completos, meses }, A, est), fte = {};
+    PART.forEach(([p]) => { fte[p] = [...F[p]].map(k => k === "eerr" ? sug[p] ? sug[p].o : "estimado" : TX[k]).filter(x => x).join(" · ") || "sin dato: 0"; });
+    const det = {}; PART.forEach(([p]) => { det[p] = []; });
+    ks.forEach(k => { const c = cls[k]; if (c === "caja") return; const p = c === "sin" ? "otr" : c, pm = {}; let tot = 0, hay = false; meses.forEach(m => { const v = -mv(k, m); if (!v) return; hay = true; pm[m] = v; tot += v; });
+      if (hay) det[p].push({ k, n: H.nom[k] || "", sin: c === "sin", tot, pm }); });
+    const vn = {}, cn = {}, cv = {}; meses.forEach(m => { vn[m] = Vm(m); cn[m] = cpra(m); cv[m] = serie(A.cv, m); });
+    const R = { ok: true, modo: H && ks.length ? "parcial" : "sin", meses, ult, parcial, completos, desdeArch, fuente: (H && H.fuente) || "", fecha: (H && H.fecha) || "",
+      caja: cajaK.map(k => ({ k, n: H.nom[k] || "", ini: Math.round(saldoAntes(k, meses[0])), fin: Math.round(saldoAntes(k, mUlt >= ult ? fin1 : ymSig(mUlt))) })),
+      part, org, fte, det, desc, dCaja, ini: sIni, fin: sFin, vn, cn, cv, ivaV, ivaC, hayIva: true, cli, cliOrg, prov, provOrg, ivaNeto, dcSug, ppSug, sug,
+      saldoOrg: cajaK.length ? "real" : "ninguno", mayor: { n: ks.length, desde: mIni, hasta: mUlt, cli: cliK.length, prov: provK.length, caja: cajaK.length },
+      real: { saldo: cajaK.length > 0 && mUlt >= ult, rem: false, gop: false, fin: false, imp: false, otr: false, inv: false } };
+    return aplicarSaldo(R, I);
+  }
+  return { PART, REGLAS, clasificar, real, supuestos, proyectar, desdeBase, estimEerr, inferir, aplicarSaldo, ymSig, rango, IVA };
 })();
 /* FC-NUCLEO-FIN */
 
@@ -11733,11 +11900,15 @@ const FCN = (function () {
   const mm = n => { const a = Math.abs(n); return (n < -0.5 ? "−" : "") + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : Math.round(a).toLocaleString("es-CL")); };
   const lbl = ym => ym ? MES[+ym.slice(5, 7) - 1] + "-" + ym.slice(2, 4) : "";
   const lblL = ym => ym ? MES[+ym.slice(5, 7) - 1] + " " + ym.slice(0, 4) : "";
-  const CAMPOS = [["dc", "Días calle (cobro distribuidora)", "días"], ["pp", "Plazo de pago a proveedores", "días"], ["mg", "Margen bruto", "%"], ["aj", "Ajuste sobre el plan de ventas", "%"],
-    ["rem", "Remuneraciones al mes", "$"], ["gop", "Gastos operacionales al mes", "$"], ["fin", "Cuota de financiamiento al mes", "$"], ["min", "Saldo mínimo de caja", "$"]];
+  /* supuestos de la proyección (cobro, pago, margen, ajuste, mínimo) y «Datos que faltan» (lo que la app no siempre tiene; el gerente lo completa) */
+  const CAMPOS = [["dc", "Días calle (cobro distribuidora)", "días"], ["pp", "Plazo de pago a proveedores", "días"], ["mg", "Margen bruto", "%"], ["aj", "Ajuste sobre el plan de ventas", "%"], ["min", "Saldo mínimo de caja", "$"]];
+  /* [campo, título, unidad, dato real que lo hace opcional] */
+  const FALTA = [["rem", "Remuneraciones al mes", "$", "rem"], ["gop", "Arriendo y otros gastos fijos al mes", "$", "gop"], ["fin", "Cuota de créditos y leasing al mes", "$", "fin"], ["finN", "Cuotas que quedan (meses)", "meses", "fin"],
+    ["ppm", "PPM e impuestos (% de la venta)", "%", "imp"], ["ppmM", "…o impuestos: monto fijo al mes", "$", "imp"], ["ret", "Retiros y otros egresos al mes", "$", "otr"]];
+  const TODOS = CAMPOS.concat(FALTA), ORG = { real: "real (Libro Mayor)", inferido: "inferido", ingresado: "ingresado por ti" };
   let box = null, X = null, ED = {};
-  try { ED = JSON.parse(localStorage.getItem(LS) || "{}") || {}; if (typeof ED !== "object") ED = {}; } catch (e) { ED = {}; }
-  const guarda = () => { try { if (Object.keys(ED).length) localStorage.setItem(LS, JSON.stringify(ED)); else localStorage.removeItem(LS); } catch (e) {} };
+  try { ED = JSON.parse(localStorage.getItem(LS) || "{}") || {}; if (typeof ED !== "object" || Array.isArray(ED)) ED = {}; if ("invs" in ED && !Array.isArray(ED.invs)) delete ED.invs; } catch (e) { ED = {}; }
+  const guarda = () => { try { if (Array.isArray(ED.invs) && !ED.invs.length) delete ED.invs; if (Object.keys(ED).length) localStorage.setItem(LS, JSON.stringify(ED)); else localStorage.removeItem(LS); } catch (e) {} };
   const base = () => { try { return (window.hwfBi && window.hwfBi.base && window.hwfBi.base()) || {}; } catch (e) { return {}; } };
   const contab = B => (B && B.contab) || (typeof BASE !== "undefined" && BASE && BASE.contab) || null;
   /* días calle reales de la cobranza de Gerencia (pagos del Libro Mayor); 0 si no hay pagos */
@@ -11747,6 +11918,7 @@ const FCN = (function () {
   function margenBase() { try { const B = base(), R = B.rows || []; if (!R.length) return 0; const ym = r => (r[8] || B.anio) * 100 + r[2], L = [...new Set(R.map(ym))].sort((a, b) => a - b).slice(-6); let v = 0, c = 0;
       R.forEach(r => { if (L.indexOf(ym(r)) < 0) return; v += +r[5] || 0; c += (+r[4] || 0) * (+r[6] || 0); }); return v > 0 && c > 0 ? 1 - c / v : 0; } catch (e) { return 0; } }
   function cxcDocs() { try { return typeof cxTodos === "function" ? cxTodos().map(d => ({ saldo: d.saldo, fv: d.fv })) : []; } catch (e) { return []; } }
+  const leerEerr = () => { try { return JSON.parse(localStorage.getItem("hwf-eerr") || "{}") || {}; } catch (e) { return {}; } };   /* supuestos de gastos del Estado de resultados */
   /* venta neta del plan: distribuidora + tienda; nov-dic 2026 con el archivo META cuando corresponde al mes; sin plan = promedio real de 3 meses */
   function planMes(R, B) { const C = R.completos.length ? R.completos : R.meses, u3 = C.slice(-3), prom = u3.reduce((t, m) => t + (R.vn[m] || 0), 0) / (u3.length || 1);
     return ym => { const y = +ym.slice(0, 4), m = +ym.slice(5, 7), p = PLAN_FC[String(y * 100 + m)]; if (!p) return { d: Math.max(0, prom), t: 0, ref: true };
@@ -11754,62 +11926,90 @@ const FCN = (function () {
       if (y * 100 + m <= 202612) { try { if (typeof metaPlan14 === "function") { const a = metaPlan14(y, m); if (a > 0) d = a; } } catch (e) {}
         try { if (B && B.metas && +B.metaMes === m && (!B.anio || +B.anio === y)) { const mt = Object.entries(B.metas).filter(([k]) => /tienda|hellywoof/i.test(k)).reduce((s, [, v]) => s + (+v || 0), 0); if (mt > 0) t = mt; } } catch (e) {} }
       return { d, t }; }; }
+  const okN = v => v !== "" && v != null && isFinite(+v);
+  const invsED = () => (Array.isArray(ED.invs) ? ED.invs : []).filter(v => Array.isArray(v) && /^\d{4}-\d{2}$/.test(v[0] || "") && +v[1] > 0).map(v => [v[0], +v[1]]);
+  /* lo ingresado (manda sobre lo inferido) */
+  const ingresados = () => { const I = {}; ["saldo", "rem", "gop", "fin", "ppm", "ppmM", "ret", "dc", "pp"].forEach(k => { if (okN(ED[k])) I[k] = +ED[k]; }); if (ED.saldoEn) I.saldoEn = String(ED.saldoEn); I.invs = invsED(); return I; };
 
   function calcular() {
-    const B = base(), R = FCN.real(contab(B)); if (!R.ok) return { R };
-    const D0 = FCN.supuestos(R, { dcApp: dcApp(), margenBase: margenBase() }), S = Object.assign({}, D0);
-    Object.keys(ED).forEach(k => { if (k in D0 && ED[k] !== "" && isFinite(+ED[k])) S[k] = +ED[k]; });
+    const B = base(), CT = contab(B), A = FCN.desdeBase(B); A.dcApp = dcApp(); A.est = FCN.estimEerr(leerEerr());
+    const docs = cxcDocs(); A.cxcT = docs.reduce((t, d) => t + Math.max(0, +d.saldo || 0), 0);
+    const R0 = FCN.inferir(CT, A, {}), D0 = FCN.supuestos(R0, { dcApp: A.dcApp, margenBase: margenBase() }), I = ingresados();
+    const R = Object.keys(ED).length ? FCN.inferir(CT, A, I) : R0, S = Object.assign({}, D0);
+    Object.keys(ED).forEach(k => { if (k in D0 && k !== "o" && k !== "t" && okN(ED[k])) S[k] = +ED[k]; });
     if (!("min" in ED)) S.min = Math.round((+S.rem || 0) + (+S.gop || 0) + (+S.fin || 0));
-    const PR = FCN.proyectar(R, S, planMes(R, B), cxcDocs());
-    return { R, D0, S, PR };
+    S.invs = I.invs;
+    const PR = FCN.proyectar(R, S, planMes(R, B), docs);
+    return { R, R0, D0, S, PR, I, B };
   }
   /* columnas: meses reales, proyectados y totales 2026 / 2027 */
   function columnas(R, PR) {
     const C = []; R.meses.forEach(m => C.push({ t: "r", m })); PR.meses.forEach((m, i) => C.push({ t: "p", m, i }));
     const out = []; C.forEach((c, j) => { out.push(c); const y = c.m.slice(0, 4), nx = C[j + 1]; if ((y === "2026" || y === "2027") && (!nx || nx.m.slice(0, 4) !== y)) out.push({ t: "y", y }); }); return out;
   }
+  /* origen de cada celda: real (sin marca), inferido u ingresado; en la proyección solo se marca lo ingresado */
+  const ING_P = { rem: ["rem"], gop: ["gop"], fin: ["fin", "finN"], imp: ["ppm", "ppmM"], otr: ["ret"], cob: ["dc"], prov: ["pp", "mg"] };
+  function origen(X, id, c) {
+    const { R } = X; if (c.t === "y") return "";
+    if (id === "sini" || id === "sfin") return c.t === "r" ? (R.saldoOrg === "ingresado" ? "ingresado" : R.saldoOrg === "real" ? "real" : "inferido") : R.saldoOrg === "ingresado" ? "ingresado" : "";
+    if (id === "var" || id === "vn") return "";
+    if (c.t === "r") return (R.org[id] || {})[c.m] || "";
+    if (id === "inv") return X.S.invs.some(v => v[0] === c.m) ? "ingresado" : "";
+    return (ING_P[id] || []).some(k => k in ED && okN(ED[k])) ? "ingresado" : "";
+  }
   function filas(X) {
     const { R, PR } = X, v = (c, f) => c.t === "r" ? f.r(c.m) : f.p(c.i), F = [];
     F.push({ id: "sini", n: "Saldo inicial de caja", cl: "s", r: m => R.ini[m], p: i => PR.ini[i], y: "ini" });
     FCN.PART.forEach(([p, n]) => F.push({ id: p, n, r: m => R.part[p][m], p: i => PR.P[p][i], y: "sum" }));
     F.push({ id: "var", n: "Variación del mes", cl: "s v", r: m => R.fin[m] - R.ini[m], p: i => PR.fin[i] - PR.ini[i], y: "sum" });
-    F.push({ id: "sfin", n: "Saldo final de caja", cl: "s", r: m => R.fin[m], p: i => PR.fin[i], y: "fin" });
+    F.push({ id: "sfin", n: R.saldoOrg === "ninguno" ? "Saldo final (variación acumulada)" : "Saldo final de caja", cl: "s", r: m => R.fin[m], p: i => PR.fin[i], y: "fin" });
     F.push({ id: "vn", n: "Venta neta del mes (referencia, sin IVA)", cl: "i", r: m => R.vn[m], p: i => PR.vd[i] + PR.vt[i], y: "sum" });
     const cols = columnas(R, PR);
-    F.forEach(f => { f.vals = cols.map(c => { if (c.t !== "y") return v(c, f); const L = cols.filter(x => x.t !== "y" && x.m.slice(0, 4) === c.y); if (!L.length) return 0;
-      return f.y === "ini" ? v(L[0], f) : f.y === "fin" ? v(L[L.length - 1], f) : L.reduce((t, x) => t + v(x, f), 0); }); });
+    F.forEach(f => { f.vals = cols.map(c => { if (c.t !== "y") return v(c, f) || 0; const L = cols.filter(x => x.t !== "y" && x.m.slice(0, 4) === c.y); if (!L.length) return 0;
+      return f.y === "ini" ? v(L[0], f) : f.y === "fin" ? v(L[L.length - 1], f) : L.reduce((t, x) => t + (v(x, f) || 0), 0); }); f.org = cols.map(c => origen(X, f.id, c)); });
     return { cols, F };
   }
+  /* resumen del origen de una fila en el período real (Excel y detalle) */
+  const resOrg = (cols, f) => { const s = [...new Set(cols.map((c, j) => c.t === "r" ? f.org[j] : "").filter(x => x))]; return s.length === 1 ? s[0] : s.length ? "mixto: " + s.join(" + ") : ""; };
   function kpis(X) {
-    const { R, PR } = X, hoy = R.fin[R.ult], mi = PR.minI, finDe = ym => { const i = PR.meses.indexOf(ym); return i >= 0 ? PR.fin[i] : ym in R.fin ? R.fin[ym] : null; }, d26 = finDe("2026-12"), d27 = finDe("2027-12");
-    const k = (t, v, s, n) => `<div><span>${t}</span><b class="${n ? "n" : ""}">${v}</b><small>${s}</small></div>`;
-    return `<div class="fc-k" id="fcK">${k("Saldo de caja hoy", mm(hoy), "al cierre de " + lblL(R.ult) + (R.parcial ? " (mes en curso)" : ""), hoy < 0)}
-      ${mi >= 0 ? k("Menor saldo proyectado", mm(PR.fin[mi]), lblL(PR.meses[mi]) + (PR.al[mi] === "neg" ? " · NEGATIVO" : PR.al[mi] === "min" ? " · bajo el mínimo" : ""), PR.fin[mi] < (+X.S.min || 0)) : k("Menor saldo proyectado", "–", "sin meses proyectados")}
-      ${k("Saldo a dic-2026", d26 == null ? "–" : mm(d26), "fin de año", d26 != null && d26 < 0)}${k("Saldo a dic-2027", d27 == null ? "–" : mm(d27), "fin del plan 2027", d27 != null && d27 < 0)}</div>`;
+    const { R, PR } = X, hoy = R.fin[R.ult], mi = PR.minI, sin = R.saldoOrg === "ninguno", finDe = ym => { const i = PR.meses.indexOf(ym); return i >= 0 ? PR.fin[i] : ym in R.fin ? R.fin[ym] : null; }, d26 = finDe("2026-12"), d27 = finDe("2027-12");
+    const k = (t, v, s, n) => `<div><span>${t}</span><b class="${n ? "n" : ""}">${v}</b><small>${s}</small></div>`, suf = sin ? " (acumulado)" : "";
+    return `<div class="fc-k" id="fcK">${sin ? k("Variación acumulada hoy", mm(hoy), "desde " + lblL(R.meses[0]) + " · falta el saldo de caja", false) : k("Saldo de caja hoy", mm(hoy), "al cierre de " + lblL(R.ult) + (R.parcial ? " (mes en curso)" : "") + (R.saldoOrg === "ingresado" ? " · con tu saldo" : ""), hoy < 0)}
+      ${mi >= 0 ? k("Menor saldo proyectado" + suf, mm(PR.fin[mi]), lblL(PR.meses[mi]) + (PR.al[mi] === "neg" ? " · NEGATIVO" : PR.al[mi] === "min" ? " · bajo el mínimo" : ""), !sin && PR.fin[mi] < (+X.S.min || 0)) : k("Menor saldo proyectado", "–", "sin meses proyectados")}
+      ${k("Saldo a dic-2026" + suf, d26 == null ? "–" : mm(d26), "fin de año", !sin && d26 != null && d26 < 0)}${k("Saldo a dic-2027" + suf, d27 == null ? "–" : mm(d27), "fin del plan 2027", !sin && d27 != null && d27 < 0)}</div>`;
   }
   function grafico(X) {
-    const { R, PR, S } = X, cw = (document.getElementById("fcGw") || {}).clientWidth || 760, W = Math.max(300, Math.min(1100, cw)), H = W < 520 ? 210 : 240, l = 54, r = 24, t = 12, b = 26, paso = W < 520 ? 6 : 3, pts = R.meses.map(m => R.fin[m]).concat(PR.fin), n = pts.length; if (!n) return "";
-    let lo = Math.min(0, +S.min || 0, ...pts), hi = Math.max(0, ...pts); if (hi === lo) hi = lo + 1; const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const { R, PR, S } = X, sin = R.saldoOrg === "ninguno", mn = sin ? 0 : +S.min || 0, cw = (document.getElementById("fcGw") || {}).clientWidth || 760, W = Math.max(300, Math.min(1100, cw)), H = W < 520 ? 210 : 240, l = 54, r = 24, t = 12, b = 26, paso = W < 520 ? 6 : 3, pts = R.meses.map(m => R.fin[m]).concat(PR.fin), n = pts.length; if (!n) return "";
+    let lo = Math.min(0, mn, ...pts), hi = Math.max(0, ...pts); if (hi === lo) hi = lo + 1; const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
     const x = i => l + (n === 1 ? (W - l - r) / 2 : i * (W - l - r) / (n - 1)), y = v => t + (hi - v) * (H - t - b) / (hi - lo), P = (a, c) => a.map((v, i) => (i ? "L" : "M") + x(i + c).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     const nr = R.meses.length, realP = P(pts.slice(0, nr), 0), proyP = PR.fin.length ? P(pts.slice(nr - 1), nr - 1) : "", meses = R.meses.concat(PR.meses);
     const ticks = [hi - pad, (hi + lo) / 2, lo + pad].map(v => `<line class="ax" x1="${l}" x2="${W - r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${l - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${es(mm(v).replace(" MM", ""))}</text>`).join("");
     const xl = meses.map((m, i) => (i % paso === 0 || i === n - 1) ? `<text x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${lbl(m)}</text>` : "").join("");
-    const neg = pts.map((v, i) => v < 0 ? `<circle class="n" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3"/>` : "").join("");
-    return `<svg class="fc-g" viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo de caja mensual: real y proyectado">${ticks}<line class="z" x1="${l}" x2="${W - r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
-      ${+S.min > 0 ? `<line class="mn" x1="${l}" x2="${W - r}" y1="${y(+S.min).toFixed(1)}" y2="${y(+S.min).toFixed(1)}"/>` : ""}<path class="lr" d="${realP}"/>${proyP ? `<path class="lp" d="${proyP}"/>` : ""}${neg}${xl}</svg>
-      <div class="fc-ley"><span><i></i>Real</span><span><i class="p"></i>Proyectado</span>${+S.min > 0 ? `<span><i class="m"></i>Saldo mínimo (${mm(+S.min)})</span>` : ""}<span>Eje en MM de pesos</span></div>`;
+    const neg = sin ? "" : pts.map((v, i) => v < 0 ? `<circle class="n" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3"/>` : "").join("");
+    const rl = R.modo === "completo" ? "Real" : "Real / inferido";
+    return `<svg class="fc-g" viewBox="0 0 ${W} ${H}" role="img" aria-label="${sin ? "Variación acumulada de caja desde " + es(lbl(R.meses[0])) : "Saldo de caja mensual"}: ${rl.toLowerCase()} y proyectado">${ticks}<line class="z" x1="${l}" x2="${W - r}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>
+      ${mn > 0 ? `<line class="mn" x1="${l}" x2="${W - r}" y1="${y(mn).toFixed(1)}" y2="${y(mn).toFixed(1)}"/>` : ""}<path class="lr${R.modo === "completo" ? "" : " li"}" d="${realP}"/>${proyP ? `<path class="lp" d="${proyP}"/>` : ""}${neg}${xl}</svg>
+      <div class="fc-ley"><span><i${R.modo === "completo" ? "" : ' class="li"'}></i>${rl}</span><span><i class="p"></i>Proyectado</span>${mn > 0 ? `<span><i class="m"></i>Saldo mínimo (${mm(mn)})</span>` : ""}<span>${sin ? "Sin saldo de caja: variación acumulada desde " + es(lbl(R.meses[0])) + " · " : ""}Eje en MM de pesos</span></div>`;
   }
   function tabla(X) {
-    const { cols, F } = filas(X), { PR } = X, seg = []; cols.forEach(c => { const k = c.t; if (seg.length && seg[seg.length - 1].k === k) seg[seg.length - 1].n++; else seg.push({ k, n: 1 }); });
-    const G = { r: "Real", p: "Proyectado", y: "Total año" };
+    const { cols, F } = filas(X), { PR, R } = X, seg = []; cols.forEach(c => { const k = c.t; if (seg.length && seg[seg.length - 1].k === k) seg[seg.length - 1].n++; else seg.push({ k, n: 1 }); });
+    const G = { r: R.modo === "completo" ? "Real" : "Real / inferido", p: "Proyectado", y: "Total año" }, OC = { inferido: "o-i", ingresado: "o-e" };
     const th1 = `<tr class="g"><th>Partida</th>${seg.map(s => `<th class="${s.k}" colspan="${s.n}">${G[s.k]}</th>`).join("")}</tr>`;
     const th2 = `<tr><th>CLP</th>${cols.map(c => `<th class="${c.t === "y" ? "y" : ""}" data-ym="${c.m || c.y}">${c.t === "y" ? "Total " + c.y : lbl(c.m)}</th>`).join("")}</tr>`;
-    const body = F.map(f => `<tr class="${f.cl || ""}" data-f="${f.id}"><td>${es(f.n)}</td>${f.vals.map((v, j) => { const c = cols[j];
-      let k = c.t === "p" ? "p" : c.t === "y" ? "y" : ""; if (f.id === "sfin" && c.t === "p" && PR.al[c.i]) k += " " + PR.al[c.i]; if (f.id === "sfin" && c.t === "r" && v < 0) k += " neg";
-      return `<td class="${k}">${clp(v)}</td>`; }).join("")}</tr>`).join("");
-    return `<div class="fc-w" id="fcW"><table class="fc-t" id="fcT"><thead>${th1}${th2}</thead><tbody>${body}</tbody></table></div>`;
+    const body = F.map(f => `<tr class="${f.cl || ""}" data-f="${f.id}"><td>${es(f.n)}</td>${f.vals.map((v, j) => { const c = cols[j], og = f.org[j];
+      let k = c.t === "p" ? "p" : c.t === "y" ? "y" : ""; if (f.id === "sfin" && c.t === "p" && PR.al[c.i]) k += " " + PR.al[c.i]; if (f.id === "sfin" && c.t === "r" && v < 0 && R.saldoOrg !== "ninguno") k += " neg";
+      if (OC[og]) k += " " + OC[og];
+      return `<td class="${k.trim()}"${og ? ` title="${es(ORG[og] + (c.t === "r" && R.fte && R.fte[f.id] && og !== "real" ? ": " + R.fte[f.id] : ""))}"` : ""}>${clp(v)}</td>`; }).join("")}</tr>`).join("");
+    return `<div class="fc-w" id="fcW"><table class="fc-t" id="fcT"><thead>${th1}${th2}</thead><tbody>${body}</tbody></table></div>
+      <div class="fc-ley fc-oley"><span><b class="fc-o r"></b>Sin marca: real del Libro Mayor</span><span><b class="fc-o i"></b>Inferido con otros datos de la app</span><span><b class="fc-o e"></b>Ingresado por ti</span></div>`;
   }
   function detalle(R) {
+    if (R.modo !== "completo") {
+      const L = FCN.PART.map(([p, n]) => { const s = [...new Set(R.meses.map(m => R.org[p][m]))]; return `<tr><td><b>${es(n)}</b></td><td>${s.map(o => `<span class="fc-bd ${o === "real" ? "r" : o === "ingresado" ? "e" : "i"}">${es(o)}</span>`).join(" ")}</td><td>${es(R.fte[p] || "")}</td></tr>`; }).join("");
+      const ct = R.mayor && R.mayor.n ? `<p class="fc-h">El Libro Mayor cargado trae ${R.mayor.n} cuenta${R.mayor.n === 1 ? "" : "s"} (${es(lbl(R.mayor.desde))} a ${es(lbl(R.mayor.hasta))})${R.mayor.cli ? ", con Clientes" : ""}${R.mayor.prov ? ", con Proveedores" : ""}${R.mayor.caja ? ", con Caja y Bancos" : ", sin Caja ni Bancos"}.</p>` : `<p class="fc-h">No hay Libro Mayor cargado: todo sale de las ventas, compras y cobranza de la app y de tus datos.</p>`;
+      return `${ct}<details data-p="fuentes" open><summary>De dónde sale cada partida</summary><div class="fc-dw"><table><tbody>${L}</tbody></table></div></details>
+        ${R.mayor && R.mayor.n ? FCN.PART.filter(([p]) => R.det[p].length).map(([p, n]) => `<details data-p="${p}"><summary>${es(n)} · ${R.det[p].length} cuenta${R.det[p].length === 1 ? "" : "s"} del mayor</summary><div class="fc-dw"><table><tbody>${R.det[p].map(a => `<tr><td>${es(a.k)}</td><td>${es(a.n)}</td><td class="r">${clp(a.tot)}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}`;
+    }
     const L = FCN.PART.map(([p, n]) => { const d = R.det[p], tot = R.meses.reduce((t, m) => t + R.part[p][m], 0), ex = [];
       if (R.hayIva && p === "cob") ex.push(["", "IVA estimado de las ventas (19 % de la venta neta)", R.meses.reduce((t, m) => t + R.ivaV[m], 0)]);
       if (R.hayIva && p === "prov") ex.push(["", "IVA estimado de las compras (19 % de costo de ventas + aumento de existencias)", -R.meses.reduce((t, m) => t + R.ivaC[m], 0)]);
@@ -11821,57 +12021,103 @@ const FCN = (function () {
     return `<details data-p="caja" open><summary>Cuentas de efectivo tomadas (${R.caja.length})</summary><div class="fc-dw"><table><tbody><tr><td><b>Código</b></td><td><b>Cuenta</b></td><td class="r"><b>Saldo ${es(lbl(R.meses[0]))}</b></td><td class="r"><b>Saldo ${es(lbl(R.ult))}</b></td></tr>${cj || '<tr><td colspan="4">Ninguna cuenta de Caja/Banco en el mayor: el saldo parte en $0.</td></tr>'}</tbody></table></div></details>
       ${L}<details data-p="criterio"><summary>Criterio de clasificación de cuentas</summary><ol class="fc-nt">${FCN.REGLAS.map(r => `<li>${es(r[1])}</li>`).join("")}<li>Lo que no calza con ninguna regla queda en «Otros / sin clasificar», marcado en rojo.</li></ol></details>`;
   }
+  /* aviso amable de lo que falta para que el flujo sea exacto */
+  function aviso(X) {
+    const { R } = X, L = [];
+    if (R.modo === "sin") L.push("No hay Libro Mayor cargado: el flujo se <b>infiere</b> con las ventas facturadas, compras y cobranza de la app y los supuestos de gastos del Estado de resultados. Para que sea exacto, sube a la carpeta META el «Informe Libro Mayor con análisis» de Defontana con todas las cuentas, o completa «Datos que faltan».");
+    else if (R.modo === "parcial") L.push(`El Libro Mayor trae solo ${R.mayor.n} cuenta${R.mayor.n === 1 ? "" : "s"}${R.mayor.cli ? " (incluida Clientes: la cobranza sale de su variación)" : ""}${R.mayor.caja ? "" : " y ninguna de Caja o Bancos"}: lo demás se infiere con los datos de la app. Para que sea exacto, descarga el mayor con todas las cuentas o completa «Datos que faltan».`);
+    if (R.saldoOrg === "ninguno") L.push("<b>Saldo de caja</b>: ingrésalo en «Datos que faltan» para ver el saldo real; sin él, el gráfico y las tarjetas muestran la variación acumulada desde " + es(lblL(R.meses[0])) + " y no hay alertas de saldo bajo.");
+    else if (R.saldoOrg === "ingresado" && R.modo !== "completo") L.push("Saldo de caja con el valor que ingresaste" + (R.saldoEn === "ini" ? " al inicio de " + es(lblL(R.meses[0])) : " al cierre de " + es(lblL(R.saldoEn || R.ult))) + "; los demás meses se reconstruyen con los flujos.");
+    const fal = FALTA.filter(([c, , , q]) => !R.real[q] && !(c in ED) && c !== "finN" && c !== "ppmM").map(([, t]) => { const x = t.replace(/ al mes| \(.*\)/g, ""); return /^[A-Z][a-z]/.test(x) ? x[0].toLowerCase() + x.slice(1) : x; });
+    if (R.modo !== "completo" && fal.length) L.push("Sin dato propio, se usan valores inferidos para: " + es(fal.join(", ")) + ". Revísalos abajo.");
+    return L.length ? `<div class="fc-av" id="fcAv">${L.map(x => `<p>${x}</p>`).join("")}</div>` : "";
+  }
   function notas(X) {
-    const { R, PR, S } = X;
-    return `<ul class="fc-nt"><li><b>Real</b>: Libro Mayor de Defontana resumido por cuenta y mes${R.fuente ? " (" + es(R.fuente) + (R.fecha ? ", " + es(R.fecha) : "") + ")" : ""}. Cada partida = −(débito − crédito) de sus cuentas; la suma de las partidas es exactamente la variación de Caja y Bancos.${R.parcial ? " " + es(lblL(R.ult)) + " va con lo contabilizado hasta " + es(String(R.fecha).slice(0, 10)) + "." : ""}${R.meses[0] > "2026-01" ? " El mayor empieza en " + es(lblL(R.meses[0])) + ": antes no hay datos." : ""}</li>
-      <li><b>Aproximado</b>: el mayor viene resumido (sin contrapartida por asiento). Un asiento entre dos cuentas que no son caja (por ejemplo, una provisión) aparece en las dos partidas y se anula; cobros y pagos se deducen por la variación de saldos.</li>
-      <li><b>Proyectado</b>: venta del plan (nov-dic 2026 según META; 2027 = plan $1.000 MM con estacionalidad) ${+S.aj ? "con ajuste de " + es(String(S.aj).replace(".", ",")) + " % " : ""}· distribuidora cobrada a ${es(S.dc)} días · tienda al contado · compras = venta × ${es(String(Math.round((100 - S.mg) * 10) / 10).replace(".", ","))} % pagadas a ${es(S.pp)} días · IVA del mes anterior · gastos fijos constantes.${PR.cxcO === "docs" ? " Cobranza pendiente por vencimiento: " + mm(PR.cxcT) + "." : PR.cxcO === "mayor" ? " Cobranza pendiente (saldo de Clientes del mayor, " + mm(PR.cxcT) + ") repartida en los primeros meses." : ""}${R.prov > 0 ? " Saldo de Proveedores pendiente: " + mm(R.prov) + "." : ""}</li>
-      <li>No se proyectan inversiones, retiros, PPM ni impuesto a la renta${+S.fin ? "" : ", ni cuotas de préstamos (el mayor no las muestra)"}: súmalos en «Gastos operacionales» o «Cuota de financiamiento» si corresponde.${PR.ref.length ? " Meses sin plan (" + PR.ref.map(lbl).join(", ") + "): venta = promedio real de 3 meses." : ""}</li></ul>`;
+    const { R, PR, S } = X, comp = R.modo === "completo";
+    const r1 = comp ? `<li><b>Real</b>: Libro Mayor de Defontana resumido por cuenta y mes${R.fuente ? " (" + es(R.fuente) + (R.fecha ? ", " + es(R.fecha) : "") + ")" : ""}. Cada partida = −(débito − crédito) de sus cuentas; la suma de las partidas es exactamente la variación de Caja y Bancos.${R.parcial ? " " + es(lblL(R.ult)) + " va con lo contabilizado hasta " + es(String(R.fecha).slice(0, 10)) + "." : ""}${R.meses[0] > "2026-01" ? " El mayor empieza en " + es(lblL(R.meses[0])) + ": antes no hay datos." : ""}</li>
+      <li><b>Aproximado</b>: el mayor viene resumido (sin contrapartida por asiento). Un asiento entre dos cuentas que no son caja (por ejemplo, una provisión) aparece en las dos partidas y se anula; cobros y pagos se deducen por la variación de saldos.</li>`
+      : `<li><b>Inferido</b> (punto ámbar en la tabla; pasa el dedo o el mouse sobre la celda para ver de dónde sale): ${FCN.PART.map(([p, n]) => "<b>" + es(n.replace(/ \(.*\)/, "")) + "</b>: " + es(R.fte[p] || "")).join(" · ")}.${R.parcial ? " " + es(lblL(R.ult)) + " va hasta el corte de los datos." : ""}</li>`;
+    return `<ul class="fc-nt">${r1}
+      <li><b>Proyectado</b>: venta del plan (nov-dic 2026 según META; 2027 = plan $1.000 MM con estacionalidad) ${+S.aj ? "con ajuste de " + es(String(S.aj).replace(".", ",")) + " % " : ""}· distribuidora cobrada a ${es(S.dc)} días · tienda al contado · compras = venta × ${es(String(Math.round((100 - S.mg) * 10) / 10).replace(".", ","))} % pagadas a ${es(S.pp)} días · IVA del mes anterior + PPM ${+S.ppmM > 0 ? es(clp(S.ppmM)) + " al mes" : es(String(S.ppm).replace(".", ",")) + " %"} · gastos fijos constantes.${PR.cxcO === "docs" ? " Cobranza pendiente por vencimiento: " + mm(PR.cxcT) + "." : PR.cxcO === "mayor" ? " Cobranza pendiente (" + (R.cliOrg === "cola" ? "venta aún no cobrada según los días calle" : "saldo de Clientes del mayor") + ", " + mm(PR.cxcT) + ") repartida en los primeros meses." : ""}${R.prov > 0 ? " Saldo pendiente con proveedores" + (R.provOrg === "cola" ? " (estimado)" : "") + ": " + mm(R.prov) + "." : ""}</li>
+      <li>${+S.fin ? "Cuota de créditos " + es(clp(S.fin)) + (+S.finN ? " durante " + es(S.finN) + " meses" : "") : "Sin cuotas de créditos"}${+S.ret ? " · retiros " + es(clp(S.ret)) + " al mes" : ""}${S.invs.length ? " · inversiones: " + S.invs.map(v => es(lbl(v[0])) + " " + es(mm(v[1]))).join(", ") : " · sin inversiones"}: complétalos en «Datos que faltan» si corresponde.${PR.ref.length ? " Meses sin plan (" + PR.ref.map(lbl).join(", ") + "): venta = promedio real de 3 meses." : ""}</li></ul>`;
   }
   /* la tabla abre mostrando los últimos meses reales y los primeros proyectados */
   function inicioScroll(w) { try { const th = w.querySelector('thead tr:nth-child(2) th[data-ym="' + X.PR.meses[0] + '"]'), c0 = w.querySelector("thead tr:nth-child(2) th"); if (!th || !c0) return 0;
       const libre = w.clientWidth - c0.offsetWidth, corr = Math.min(3 * th.offsetWidth, Math.max(0, libre - 1.6 * th.offsetWidth));   /* en el teléfono, dic-26 queda junto a la columna fija */
       return Math.max(0, th.offsetLeft - c0.offsetWidth - corr); } catch (e) { return 0; } }
+  const vSug = (D0, c, u) => u === "$" ? clp(D0[c]) : es(String(D0[c]).replace(".", ",")) + " " + u;
+  const badge = c => { const ing = c in ED && okN(ED[c]); return `<b class="fc-bd ${ing ? "e" : X.D0.t[c] === "real" ? "r" : "i"}" data-fo="${c}">${ing ? "ingresado" : es(X.D0.t[c] || "inferido")}</b>`; };
+  function campo([c, t, u]) { const S = X.S, D0 = X.D0, v = c in ED && okN(ED[c]) ? String(ED[c]) : c === "finN" || c === "ppmM" || c === "ret" ? (+S[c] ? String(S[c]) : "") : c === "mg" || c === "aj" || c === "ppm" ? String(S[c]) : String(Math.round(S[c] || 0));
+    return `<label for="fcS-${c}">${es(t)} (${u}) ${badge(c)}<input id="fcS-${c}" data-fc="${c}" type="number" inputmode="decimal" min="0" step="${u === "$" ? 100000 : u === "%" ? (c === "ppm" ? 0.025 : 0.5) : 1}" value="${es(v)}"${c === "finN" ? ' placeholder="todas"' : c === "ppmM" || c === "ret" ? ' placeholder="0"' : ""}><small>Sugerido: ${c === "finN" ? "todas" : vSug(D0, c, u)} · ${es(D0.o[c] || "")}</small></label>`; }
+  function campoSaldo() { const R = X.R0, v = okN(ED.saldo) ? String(ED.saldo) : "", en = ED.saldoEn || "hoy";
+    const op = [["hoy", "hoy (" + lbl(R.ult) + ")"], ["ini", "al 1-" + lbl(R.meses[0])]].concat(R.meses.slice(0, -1).map(m => [m, "al cierre de " + lbl(m)]));
+    const sug = R.saldoOrg === "real" ? "Real: " + clp(R.fin[R.ult]) + " al cierre de " + lbl(R.ult) + " (Caja y Bancos del Libro Mayor)" : "Sin dato: sin él se muestra la variación acumulada desde " + lbl(R.meses[0]);
+    return `<label for="fcS-saldo" class="fc-sal">Saldo de caja y bancos ($) <b class="fc-bd ${okN(ED.saldo) ? "e" : R.saldoOrg === "real" ? "r" : "i"}" data-fo="saldo">${okN(ED.saldo) ? "ingresado" : R.saldoOrg === "real" ? "real" : "falta"}</b>
+      <span class="fc-2"><input id="fcS-saldo" data-fc="saldo" type="number" inputmode="decimal" step="100000" value="${es(v)}" placeholder="monto"><select id="fcS-saldoEn" data-fc="saldoEn" aria-label="Fecha del saldo">${op.map(([k, t]) => `<option value="${es(k)}"${k === en ? " selected" : ""}>${es(t)}</option>`).join("")}</select></span>
+      <small>${es(sug)}. Desde esa fecha se reconstruye hacia atrás y adelante con los flujos.</small></label>`; }
+  function invHtml() { const L = (Array.isArray(ED.invs) ? ED.invs : []).filter(Array.isArray).concat([["", ""]]);
+    return L.map((r, j) => `<span class="fc-2"><input type="month" data-fci="${j},0" min="2026-01" max="2027-12" value="${es(r[0] || "")}" aria-label="Mes de la inversión ${j + 1}"><input type="number" inputmode="decimal" min="0" step="100000" data-fci="${j},1" value="${es(r[1] === "" || r[1] == null ? "" : String(r[1]))}" placeholder="monto $" aria-label="Monto de la inversión ${j + 1}"></span>`).join(""); }
+  function campoInv() { const R = X.R0, ing = invsED().length;
+    return `<label class="fc-sal">Inversiones puntuales (mes y monto) <b class="fc-bd ${ing ? "e" : R.real.inv ? "r" : "i"}" data-fo="invs">${ing ? "ingresado" : R.real.inv ? "real" : "inferido"}</b><span id="fcInv" class="fc-iv">${invHtml()}</span>
+      <small>Sugerido: ninguna · ${R.real.inv ? "las pasadas ya están en el Libro Mayor; aquí solo las futuras" : "compras de vehículos, equipos o remodelaciones"}. Al llenar una fila aparece otra.</small></label>`; }
+  function datosFaltan() {
+    const R = X.R0, nec = q => !R.real[q], vis = FALTA.filter(f => nec(f[3])), aj = FALTA.filter(f => !nec(f[3]));
+    const sal = campoSaldo(), inv = campoInv(), salN = !R.real.saldo, invN = !R.real.inv;
+    const top = (salN ? sal : "") + vis.map(campo).join("") + (invN ? inv : ""), rest = (salN ? "" : sal) + aj.map(campo).join("") + (invN ? "" : inv), nA = (salN ? 0 : 1) + aj.length + (invN ? 0 : 1);
+    return `<div class="card" id="fcDF"><h2>Datos que faltan</h2><p class="fc-h">${top ? "Lo que la app no tiene para que el flujo sea exacto. Cada campo muestra el valor sugerido y de dónde sale; si lo llenas, manda sobre lo inferido (se guarda en este equipo)." : "El Libro Mayor trae todo lo necesario. Puedes ajustar la proyección abajo."}</p>
+      ${top ? `<div class="fc-s">${top}</div>` : ""}${nA ? `<details id="fcAj" class="fc-aj"${top ? "" : ""}><summary>Ajustes opcionales (ya hay dato real: ${nA})</summary><div class="fc-s">${rest}</div></details>` : ""}</div>`;
+  }
   function pintarRes() {
     const q = id => document.getElementById(id); if (!X || !X.PR) return;
-    const k = q("fcKw"), g = q("fcGw"), t = q("fcTw"), n = q("fcNw"); if (k) k.innerHTML = kpis(X); if (g) g.innerHTML = grafico(X); if (t) { const w = q("fcW"), sl = w ? w.scrollLeft : null; t.innerHTML = tabla(X); const w2 = q("fcW"); if (w2) w2.scrollLeft = sl != null ? sl : inicioScroll(w2); } if (n) n.innerHTML = notas(X);
-    CAMPOS.forEach(([c]) => { const i = q("fcS-" + c); if (i) i.classList.toggle("ed", c in ED); });
+    const k = q("fcKw"), g = q("fcGw"), t = q("fcTw"), n = q("fcNw"), a = q("fcAvw"); if (a) a.innerHTML = aviso(X); if (k) k.innerHTML = kpis(X); if (g) g.innerHTML = grafico(X); if (t) { const w = q("fcW"), sl = w ? w.scrollLeft : null; t.innerHTML = tabla(X); const w2 = q("fcW"); if (w2) w2.scrollLeft = sl != null ? sl : inicioScroll(w2); } if (n) n.innerHTML = notas(X);
+    TODOS.concat([["saldo"]]).forEach(([c]) => { const i = q("fcS-" + c); if (i) i.classList.toggle("ed", c in ED && okN(ED[c])); });
+    document.querySelectorAll("#masBody [data-fo]").forEach(b => { const c = b.dataset.fo, ing = c === "invs" ? invsED().length > 0 : c in ED && okN(ED[c]);
+      const base0 = c === "saldo" ? (X.R0.saldoOrg === "real" ? "real" : "falta") : c === "invs" ? (X.R0.real.inv ? "real" : "inferido") : (X.D0.t[c] || "inferido");
+      b.textContent = ing ? "ingresado" : base0; b.className = "fc-bd " + (ing ? "e" : base0 === "real" ? "r" : "i"); });
     { const i = q("fcS-min"); if (i && !("min" in ED) && document.activeElement !== i) i.value = String(Math.round(X.S.min)); }   /* el mínimo por omisión sigue a los gastos fijos */
   }
   function pintar() {
     if (!box || typeof vistaMas === "undefined" || vistaMas !== "fcaja") return;
-    X = calcular();
-    if (!X.R.ok) { box.innerHTML = `<div class="card"><h2>Flujo de caja</h2><div class="fc-av" id="fcSin">Falta el Libro Mayor en META${X.R.motivo === "sin2026" ? " con movimientos desde enero 2026" + (X.R.ult ? " (el que hay llega a " + es(lblL(X.R.ult)) + ")" : "") : ""}: sube a la carpeta META de Drive el «Informe Libro Mayor con análisis» de Defontana (.csv) del año 2026 y espera la próxima actualización de datos (o Datos → Actualizar). Con él se arma el flujo real y la proyección.</div></div>`; return; }
-    const { D0, S } = X, val = c => c === "mg" || c === "aj" ? String(S[c]) : String(Math.round(S[c]));
-    box.innerHTML = `<div class="card"><h2>Flujo de caja</h2><p class="fc-h">Real desde ${es(lblL(X.R.meses[0]))} (Libro Mayor de Defontana) y proyectado hasta diciembre 2027 con el plan de ventas. Montos en pesos; cobros y pagos con IVA.</p><div id="fcKw"></div><div id="fcGw"></div></div>
-      <div class="card"><h2>Supuestos de la proyección</h2><p class="fc-h">Por omisión, los valores reales de la empresa. Cambia cualquiera y la proyección se recalcula al instante (se guarda en este equipo).</p>
-        <div class="fc-s">${CAMPOS.map(([c, t, u]) => `<label for="fcS-${c}">${es(t)} (${u})<input id="fcS-${c}" data-fc="${c}" type="number" inputmode="decimal" step="${u === "$" ? 100000 : u === "%" ? 0.5 : 1}" value="${es(val(c))}"><small>Real: ${u === "$" ? clp(D0[c]) : es(String(D0[c]).replace(".", ",")) + " " + u} · ${es(D0.o[c] || "")}</small></label>`).join("")}</div>
-        <div class="fc-b"><button type="button" class="fc-bt" data-fcb="reset">Volver a los valores reales</button><button type="button" class="fc-bt p" data-fcb="xls">Descargar Excel</button></div></div>
+    X = calcular(); const R = X.R, comp = R.modo === "completo";
+    box.innerHTML = `<div class="card"><h2>Flujo de caja</h2><p class="fc-h">${comp ? "Real desde " + es(lblL(R.meses[0])) + " (Libro Mayor de Defontana)" : "Desde " + es(lblL(R.meses[0])) + " con lo que hay: " + (R.modo === "parcial" ? "Libro Mayor parcial, " : "") + "ventas, compras y cobranza de la app (lo que falta se infiere)"} y proyectado hasta diciembre 2027 con el plan de ventas. Montos en pesos; cobros y pagos con IVA.</p><div id="fcAvw"></div><div id="fcKw"></div><div id="fcGw"></div></div>
+      ${datosFaltan()}
+      <div class="card"><h2>Supuestos de la proyección</h2><p class="fc-h">Por omisión, los valores reales o inferidos de la empresa. Cambia cualquiera y la proyección se recalcula al instante (se guarda en este equipo).</p>
+        <div class="fc-s">${CAMPOS.map(campo).join("")}</div>
+        <div class="fc-b"><button type="button" class="fc-bt" data-fcb="reset">Volver a los valores reales/inferidos</button><button type="button" class="fc-bt p" data-fcb="xls">Descargar Excel</button></div></div>
       <div class="card"><h2>Mes a mes</h2><p class="fc-h">Entradas en positivo, salidas en negativo. En rojo: saldo bajo 0 o bajo el mínimo. Desliza la tabla hacia los lados.</p><div id="fcTw"></div><div id="fcNw"></div></div>
-      <div class="card fc-det"><h2>¿Qué cuentas hay en cada partida?</h2><p class="fc-h">Aporte de cada cuenta al flujo real (${es(lbl(X.R.meses[0]))} a ${es(lbl(X.R.ult))}).</p>${detalle(X.R)}</div>`;
+      <div class="card fc-det"><h2>${comp ? "¿Qué cuentas hay en cada partida?" : "¿De dónde sale cada dato?"}</h2><p class="fc-h">${comp ? "Aporte de cada cuenta al flujo real (" + es(lbl(R.meses[0])) + " a " + es(lbl(R.ult)) + ")." : "Fuente de cada partida en los meses " + es(lbl(R.meses[0])) + " a " + es(lbl(R.ult)) + "."}</p>${detalle(R)}</div>`;
     pintarRes();
   }
-  function recalcular() { const B = base(), R = X && X.R; if (!R || !R.ok) return pintar(); const D0 = X.D0, S = Object.assign({}, D0);
-    Object.keys(ED).forEach(k => { if (k in D0 && ED[k] !== "" && isFinite(+ED[k])) S[k] = +ED[k]; }); if (!("min" in ED)) S.min = Math.round((+S.rem || 0) + (+S.gop || 0) + (+S.fin || 0));
-    X.S = S; X.PR = FCN.proyectar(R, S, planMes(R, B), cxcDocs()); pintarRes(); }
+  function recalcular() { X = calcular(); pintarRes(); }
   function excel() {
-    try { if (!X || !X.PR) throw new Error("no hay datos del Libro Mayor"); if (typeof XLSX === "undefined") throw new Error("falta la librería de Excel");
-      const { cols, F } = filas(X), { R, S, D0 } = X;
-      const A = [["Flujo de caja HWF (CLP; cobros y pagos con IVA)"], ["Real: Libro Mayor de Defontana" + (R.fuente ? " · " + R.fuente : "") + (R.fecha ? " · " + R.fecha : "") + " · Proyectado: plan de ventas y supuestos (hoja Supuestos)"], [],
-        ["Partida"].concat(cols.map(c => c.t === "r" ? "Real" : c.t === "p" ? "Proyectado" : "Total año")), [""].concat(cols.map(c => c.t === "y" ? "Total " + c.y : lbl(c.m)))]
-        .concat(F.map(f => [f.n].concat(f.vals.map(v => Math.round(v)))));
-      const Sp = [["Supuesto", "Valor usado", "Valor real (por omisión)", "Unidad", "Origen del valor real"]].concat(CAMPOS.map(([c, t, u]) => [t, S[c], D0[c], u, D0.o[c] || ""]));
-      const Ct = [["Partida", "Código", "Cuenta", "Aporte real (CLP)", "Sin clasificar"]].concat(...FCN.PART.map(([p, n]) => R.det[p].map(a => [n, a.k, a.n, Math.round(a.tot), a.sin ? "sí" : ""])), R.caja.map(c => ["Efectivo (caja y bancos)", c.k, c.n, c.fin, ""]));
-      const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(A); w1["!cols"] = [{ wch: 44 }].concat(cols.map(() => ({ wch: 14 })));
-      XLSX.utils.book_append_sheet(wb, w1, "Flujo de caja"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Sp), "Supuestos"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Ct), "Cuentas");
+    try { if (!X || !X.PR) throw new Error("no hay datos"); if (typeof XLSX === "undefined") throw new Error("falta la librería de Excel");
+      const { cols, F } = filas(X), { R, S, D0, R0 } = X, comp = R.modo === "completo";
+      const A = [["Flujo de caja HWF (CLP; cobros y pagos con IVA)"], [(comp ? "Real: Libro Mayor de Defontana" + (R.fuente ? " · " + R.fuente : "") + (R.fecha ? " · " + R.fecha : "") : "Real / inferido: " + (R.modo === "parcial" ? "Libro Mayor parcial + " : "") + "ventas, compras y cobranza de la app; lo que falta, inferido o ingresado (hoja Orígenes)") + " · Proyectado: plan de ventas y supuestos (hoja Supuestos)"],
+        R.saldoOrg === "ninguno" ? ["Sin saldo de caja: los saldos son la variación acumulada desde " + lblL(R.meses[0])] : [], ["Partida", "Origen (período real)", "De dónde sale"].concat(cols.map(c => c.t === "r" ? (comp ? "Real" : "Real / inferido") : c.t === "p" ? "Proyectado" : "Total año")), ["", "", ""].concat(cols.map(c => c.t === "y" ? "Total " + c.y : lbl(c.m)))]
+        .concat(F.map(f => [f.n, resOrg(cols, f), f.id in (R.fte || {}) && !comp ? R.fte[f.id] : f.id === "sini" || f.id === "sfin" ? (R.saldoOrg === "ingresado" ? "saldo ingresado por ti" : R.saldoOrg === "real" ? "Caja y Bancos del Libro Mayor" : "variación acumulada (sin saldo)") : comp && f.id in R.fte ? R.fte[f.id] : ""].concat(f.vals.map(v => Math.round(v) || 0))));
+      const Og = [["Origen de cada dato: real = Libro Mayor · inferido = calculado con otros datos de la app · ingresado = valor del gerente · proyectado = supuestos"], ["Partida"].concat(cols.map(c => c.t === "y" ? "Total " + c.y : lbl(c.m)))]
+        .concat(F.map(f => [f.n].concat(cols.map((c, j) => c.t === "y" ? "" : c.t === "p" ? (f.org[j] === "ingresado" ? "proyectado (ingresado)" : "proyectado") : f.org[j] || "calculado"))));
+      const Sp = [["Supuesto o dato", "Valor usado", "Sugerido (real o inferido)", "Unidad", "Origen", "De dónde sale el sugerido"]].concat(TODOS.map(([c, t, u]) => [t, S[c], D0[c], u, c in ED && okN(ED[c]) ? "ingresado" : D0.t[c] || "inferido", D0.o[c] || ""]),
+        [["Saldo de caja y bancos", okN(ED.saldo) ? +ED.saldo : "", R0.saldoOrg === "real" ? R0.fin[R0.ult] : "", "$", okN(ED.saldo) ? "ingresado " + (ED.saldoEn === "ini" ? "al 1-" + lbl(R.meses[0]) : "al cierre de " + lbl(ED.saldoEn && ED.saldoEn !== "hoy" ? ED.saldoEn : R.ult)) : R0.saldoOrg === "real" ? "real" : "falta", R0.saldoOrg === "real" ? "Caja y Bancos del Libro Mayor" : "sin dato: variación acumulada"]],
+        S.invs.map(v => ["Inversión " + lbl(v[0]), v[1], "", "$", "ingresado", ""]));
+      const Ct = [["Partida", "Código", "Cuenta", "Aporte (CLP)", "Sin clasificar"]].concat(...FCN.PART.map(([p, n]) => R.det[p].map(a => [n, a.k, a.n, Math.round(a.tot), a.sin ? "sí" : ""])), R.caja.map(c => ["Efectivo (caja y bancos)", c.k, c.n, c.fin, ""]));
+      const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(A); w1["!cols"] = [{ wch: 44 }, { wch: 18 }, { wch: 50 }].concat(cols.map(() => ({ wch: 14 })));
+      XLSX.utils.book_append_sheet(wb, w1, "Flujo de caja"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Sp), "Supuestos"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Og), "Orígenes");
+      if (Ct.length > 1) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(Ct), "Cuentas");
       const h = new Date(), z = v => String(v).padStart(2, "0"); XLSX.writeFile(wb, "Flujo de caja HWF " + h.getFullYear() + "-" + z(h.getMonth() + 1) + "-" + z(h.getDate()) + ".xlsx");
     } catch (e) { alert("No se pudo generar el Excel: " + e.message); }
   }
   const mb = document.getElementById("masBody");
   if (mb) { mb.addEventListener("click", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "fcaja") return; const b = ev.target.closest("[data-fcb]"); if (!b) return;
       if (b.dataset.fcb === "xls") excel(); else if (b.dataset.fcb === "reset") { ED = {}; guarda(); pintar(); } });
-    mb.addEventListener("input", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "fcaja") return; const c = ev.target.dataset && ev.target.dataset.fc; if (!c) return;
-      const v = ev.target.value; if (v === "" || !isFinite(+v)) delete ED[c]; else ED[c] = +v; guarda(); recalcular(); }); }
+    const leer = ev => { if (typeof vistaMas === "undefined" || vistaMas !== "fcaja") return; const d = ev.target.dataset || {}, v = ev.target.value;
+      if (d.fci) { const [j, b] = d.fci.split(",").map(Number), L = (Array.isArray(ED.invs) ? ED.invs : []).filter(Array.isArray).map(r => r.slice()); while (L.length <= j) L.push(["", ""]);
+        L[j][b] = b === 1 ? (v === "" || !isFinite(+v) ? "" : +v) : v; ED.invs = L.filter(r => r[0] || r[1] !== ""); guarda(); recalcular();
+        if (ev.type === "change") { const c = document.getElementById("fcInv"); if (c && (ED.invs || []).length !== c.querySelectorAll(".fc-2").length - 1) c.innerHTML = invHtml(); } return; }
+      const c = d.fc; if (!c) return;
+      if (c === "saldoEn") { if (v && v !== "hoy") ED.saldoEn = v; else delete ED.saldoEn; } else if (v === "" || !isFinite(+v)) delete ED[c]; else ED[c] = +v;
+      guarda(); recalcular(); };
+    mb.addEventListener("input", leer); mb.addEventListener("change", ev => { if (ev.target.dataset && (ev.target.dataset.fci || ev.target.dataset.fc === "saldoEn")) leer(ev); }); }
   const ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mfcj\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3FBF7F\"/><stop offset=\"1\" stop-color=\"#1C7A4E\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mfcj)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v1.5M12 16v1.5\"/></g></svg>";
   try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.fcaja = "Flujo de caja"; if (typeof NAV_MICO !== "undefined") NAV_MICO.fcaja = '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v1.5M12 16v1.5"/>'; } catch (e) {}
   { const b = document.querySelector('#masSeg [data-m="fcaja"]'); if (b && !b.querySelector("svg") && typeof NAV_MICO !== "undefined") b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_MICO.fcaja}</svg><span>Flujo de caja</span>`; }
