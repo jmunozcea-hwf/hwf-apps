@@ -2367,7 +2367,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128215405";
+const HWF_VER = "20261128223656";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -4045,6 +4045,17 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   let raf = 0; const pronto = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; paso(); }); };
   new MutationObserver(pronto).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   addEventListener("resize", pronto); setInterval(paso, 1000); paso();
+})();
+</script>
+<script>/* patch_iconosfix: ids únicos en los degradados de los íconos */
+(function () {
+  let n = 0, pend = false;
+  const fix = () => { pend = false; const vistos = new Set();
+    document.querySelectorAll("svg linearGradient[id], svg radialGradient[id]").forEach(g => { const id = g.id; if (!vistos.has(id)) { vistos.add(id); return; }
+      const nuevo = id + "-u" + (++n), svg = g.closest("svg"); g.id = nuevo; vistos.add(nuevo);
+      if (svg) svg.querySelectorAll("[fill],[stroke]").forEach(e => ["fill", "stroke"].forEach(a => { const v = e.getAttribute(a); if (v === "url(#" + id + ")") e.setAttribute(a, "url(#" + nuevo + ")"); })); }); };
+  const pide = () => { if (!pend) { pend = true; requestAnimationFrame(fix); } };
+  new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); pide();
 })();
 </script>
 </body></html>

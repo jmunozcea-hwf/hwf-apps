@@ -5198,7 +5198,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128215405";
+const HWF_VER = "20261128223656";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -7159,10 +7159,10 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     log: "App de logística HWF. Secciones: Panel (buenas noticias, avance), BI (unidades Ventas y Logística: ventas, compras y stock por proveedor/marca/formato/producto y canal; exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida según pronóstico y stock de seguridad), Rutas de despacho (armar rutas del día, enviarlas a la app Chofer, seguimiento GPS y entregas con foto/firma; PDF), stock de todas las bodegas, pedidos pendientes y clientes para despacho."
   }[T] || "";
   const SUG = {
-    ventas: ["¿Cómo vamos con la meta del mes?", "¿Cuál es mi ruta de hoy?", "Ventas por marca este mes", "Margen por producto este año", "¿Qué clientes tienen facturas vencidas?", "¿Qué prospectos debo contactar esta semana?"],
+    ventas: ["¿Cuánto me falta para la meta?", "¿Quién me debe vencido?", "¿En qué va mi último pedido?", "¿Hay stock de los productos que más vendo?", "¿Qué clientes no me han comprado este mes?", "¿Cuál es mi ruta de hoy?"],
     tienda: ["¿Cómo vamos con la meta del mes?", "¿Qué productos se venden más este mes?", "¿Qué productos se están acabando en la tienda?", "¿Cuál es el ticket promedio del mes?"],
-    admin: ["Resume cómo va el mes contra la meta", "Margen por vendedor este año", "Ventas por proveedor este mes vs año anterior", "Resumen de cobranza", "¿Cómo van los prospectos?", "¿Qué productos clase A tienen poco stock?"],
-    log: ["¿Qué productos se quedan sin stock en menos de 15 días?", "¿Cuánto compramos por proveedor este año?", "¿Qué despachos hay por comuna?", "¿Qué pedidos están pendientes?", "¿Qué productos tienen más stock que venta?"]
+    admin: ["Resume cómo va el mes contra la meta", "Margen por vendedor este año", "¿Qué pedidos están atrasados o con incidencia?", "Resumen de cobranza por cartera", "¿Cómo viene el flujo de caja?", "¿Qué productos clase A tienen poco stock?"],
+    log: ["¿Qué pedidos faltan por despachar?", "¿Qué productos se quedan sin stock en menos de 15 días?", "¿Qué hay que comprar este mes?", "¿Cómo va la ruta de hoy?", "Despachos por comuna", "¿Qué pedidos tienen incidencia?"]
   }[T] || [];
   const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const n0 = v => Math.round(Number(v) || 0).toLocaleString("es-CL"), pz = v => "$" + n0(v), pc = v => isFinite(v) ? (Math.round(v * 1000) / 10).toLocaleString("es-CL") + " %" : "–";
@@ -7176,7 +7176,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   const habiles = (y, m, hasta) => { let n = 0; const fin = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(fin, hasta || fin); d++) { const w = new Date(y, m - 1, d).getDay(); if (w && w < 6) n++; } return n; };
 
   /* ===== resumen de los datos de la app ===== */
-  function contexto() { if (T === "tienda") return ctxTienda();
+  function contexto() { if (T === "tienda") return ctxTienda(); if (T === "ventas" && window.hwfAsisVentas) return window.hwfAsisVentas();
     const B = HB.base() || {}, R = B.rows || [], P = B.productos || [], cats = B.cats || [], V = B.vend || [], tv = V.indexOf("Tienda Hellywoof"), an = r => r[8] || B.anio;
     let X = null; try { X = typeof DATA === "function" ? DATA() : null; } catch (e) {}
     const cy = Number(String(B.corte || "").slice(0, 4)) || B.anio, cm = Number(String(B.corte || "").slice(5, 7)) || 12, cd = Number(String(B.corte || "").slice(8, 10)) || 0;
@@ -7247,7 +7247,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
       tab("Compras mensuales (ingresos a bodega" + (B.compras.fecha ? ", Mayor al " + B.compras.fecha : "") + ")", ["Mes", "Unidades"].concat(RC ? [] : ["Valor neto $"]), Object.keys(cmK).map(Number).sort().map(k => [MES[k % 100 - 1] + "-" + Math.floor(k / 100), n0(cmK[k].u)].concat(RC ? [] : [pz(cmK[k].v)])));
       tab("Compras " + cy + " por proveedor", ["Proveedor", "Unidades"].concat(RC ? [] : ["Valor neto $"]), Object.keys(cpv).sort((a, b) => cpv[b].v - cpv[a].v).map(k => [k, n0(cpv[k].u)].concat(RC ? [] : [pz(cpv[k].v)]))); }
     if (DESC.size) L.push("", "Productos descontinuados (no se vuelven a comprar): " + [...DESC].map(c => { const ix = P.findIndex(p => String(p[2]) === c); return ix >= 0 ? P[ix][0] : c; }).join(", ") + ".");
-    let t = L.join("\n"); if (t.length > 200000) t = t.slice(0, 200000) + "\n(…resumen recortado)"; return t;
+    try { if (window.hwfAsisExtra) window.hwfAsisExtra(T, L); } catch (e) {} let t = L.join("\n"); if (t.length > 200000) t = t.slice(0, 200000) + "\n(…resumen recortado)"; return t;
   }
 
   /* TIENDA: ventas (boletas) y stock de la bodega de la tienda */
@@ -7490,11 +7490,11 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   if (T === "ventas" || T === "tienda") document.body.classList.add("ia-izq");
   const $m = pan.querySelector("#iaMsgs"), $q = pan.querySelector("#iaQ"), $go = pan.querySelector("#iaGo");
   const burbuja = (cls, html) => { const d = document.createElement("div"); d.className = "ia-b " + cls; d.innerHTML = html; $m.appendChild(d); $m.scrollTop = $m.scrollHeight; return d; };
-  function inicio() { $m.innerHTML = ""; burbuja("ia-a", "<p>Hola" + (usuario() && usuario() !== T ? ", " + esc(String(usuario()).split(" ")[0]) : "") + ". Pregúntame sobre los datos de esta app: " + ({ log: "ventas, metas, stock, compras, pedidos, despachos y rutas", ventas: "ventas, metas, tu ruta y direcciones de clientes, stock de la distribuidora, prospectos y cobranza", tienda: "ventas de la tienda, metas y stock de la tienda" }[T] || "ventas, metas, clientes, productos y stock") + ".</p>");
+  function inicio() { $m.innerHTML = ""; burbuja("ia-a", "<p>Hola" + (usuario() && usuario() !== T ? ", " + esc(String(usuario()).split(" ")[0]) : "") + ". Pregúntame sobre los datos de esta app: " + ({ log: "ventas en unidades, inventario de las bodegas, seguimiento de pedidos, abastecimiento, despachos y rutas", ventas: "tus ventas y avance de meta, tu cobranza, el seguimiento de tus pedidos y el stock de la distribuidora (solo tu cartera)", tienda: "ventas de la tienda, metas y stock de la tienda" }[T] || "todo lo de Gerencia: ventas, metas, márgenes, cobranza, pedidos y seguimiento, stock, abastecimiento, flujo de caja y prospectos") + ".</p>");
     const s = document.createElement("div"); s.className = "ia-s"; s.innerHTML = SUG.map(x => '<button type="button">' + esc(x) + "</button>").join(""); s.onclick = e => { const b = e.target.closest("button"); if (b) preguntar(b.textContent); }; $m.appendChild(s); }
   async function preguntar(q) { q = String(q || "").trim(); if (!q || OCUP) return; OCUP = true; $go.disabled = true; $q.value = ""; burbuja("ia-u", esc(q)); const esp = burbuja("ia-a", '<span class="ia-p">Pensando…</span>');
     let res; const loc = () => { let t; try { t = local(q); } catch (e) { t = "No pude calcular eso (" + (e && e.message) + ")."; } return { ok: true, respuesta: t, local: true }; };
-    res = loc();   /* respuestas calculadas en la app con sus datos (sin IA externa desde 15-11-2026; rama Gemini quitada el 28-11-2026, patch_depurar) */
+    res = null; try { if (window.hwfAsisRemoto) res = await window.hwfAsisRemoto(q, H.slice(), () => contexto(), T, usuario()); } catch (e) { res = null; } if (!res || !res.ok) res = loc();   /* respuestas calculadas en la app con sus datos (sin IA externa desde 15-11-2026; rama Gemini quitada el 28-11-2026, patch_depurar) */
     if (res && res.ok) { esp.innerHTML = md(res.respuesta) + (res.local ? '<p class="ia-l">Sin costo · calculado en la app</p>' : ""); H.push({ role: "user", content: q }, { role: "assistant", content: res.respuesta }); }
     else { esp.innerHTML = '<p class="ia-e">' + esc((res && res.error) || "No se pudo responder.") + "</p>"; }
     $m.scrollTop = $m.scrollHeight; OCUP = false; $go.disabled = false; }
@@ -12126,6 +12126,159 @@ const FCN = (function () {
     const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
   const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "fcaja") { box = document.getElementById("masBody"); pintar(); return; } return _pm.apply(this, arguments); };
   window.hwfFlujo = { FCN, calc: () => X, pintar, excel };
+})();
+</script>
+<script>/* patch_asistente_ia: asistente 🐾 con datos completos de cada app + IA del script (Claude) */
+(function () {
+  const HB = window.hwfBi; if (!HB) return;
+  const T = HB.tipo, FER = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]), LIM = 150000;
+  const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const n0 = v => Math.round(Number(v) || 0).toLocaleString("es-CL"), pz = v => "$" + n0(v), pc = v => isFinite(v) ? (Math.round(v * 1000) / 10).toLocaleString("es-CL") + " %" : "–";
+  const nor = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  /* sin RUT, teléfonos ni correos en ningún texto que se envía */
+  const limpio = s => String(s == null ? "" : s).replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[correo]").replace(/\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b/g, "[rut]").replace(/\+?56\s?9?\s?\d{4}\s?\d{4}\b|\b9\s?\d{4}\s?\d{4}\b/g, "[tel]").replace(/\s+/g, " ").trim();
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function") { const c = window[f](); if (c && c.url) return c; } } catch (e) {} }
+    try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
+  async function llamar(d) { const c = conn(); if (!c) return null;
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  const vend = () => { try { return (typeof SES !== "undefined" && SES && SES.vendedor) || null; } catch (e) { return null; } };
+  const habiles = (y, m, hasta) => { let n = 0; const fin = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(fin, hasta || fin); d++) { const w = new Date(y, m - 1, d).getDay(), k = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); if (w && w < 6 && !FER.has(k)) n++; } return n; };
+  const tabla = L => (t, cab, filas) => { if (!filas.length) return; L.push("", "## " + t, cab.join(" | ")); filas.forEach(f => L.push(f.map(limpio).join(" | "))); };
+
+  /* ===== pedidos con etapa de seguimiento (pedidosVer) ===== */
+  let PED = null, PEDt = 0;
+  async function cargarPed() { if (PED && Date.now() - PEDt < 300000) return PED; const v = vend();
+    const r = await llamar(Object.assign({ accion: "pedidosVer", dias: 90 }, T === "ventas" && v ? { vend: v.nombre } : {}));
+    if (r && r.ok && Array.isArray(r.pedidos)) { PED = r.pedidos; PEDt = Date.now(); }
+    else if (!PED) { try { for (const k of Object.keys(localStorage)) if (/^hwf-pd-cache\|/.test(k)) { const c = JSON.parse(localStorage.getItem(k)); if (c && Array.isArray(c.L) && (!PED || c.L.length > PED.length)) PED = c.L; } } catch (e) {} }
+    return PED || []; }
+  const ETQ = { recibido: "Recibido", np: "NP en Defontana", np_defontana: "NP en Defontana", preparando: "En preparación", despachado: "Despachado", facturado: "Facturado", en_ruta: "En ruta", entregado: "Entregado", incidencia: "Incidencia", rechazado: "Rechazado", anulado: "Anulado" };
+  function secPedidos(L, lista, todos) { const tab = tabla(L), hoy = new Date().toISOString().slice(0, 10);
+    if (!lista) { L.push("", "## Seguimiento de pedidos", "No se pudieron cargar los pedidos (sin conexión): revisa «Mis pedidos › Seguimiento»."); return; }
+    const et = p => ETQ[p.etapa] || p.etapa || "recibido", cnt = {}; lista.forEach(p => { const k = et(p); cnt[k] = cnt[k] || { n: 0, v: 0 }; cnt[k].n++; cnt[k].v += Number(p.neto) || 0; });
+    const dias = p => { const f = String(p.recibido || p.emision || "").slice(0, 10); return f ? Math.round((Date.parse(hoy) - Date.parse(f)) / 864e5) : ""; };
+    L.push("", "## Seguimiento de pedidos (app de ventas y portal B2B, últimos 90 días" + (todos ? ", todos los vendedores" : ", solo tu cartera") + ")",
+      "Total: " + lista.length + " pedidos · " + pz(lista.reduce((t, p) => t + (Number(p.neto) || 0), 0)) + " neto. Por etapa: " + Object.keys(cnt).map(k => k + " " + cnt[k].n + " (" + pz(cnt[k].v) + ")").join(" · ") + ".",
+      "Etapas: Recibido → NP en Defontana → despachado (con guía/factura) → en ruta → entregado; «incidencia» = problema en la entrega.");
+    if (todos) { const ent = lista.filter(p => /entregado/.test(p.etapa || "")), aTiempo = ent.filter(p => !p.entrega || String(p.entregadoEn || p.entregado || "").slice(0, 10) <= String(p.entrega).slice(0, 10) || !(p.entregadoEn || p.entregado)).length;
+      if (ent.length) L.push("OTIF aproximado (entregados a tiempo / entregados): " + pc(aTiempo / ent.length) + " (" + aTiempo + " de " + ent.length + ")."); }
+    const ord = lista.slice().sort((a, b) => (/entregado|anulado/.test(a.etapa || "") ? 1 : 0) - (/entregado|anulado/.test(b.etapa || "") ? 1 : 0) || String(b.emision || "").localeCompare(String(a.emision || "")));
+    tab("Pedidos (abiertos primero)", ["N°", "Origen", "Cliente", "Comuna"].concat(todos ? ["Vendedor"] : [], ["Fecha", "Entrega comprometida", "Días desde recibido", "Neto $", "Etapa / estado", "Productos"]),
+      ord.slice(0, todos ? 120 : 60).map(p => [p.num || p.id || "", p.b2b ? "B2B" : "App", p.cliente || "", p.comuna || ""].concat(todos ? [p.cart || p.vend || ""] : [],
+        [String(p.emision || "").slice(0, 10), String(p.entrega || "").slice(0, 10), dias(p), pz(p.neto), et(p) + (p.estado ? " — " + p.estado : ""), (p.items || []).slice(0, 6).map(x => n0(x[2]) + " × " + x[1]).join("; ").slice(0, 220)]))); }
+
+  /* ===== VENTAS: resumen solo de la cartera del vendedor ===== */
+  function ctxVentas() { const v = vend() || {}, cart = v.cartera || v.nombre || "", nomV = v.nombre || "", NC = nor(cart), NN = nor(nomV);
+    const B = HB.base() || {}, R = B.rows || [], P = B.productos || [], cats = B.cats || [], V = B.vend || [], CL = B.clientes || [], tv = V.indexOf("Tienda Hellywoof"), an = r => r[8] || B.anio;
+    const cy = Number(String(B.corte || "").slice(0, 4)) || B.anio, cm = Number(String(B.corte || "").slice(5, 7)) || 12, cd = Number(String(B.corte || "").slice(8, 10)) || 0;
+    const L = [], tab = tabla(L), mio = s => { const k = nor(s); return !!k && (k === NC || k === NN); };
+    const miCli = i => { const c = CL[i]; return !!(c && mio(c[2])); };
+    const MR = R.filter(r => r[7] !== tv && (mio(V[r[7]]) || miCli(r[0])));
+    const cliSet = new Set(); CL.forEach((c, i) => { if (mio(c[2])) cliSet.add(i); }); MR.forEach(r => cliSet.add(r[0]));
+    const nomCli = new Set([...cliSet].map(i => nor((CL[i] || [])[0])).filter(Boolean));
+    L.push("APP: VENTAS (app del vendedor). Usuario: " + (nomV || "?") + " · cartera: " + (cart || "?") + ".",
+      "ALCANCE: SOLO la cartera de este vendedor (sus clientes, sus ventas, su cobranza, sus pedidos) y el stock de la bodega DISTRIBUIDORA. No hay datos de otras carteras, ni costos, márgenes, compras en pesos, RUT, teléfonos o correos: si los piden, dilo. La gerencia ve todo en su propia app.",
+      "Fecha de hoy: " + new Date().toLocaleDateString("es-CL") + ". Ventas facturadas (Defontana, NETO sin IVA = facturas − notas de crédito) al " + (B.corte || "?") + "; " + MES[cm - 1] + " " + cy + " va en curso. Stock al " + (B.stockFecha || "?") + ".",
+      "Definiciones: avance de meta = facturado + pedidos pendientes (con desglose); proyección de cierre = SOLO facturado al ritmo de días hábiles de Chile (nunca sumar pendientes). SKU por cliente = productos distintos con venta neta > 0 por cliente con compra. Clientes con compra = venta neta > 0 en el período.");
+    const info = P.map(p => { const pm = HB.prov(cats[p[1]]) || []; return { n: p[0], cod: String(p[2]), cat: cats[p[1]] || "", ma: pm[1] || pm[0] || "" }; });
+    /* venta mensual de la cartera */
+    const mk = {}; MR.forEach(r => { const k = an(r) * 100 + r[2], o = mk[k] = mk[k] || { v: 0, u: 0, cli: {} }; o.v += Number(r[5]) || 0; o.u += Number(r[4]) || 0; o.cli[r[0]] = (o.cli[r[0]] || 0) + (Number(r[5]) || 0); });
+    const KM = Object.keys(mk).map(Number).sort().slice(-14);
+    tab("Tu venta neta mensual (cartera " + cart + ")", ["Mes", "Venta neta $", "Unidades", "Clientes con compra"], KM.map(k => [MES[k % 100 - 1] + "-" + Math.floor(k / 100), pz(mk[k].v), n0(mk[k].u), Object.values(mk[k].cli).filter(x => x > 0).length]));
+    /* avance vs meta */
+    const o = mk[cy * 100 + cm] || { v: 0 }, MT = B.metas || {}, meta = Number(MT[cart] || MT[nomV] || 0) || 0;
+    const pend = (B.cots || []).filter(c => mio(c[3]) || nomCli.has(nor(c[2]))); const pendT = pend.reduce((t, c) => t + (Number(c[7]) || 0), 0);
+    const hT = habiles(cy, cm), hP = habiles(cy, cm, cd || undefined), proy = hP ? o.v / hP * hT : 0;
+    L.push("", "## Avance de " + MES[cm - 1] + " " + cy + " (tu cartera)", "Facturado: " + pz(o.v) + " · pendientes (NP Defontana sin facturar): " + pz(pendT) + " · avance (facturado + pendientes): " + pz(o.v + pendT) +
+      (meta ? " · meta del mes: " + pz(meta) + " · avance facturado " + pc(o.v / meta) + " · avance con pendientes " + pc((o.v + pendT) / meta) + " · falta para la meta (con pendientes): " + pz(Math.max(0, meta - o.v - pendT)) + " · falta solo con facturado: " + pz(Math.max(0, meta - o.v)) : " · meta del mes: sin dato en la app") +
+      " · días hábiles " + hP + " de " + hT + " · proyección de cierre (solo facturado al ritmo): " + pz(proy) + (meta ? " (" + pc(proy / meta) + " de la meta)" : "") + ".");
+    if (pend.length) { const pp = {}; pend.forEach(c => { const w = pp[c[0]] = pp[c[0]] || { f: c[1], cl: c[2], t: 0 }; w.t += Number(c[7]) || 0; });
+      tab("Pendientes de facturar (NP Defontana)", ["N°", "Fecha", "Cliente", "Neto $"], Object.keys(pp).slice(0, 40).map(k => [k, pp[k].f, pp[k].cl, pz(pp[k].t)])); }
+    /* clientes */
+    const ck = {}, act = cy * 100 + cm, hace = k => { const a = Math.floor(act / 100) * 12 + act % 100, b = Math.floor(k / 100) * 12 + k % 100; return a - b; };
+    MR.forEach(r => { const y = an(r), k = y * 100 + r[2], w = ck[r[0]] = ck[r[0]] || { a: 0, b: 0, m: 0, m1: 0, u3: 0, ult: 0, sku: {}, skuM: {} }, val = Number(r[5]) || 0, i = info[r[1]], cod = i ? i.cod : r[1];
+      if (y === cy) w.a += val; else if (y === cy - 1) w.b += val; if (k === act) { w.m += val; w.skuM[cod] = (w.skuM[cod] || 0) + val; } if (hace(k) === 1) w.m1 += val; if (hace(k) >= 1 && hace(k) <= 3) w.u3 += val;
+      if (y === cy) w.sku[cod] = (w.sku[cod] || 0) + val; const f = y * 10000 + r[2] * 100 + (r[3] || 1); if (val > 0 && f > w.ult) w.ult = f; });
+    cliSet.forEach(i => { ck[i] = ck[i] || { a: 0, b: 0, m: 0, m1: 0, u3: 0, ult: 0, sku: {}, skuM: {} }; });
+    const ks = Object.keys(ck), conM = ks.filter(k => ck[k].m > 0), skuN = w => Object.values(w.skuM).filter(x => x > 0).length, skuA = w => Object.values(w.sku).filter(x => x > 0).length;
+    const fU = u => u ? String(u % 100).padStart(2, "0") + "-" + String(Math.floor(u / 100) % 100).padStart(2, "0") + "-" + Math.floor(u / 10000) : "nunca";
+    L.push("", "## Clientes de tu cartera", "Clientes en cartera: " + ks.length + " · con compra en " + MES[cm - 1] + ": " + conM.length + " · SKU por cliente en " + MES[cm - 1] + ": " + (conM.length ? (conM.reduce((t, k) => t + skuN(ck[k]), 0) / conM.length).toLocaleString("es-CL", { maximumFractionDigits: 1 }) : "–") + ".");
+    tab("Top 40 clientes por venta " + cy, ["Cliente", "Comuna", cy + " $", (cy - 1) + " $", MES[cm - 1] + " $", "Mes anterior $", "SKU " + MES[cm - 1], "SKU " + cy, "Última compra"],
+      ks.sort((a, b) => ck[b].a - ck[a].a).slice(0, 40).map(k => { const w = ck[k], c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(w.a), pz(w.b), pz(w.m), pz(w.m1), skuN(w), skuA(w), fU(w.ult)]; }));
+    tab("Por recuperar: compraron en los 3 meses anteriores y aún no compran en " + MES[cm - 1] + " (mayor venta primero)", ["Cliente", "Comuna", "Venta 3 meses anteriores $", "Última compra"],
+      ks.filter(k => ck[k].m <= 0 && ck[k].u3 > 0).sort((a, b) => ck[b].u3 - ck[a].u3).slice(0, 40).map(k => { const c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(ck[k].u3), fU(ck[k].ult)]; }));
+    const dorm = ks.filter(k => ck[k].m <= 0 && ck[k].u3 <= 0); if (dorm.length) L.push("Sin compra hace más de 3 meses (o nunca): " + dorm.length + " clientes: " + dorm.sort((a, b) => ck[b].ult - ck[a].ult).slice(0, 30).map(k => limpio((CL[k] || [])[0] || "?") + " (" + fU(ck[k].ult) + ")").join("; ") + ".");
+    /* productos y categorías */
+    const pk = {}, ct = {}; MR.forEach(r => { const i = info[r[1]]; if (!i) return; const y = an(r), k = y * 100 + r[2], q = Number(r[4]) || 0, val = Number(r[5]) || 0, w = pk[i.cod] = pk[i.cod] || { i, a: 0, au: 0, m: 0, mu: 0, u4: 0, cl: new Set() };
+      if (y === cy) { w.a += val; w.au += q; const c = ct[i.ma || i.cat] = ct[i.ma || i.cat] || { a: 0, m: 0 }; c.a += val; if (k === act) c.m += val; } if (k === act) { w.m += val; w.mu += q; } if (hace(k) >= 0 && hace(k) <= 3) { w.u4 += q; if (val > 0) w.cl.add(r[0]); } });
+    tab("Tu venta por marca/categoría " + cy, ["Marca/categoría", cy + " $", MES[cm - 1] + " $"], Object.keys(ct).sort((a, b) => ct[b].a - ct[a].a).slice(0, 30).map(k => [k, pz(ct[k].a), pz(ct[k].m)]));
+    const stk = c => { try { const s = HB.stock(c); return s == null ? null : Number(s); } catch (e) { return null; } };
+    tab("Top 40 productos de tu cartera " + cy + " (stock = bodega DISTRIBUIDORA, unidades)", ["Código", "Producto", "Marca", cy + " $", cy + " unid.", MES[cm - 1] + " unid.", "Stock distribuidora"],
+      Object.values(pk).sort((a, b) => b.a - a.a).slice(0, 40).map(w => { const s = stk(w.i.cod); return [w.i.cod, w.i.n, w.i.ma, pz(w.a), n0(w.au), n0(w.mu), s == null ? "s/d" : n0(s)]; }));
+    /* stock: lo que vende su cartera (últimos 4 meses) + quiebres */
+    const vend4 = Object.values(pk).filter(w => w.u4 > 0).sort((a, b) => b.u4 - a.u4);
+    const sinSt = vend4.filter(w => stk(w.i.cod) === 0), bajo = vend4.filter(w => { const s = stk(w.i.cod); return s != null && s > 0 && s < w.u4 / 4; });
+    L.push("", "## Stock bodega DISTRIBUIDORA (al " + (B.stockFecha || "?") + "; la tienda tiene bodega aparte y no se muestra)",
+      "Productos que tu cartera compró en los últimos 4 meses: " + vend4.length + " · SIN STOCK: " + sinSt.length + " · stock bajo (menos de 1 mes de lo que compra tu cartera): " + bajo.length + ".");
+    tab("Quiebres: productos SIN STOCK que tus clientes compran", ["Código", "Producto", "Marca", "Unid. 4 meses (tu cartera)", "Clientes que lo compran"], sinSt.slice(0, 40).map(w => [w.i.cod, w.i.n, w.i.ma, n0(w.u4), w.cl.size]));
+    tab("Stock de lo que vende tu cartera (más vendido primero)", ["Código", "Producto", "Marca", "Stock distribuidora", "Unid. 4 meses (tu cartera)", "Nota"],
+      vend4.slice(0, 80).map(w => { const s = stk(w.i.cod); return [w.i.cod, w.i.n, w.i.ma, s == null ? "s/d" : n0(s), n0(w.u4), s === 0 ? "SIN STOCK" : bajo.includes(w) ? "stock bajo" : ""]; }));
+    try { const enCart = new Set(Object.keys(pk)); const otros = info.filter(i => !enCart.has(i.cod) && (stk(i.cod) || 0) > 0).length; if (otros) L.push("Otros " + otros + " productos con stock en la distribuidora que tu cartera no compra (pregunta por nombre si necesitas uno)."); } catch (e) {}
+    /* cobranza */
+    try { const docs = typeof cxMios === "function" ? cxMios() : []; L.push("", "## Cobranza de tu cartera");
+      if (!docs.length) L.push("Sin documentos por cobrar cargados en la app (Cobranza).");
+      else { const rs = cxResumen(docs), cls = cxClientes(docs).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo);
+        const v3 = KM.filter(k => hace(k) >= 1 && hace(k) <= 3).reduce((t, k) => t + mk[k].v, 0), dso = v3 > 0 ? Math.round(rs.total / (v3 * 1.19 / 90)) : null;
+        L.push("Total por cobrar: " + pz(rs.total) + " · vencido: " + pz(rs.venc) + " · vencido más de 30 días: " + pz(rs.v30) + " · por vencer: " + pz(rs.total - rs.venc) + " · vence esta semana: " + pz(rs.sem) + " · clientes con deuda: " + rs.nCli +
+          (dso != null ? " · días calle (DSO = por cobrar ÷ venta con IVA de los 3 meses anteriores × 90): " + dso + " días" : "") + (rs.cheques ? " · cheques en cartera: " + pz(rs.cheques) : "") + ".");
+        tab("Deuda por cliente (vencido primero; top 40)", ["Cliente", "Saldo $", "Vencido $", "Por vencer $", "Días de atraso máx.", "Documentos (tipo n° · vence · saldo · días)"],
+          cls.slice(0, 40).map(c => [c.cli, pz(c.saldo), pz(c.venc), pz(c.saldo - c.venc), c.maxDias > 0 ? c.maxDias : 0, c.docs.slice(0, 8).map(d => d.tipo + " " + d.num + " · " + d.fv + " · " + pz(d.saldo) + " · " + (d.dias > 0 ? d.dias + " días vencido" : "vence en " + (-d.dias) + " días")).join("; ")])); } } catch (e) {}
+    /* pedidos (solo los suyos: sus notas y los B2B de sus clientes) */
+    const mp = PED ? PED.filter(p => mio(p.cart) || mio(p.vend) || (p.b2b && nomCli.has(nor(p.cliente)))) : null; secPedidos(L, mp, false);
+    let t = L.join("\n"); if (t.length > LIM) t = t.slice(0, LIM) + "\n(…resumen recortado)"; return t; }
+
+  /* ===== GERENCIA y LOGÍSTICA: secciones agregadas al resumen general ===== */
+  const corto = (x, n) => { try { const s = JSON.stringify(x, (k, v) => /rut|tel|fono|correo|mail|email|whats/i.test(k) ? undefined : typeof v === "number" ? Math.round(v * 100) / 100 : v); return limpio(s).slice(0, n); } catch (e) { return ""; } };
+  function extra(t, L) { const tab = tabla(L);
+    secPedidos(L, PED, true);
+    if (t === "admin") {
+      try { if (typeof cxTodos === "function") { const docs = cxTodos(); if (docs.length) { const rs = cxResumen(docs), cls = cxClientes(docs).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo), pc_ = {};
+        docs.forEach(d => { const k = d.cart || d.vend || "Sin cartera", w = pc_[k] = pc_[k] || { s: 0, v: 0, v30: 0 }; w.s += d.saldo; if (d.dias > 0) w.v += d.saldo; if (d.dias > 30) w.v30 += d.saldo; });
+        L.push("", "## Cobranza de toda la empresa", "Por cobrar: " + pz(rs.total) + " · vencido: " + pz(rs.venc) + " · más de 30 días: " + pz(rs.v30) + " · vence esta semana: " + pz(rs.sem) + " · clientes: " + rs.nCli + ".");
+        tab("Cobranza por cartera", ["Cartera", "Saldo $", "Vencido $", "Vencido >30 días $"], Object.keys(pc_).sort((a, b) => pc_[b].s - pc_[a].s).map(k => [k, pz(pc_[k].s), pz(pc_[k].v), pz(pc_[k].v30)]));
+        tab("Top 50 deudores (vencido primero)", ["Cliente", "Cartera", "Saldo $", "Vencido $", "Días atraso máx.", "Documentos"], cls.slice(0, 50).map(c => [c.cli, c.cart || "", pz(c.saldo), pz(c.venc), c.maxDias > 0 ? c.maxDias : 0, c.docs.slice(0, 5).map(d => d.tipo + " " + d.num + " · " + d.fv + " · " + pz(d.saldo) + " · " + d.dias + " d").join("; ")])); } } } catch (e) {}
+      try { if (window.hwfFlujo && hwfFlujo.calc) { const X = hwfFlujo.calc(); if (X) L.push("", "## Flujo de caja (como lo calcula Gerencia › Flujo de caja; datos crudos resumidos)", corto(X, 6000)); } } catch (e) {}
+      try { if (typeof abDatos === "function") { const A = abDatos(); if (A) L.push("", "## Abastecimiento (compra sugerida, resumen)", corto(A, 5000)); } } catch (e) {}
+      try { const pr = typeof prTodos === "function" ? prTodos() : typeof prMios === "function" ? prMios() : []; if (pr && pr.length) { const c = {}; pr.forEach(o => { c[o.etapa || "?"] = (c[o.etapa || "?"] || 0) + 1; });
+        L.push("", "## Prospectos", "Por etapa: " + Object.keys(c).map(k => k + ": " + c[k]).join(" · ") + "."); } } catch (e) {}
+      L.push("", "Nota: Estado de resultados, portal B2B (cuentas y solicitudes), rutas y hallazgos se consultan en sus pantallas de Gerencia; si el dato no está en este resumen, dilo y sugiere la pantalla.");
+    }
+    if (t === "log") {
+      try { const D = typeof DATA === "function" ? DATA() : null; if (D) { const sb = D.stockBod || D.bodegas || D.stockB; if (sb) L.push("", "## Stock por bodega (todas)", corto(sb, 12000)); } } catch (e) {}
+      try { if (typeof abastDatos === "function") { const A = abastDatos("dist"); if (A) L.push("", "## Abastecimiento distribuidora (compra sugerida, resumen)", corto(A, 6000)); } } catch (e) {}
+      try { if (typeof paradasBase === "function") { const ps = paradasBase() || []; tab("Rutas / paradas de despacho del día", ["Cliente", "Comuna", "Dirección", "Vehículo/chofer", "Kilos", "Estado"], ps.slice(0, 80).map(p => [p.cli || p.cliente || "", p.comuna || "", p.dir || p.direccion || "", p.veh || p.chofer || "", p.kg != null ? n0(p.kg) : "", p.estado || ""])); } } catch (e) {}
+    } }
+
+  /* ===== IA del script (Claude) con respaldo local ===== */
+  let ACT = null, CTX = null;
+  async function remoto(q, hist, ctxFn, app, usu) {
+    if (ACT === null) { const r = await llamar({ accion: "asistente", ping: true }); ACT = !!(r && r.ok && r.configurado); }
+    if (!ACT) return null;
+    if (!hist.length || !CTX) { await cargarPed(); CTX = ctxFn(); }
+    const r = await llamar({ accion: "asistente", app, usuario: usu, contexto: CTX, historial: hist.slice(-12), pregunta: q });
+    if (r && r.sinClave) ACT = false; return r && r.ok ? { ok: true, respuesta: r.respuesta } : null; }
+  window.hwfAsisVentas = ctxVentas; window.hwfAsisExtra = extra; window.hwfAsisRemoto = remoto; window.hwfAsisPed = cargarPed;
+})();
+</script>
+<script>/* patch_iconosfix: ids únicos en los degradados de los íconos */
+(function () {
+  let n = 0, pend = false;
+  const fix = () => { pend = false; const vistos = new Set();
+    document.querySelectorAll("svg linearGradient[id], svg radialGradient[id]").forEach(g => { const id = g.id; if (!vistos.has(id)) { vistos.add(id); return; }
+      const nuevo = id + "-u" + (++n), svg = g.closest("svg"); g.id = nuevo; vistos.add(nuevo);
+      if (svg) svg.querySelectorAll("[fill],[stroke]").forEach(e => ["fill", "stroke"].forEach(a => { const v = e.getAttribute(a); if (v === "url(#" + id + ")") e.setAttribute(a, "url(#" + nuevo + ")"); })); }); };
+  const pide = () => { if (!pend) { pend = true; requestAnimationFrame(fix); } };
+  new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); pide();
 })();
 </script>
 </body>
