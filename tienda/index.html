@@ -1546,15 +1546,24 @@ main,.t-card{min-width:0;max-width:100%}#sDash .t-t td:first-child{white-space:n
 .d-ley .ly::before{background:#C9B3DD}.d-ley .mt::before{background:#F28C28;height:3px;vertical-align:3px}
 .modal[hidden],.toast[hidden],[hidden]{display:none!important}
 </style><style>/* patch_cardvar */:root{--card:var(--surface)}</style>
+<style>/* patch_tiendaingreso */
+.t-ov .pv-in{display:grid;gap:10px}.t-ov .pv-in label{font-weight:800;font-size:.9rem}
+.t-ov .pv-in select{font:inherit;font-size:1.1rem;padding:14px;border:1.5px solid #DAE1E7;border-radius:14px;background:#fff;color:inherit;cursor:pointer;width:100%}
+.t-ov .pv-ok{background:#1C7A4E;color:#fff;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer}
+.t-ov .pv-ok:disabled{opacity:.6;cursor:default}
+.t-ov .pv-e{color:#B42318;font-size:.88rem;min-height:1em}.t-ov .pv-in small{color:#5B6874}
+.t-ov .pv-av{background:#FFF7E6;color:#8A5300;border-radius:12px;padding:12px;font-size:.92rem}
+.t-ov .pv-ok:focus-visible,.t-ov .pv-in select:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+</style>
 </head><body>
 <div class="t-top"><div><h1>🐾 TIENDA HWF</h1><small id="tAct">Datos de Drive: —</small></div><button type="button" class="t-turno" id="tTurno">Turno: —</button></div>
 <nav class="t-nav" id="tNav">
   <button type="button" data-s="inicio"><span>🏠</span>Inicio</button><button type="button" data-s="ventas"><span>💰</span>Ventas</button><button type="button" data-s="dash"><span>📊</span>Panel</button>
   <button type="button" data-s="plan"><span>📈</span>Plan</button><button type="button" data-s="stock"><span>📦</span>Stock</button>
-  <button type="button" data-s="nut"><span>🐶</span>INFO</button><button type="button" data-s="guia"><span>🤝</span>Venta</button><button type="button" data-s="rank"><span>🏆</span>Ranking</button><button type="button" data-s="adm" id="navAdm" hidden><span>🔑</span>Avances</button></nav>
+  <button type="button" data-s="nut"><span>🐶</span>INFO</button><button type="button" data-s="guia"><span>🤝</span>Venta</button><button type="button" data-s="rank"><span>🏆</span>Ranking</button></nav>
 <main>
   <section class="t-sec" id="sInicio"></section><section class="t-sec" id="sVentas" hidden></section><section class="t-sec" id="sDash" hidden></section><section class="t-sec" id="sPlan" hidden></section>
-  <section class="t-sec" id="sStock" hidden></section><section class="t-sec" id="sNut" hidden><div id="crmNut"></div></section><section class="t-sec" id="sRank" hidden></section><section class="t-sec" id="sGuia" hidden></section><section class="t-sec" id="sAdm" hidden></section>
+  <section class="t-sec" id="sStock" hidden></section><section class="t-sec" id="sNut" hidden><div id="crmNut"></div></section><section class="t-sec" id="sRank" hidden></section><section class="t-sec" id="sGuia" hidden></section>
 </main>
 <div class="modal" id="mEnv" hidden><div class="mcard" role="dialog" aria-modal="true" aria-labelledby="mEnvT"><h2 id="mEnvT"></h2><div id="mEnvBody"></div><p class="amsg bad" id="mEnvErr" hidden></p><div class="mbtns" id="mEnvBtns"></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -1580,7 +1589,8 @@ const MC = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct"
 const IRREN = new Set(["01-01", "05-01", "09-18", "09-19", "12-25"]);
 const diaTienda = d => { d = d instanceof Date ? d : new Date(String(d) + "T12:00:00"); return !IRREN.has(isoD(d).slice(5)); };
 const diasTienda = (y, m, hasta) => { let n = 0; const fin = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(fin, hasta || fin); d++) if (diaTienda(new Date(y, m - 1, d))) n++; return n; };
-const USUARIOS = ["Francisco", "Benjamín", "Genérico"], TAG = " (Tienda)";
+const VENDK = "vendedores";   /* patch_tiendaingreso: vendedores = hoja «Personal», área «Tienda Hellywoof» (acción tiendaVendedores); sin nombres en el código */
+let USUARIOS = (() => { try { const v = JSON.parse(localStorage.getItem(VENDK) || "null"); return v && Array.isArray(v.L) ? v.L.filter(x => typeof x === "string" && x.trim()) : []; } catch (e) { return []; } })(), TAG = " (Tienda)", VEND_EST = "";
 
 /* ================= plan escalonado: 14 meses, subida gradual 11,2 → 14,4 → 18,6 MM ================= */
 const PLAN = [{"ym": 202611, "y": 2026, "m": 11, "meta": 10000000, "hito": 0}, {"ym": 202612, "y": 2026, "m": 12, "meta": 10000000, "hito": 0}, {"ym": 202701, "y": 2027, "m": 1, "meta": 11200000, "hito": 11.2}, {"ym": 202702, "y": 2027, "m": 2, "meta": 11000000, "hito": 0}, {"ym": 202703, "y": 2027, "m": 3, "meta": 12800000, "hito": 0}, {"ym": 202704, "y": 2027, "m": 4, "meta": 13500000, "hito": 0}, {"ym": 202705, "y": 2027, "m": 5, "meta": 14400000, "hito": 0}, {"ym": 202706, "y": 2027, "m": 6, "meta": 14400000, "hito": 14.4}, {"ym": 202707, "y": 2027, "m": 7, "meta": 15100000, "hito": 0}, {"ym": 202708, "y": 2027, "m": 8, "meta": 15700000, "hito": 0}, {"ym": 202709, "y": 2027, "m": 9, "meta": 14800000, "hito": 0}, {"ym": 202710, "y": 2027, "m": 10, "meta": 17600000, "hito": 0}, {"ym": 202711, "y": 2027, "m": 11, "meta": 15600000, "hito": 0}, {"ym": 202712, "y": 2027, "m": 12, "meta": 18600000, "hito": 18.6}];   /* patch_plan1000: 14 meses = $1.000 MM con distribuidora */
@@ -1615,15 +1625,34 @@ async function bajar(silencio) {
   if (D0 && D0.v >= D.v) return false; lsSet(DATK, D); return true;
 }
 const DATA = () => lsGet(DATK, null);
+/* patch_tiendaingreso: lista de vendedores de la tienda desde el script (solo nombres); sin conexión queda la última guardada */
+async function bajarVendedores() {
+  const c = syCfg(); if (!c) return false; VEND_EST = "cargando"; if ($("tOv") && !USUARIOS.length) pedirTurno();
+  const r = await syLlamar(c, { accion: "tiendaVendedores" });
+  if (!r || !r.ok || !Array.isArray(r.vendedores)) { VEND_EST = r && r.red ? "red" : "error"; if ($("tOv") && !USUARIOS.length) pedirTurno(); return false; }
+  const L = [...new Set(r.vendedores.map(x => String(x == null ? "" : x).replace(/\s+/g, " ").trim()).filter(Boolean))], cambio = JSON.stringify(L) !== JSON.stringify(USUARIOS);
+  USUARIOS = L; VEND_EST = "ok"; lsSet(VENDK, { L, t: Date.now() });
+  if ((cambio || !L.length) && $("tOv")) { const s = $("pvNom") ? $("pvNom").value : ""; pedirTurno(); if (s && $("pvNom") && USUARIOS.indexOf(s) >= 0) $("pvNom").value = s; }
+  return cambio;
+}
 
 /* ================= jornada (un solo computador) ================= */
 const turno = () => { const t = lsGet(TURK, null); return t && t.f === hoyISO() ? t.v : null; };
 let SES = null; const refrescarSES = () => { const v = turno(); SES = v ? { vendedor: { nombre: v + TAG, usuario: v } } : null; };
-function pedirTurno() {
-  const o = document.createElement("div"); o.className = "t-ov"; o.id = "tOv";
+function pedirTurno() {   /* patch_tiendaingreso: como el ingreso de Ventas (lista + «Ingresar»); sin «Genérico» ni administración */
+  { const v = $("tOv"); if (v) v.remove(); }
+  const o = document.createElement("div"); o.className = "t-ov"; o.id = "tOv"; const ult = lsGet("turno-ult", "");
+  const aviso = VEND_EST === "cargando" || (!VEND_EST && syCfg()) ? '<div class="pv-av" role="status">Cargando la lista de vendedores de la tienda…</div>'
+    : `<div class="pv-av" role="alert">${VEND_EST === "red" ? "Sin conexión y sin una lista guardada en este equipo. " : ""}Aún no hay vendedores de la tienda registrados. Pide a Gerencia que cargue al personal de la tienda en <b>HWF Gerencia → Personal</b> (área «Tienda Hellywoof», activo).</div><button type="button" class="pv-ok" id="pvR">Reintentar</button>`;
   o.innerHTML = `<div class="c"><h1>¿Quién inicia la jornada hoy?</h1><p>${esc(new Date().toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" }))}. Todo lo de hoy (misiones y puntos) queda a tu nombre.</p>
-    ${USUARIOS.map(u => `<button type="button" class="q" data-u="${esc(u)}">👤 ${esc(u)}</button>`).join("")}<button type="button" class="q" data-adm style="font-size:.9rem;color:#5B6874">🔑 Acceso administración (revisar avances)</button></div>`;
-  document.body.appendChild(o); o.onclick = e => { if (e.target.closest("[data-adm]")) { o.remove(); return entrarAdmin(); } const b = e.target.closest("[data-u]"); if (!b) return; lsSet(TURK, { f: hoyISO(), v: b.dataset.u }); { const Hh = lsGet("turnos", {}); Hh[hoyISO()] = b.dataset.u; lsSet("turnos", Hh); } o.remove(); refrescarSES(); pintarTodo(); toast("Buena jornada, " + b.dataset.u + "."); };
+    ${USUARIOS.length ? `<div class="pv-in"><label for="pvNom">¿Quién eres?</label><select id="pvNom"><option value="">— elige tu nombre —</option>${USUARIOS.map(u => `<option value="${esc(u)}"${u === ult ? " selected" : ""}>${esc(u)}</option>`).join("")}</select>
+      <div class="pv-e" id="pvE" aria-live="polite"></div><button type="button" class="pv-ok" id="pvB">Ingresar</button></div>` : aviso}</div>`;
+  document.body.appendChild(o);
+  const go = () => { const sel = $("pvNom").value; if (!sel || USUARIOS.indexOf(sel) < 0) { $("pvE").textContent = "Elige tu nombre."; return; }
+    lsSet(TURK, { f: hoyISO(), v: sel }); { const Hh = lsGet("turnos", {}); Hh[hoyISO()] = sel; lsSet("turnos", Hh); } lsSet("turno-ult", sel);
+    o.remove(); refrescarSES(); pintarTodo(); toast("Buena jornada, " + sel + "."); };
+  if ($("pvB")) { $("pvB").onclick = go; $("pvNom").onkeydown = e => { if (e.key === "Enter") go(); }; setTimeout(() => $("pvNom") && $("pvNom").focus(), 30); }
+  if ($("pvR")) $("pvR").onclick = () => { $("pvR").disabled = true; bajarVendedores(); };
 }
 function pantallaConexion(msg) {
   const o = document.createElement("div"); o.className = "t-ov"; o.id = "tGate";
@@ -1835,10 +1864,11 @@ function pintarInicio() {
 /* ================= puntaje de la tienda (base 100 por día trabajado) =================
    50 venta del día ponderada (venta / esperado para ese día según el peso histórico de cada día de la semana y la meta del mes)
    15 sacos grandes (10 kg o más) · 10 ticket promedio · 10 SKU por ticket (si el informe trae el n° de documento) · 15 misiones de la app.
-   Día → persona: la jornada registrada en este computador; si no hay, lunes a viernes Francisco, fines de semana y feriados Benjamín. */
+   Día → persona: la jornada registrada en este computador; si no hay, la jornada informada al script (hoja «Puntajes»); si tampoco, sin asignar. */
 const FERCL = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]);
 const finSemana = f => { const d = new Date(f + "T12:00:00"), w = d.getDay(); return w === 0 || w === 6 || FERCL.has(f); };
-const quienDia = f => (lsGet("turnos", {})[f]) || (finSemana(f) ? "Benjamín" : "Francisco");
+const quienDia = f => (lsGet("turnos", {})[f]) || quienScript(f);   /* patch_tiendaingreso: sin reparto fijo con nombres */
+function quienScript(f) { let m = null; lsGet(RKK, []).forEach(x => { if (x && x.f === f && /\(Tienda\)\s*$/.test(x.v || "") && (!m || x.pts > m.pts)) m = x; }); return m ? String(m.v).replace(/\s*\(Tienda\)\s*$/, "") : ""; }
 const kgDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*K(?:G|ILOS?)\b/i.exec(String(n || "")); return m ? Number(m[1].replace(",", ".")) : 0; };
 let puntCache = null, puntClave = "";
 function diasMetricas() {
@@ -1874,7 +1904,7 @@ function rankCalc(ini, fin) {
   const misM = {}; lsGet(RKK, []).concat(Object.values(lsGet(RKK + "-loc", {}))).forEach(x => { const k = x.f + "|" + x.v; if (!misM[k] || x.pts > misM[k].pts) misM[k] = x; });
   const dias = []; for (let d = new Date(ini + "T12:00:00"); isoD(d) <= fin; d.setDate(d.getDate() + 1)) { const f = isoD(d); if (!diaTienda(f) || f > P.corte || (f === P.corte && !(P.G[f] && P.G[f].venta))) continue;   /* el día del corte sin ventas aún no cuenta */
     const q = quienDia(f); dias.push(puntajeDia(P, f, misM[f + "|" + q + TAG])); }
-  const L = USUARIOS.filter(u => u !== "Genérico").map(u => { const l = dias.filter(x => x.quien === u), n = l.length, sv = l.reduce((s, x) => s + x.venta, 0), se = l.reduce((s, x) => s + x.esp, 0), tk = l.filter(x => x.tickets);
+  const L = [...new Set(USUARIOS.concat(dias.map(x => x.quien)))].filter(u => u && !/^gen[eé]rico$/i.test(u)).map(u => { const l = dias.filter(x => x.quien === u), n = l.length, sv = l.reduce((s, x) => s + x.venta, 0), se = l.reduce((s, x) => s + x.esp, 0), tk = l.filter(x => x.tickets);
     return { u, dias: n, venta: sv, cumpl: se ? sv / se : 0, sacos: l.reduce((s, x) => s + x.sacos, 0), ticket: tk.length ? tk.reduce((s, x) => s + x.ticket, 0) / tk.length : 0, sku: tk.length ? tk.reduce((s, x) => s + x.sku, 0) / tk.length : 0,
       mis: l.reduce((s, x) => s + x.mis, 0), misMax: l.reduce((s, x) => s + x.misMax, 0), score: n ? l.reduce((s, x) => s + x.score, 0) / n : 0 }; }).sort((a, b) => b.score - a.score);
   return { L, dias, P };
@@ -1885,7 +1915,7 @@ function tablaRank(L, P) {
     ${L.map((x, i) => `<tr><td>${x.dias ? med[i] || i + 1 : "–"}</td><td><b>${esc(x.u)}</b></td><td><b>${x.dias ? x.score.toFixed(1) : "–"}</b></td><td>${x.dias}</td><td>${mm(x.venta)}</td><td class="${x.cumpl < 1 ? "neg" : "pos"}">${x.dias ? Math.round(x.cumpl * 100) + "%" : "–"}</td>
       ${P && P.conTickets ? `<td>${x.ticket ? fmt(x.ticket) : "–"}</td><td>${x.sku ? x.sku.toFixed(1) : "–"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
-const RANK_NOTA = P => `<p class="t-vacio" style="font-size:.78rem">Puntaje por día trabajado: 100 = justo lo esperado, hasta 120 si se supera. 50% venta del día ponderada (venta ÷ lo esperado ese día según el peso histórico del día de la semana y la meta del mes) · 25% ticket promedio · 25% SKU promedio por ticket (vs el promedio de la tienda).${P && !P.conTickets ? " Mientras el informe de ventas no traiga el «Número del Documento», el puntaje es solo la venta ponderada." : ""} Días: la jornada registrada en este computador; sin registro, lunes a viernes Francisco y fines de semana y feriados Benjamín. Las ventas cuentan hasta la última sincronización (${P ? esc(P.corte) : "—"}).</p>`;
+const RANK_NOTA = P => `<p class="t-vacio" style="font-size:.78rem">Puntaje por día trabajado: 100 = justo lo esperado, hasta 120 si se supera. 50% venta del día ponderada (venta ÷ lo esperado ese día según el peso histórico del día de la semana y la meta del mes) · 25% ticket promedio · 25% SKU promedio por ticket (vs el promedio de la tienda).${P && !P.conTickets ? " Mientras el informe de ventas no traiga el «Número del Documento», el puntaje es solo la venta ponderada." : ""} Días: la jornada registrada en este computador; sin registro, la jornada informada al script; si tampoco hay, el día no se asigna. Las ventas cuentan hasta la última sincronización (${P ? esc(P.corte) : "—"}).</p>`;
 
 /* ================= ranking de la tienda ================= */
 let rkVista = "mes";
@@ -1894,7 +1924,7 @@ async function bajarRanking() {
   let r = await syLlamar(c, { accion: "ranking", desde: isoD(d0) }); let F = null;
   if (r && r.ok && Array.isArray(r.filas)) F = r.filas.map(x => ({ f: x[0], v: x[1], pts: +x[2] || 0, max: +x[3] || 0, ok: +x[4] || 0, n: +x[5] || 0, det: x[6] || "" }));
   else { const cc = await syLlamar(c, { accion: "clientesCambios", version: "" }); if (cc && cc.ok && Array.isArray(cc.cambios)) F = cc.cambios.filter(x => x && x.codigo === "PUNTAJE").map(x => { try { const o = JSON.parse(x.detalle); return { f: o.f, v: o.v, pts: +o.pts || 0, max: +o.max || 0, ok: +o.ok || 0, n: +o.n || 0, det: o.det || "" }; } catch (e) { return null; } }).filter(Boolean); }
-  if (F) { lsSet(RKK, F.filter(x => /\(Tienda\)\s*$/.test(x.v))); if (vista === "rank") pintarRank(); if (vista === "adm") pintarAdm(); }
+  if (F) { lsSet(RKK, F.filter(x => /\(Tienda\)\s*$/.test(x.v))); if (vista === "rank") pintarRank(); }
 }
 function pintarRank() {
   const hoy = hoyISO(), d = new Date(), lun = new Date(d); lun.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -1909,55 +1939,17 @@ function pintarRank() {
 
 /* ================= navegación ================= */
 let vista = "inicio", MODO = "inicio";
-const SEC = { inicio: "sInicio", ventas: "sVentas", dash: "sDash", guia: "sGuia", plan: "sPlan", stock: "sStock", nut: "sNut", rank: "sRank", adm: "sAdm" };
-function ir(s) { if (s === "adm") bajarRanking(); vista = MODO = s; Object.entries(SEC).forEach(([k, id]) => $(id).hidden = k !== s); document.querySelectorAll("#tNav [data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === s));
+const SEC = { inicio: "sInicio", ventas: "sVentas", dash: "sDash", guia: "sGuia", plan: "sPlan", stock: "sStock", nut: "sNut", rank: "sRank" };
+function ir(s) { vista = MODO = s; Object.entries(SEC).forEach(([k, id]) => $(id).hidden = k !== s); document.querySelectorAll("#tNav [data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === s));
   pintar(s); window.scrollTo({ top: 0 }); if (s === "rank") bajarRanking(); }
 const setModo = ir;
-function pintar(s) { try { ({ inicio: pintarInicio, ventas: pintarVentas, plan: pintarPlan, stock: pintarStock, nut: () => { if (SES || esAdmin()) { if (!SES) SES = { vendedor: { nombre: "Administración", usuario: "admin" } }; pintarNut(); } else pintarNut(); }, rank: pintarRank, adm: pintarAdm, dash: pintarDash, guia: pintarGuia })[s](); } catch (e) { console.error(e); } }
+function pintar(s) { try { ({ inicio: pintarInicio, ventas: pintarVentas, plan: pintarPlan, stock: pintarStock, nut: () => pintarNut(), rank: pintarRank, dash: pintarDash, guia: pintarGuia })[s](); } catch (e) { console.error(e); } }
 function pintarTodo() { const D = DATA(), t = turno(); $("tTurno").textContent = "Turno: " + (t || "—") + " · cambiar"; $("tAct").textContent = "Datos de Drive: " + ((D && D.act && D.act.drive) || "—"); pintar(vista); }
 $("tNav").onclick = e => { const b = e.target.closest("[data-s]"); if (b) ir(b.dataset.s); };
-$("tTurno").onclick = () => { if (confirm("¿Cambiar quién está en la jornada de hoy? (o entrar como administración)")) { localStorage.removeItem(TURK); refrescarSES(); pedirTurno(); } };
+$("tTurno").onclick = () => { if (confirm("¿Cambiar quién está en la jornada de hoy?")) { localStorage.removeItem(TURK); refrescarSES(); pedirTurno(); } };
 /* compatibilidad con el módulo de Nutrición de app Ventas (sin pedido) */
 const byCode = {}; const line = () => ({ q: 0 }); const setQty = () => {};
-/* ================= acceso de administración (solo revisa: no suma puntos) ================= */
-const ADMK = "admin";
-const esAdmin = () => { const a = lsGet(ADMK, null); return !!(a && a.hasta > Date.now()); };
-function entrarAdmin() {
-  abrirModal(`<div class="mform"><p class="t-vacio" style="margin:0">Para revisar los avances de la tienda escribe la clave del script de Google (archivo Config.gs). Queda abierto 8 horas en este computador.</p>
-    <div class="f"><label for="adK">Clave</label><input id="adK" type="password" autocomplete="off"></div></div>`,
-    [["Cancelar", "", () => { cerrarModal(); if (!turno()) pedirTurno(); }], ["Entrar", "primary", () => { const c = cfg();
-      if (!c || $("adK").value.trim() !== c.clave) { $("mEnvErr").textContent = "Clave incorrecta."; $("mEnvErr").hidden = false; return; }
-      lsSet(ADMK, { hasta: Date.now() + 8 * 3600 * 1000 }); refrescarSES(); cerrarModal(); modoAdmin(); ir("adm"); toast("Acceso de administración abierto."); }]], "Acceso administración");
-  setTimeout(() => $("adK") && $("adK").focus(), 50);
-}
-function modoAdmin() { $("navAdm").hidden = !esAdmin(); }
-let admVista = "mes";
-function pintarAdm() {
-  if (!esAdmin()) { $("sAdm").innerHTML = '<div class="t-card"><p class="t-vacio">Acceso cerrado.</p><button type="button" class="t-btn" id="admIn">Entrar como administración</button></div>'; $("admIn").onclick = entrarAdmin; return; }
-  const loc = Object.values(lsGet(RKK + "-loc", {})), M = {};
-  lsGet(RKK, []).concat(loc).forEach(x => { const k = x.v + "|" + x.f; if (!M[k] || x.pts > M[k].pts) M[k] = x; });
-  const d = new Date(), hoy = hoyISO(), lun = new Date(d); lun.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  const pm = new Date(d.getFullYear(), d.getMonth() - 1, 1), finPm = new Date(d.getFullYear(), d.getMonth(), 0);
-  const [a, b] = { hoy: [hoy, hoy], sem: [isoD(lun), hoy], mes: [hoy.slice(0, 8) + "01", hoy], mant: [isoD(pm), isoD(finPm)] }[admVista];
-  const L = Object.values(M).filter(x => x.f >= a && x.f <= b && /\(Tienda\)\s*$/.test(x.v)).sort((x, y) => y.f.localeCompare(x.f) || x.v.localeCompare(y.v));
-  const venta = x => { const m = /Ventas anotadas: \$([\d.]+) \((\d+)\)/.exec(x.det || ""); return m ? [Number(m[1].replace(/\./g, "")), Number(m[2])] : [0, 0]; };
-  const T = USUARIOS.map(u => { const l = L.filter(x => x.v === u + TAG); const vs = l.map(venta);
-    return { u, dias: l.length, pts: l.reduce((s, x) => s + x.pts, 0), max: l.reduce((s, x) => s + (x.max || 60), 0), ok: l.reduce((s, x) => s + (x.ok || 0), 0), n: l.reduce((s, x) => s + (x.n || 4), 0),
-      monto: vs.reduce((s, v) => s + v[0], 0), cant: vs.reduce((s, v) => s + v[1], 0), ult: l[0] ? l[0].f : "" }; }).sort((x, y) => y.pts - x.pts);
-  const R = resumen(), RK = rankCalc(a, b);
-  $("sAdm").innerHTML = `<div class="t-card"><h2>Avances de la tienda <small>vista de administración · no suma puntos</small></h2>
-      ${R ? `<div class="t-kpis"><div class="t-kpi"><span>Venta ${MESES[R.m - 1]}</span><b>${mm(R.vMes)}</b><small>meta ${mm(R.meta)} · ${Math.round(R.vMes / R.meta * 100)}%</small></div>
-        <div class="t-kpi ${R.desv < 0 ? "bad" : "ok"}"><span>Desviación a la fecha</span><b>${R.desv >= 0 ? "+" : ""}${mm(R.desv)}</b></div><div class="t-kpi"><span>Proyección</span><b>${mm(R.proy)}</b></div><div class="t-kpi"><span>Necesario por día</span><b>${mm(R.porDia)}</b></div></div>` : ""}
-      <div class="t-seg">${[["hoy", "Hoy"], ["sem", "Esta semana"], ["mes", "Este mes"], ["mant", "Mes pasado"]].map(([k, t]) => `<button type="button" data-av="${k}" aria-pressed="${admVista === k}">${t}</button>`).join("")}</div>
-      ${tablaRank(RK.L, RK.P)}${RANK_NOTA(RK.P)}</div>
-    <div class="t-card"><h2>Puntaje por día</h2><div class="t-tw"><table class="t-t"><thead><tr><th>Día</th><th>Persona</th><th>Puntaje</th><th>Venta</th><th>Esperado</th><th>Cumpl.</th><th>Ticket</th><th>SKU/ticket</th></tr></thead><tbody>
-      ${RK.dias.slice().reverse().map(x => `<tr><td>${esc(x.f)}</td><td>${esc(x.quien)}</td><td><b>${x.score.toFixed(1)}</b></td><td>${mm(x.venta)}</td><td>${mm(x.esp)}</td><td class="${x.cumpl < 1 ? "neg" : "pos"}">${Math.round(x.cumpl * 100)}%</td><td>${x.tickets ? fmt(x.ticket) : "–"}</td><td>${x.tickets ? x.sku.toFixed(1) : "–"}</td></tr>`).join("") || '<tr><td colspan="8" class="t-vacio">Sin días en este período.</td></tr>'}</tbody></table></div></div>
-    <div class="t-card"><h2>Detalle por jornada</h2><div class="t-tw"><table class="t-t"><thead><tr><th>Día</th><th>Persona</th><th>Puntos</th><th>Detalle</th></tr></thead><tbody>
-      ${L.map(x => `<tr><td>${esc(x.f)}</td><td>${esc(x.v.replace(TAG, ""))}</td><td>${x.pts}</td><td style="text-align:left;white-space:normal;font-size:.78rem">${esc(x.det || "")}</td></tr>`).join("") || '<tr><td colspan="4" class="t-vacio">Sin jornadas en este período.</td></tr>'}</tbody></table></div>
-      <div class="t-row"><button type="button" class="t-btn sec" id="admAct">↻ Actualizar</button><button type="button" class="t-btn sec" id="admSal">Cerrar acceso</button></div></div>`;
-  $("sAdm").querySelectorAll("[data-av]").forEach(x => x.onclick = () => { admVista = x.dataset.av; pintarAdm(); });
-  $("admAct").onclick = () => bajarRanking(); $("admSal").onclick = () => { localStorage.removeItem(ADMK); modoAdmin(); ir("inicio"); if (!turno()) pedirTurno(); };
-}
+/* acceso de administración retirado (patch_tiendaingreso, 28-11-2026): los avances se revisan en HWF Gerencia → Tienda · avances */
 </script>
 <script>
 /* ================================================================
@@ -2251,10 +2243,11 @@ NUT.hwf.forEach(nuPrep); NUT.comp.forEach(nuPrep);
 /* catálogo de nutrición más reciente (datos públicos) */
 fetch("../datos/publicos.json", { cache: "no-cache" }).then(r => r.json()).then(p => { if (p && p.nut && Array.isArray(p.nut.hwf) && p.nut.hwf.length) { NUT.hwf = p.nut.hwf.map(nuPrep); if (Array.isArray(p.nut.comp)) NUT.comp = p.nut.comp.map(nuPrep); if (vista === "nut") pintar("nut"); } }).catch(() => {});
 function arrancar() {
-  refrescarSES(); modoAdmin(); ir(esAdmin() ? "adm" : "inicio"); pintarTodo(); if (!turno() && !esAdmin()) pedirTurno();
-  bajar(true).then(n => { if (n) pintarTodo(); }); bajarRanking(); try { nuSync(); } catch (e) {}
+  try { localStorage.removeItem("admin"); } catch (e) {}   /* acceso de administración retirado (patch_tiendaingreso): ahora en HWF Gerencia → Tienda · avances */
+  refrescarSES(); ir("inicio"); pintarTodo(); if (!turno()) pedirTurno();
+  bajarVendedores(); bajar(true).then(n => { if (n) pintarTodo(); }); bajarRanking(); try { nuSync(); } catch (e) {}
   setInterval(() => { if (!document.hidden) { bajar(true).then(n => { if (n) pintarTodo(); }); enviarPuntos(); } }, 10 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (!turno() && !esAdmin()) { refrescarSES(); if (!$("tOv")) pedirTurno(); } enviarPuntos(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (!turno()) { refrescarSES(); if (!$("tOv")) pedirTurno(); } bajarVendedores(); enviarPuntos(); } });
 }
 if (!syCfg() || !DATA()) pantallaConexion(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -2350,7 +2343,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128154227";
+const HWF_VER = "20261128163432";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -3909,7 +3902,7 @@ html,body{max-width:100%;overflow-x:clip}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:embudo"]],
+  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -3931,7 +3924,7 @@ html,body{max-width:100%;overflow-x:clip}
   const barra = (sel, orden) => { const nav = document.querySelector(sel); if (!nav) return; const bs = [...nav.querySelectorAll(":scope > button")], k = b => b.dataset.biu ? "b:" + b.dataset.biu : b.dataset.s;
     bs.sort((a, b) => { const i = orden.indexOf(k(a)), j = orden.indexOf(k(b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }).forEach(b => nav.appendChild(b)); };
   if (LOG) { const o = ["dash", "rutas", "seg", "flota", "abast", "b:v", "b:l"]; barra("#nav", o); setTimeout(() => barra("#nav", o), 500); }
-  if (TND) { const o = ["inicio", "ventas", "stock", "cat", "plan", "dash", "guia", "nut", "rank", "adm"]; barra("#tNav", o); setTimeout(() => barra("#tNav", o), 500); }
+  if (TND) { const o = ["inicio", "ventas", "stock", "cat", "plan", "dash", "guia", "nut", "rank"]; barra("#tNav", o); setTimeout(() => barra("#tNav", o), 500); }
 })();
 </script>
 </body></html>

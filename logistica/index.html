@@ -1,4 +1,5 @@
 <!doctype html><html lang="es-CL"><head>
+<script>/* patch_acciones_h */try{var m=/[#&]pedido=([^&]+)/.exec(location.hash);if(m)sessionStorage.setItem("hwf-ir-pedido",decodeURIComponent(m[1]))}catch(e){}</script>
 <script>/* patch_fotos: base de fotos por código HWF (datos/fotos.json) */
 (function(){var W=window,K="hwf-fotos";
 function lee(){try{var p=JSON.parse(localStorage.getItem(K)||"null");return p&&p.fotos?p:null}catch(e){return null}}
@@ -485,7 +486,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128154227";
+const HWF_VER = "20261128163432";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2557,10 +2558,11 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const CK = "hwf-traza-cache", PK = "hwf-traza-por";
-  const EST0 = { recibido: "Recibido", validado: "Validado", en_preparacion: "En preparación", despachado: "Despachado", en_ruta: "En ruta", entregado: "Entregado", incidencia: "Con incidencia", anulado: "Anulado" };
+  const EST0 = { recibido: "Recibido", validado: "NP en Defontana", en_preparacion: "En preparación", despachado: "Despachado", en_ruta: "En ruta", entregado: "Entregado", incidencia: "Con incidencia", anulado: "Anulado" };
   const ST = { L: null, estados: EST0, trans: {}, para: "", f: "todos", q: "", dias: 45, cargando: false, err: "", red: false, tc: 0, t: 0 };
   { const c = lsG(CK, null); if (c && Array.isArray(c.L)) { ST.L = c.L; ST.estados = c.estados || EST0; ST.trans = c.trans || {}; ST.para = c.para || ""; ST.tc = c.t || 0; if (c.dias) ST.dias = c.dias; } }
   const lab = k => ST.estados[k] || EST0[k] || String(k || "—");
+  const labP = p => lab(p.estado) + (p.estado === "validado" && p.np ? " · NP " + p.np : ""), labE = e => lab(e.estado) + (e.estado === "validado" && e.np ? " · NP " + e.np : "");   /* «NP en Defontana · NP 4676» (28-11-2026) */
   const cls = k => "e-" + String(k || "").replace(/[^a-z_]/g, "");
   const cerrado = p => p.estado === "entregado" || p.estado === "anulado";
   const atrasado = p => !!p.compromiso && !cerrado(p) && p.compromiso < hoyCL();
@@ -2582,7 +2584,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     if (!ST.L) { el.innerHTML = `<p class="tz-h">${ST.cargando ? "Cargando pedidos…" : "Aún no hay datos. Toca «Actualizar»."}</p>`; return; }
     if (!F.length) { el.innerHTML = `<p class="tz-h">No hay pedidos con ese filtro.</p>`; return; }
     el.innerHTML = F.map(p => { const d = dias(p), at = atrasado(p), ru = rutaTxt(p);
-      return `<button type="button" class="tz-i ${cls(p.estado)}${at ? " atr" : ""}" data-tzp="${es(p.pedido)}"><span class="c"><small>N° ${es(nro(p))}</small>${es(p.cliente || "Sin cliente")}</span><span class="tz-e">${es(lab(p.estado))}</span>
+      return `<button type="button" class="tz-i ${cls(p.estado)}${at ? " atr" : ""}" data-tzp="${es(p.pedido)}"><span class="c"><small>N° ${es(nro(p))}</small>${es(p.cliente || "Sin cliente")}</span><span class="tz-e">${es(labP(p))}</span>
         <small class="s">${[p.vendedor ? es(p.vendedor) : "", p.compromiso ? `<span class="${at ? "at" : ""}">${at ? "Atrasado · " : ""}compromiso ${fd(p.compromiso)}</span>` : "", ru ? es(ru) : "", p.guia ? "guía " + es(p.guia) : "", d !== "" ? d + " d desde recibido" : ""].filter(Boolean).join(" · ")}</small></button>`; }).join(""); }
   function pintarAviso() { const el = caja && caja.querySelector("#tzAviso"); if (!el) return; let h = "";
     if (ST.err) h = `<div class="tz-av e" role="alert">${es(ST.err)}${ST.L ? " Se muestra la última lista guardada" + (ST.tc ? " (" + es(fh(new Date(ST.tc).toISOString())) + ")" : "") + "." : ""}</div>`;
@@ -2635,9 +2637,9 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     const ev = (p.eventos || []).slice().sort((a, b) => ms(a.fecha) - ms(b.fecha)), tr = (ST.trans[p.estado] || []).filter(k => k !== p.estado);
     const enl = u => /^https:\/\//i.test(u || "") ? `<a href="${es(u)}" target="_blank" rel="noopener noreferrer">Ver guía (PDF)</a>` : "";
     const campo = (t, v) => v ? `<div><span>${t}</span>${v}</div>` : "";
-    dlg.innerHTML = `<div class="tz-d ${cls(p.estado)}" role="dialog" aria-modal="true" aria-labelledby="tzDt"><div class="tz-top"><div><h3 id="tzDt">Pedido ${es(nro(p))} · ${es(p.cliente || "Sin cliente")}</h3><span class="tz-e" style="margin-top:6px">${es(lab(p.estado))}</span></div><button type="button" class="tz-x" data-tzc="1" aria-label="Cerrar">✕</button></div>
+    dlg.innerHTML = `<div class="tz-d ${cls(p.estado)}" role="dialog" aria-modal="true" aria-labelledby="tzDt"><div class="tz-top"><div><h3 id="tzDt">Pedido ${es(nro(p))} · ${es(p.cliente || "Sin cliente")}</h3><span class="tz-e" style="margin-top:6px">${es(labP(p))}</span></div><button type="button" class="tz-x" data-tzc="1" aria-label="Cerrar">✕</button></div>
       <div class="tz-g">${campo("Vendedor", es(p.vendedor))}${campo("RUT", es(p.rut))}${campo("Compromiso", p.compromiso ? `<span class="${atrasado(p) ? "tz-at" : ""}">${fd(p.compromiso)}${atrasado(p) ? " (atrasado)" : ""}</span>` : "")}${campo("Ruta", es(rutaTxt(p)))}${campo("Guía", es(p.guia) + (p.guiaUrl ? " " + enl(p.guiaUrl) : ""))}${campo("Transportista", es(p.transportista))}${campo("NP Defontana", es(p.np))}${campo("Incidencias", p.incidencias ? String(p.incidencias) : "")}${campo("Recibido", fh(p.recibido))}${campo("Días", dias(p) !== "" ? dias(p) + " d" : "")}</div>
-      <h4>Línea de tiempo</h4>${ev.length ? `<ol class="tz-t">${ev.map(e => `<li class="${cls(e.estado)}"><b>${es(lab(e.estado))}</b> <small style="display:inline">${es(fh(e.fecha))}</small><small>${[e.por ? "por " + es(e.por) : "", e.origen ? "origen " + es(e.origen) : ""].filter(Boolean).join(" · ")}</small>${e.nota ? `<div class="nota">${es(e.nota)}</div>` : ""}${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).length ? `<small>${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).join(" · ")}</small>` : ""}</li>`).join("")}</ol>` : `<p class="tz-h">Sin eventos registrados.</p>`}
+      <h4>Línea de tiempo</h4>${ev.length ? `<ol class="tz-t">${ev.map(e => `<li class="${cls(e.estado)}"><b>${es(labE(e))}</b> <small style="display:inline">${es(fh(e.fecha))}</small><small>${[e.por ? "por " + es(e.por) : "", e.origen ? "origen " + es(e.origen) : ""].filter(Boolean).join(" · ")}</small>${e.nota ? `<div class="nota">${es(e.nota)}</div>` : ""}${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).length ? `<small>${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).join(" · ")}</small>` : ""}</li>`).join("")}</ol>` : `<p class="tz-h">Sin eventos registrados.</p>`}
       <div role="status" aria-live="polite">${DET.msg ? `<div class="tz-av o">${es(DET.msg)}</div>` : ""}${DET.err ? `<div class="tz-av e">${es(DET.err)}</div>` : ""}</div>
       <h4>Mover pedido</h4>${DET.est ? formulario(p) : (tr.length ? `<div class="tz-ac">${tr.map(k => `<button type="button" class="tz-b ${k === "anulado" ? "m" : k === "incidencia" ? "w" : "p"}" data-tze="${es(k)}">${es(lab(k))}</button>`).join("")}</div>` : `<p class="tz-h">Este pedido ya no tiene cambios posibles.</p>`)}</div>`;
     dlg.onclick = e => { if (e.target === dlg) return cerrarDet(); const t = e.target.closest("button"); if (!t) return;
@@ -2679,7 +2681,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   /* ---------- Excel ---------- */
   function excel() { const F = filtrar(); if (!F.length || typeof window.hwfXlsx !== "function") return;
     const filas = [["N°", "Cliente", "RUT", "Vendedor", "Estado", "Compromiso", "Guía", "Transportista", "Ruta", "Recibido", "Entregado", "Días", "Incidencias"]]
-      .concat(F.map(p => [nro(p), p.cliente || "", p.rut || "", p.vendedor || "", lab(p.estado), fd(p.compromiso), p.guia || "", p.transportista || "", rutaTxt(p), fh(p.recibido), fh(p.entregado), dias(p) === "" ? "" : dias(p), p.incidencias || 0]));
+      .concat(F.map(p => [nro(p), p.cliente || "", p.rut || "", p.vendedor || "", labP(p), fd(p.compromiso), p.guia || "", p.transportista || "", rutaTxt(p), fh(p.recibido), fh(p.entregado), dias(p) === "" ? "" : dias(p), p.incidencias || 0]));
     try { const bl = window.hwfXlsx(filas, "Trazabilidad"), u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = "trazabilidad-" + hoyCL() + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
     catch (e) { ST.err = "No se pudo generar el Excel."; pintarAviso(); } }
 
@@ -2898,6 +2900,129 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
     try { wa.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (x) {} });
 })();
 </script>
+<style>/* patch_acciones */
+.ac-card{background:var(--card,var(--surface,#fff));color:inherit;border:1px solid var(--line,#E3E9EE);border-left:5px solid #F0A818;border-radius:16px;padding:12px 14px;margin:0 0 12px;min-width:0}
+.ac-card h3{margin:0 0 4px;font-size:1rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ac-card h3 small{font-weight:400;color:var(--muted,#5B6874);font-size:.76rem}
+.ac-l{display:grid;gap:8px;margin-top:8px}
+.ac-i{border:1px solid var(--line,#E3E9EE);border-radius:12px;padding:9px 10px;display:grid;gap:4px;min-width:0;background:var(--surface,#fff)}
+.ac-i .t{font-weight:800;overflow-wrap:anywhere}.ac-i .t small{font-weight:700;color:var(--muted,#5B6874);margin-right:4px}
+.ac-i .s{font-size:.78rem;color:var(--muted,#5B6874);overflow-wrap:anywhere}.ac-i .s b.v,.ac-venc{color:#B42318;font-weight:800}
+.ac-i.venc{border-color:#F1B8B3;background:#FFF6F5}
+.ac-r{display:inline-block;font-size:.66rem;font-weight:900;border-radius:999px;padding:2px 8px;background:#E6EEF3;color:#0B3146;margin-right:6px;vertical-align:middle}
+.ac-r.r-vendedor{background:#FFF1DC;color:#8A5300}.ac-r.r-logistica{background:#D8F2EF;color:#0F6E73}
+.ac-bs{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.ac-b{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:10px;padding:7px 11px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:38px}
+.ac-b.p{background:#0B3146;border-color:#0B3146;color:#fff}.ac-b:disabled{opacity:.6;cursor:default}
+.ac-b:focus-visible,.ac-i:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+.ac-msg{font-size:.8rem;border-radius:10px;padding:7px 9px;margin-top:6px;background:#E3F4EA;color:#1C7A4E}.ac-msg.e{background:#FDECEA;color:#B42318}
+#acDlg{position:fixed;inset:0;z-index:9999;background:rgba(11,49,70,.55);display:grid;place-items:end center}
+#acDlg .ac-d{background:var(--surface,#fff);color:var(--ink,#0F1E29);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+@media(min-width:700px){#acDlg{place-items:center;padding:16px}#acDlg .ac-d{border-radius:18px}}
+#acDlg .ac-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}#acDlg h3{margin:0;font-size:1.05rem}
+#acDlg .ac-x{border:0;background:var(--sunk,#EEF2F5);border-radius:10px;width:40px;height:40px;font-size:1.1rem;cursor:pointer;flex:none;color:inherit}
+#acToast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;background:#0B3146;color:#fff;border-radius:12px;padding:10px 14px;font-size:.86rem;max-width:calc(100vw - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+@media (prefers-color-scheme: dark){.ac-i.venc{background:rgba(180,35,24,.12)}.ac-r{background:#1E3A4C;color:#DCEBFA}.ac-r.r-vendedor{background:#4A3410;color:#FFE1B0}.ac-r.r-logistica{background:#0F3F3B;color:#C8F1EC}}
+</style>
+<script>/* patch_acciones: acciones por pedido B2B (avisos dentro de la app y enlace #pedido=) */
+(function () {
+  const ADM = typeof navIrMas === "function" && typeof navIrTab === "function";
+  const VEN = !ADM && typeof setModo === "function" && !!document.getElementById("mInicio");
+  const LOG = !ADM && !VEN && !!document.querySelector('#nav [data-s="rutas"]') && typeof ir === "function";
+  if (!ADM && !VEN && !LOG) return;
+  const APP = ADM ? "admin" : VEN ? "ventas" : "logistica";
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const FF = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const fh = iso => { const d = new Date(iso); if (!iso || isNaN(d)) return ""; const o = {}; FF.formatToParts(d).forEach(x => o[x.type] = x.value); return o.day + "-" + o.month + " " + o.hour + ":" + o.minute; };
+  const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
+  const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function" || typeof eval(f) === "function") { const c = eval(f)(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true };
+    try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
+      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
+    catch (e) { return { ok: false, red: true }; } }
+  const ST = { L: [], R: null, t: 0, cargando: false };
+  const pend = () => ST.L.filter(a => !a.resuelto);
+  function toast(t) { let x = document.getElementById("acToast"); if (!x) { x = document.createElement("div"); x.id = "acToast"; x.setAttribute("role", "status"); document.body.appendChild(x); }
+    x.textContent = t; clearTimeout(toast.t); toast.t = setTimeout(() => x.remove(), 5000); }
+
+  /* ---------- carga ---------- */
+  async function cargar() { if (ST.cargando || !conf()) return; const d = { accion: "accionesVer", app: APP }; if (VEN) { const n = yo(); if (!n) return; d.vendedor = n; }
+    ST.cargando = true; const r = await llamar(d); ST.cargando = false; ST.t = Date.now();
+    if (r && r.ok && Array.isArray(r.acciones)) { ST.L = r.acciones; ST.R = r.resumen || null; pintar(); } }
+
+  /* ---------- abrir un pedido (#pedido=<id>) en Trazabilidad / Seguimiento ---------- */
+  function irPedido(id) { if (!id) return; cerrarDlg();
+    const caja = ADM ? "#masBody" : VEN ? "#crmTraza" : "#s-traza", t0 = Date.now(); let n = 0;
+    const nav = () => { try { if (ADM) { if (typeof TAB === "undefined" || TAB !== "mas") navIrTab("mas"); navIrMas("traza"); } else if (VEN) setModo("traza"); else ir("traza"); } catch (e) {} };
+    nav();
+    const iv = setInterval(() => { const b = document.querySelector(caja + ' [data-tzp="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      if (b) { clearInterval(iv); b.scrollIntoView({ block: "center" }); b.click(); return; }
+      if (++n % 6 === 0 && !document.querySelector(caja + " .tz-w")) nav();   /* la app terminó de abrir y volvió a su pantalla de inicio: se insiste */
+      if (Date.now() - t0 > 15000) { clearInterval(iv); toast("No encontré ese pedido en la lista de seguimiento (puede ser antiguo o aún no tener historial)."); } }, 400); }
+  /* el enlace se guarda al empezar a cargar (bloque HEAD de este parche): HWF Gerencia reescribe el hash con su ruta (#/res) antes de llegar aquí */
+  function deHash() { const m = /[#&]pedido=([^&]+)/.exec(location.hash || ""); let id = m ? decodeURIComponent(m[1]) : "";
+    try { if (!id) id = sessionStorage.getItem("hwf-ir-pedido") || ""; sessionStorage.removeItem("hwf-ir-pedido"); } catch (e) {}
+    if (!id) return; if (m) try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    const t0 = Date.now(), tapa = () => ["hwfGate", "gate", "pvLogin"].some(k => { const g = document.getElementById(k); return g && g.offsetParent !== null; });
+    const esp = () => { if (Date.now() - t0 < 180000 && (tapa() || (VEN && !yo()))) return setTimeout(esp, 700); irPedido(id); }; setTimeout(esp, 1500); }
+  window.addEventListener("hashchange", deHash);
+
+  /* ---------- marcar hecha ---------- */
+  async function hecha(id, b) { if (b) { b.disabled = true; b.textContent = "Guardando…"; }
+    const d = { accion: "accionHecha", id, app: APP }; if (VEN) d.vendedor = yo(); const r = await llamar(d);
+    if (r && r.ok) { const a = ST.L.find(x => x.id === id); if (a) a.resuelto = new Date().toISOString(); toast(VEN ? "Listo: quedó confirmado con el cliente." : "Acción marcada como hecha."); pintar(); if (dlg) pintarDlg(); cargar(); }
+    else { if (b) { b.disabled = false; b.textContent = VEN ? "Ya confirmé con el cliente" : "Marcar hecha"; } toast((r && r.error) || "No se pudo guardar. Revisa la conexión."); } }
+
+  const item = (a, botones) => `<div class="ac-i${a.vencida ? " venc" : ""}"><span class="t"><small>N° ${es(a.num)}</small>${es(a.cliente || "Sin cliente")}</span>
+    <span class="s"><span class="ac-r r-${es(a.rol)}">${es(a.rolTxt || a.rol)}</span>${es(a.accion)}</span>
+    <span class="s">${a.vencida ? `<b class="v">Vencida</b> · venció ${es(fh(a.vence))}` : "Plazo: " + es(fh(a.vence))}${a.escalado ? " · <b class=\"v\">escalada a Gerencia</b>" : ""}${a.responsable && !VEN ? " · " + es(a.responsable) : ""}</span>
+    <div class="ac-bs">${botones(a)}</div></div>`;
+
+  /* ---------- Gerencia: fila en «Para hoy» + lista ---------- */
+  let dlg = null;
+  function cerrarDlg() { if (dlg) { dlg.remove(); dlg = null; } }
+  function pintarDlg() { if (!dlg) return; const L = pend();
+    dlg.innerHTML = `<div class="ac-d" role="dialog" aria-modal="true" aria-labelledby="acDt"><div class="ac-top"><h3 id="acDt">Acciones pendientes · pedidos B2B</h3><button type="button" class="ac-x" data-acx="1" aria-label="Cerrar">✕</button></div>
+      <p class="s" style="font-size:.8rem;color:var(--muted,#5B6874);margin:4px 0 0">Plazo de 1 hora hábil (lunes a sábado 8:00–20:00). Se cierran solas al cambiar el estado del pedido.</p>
+      ${L.length ? `<div class="ac-l">${L.map(a => item(a, x => `<button type="button" class="ac-b p" data-acp="${es(x.pedido)}">Abrir pedido</button><button type="button" class="ac-b" data-ach="${es(x.id)}">Marcar hecha</button>`)).join("")}</div>` : `<p>✅ No hay acciones pendientes.</p>`}</div>`;
+    const x = dlg.querySelector(".ac-x"); if (x) x.focus(); }
+  function abrirDlg() { cerrarDlg(); dlg = document.createElement("div"); dlg.id = "acDlg";
+    dlg.onclick = e => { if (e.target === dlg) return cerrarDlg(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.acx) cerrarDlg(); else if (b.dataset.acp) irPedido(b.dataset.acp); else if (b.dataset.ach) hecha(b.dataset.ach, b); };
+    dlg.onkeydown = e => { if (e.key === "Escape") cerrarDlg(); }; document.body.appendChild(dlg); pintarDlg(); cargar(); }
+  if (ADM) {
+    window.urExtra = () => { const R = ST.R; if (!R || !R.pendientes) return [];
+      const p = [["administracion", "Administración"], ["vendedor", "Vendedor"], ["logistica", "Logística"]].filter(([k]) => R[k]).map(([k, t]) => t + " " + R[k]).join(" · ");
+      return [["x:acc", R.pendientes, "Acciones pendientes", p + (R.vencidas ? ` · <b class="ac-venc">${R.vencidas} vencida${R.vencidas > 1 ? "s" : ""}</b>` : "")]]; };
+    window.urIr = k => { if (k === "x:acc") abrirDlg(); };
+  }
+
+  /* ---------- Ventas: «Tus acciones» en Inicio ---------- */
+  function pintarVen() { const ini = document.getElementById("crmInicio"); if (!ini) return; let c = document.getElementById("acVen"); const L = pend();
+    if (!L.length) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement("section"); c.id = "acVen"; c.className = "ac-card"; c.setAttribute("aria-live", "polite");
+      c.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.acp) irPedido(b.dataset.acp); else if (b.dataset.ach) hecha(b.dataset.ach, b); }; }
+    if (ini.firstElementChild !== c) ini.prepend(c);
+    const h = `<h3>🔔 Tus acciones <small>pedidos del portal B2B por confirmar</small></h3><p class="s" style="margin:0;font-size:.8rem;color:var(--muted,#5B6874)">Confirma con el cliente stock, despacho y condiciones (plazo 1 hora hábil).</p>
+      <div class="ac-l">${L.map(a => item(a, x => `<button type="button" class="ac-b p" data-ach="${es(x.id)}">Ya confirmé con el cliente</button><button type="button" class="ac-b" data-acp="${es(x.pedido)}">Ver pedido</button>`)).join("")}</div>`;
+    if (c.dataset.h !== h) { c.innerHTML = h; c.dataset.h = h; } }
+
+  /* ---------- Logística: pedidos validados por programar ---------- */
+  function pintarLog() { const main = document.querySelector("main"); if (!main) return; let c = document.getElementById("acLog"); const L = pend();
+    if (!L.length) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement("section"); c.id = "acLog"; c.className = "ac-card"; c.setAttribute("aria-live", "polite");
+      c.onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.acp) irPedido(b.dataset.acp); }; }
+    if (main.firstElementChild !== c) main.prepend(c);
+    const h = `<h3>🚚 ${L.length} pedido${L.length > 1 ? "s" : ""} validado${L.length > 1 ? "s" : ""} por programar <small>portal B2B · programar despacho y asignar ruta</small></h3>
+      <div class="ac-l">${L.map(a => item(a, x => `<button type="button" class="ac-b p" data-acp="${es(x.pedido)}">Abrir pedido</button>`)).join("")}</div>`;
+    if (c.dataset.h !== h) { c.innerHTML = h; c.dataset.h = h; } }
+
+  function pintar() { try { if (VEN) pintarVen(); else if (LOG) pintarLog(); } catch (e) {} }
+  setTimeout(cargar, 4000); setInterval(() => { if (document.visibilityState !== "hidden") cargar(); }, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ST.t > 60000) cargar(); });
+  if (VEN) { const _sm = setModo; setModo = function (m) { const r = _sm.apply(this, arguments); if (m === "inicio") { pintar(); if (Date.now() - ST.t > 60000) cargar(); } return r; }; }
+  window.hwfAcciones = { cargar, irPedido, estado: () => ST };
+  deHash();
+})();
+</script>
 <style>/* patch_menuorden */
 #snPanel .sn-g{font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#5B6874);padding:12px 10px 4px;border-top:1px solid var(--line,#E3E9EE);margin-top:6px}
 #snPanel .sn-i .sn-e:has(svg){width:34px;min-width:34px;height:34px}#snPanel .sn-i .sn-e svg{width:34px;height:34px;display:block}
@@ -2908,7 +3033,7 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:embudo"]],
+  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -2930,7 +3055,7 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   const barra = (sel, orden) => { const nav = document.querySelector(sel); if (!nav) return; const bs = [...nav.querySelectorAll(":scope > button")], k = b => b.dataset.biu ? "b:" + b.dataset.biu : b.dataset.s;
     bs.sort((a, b) => { const i = orden.indexOf(k(a)), j = orden.indexOf(k(b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }).forEach(b => nav.appendChild(b)); };
   if (LOG) { const o = ["dash", "rutas", "seg", "flota", "abast", "b:v", "b:l"]; barra("#nav", o); setTimeout(() => barra("#nav", o), 500); }
-  if (TND) { const o = ["inicio", "ventas", "stock", "cat", "plan", "dash", "guia", "nut", "rank", "adm"]; barra("#tNav", o); setTimeout(() => barra("#tNav", o), 500); }
+  if (TND) { const o = ["inicio", "ventas", "stock", "cat", "plan", "dash", "guia", "nut", "rank"]; barra("#tNav", o); setTimeout(() => barra("#tNav", o), 500); }
 })();
 </script>
 </body></html>
