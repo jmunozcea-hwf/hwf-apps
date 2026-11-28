@@ -1,4 +1,11 @@
 <!doctype html><html lang="es-CL"><head>
+<script>/* patch_lzalmacen: datos grandes comprimidos en el almacenamiento del navegador (lz-string 1.5.0, licencia MIT) */
+(function () { if (window.__hwfLZ) return; window.__hwfLZ = 1;
+var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();"function"==typeof define&&define.amd?define(function(){return LZString}):"undefined"!=typeof module&&null!=module?module.exports=LZString:"undefined"!=typeof angular&&null!=angular&&angular.module("LZString",[]).factory("LZString",function(){return LZString});
+  var S = Storage.prototype, set = S.setItem, get = S.getItem, MK = "\u0001LZ1";
+  S.setItem = function (k, v) { v = String(v); if (v.length > 100000) { try { var c = LZString.compressToUTF16(v); if (c && c.length < v.length * 0.8) v = MK + c; } catch (e) {} } return set.call(this, k, v); };
+  S.getItem = function (k) { var v = get.call(this, k); if (v && v.charCodeAt(0) === 1 && v.slice(0, 4) === MK) { try { var d = LZString.decompressFromUTF16(v.slice(4)); return d == null ? null : d; } catch (e) { return null; } } return v; };
+})();</script>
 <script>/* patch_acciones_h */try{var m=/[#&]pedido=([^&]+)/.exec(location.hash);if(m)sessionStorage.setItem("hwf-ir-pedido",decodeURIComponent(m[1]))}catch(e){}</script>
 <script>/* patch_fotos: base de fotos por código HWF (datos/fotos.json) */
 (function(){var W=window,K="hwf-fotos";
@@ -486,7 +493,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128163432";
+const HWF_VER = "20261128193112";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -3056,6 +3063,80 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
     bs.sort((a, b) => { const i = orden.indexOf(k(a)), j = orden.indexOf(k(b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }).forEach(b => nav.appendChild(b)); };
   if (LOG) { const o = ["dash", "rutas", "seg", "flota", "abast", "b:v", "b:l"]; barra("#nav", o); setTimeout(() => barra("#nav", o), 500); }
   if (TND) { const o = ["inicio", "ventas", "stock", "cat", "plan", "dash", "guia", "nut", "rank"]; barra("#tNav", o); setTimeout(() => barra("#tNav", o), 500); }
+})();
+</script>
+<style>/* patch_res144 */
+.r144{margin-top:12px}.r144 h2 small{font-weight:600;color:var(--muted,#5B6874);font-size:.75rem}
+.r144-av{background:#FDECEA;color:#B42318;border:1px solid #F4B4AE;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.85rem}.r144-av b{display:block;margin-bottom:4px}
+.r144-av ul{margin:0;padding-left:18px}.r144-ok{background:#E3F4EA;color:#1C7A4E;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:.85rem;font-weight:700}
+.r144-t{width:100%;border-collapse:collapse;font-size:.78rem;margin-top:6px}.r144-t th,.r144-t td{border-bottom:1px solid var(--line,#E3E9EE);padding:5px 4px;text-align:left;vertical-align:top}
+.r144-t .sd{color:#B42318;font-weight:800}.r144-w{overflow-x:auto;max-width:100%}
+.r144-ext{margin-top:8px;padding:8px;border:1px dashed #F0A818;border-radius:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.r144-ext label{display:grid;gap:3px;font-size:.74rem;font-weight:700;color:var(--muted,#5B6874)}.r144-ext input,.r144-ext select{font:inherit;padding:7px;border-radius:10px;border:1px solid var(--line,#C9D3DB);min-width:0;background:var(--surface,#fff);color:inherit}
+.r144-ext p{grid-column:1/-1;margin:0;font-size:.74rem;color:var(--muted,#5B6874)}@media(max-width:600px){.r144-ext{grid-template-columns:1fr 1fr}}
+</style>
+<script>/* patch_res144: datos del traslado (Res. SII 144) en Logística */
+(function () {
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const rutOk = v => { const n = String(v || "").replace(/[^0-9kK]/g, "").toUpperCase(); if (!/^\d{6,8}[0-9K]$/.test(n)) return false; let s = 0, m = 2;
+    for (let i = n.length - 2; i >= 0; i--) { s += Number(n[i]) * m; m = m === 7 ? 2 : m + 1; } const r = 11 - (s % 11); return (r === 11 ? "0" : r === 10 ? "K" : String(r)) === n.slice(-1); };
+  const patN = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), patOk = p => /^([A-Z]{2}\d{4}|[A-Z]{4}\d{2}|[A-Z]{3}\d{2,3})$/.test(p);
+  const COLS = ["Patente", "PatenteCarro", "RUTTrans", "RUTChofer", "NombreChofer", "DirOrigen", "CmnaOrigen", "DirDest", "CmnaDest", "FchSalida", "HraSalida", "IndTraslado"];
+  function excel(filas, fecha) { const F = [["Fecha ruta", "Vehículo", "Vuelta", "Cliente", "NP"].concat(COLS, ["Kilos", "Bienes", "Falta para Res. 144"])];
+    filas.forEach(f => F.push([f.fecha, f.vehiculo, f.vuelta, f.cliente, f.np].concat(COLS.map(c => f[c] == null ? "" : f[c]), [f.kg, f.bienes, (f.faltan || []).join(", ")])));
+    if (typeof window.hwfXlsx !== "function") { alert("Falta el generador de Excel en esta app."); return; }
+    const u = URL.createObjectURL(window.hwfXlsx(F, "Res144")), a = document.createElement("a"); a.href = u; a.download = "Res144_traslados_" + (fecha || "") + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+
+  const st = { res: null, cargando: false, tras: null, err: "" };
+  const c0 = () => { try { return typeof cfg === "function" ? cfg() : null; } catch (e) { return null; } };
+  const llamar = async d => { const c = c0(); if (!c || !c.url) return { ok: false, error: "Conecta la app al script de Google primero." }; return syLlamar(c, Object.assign({ app: "logistica" }, d)); };
+  const fecha = () => { try { return rtFecha(); } catch (e) { return ""; } };
+  const asig = k => { try { return rtAsig(k) || {}; } catch (e) { return {}; } };
+  const esExt = t => /extern|tercer/i.test(String(t || ""));
+  /* transportistas externos (solo id y nombre en el equipo; los RUT quedan en el script) */
+  async function transportistas() { if (st.tras) return st.tras; try { st.tras = JSON.parse(localStorage.getItem("hwf-log:r144tras") || "null"); } catch (e) {}
+    const r = await llamar({ accion: "res144Leer" }); if (r && r.ok) { st.tras = (r.transportistas || []).filter(t => t.activo).map(t => ({ id: t.id, nombre: t.nombre })); try { localStorage.setItem("hwf-log:r144tras", JSON.stringify(st.tras)); } catch (e) {} }
+    return st.tras || []; }
+  /* agrega a las rutas los datos del flete externo (transportista, patente, RUT del chofer externo) */
+  function completar(rutas) { return (rutas || []).map(r => { if (!esExt(r.transporte || r.vehNombre)) return r; const A = asig(r.veh + "|" + (r.vuelta || 1));
+    return Object.assign({}, r, { transportista: A.r144t || "", patente: A.r144p || "", rutChofer: A.r144r || "" }); }); }
+  if (typeof syLlamar === "function") { const f = syLlamar; syLlamar = async function (c, d) {
+      if (d && d.accion === "rutaGuardar" && Array.isArray(d.rutas)) d = Object.assign({}, d, { rutas: completar(d.rutas) });
+      const r = await f.call(this, c, d); if (d && d.accion === "rutaGuardar" && r && r.ok && r.res144) { st.res = Object.assign({ fecha: d.fecha || fecha() }, r.res144); pintar();
+        if (r.res144.faltan && r.res144.faltan.length) setTimeout(() => { try { toast("Ruta guardada. Falta para Res. 144: " + r.res144.faltan.length + " dato(s). Revisa «Datos del traslado»."); } catch (e) {} }, 1600); }
+      return r; }; }
+  window.hwfRes144 = { completar, estado: () => st };
+  function bloqueExt(c) { const as = c.querySelector(".rt-asig"); if (!as) return; const k = as.dataset.rk, sel = as.querySelector('select[data-a="trans"]'), ext = sel && esExt(sel.value);
+    let b = c.querySelector(".r144-ext"); if (!ext) { if (b) b.remove(); return; } if (b) return; const A = asig(k);
+    as.insertAdjacentHTML("afterend", `<div class="r144-ext" data-rk="${es(k)}"><label>Transportista<select data-r144="r144t"><option value="">— elegir —</option>${(st.tras || []).map(t => `<option value="${es(t.id)}"${t.id === A.r144t ? " selected" : ""}>${es(t.nombre)}</option>`).join("")}</select></label>
+      <label>Patente<input data-r144="r144p" maxlength="8" placeholder="AB1234" value="${es(A.r144p || "")}" autocomplete="off"></label><label>RUT chofer externo<input data-r144="r144r" maxlength="12" placeholder="opcional" value="${es(A.r144r || "")}" autocomplete="off"></label>
+      <p>Res. SII 144: la guía del flete externo lleva el RUT del transportista, la patente y el chofer. Si no los tienes, sale con «Sin Dato».</p></div>`); }
+  document.addEventListener("change", e => { const i = e.target.closest("[data-r144]"); if (!i) return; const k = i.closest(".r144-ext").dataset.rk; let v = i.value.trim();
+    if (i.dataset.r144 === "r144p") { v = patN(v); i.value = v; if (v && !patOk(v)) { toast("Revisa la patente (ej. AB1234 o BCDF12)."); } }
+    if (i.dataset.r144 === "r144r" && v && !rutOk(v)) { toast("Revisa el RUT del chofer externo (dígito verificador)."); i.value = ""; v = ""; }
+    try { const M = lsGet(rtAsigK(), {}); (M[k] = M[k] || {})[i.dataset.r144] = v; lsSet(rtAsigK(), M); } catch (x) {} });   /* sin repintar: el clic siguiente (p. ej. «Revisar») no debe perder su botón */
+  function tabla(F) { const sd = v => v === "Sin Dato" ? `<span class="sd">Sin Dato</span>` : es(v);
+    return `<div class="r144-w"><table class="r144-t"><thead><tr><th>Cliente</th><th>Vehículo</th><th>Patente</th><th>Chofer</th><th>RUT chofer</th><th>Transportista</th><th>Destino</th><th>Kg</th></tr></thead><tbody>${F.map(f => `<tr><td>${es(f.cliente)}${f.np ? "<br><small>NP " + es(f.np) + "</small>" : ""}</td><td>${es(f.vehiculo)}${f.vuelta > 1 ? " · v" + f.vuelta : ""}</td><td>${sd(f.Patente)}${f.PatenteCarro ? " + " + es(f.PatenteCarro) : ""}</td><td>${sd(f.NombreChofer)}</td><td>${sd(f.RUTChofer)}</td><td>${sd(f.RUTTrans)}</td><td>${sd(f.DirDest)}, ${sd(f.CmnaDest)}</td><td>${es(f.kg)}</td></tr>`).join("")}</tbody></table></div>`; }
+  function html() { const R = st.res, F = R ? R.filas || [] : [];
+    return `<h2>Datos del traslado (Res. SII 144) <small>voluntario hoy · obligatorio desde 01-05-2027</small></h2>
+      <p class="nota" style="margin:0 0 8px">Para cada guía o factura (vehículo + cliente): origen, destino, chofer y RUT, patente y transportista. Se guardan con la ruta; Administración los copia al emitir en Defontana.</p>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" id="r144Rev"${st.cargando ? " disabled" : ""}>${st.cargando ? "Revisando…" : "Revisar datos del traslado"}</button><button type="button" class="btn" id="r144Xls"${F.length ? "" : " disabled"}>⬇ Excel Res. 144</button></div>
+      ${st.err ? `<div class="r144-av" role="alert">${es(st.err)}</div>` : ""}
+      ${R ? (R.faltan && R.faltan.length ? `<div class="r144-av" role="alert"><b>Falta para Res. 144: ${R.faltan.length} ${R.faltan.length === 1 ? "dato" : "datos"}</b><ul>${R.faltan.map(x => `<li>${es(x)}</li>`).join("")}</ul><small>Las guías salen igual con «Sin Dato»; complétalo antes de mayo de 2027.</small></div>` : `<div class="r144-ok">✓ Todas las guías tienen los datos de la Res. 144.</div>`) + tabla(F) : ""}`; }
+  function pintar() { const c = document.getElementById("r144Card"); if (c) c.innerHTML = html(); }
+  function poner() { const s = document.getElementById("s-rutas"); if (!s || s.hidden || typeof window.rtArmaRutas !== "function") return;
+    if (!document.getElementById("r144Card")) { s.insertAdjacentHTML("beforeend", `<div class="card r144" id="r144Card"></div>`); pintar(); }
+    else if (s.lastElementChild && s.lastElementChild.id !== "r144Card") s.appendChild(document.getElementById("r144Card"));
+    document.querySelectorAll("#s-rutas .card.rt").forEach(bloqueExt); }
+  setInterval(() => { try { poner(); } catch (e) {} }, 800);
+  document.addEventListener("change", e => { if (e.target.closest('.rt-asig select[data-a="trans"]') && esExt(e.target.value)) transportistas().then(() => { const c = e.target.closest(".card.rt"), b = c && c.querySelector(".r144-ext"); if (b) b.remove(); poner(); }); });
+  document.addEventListener("click", async e => { const b = e.target.closest("#r144Rev, #r144Xls"); if (!b) return;
+    if (b.id === "r144Xls") { if (st.res) excel(st.res.filas || [], st.res.fecha); return; }
+    let rutas = []; try { rutas = completar(window.rtArmaRutas()); } catch (x) {} if (!rutas.length) { st.err = "Primero calcula las rutas del día."; return pintar(); }
+    st.cargando = true; st.err = ""; pintar(); const r = await llamar({ accion: "res144Armar", fecha: fecha(), rutas }); st.cargando = false;
+    if (r && r.ok) st.res = Object.assign({ fecha: fecha() }, r); else st.err = /desconoc/i.test(String(r && r.error)) ? "El script de Google aún no tiene la Res. 144 (se actualiza solo dentro de la hora)." : "No se pudo revisar: " + ((r && r.error) || "error");
+    pintar(); });
+  transportistas().catch(() => {});
 })();
 </script>
 </body></html>
