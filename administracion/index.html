@@ -176,10 +176,31 @@ if(document.body)auto();else document.addEventListener("DOMContentLoaded",auto);
 <script>/* carteras: reasignaciones aplicadas a los datos de Drive antes de que la app los lea */
 window.CART_FIJAS = {};
 window.cartReglas = function () { var R = null; try { R = JSON.parse(localStorage.getItem("hwf-carteras") || "null"); } catch (e) {}
-  R = R || {}; var v = {}, k; for (k in CART_FIJAS) v[k] = CART_FIJAS[k]; for (k in (R.vend || {})) v[k] = R.vend[k]; for (k in v) if (!v[k]) delete v[k];
+  R = R || {}; var v = {}, k, G = window.hwfReglas ? window.hwfReglas() : null; if (G && G.renombrar) for (k in G.renombrar) v[k] = G.renombrar[k]; for (k in CART_FIJAS) v[k] = CART_FIJAS[k]; for (k in (R.vend || {})) v[k] = R.vend[k]; for (k in v) if (!v[k]) delete v[k];
   return { vend: v, cli: R.cli || {} }; };
 window.cartNorm = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); };
+/* patch_reglascartera (28-11-2026): reglas de cartera desde los datos privados (hoja «Reglas de cartera» del script). Sin nombres en el código. */
+window.hwfReglasDe = function (d) { var L = [d, d && d.d, d && d.paquete, d && d.BASE, d && d.d && d.d.BASE, d && d.paquete && d.paquete.BASE], i, x;
+  for (i = 0; i < L.length; i++) { x = L[i]; if (x && typeof x === "object") { if (x.REGLAS && x.REGLAS.v && x.REGLAS.etiqueta) return x.REGLAS; if (x.reglas && x.reglas.v && x.reglas.etiqueta) return x.reglas; } } return null; };
+window.hwfEsPrim = function (d) { var p = /\/ventas\//.test(location.pathname) ? "CRM_BASE" : "BASE"; return !!(d && typeof d === "object" && (d[p] || (d.d && d.d[p]) || (d.paquete && d.paquete[p]))); };
+window.hwfReglas = function () { if (window.__hwfR === undefined) { var R = null; try { R = JSON.parse(localStorage.getItem("hwf-reglas") || "null"); } catch (e) {} window.__hwfR = R && R.v && R.etiqueta ? R : null; } return window.__hwfR; };
+window.hwfReglasPoner = function (R) { R = R && R.v && R.etiqueta ? R : null; var a = JSON.stringify(window.hwfReglas()), b = JSON.stringify(R); window.__hwfR = R ? JSON.parse(b) : null; if (a === b) return;
+  try { if (R) localStorage.setItem("hwf-reglas", b); else localStorage.removeItem("hwf-reglas"); } catch (e) {} if (R && window.hwfVendLista) hwfVendLista(); };
+window.hwfEtiq = function () { var R = window.hwfReglas(); return (R && R.etiqueta) || "Sin cartera"; };
+window.hwfSinCart = function (v, R) { R = R || window.hwfReglas(); if (!R || v == null) return false; var n = cartNorm(v); if (!n || /HELLY/.test(n)) return false;
+  if (n === cartNorm(R.etiqueta) || n === "GENERICO") return true;
+  return (R.sinCartera || []).some(function (p) { var q = cartNorm(p).split(" "), w = n.split(" "); return !!q[0] && w[0] === q[0] && q.every(function (x) { return w.indexOf(x) >= 0; }); }); };
+/* asignación por última factura (patch_cart_ultima_fa): reglas.cli y «Sin cartera»; las carteras fijas siguen mandando */
+window.hwfPvReglas = function (D, m) { try { var G = D && D.reglas && D.reglas.v && D.reglas.etiqueta ? D.reglas : window.hwfReglas(); if (!G || !D || !m) return m;
+    var K = function (s) { return cartNorm(s).replace(/ /g, ""); }, fija = {}, C = {};
+    Object.keys(D.cartFija || {}).forEach(function (x) { fija[K(x)] = 1; }); Object.keys(G.cli || {}).forEach(function (x) { C[K(x)] = G.cli[x]; });
+    (D.clientes || []).forEach(function (c, ci) { var kc = K(c && c[0]); if (!kc || fija[kc]) return; var x = C[kc];
+      if (x) m[ci] = { f: (m[ci] && m[ci].f) || 0, v: x }; else if (m[ci] && window.hwfSinCart(m[ci].v, G)) m[ci] = { f: m[ci].f, v: G.etiqueta }; });
+  } catch (e) {} return m; };
+window.hwfVendLista = function () { try { var L = JSON.parse(localStorage.getItem("hwf-vend-lista") || "null"); if (!Array.isArray(L)) return; var L2 = L.filter(function (v) { return v && !/^sin cartera$/i.test(v) && !window.hwfSinCart(v); }); if (L2.length !== L.length) localStorage.setItem("hwf-vend-lista", JSON.stringify(L2)); } catch (e) {} };
+window.hwfVendLista();   /* selector de ingreso de Ventas: sin «Sin cartera» ni vendedores sin cartera */
 window.cartAplicar = function (d) {
+  try { var G0 = window.hwfReglasDe ? hwfReglasDe(d) : null; if (G0) hwfReglasPoner(G0); else if (window.hwfEsPrim && hwfEsPrim(d)) hwfReglasPoner(null); } catch (e) {}   /* patch_reglascartera */
   var R = cartReglas(), V = R.vend, C = R.cli, n = 0;
   var fin = function (x) { var i = 0; while (V[x] && i++ < 5) x = V[x]; return x; };
   var cam = function (x) { if (typeof x === "string" && V[x]) { n++; return fin(x); } return x; };
@@ -194,7 +215,7 @@ window.cartAplicar = function (d) {
       return o;
     }
     if (o && typeof o === "object") {
-      for (var k in o) { if (!Object.prototype.hasOwnProperty.call(o, k)) continue; var v = walk(o[k]), nk = cam(k);
+      for (var k in o) { if (!Object.prototype.hasOwnProperty.call(o, k)) continue; if ((k === "reglas" || k === "REGLAS") && o[k] && o[k].etiqueta) continue; var v = walk(o[k]), nk = cam(k);
         if (nk !== k) { delete o[k]; o[nk] = nk in o ? suma(o[nk], v) : v; } else o[k] = v; }
       /* paquete de Admin: lista de vendedores sin duplicados y ventas reindexadas */
       if (Array.isArray(o.vend) && Array.isArray(o.rows) && o.vend.every(function (x) { return typeof x === "string"; })) {
@@ -2445,7 +2466,8 @@ const CXC_VEND_BASE = ["Genérico"];
 function cxcVendLista() { return [...new Set([...(D.vend || []).filter(v => v && !/tienda|hellyw/i.test(v)), ...CXC_VEND_BASE])]; }
 const cxNorm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 const cx2 = s => cxNorm(s).split(" ").slice(0, 2).join(" ");
-function cxCart(cob) { const v = cxcVendLista().find(v => cx2(v) === cx2(cob)); return v || (cob ? String(cob).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()) : "Sin cobrador"); }
+function cxCart0_(cob) { const v = cxcVendLista().find(v => cx2(v) === cx2(cob)); return v || (cob ? String(cob).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()) : "Sin cobrador"); }
+function cxCart(cob) { if (typeof hwfReglas === "function" && hwfReglas() && hwfSinCart(cob)) return hwfEtiq(); return cxCart0_(cob); }   /* patch_reglascartera */
 function cxDias(fv) { const [y, m, d] = String(fv).split("-").map(Number), h = new Date(); if (!y) return 0; return Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(y, m - 1, d)) / 864e5); }
 const cxEst = d => d > 30 ? "v30" : d > 0 ? "v" : d === 0 ? "hoy" : d >= -7 ? "sem" : "ok";
 const CXC_EST = { v30: "Vencido +30 días", v: "Vencido", hoy: "Vence hoy", sem: "Vence en 7 días", ok: "Al día" };
@@ -2835,7 +2857,7 @@ function pintarDatos() {
 
 const leer = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsArrayBuffer(f); });
 const dec = buf => { const u8 = new Uint8Array(buf); try { return new TextDecoder("utf-8", { fatal: true }).decode(u8); } catch (e) { return new TextDecoder("windows-1252").decode(u8); } };
-const CARTS_NORM = () => Object.keys(METAS.metas).concat(["Tienda Hellywoof", "Genérico"]);
+const CARTS_NORM = () => Object.keys(METAS.metas).concat(["Tienda Hellywoof", typeof hwfReglas === "function" && hwfReglas() ? hwfEtiq() : "Genérico"]);
 function cartPorNombre(n) {
   const t = norm(n).split(" "); if (!t[0]) return "Sin vendedor";
   const c = CARTS_NORM().find(v => { const w = norm(v).split(" "); return w[0] === t[0] && (t.length < 2 || w.slice(1).some(x => t.includes(x))); });
@@ -4787,7 +4809,7 @@ async function cartGuardar(o) {
   toast("Guardado. Se aplica al recargar los datos…"); setTimeout(() => location.reload(), 900); return true;
 }
 function cartVendedores() {
-  const s = new Set(Object.keys((BASE && BASE.metas) || {})); ((BASE && BASE.vend) || []).forEach(v => s.add(v)); s.add("Genérico");
+  const s = new Set(Object.keys((BASE && BASE.metas) || {})); ((BASE && BASE.vend) || []).forEach(v => s.add(v)); s.add(typeof hwfReglas === "function" && hwfReglas() ? hwfEtiq() : "Genérico");
   Object.keys(cartReglas().vend).forEach(v => s.delete(v)); return [...s].filter(Boolean).sort();
 }
 function cartCard() {
@@ -6747,7 +6769,7 @@ function npVer(n) {
     /* 5. carteras fijas (24-11-2026, pedido de gerencia): mandan sobre la última factura */
     const _pvK = s => _pvNrm(s).replace(/[^a-z0-9]+/g, " ").trim(), _pvFija = {}; Object.keys(D.cartFija || {}).forEach(k => _pvFija[_pvK(k)] = _pvN1(D.cartFija[k]));   /* viene en los datos privados (hoja «Carteras fijas»), nunca en el código */
     (D.clientes || []).forEach((c, ci) => { const fx = _pvFija[_pvK(c[0])]; if (!fx) return; const vv = (D.vend || []).find(v => _pvN1(v) === fx); if (vv) m[ci] = { f: (m[ci] && m[ci].f) || 0, v: vv }; });
-    return m;
+    return (typeof hwfPvReglas === "function" ? hwfPvReglas(D, m) : m);   /* reglas de cartera (patch_reglascartera) */
   }
   function pvBuildMapCached() {
     if (_pvMap && _pvSig === D.corte) return _pvMap;
@@ -8205,7 +8227,7 @@ body.m-b2b #crmMeta{display:none!important}
   const POR = "Admin";
   const ST = { tab: "cuentas", fEst: "pendiente", fVend: "", q: "", cuentas: [], pedidos: [], canjes: [], aj: null, ajErr: "", cargando: false, cargandoAj: false, err: "", t: 0, ocup: false, dr: {}, avisado: false };
   const pend = () => ST.cuentas.filter(c => c.estado === "pendiente").length;
-  const vendedores = () => { const s = new Set(); try { CARTERAS().forEach(v => s.add(v)); } catch (e) { } try { A.clientes.forEach(c => c.cart && s.add(c.cart)); } catch (e) { } ST.cuentas.forEach(c => c.vendedor && s.add(c.vendedor)); s.delete("Tienda Hellywoof"); s.add("Vendedor B2B"); return [...s].filter(v => v && !/^gen[eé]rico$/i.test(String(v).trim())).sort((a, b) => a.localeCompare(b, "es")); };
+  const vendedores = () => { const s = new Set(); try { CARTERAS().forEach(v => s.add(v)); } catch (e) { } try { A.clientes.forEach(c => c.cart && s.add(c.cart)); } catch (e) { } ST.cuentas.forEach(c => c.vendedor && s.add(c.vendedor)); s.delete("Tienda Hellywoof"); s.add("Vendedor B2B"); return [...s].filter(v => v && !/^(gen[eé]rico|sin cartera)$/i.test(String(v).trim())).sort((a, b) => a.localeCompare(b, "es")); };
   const clientes = () => { try { return (A.clientes || []).map(c => ({ nombre: c.nombre, comuna: c.comuna, cart: c.cart, rut: "" })); } catch (e) { return []; } };
   const vivo = () => typeof vistaMas !== "undefined" && vistaMas === "b2b" && typeof TAB !== "undefined" && TAB === "mas";
   function insignias() {
@@ -8405,7 +8427,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   const cfg = () => { try { const c = SYC(); return c && c.url ? c : null; } catch (e) { return null; } };
   const llamar = async d => { const c = cfg(); if (!c) return { ok: false, error: "Esta app no está conectada al script de Google." }; return await syCall(c, d); };
   const POR = () => "Admin";
-  const VENDS = () => { try { const s = new Set(); (A.clientes || []).forEach(c => { const v = c.vendedor || c.cart || c[2]; if (v && !/gen[eé]rico/i.test(v)) s.add(v); }); return [...s].sort(); } catch (e) { return []; } };
+  const VENDS = () => { try { const s = new Set(); (A.clientes || []).forEach(c => { const v = c.vendedor || c.cart || c[2]; if (v && !/gen[eé]rico|^sin cartera$/i.test(v)) s.add(v); }); return [...s].sort(); } catch (e) { return []; } };
   const PRODS_DL = () => { try { const P = (typeof CAT !== "undefined" && CAT) || (typeof PRODS !== "undefined" && PRODS) || []; if (!P.length) return ""; return `<datalist id="mlProds">${P.slice(0, 400).map(p => `<option value="${esc(p.i || p.cod || "")}">${esc(p.d || p.desc || "")}</option>`).join("")}</datalist>`; } catch (e) { return ""; } };
   const CONT = () => document.getElementById("masBody");
 
@@ -8952,7 +8974,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128144823";
+const HWF_VER = "20261128145542";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9273,6 +9295,24 @@ html,body{max-width:100%;overflow-x:clip}
       while (x && !x.classList.contains("sn-g")) { if (getComputedStyle(x).display !== "none" && (x.matches(".sn-i,a,button") || x.querySelector(".sn-i,a,button"))) { hay = true; break; } x = x.nextElementSibling; }
       const v = hay && h.textContent.trim() ? "" : "none"; if (h.style.display !== v) h.style.display = v; }); }   /* sin título: oculto como antes */
   setInterval(revisar, 1000); revisar();
+})();
+</script>
+<script>/* patch_reglascartera: bloque final (28-11-2026): reglas de cartera desde los datos privados; sin reglas todo queda como antes */
+(function () {
+  var G = function () { return typeof hwfReglas === "function" ? hwfReglas() : null; };
+  var Dx = function () { try { if (typeof D !== "undefined" && D) return D; } catch (e) {} try { if (typeof DB !== "undefined" && DB && DB.d) return DB.d; } catch (e) {} return {}; };
+  var n1 = function (x) { return String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().split(/\s+/)[0]; };
+  /* ranking de vendedores: fuera los de «ranking_fuera» y los sin cartera (también en Ventas, donde no hay una variable D global) */
+  try { if (typeof rkFueraTest === "function") rkFueraTest = function (s) { var R = G(), p = n1(s), L = ((R && R.rankingFuera) || []).concat(Dx().rkFuera || []);
+      return (typeof RK_FUERA_BASE !== "undefined" && RK_FUERA_BASE.test(String(s || ""))) || (typeof hwfSinCart === "function" && hwfSinCart(s)) || L.some(function (n) { return n1(n) === p; }); }; } catch (e) {}
+  /* cobranza: con reglas, «Sin cartera» en vez de «Genérico»; un cobrador sin cartera → «Sin cartera» */
+  try { if (typeof cxcVendLista === "function") cxcVendLista = function () { var R = G(); return [...new Set([...(Dx().vend || []).filter(function (v) { return v && !/tienda|hellyw/i.test(v); }), ...(R ? [R.etiqueta] : (typeof CXC_VEND_BASE !== "undefined" ? CXC_VEND_BASE : []))])]; }; } catch (e) {}
+  /* prospectos: «Sin cartera» no es un vendedor al que asignar */
+  try { if (typeof prVendLista === "function") { var _pr = prVendLista; prVendLista = function () { return _pr.apply(this, arguments).filter(function (v) { return !/^sin cartera$/i.test(v) && !(typeof hwfSinCart === "function" && hwfSinCart(v)); }); }; } } catch (e) {}
+  try { if (typeof COLOR === "object" && COLOR && !COLOR["Sin cartera"]) COLOR["Sin cartera"] = "#95A5A6"; } catch (e) {}
+  /* Ventas: una sesión abierta con una cartera que ahora es «Sin cartera» (p. ej. «Genérico») vuelve a pedir el vendedor */
+  try { var R = G(); if (R && typeof SES !== "undefined" && SES && SES.vendedor && !SES.vendedor.admin && hwfSinCart(SES.vendedor.cartera, R) && typeof mostrarAcceso === "function") {
+      try { localStorage.removeItem(typeof SKEY !== "undefined" ? SKEY : "hwf-sesion"); } catch (e) {} try { SES = null; } catch (e) {} mostrarAcceso(); } } catch (e) {}
 })();
 </script>
 </body>
