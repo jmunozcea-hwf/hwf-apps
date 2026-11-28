@@ -505,7 +505,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128223656";
+const HWF_VER = "20261128234324";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1835,6 +1835,18 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   /* HWF Admin: cobranza y prospectos de toda la empresa */
   function adminExtra(s, has) {
     if (T !== "admin") return null;
+    /* 28-11-2026: flujo de caja y estado de resultados también sin IA (motor local) */
+    if (has("flujo", "caja", "saldo", "liquidez", "plata", "efectivo")) { try { const X = window.hwfFlujo && hwfFlujo.calc && hwfFlujo.calc(); if (X && X.R && X.PR) {
+      const R = X.R, P = X.PR, f = v => "$" + Math.round(v || 0).toLocaleString("es-CL"), ult = R.meses[R.meses.length - 1], hoy = R.fin[ult];
+      let mi = 0; P.fin.forEach((v, i) => { if (v < P.fin[mi]) mi = i; }); const at = m => { const i = P.meses.indexOf(m); return i >= 0 ? P.fin[i] : R.meses.includes(m) ? R.fin[m] : null; };
+      const sinSaldo = R.saldoOrg === "ninguno";
+      return "**Flujo de caja**" + (sinSaldo ? " (sin saldo de caja ingresado: muestro la variación acumulada desde " + R.meses[0] + "; ingresa el saldo en Gerencia › Flujo de caja › Datos que faltan)" : "") +
+        "\n- Saldo al cierre de " + ult + ": **" + f(hoy) + "**\n- Menor saldo proyectado: **" + f(P.fin[mi]) + "** en " + P.meses[mi] + (P.fin[mi] < 0 ? " ⚠️ negativo" : "") +
+        (at("2026-12") != null ? "\n- Saldo a dic-2026: " + f(at("2026-12")) : "") + (at("2027-12") != null ? "\n- Saldo a dic-2027: " + f(at("2027-12")) : "") +
+        "\n\nDetalle mes a mes y supuestos en Gerencia › Flujo de caja."; } } catch (e) {} }
+    if (has("estado de resultado", "eerr", "resultado", "utilidad", "ganancia", "perdida")) { try { const X = window.hwfEerr && hwfEerr.calc && hwfEerr.calc(); if (X) { const F = (hwfEerr.filas(X) || []).slice(1, 16);
+      return "**Estado de resultados** (" + (hwfEerr.periodo() || "período actual") + ")\n" + F.map(r => "- " + r[0] + ": " + (typeof r[1] === "number" ? (Number.isInteger(r[1]) && Math.abs(r[1]) >= 1000 ? "$" + r[1].toLocaleString("es-CL") : String(r[1]).replace(".", ",") + " %") : r[1])).join("\n") +
+        "\n\nGastos de operación estimados con los supuestos editables. Detalle en Gerencia › Estado de resultados."; } } catch (e) {} }
     if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { const docs = cxTodos(), rs = cxResumen(docs), cart = {};
         docs.forEach(d => { const o = cart[d.cart || "Sin cartera"] = cart[d.cart || "Sin cartera"] || { t: 0, v: 0, n: 0 }; o.t += d.saldo || 0; if (d.dias > 0) { o.v += d.saldo || 0; o.n++; } });
         const cl = {}; docs.forEach(d => { if (!(d.dias > 0)) return; const o = cl[d.cli] = cl[d.cli] || { v: 0, d: 0, cart: d.cart }; o.v += d.saldo || 0; o.d = Math.max(o.d, d.dias); });
@@ -3269,6 +3281,17 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   addEventListener("resize", pronto); setInterval(paso, 1000); paso();
 })();
 </script>
+<script>/* patch_iconosfix: ids únicos en los degradados de los íconos */
+(function () {
+  let n = 0, pend = false;
+  const fix = () => { pend = false; const vistos = new Set();
+    document.querySelectorAll("svg linearGradient[id], svg radialGradient[id]").forEach(g => { const id = g.id; if (!vistos.has(id)) { vistos.add(id); return; }
+      const nuevo = id + "-u" + (++n), svg = g.closest("svg"); g.id = nuevo; vistos.add(nuevo);
+      if (svg) svg.querySelectorAll("[fill],[stroke]").forEach(e => ["fill", "stroke"].forEach(a => { const v = e.getAttribute(a); if (v === "url(#" + id + ")") e.setAttribute(a, "url(#" + nuevo + ")"); })); }); };
+  const pide = () => { if (!pend) { pend = true; requestAnimationFrame(fix); } };
+  new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); pide();
+})();
+</script>
 <script>/* patch_asistente_ia: asistente 🐾 con datos completos de cada app + IA del script (Claude) */
 (function () {
   const HB = window.hwfBi; if (!HB) return;
@@ -3388,11 +3411,13 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
         L.push("", "## Cobranza de toda la empresa", "Por cobrar: " + pz(rs.total) + " · vencido: " + pz(rs.venc) + " · más de 30 días: " + pz(rs.v30) + " · vence esta semana: " + pz(rs.sem) + " · clientes: " + rs.nCli + ".");
         tab("Cobranza por cartera", ["Cartera", "Saldo $", "Vencido $", "Vencido >30 días $"], Object.keys(pc_).sort((a, b) => pc_[b].s - pc_[a].s).map(k => [k, pz(pc_[k].s), pz(pc_[k].v), pz(pc_[k].v30)]));
         tab("Top 50 deudores (vencido primero)", ["Cliente", "Cartera", "Saldo $", "Vencido $", "Días atraso máx.", "Documentos"], cls.slice(0, 50).map(c => [c.cli, c.cart || "", pz(c.saldo), pz(c.venc), c.maxDias > 0 ? c.maxDias : 0, c.docs.slice(0, 5).map(d => d.tipo + " " + d.num + " · " + d.fv + " · " + pz(d.saldo) + " · " + d.dias + " d").join("; ")])); } } } catch (e) {}
-      try { if (window.hwfFlujo && hwfFlujo.calc) { const X = hwfFlujo.calc(); if (X) L.push("", "## Flujo de caja (como lo calcula Gerencia › Flujo de caja; datos crudos resumidos)", corto(X, 6000)); } } catch (e) {}
+      try { if (window.hwfFlujo && hwfFlujo.texto) { const T = hwfFlujo.texto(); if (T) L.push("", "## Flujo de caja (tabla mes a mes, CLP, cobros y pagos con IVA; real desde ene-2026 y proyectado a dic-2027, como Gerencia › Flujo de caja)", T.slice(0, 14000)); } } catch (e) {}
+      try { if (window.hwfEerr && hwfEerr.calc) { const X = hwfEerr.calc(); if (X) { const F = hwfEerr.filas(X) || [];   /* 28-11-2026: Estado de resultados para el asistente de Gerencia */
+        L.push("", "## Estado de resultados (como Gerencia › Estado de resultados con sus filtros actuales" + (hwfEerr.periodo() ? ": " + hwfEerr.periodo() : "") + "; gastos de operación estimados con los supuestos editables)", F.slice(0, 60).map(r => r.map(v => typeof v === "number" ? (Number.isInteger(v) && Math.abs(v) >= 1000 ? pz(v) : String(v).replace(".", ",")) : v).join(" | ")).join("\n")); } } } catch (e) {}
       try { if (typeof abDatos === "function") { const A = abDatos(); if (A) L.push("", "## Abastecimiento (compra sugerida, resumen)", corto(A, 5000)); } } catch (e) {}
       try { const pr = typeof prTodos === "function" ? prTodos() : typeof prMios === "function" ? prMios() : []; if (pr && pr.length) { const c = {}; pr.forEach(o => { c[o.etapa || "?"] = (c[o.etapa || "?"] || 0) + 1; });
         L.push("", "## Prospectos", "Por etapa: " + Object.keys(c).map(k => k + ": " + c[k]).join(" · ") + "."); } } catch (e) {}
-      L.push("", "Nota: Estado de resultados, portal B2B (cuentas y solicitudes), rutas y hallazgos se consultan en sus pantallas de Gerencia; si el dato no está en este resumen, dilo y sugiere la pantalla.");
+      L.push("", "Nota: portal B2B (cuentas y solicitudes), rutas y hallazgos se consultan en sus pantallas de Gerencia; si el dato no está en este resumen, dilo y sugiere la pantalla.");
     }
     if (t === "log") {
       try { const D = typeof DATA === "function" ? DATA() : null; if (D) { const sb = D.stockBod || D.bodegas || D.stockB; if (sb) L.push("", "## Stock por bodega (todas)", corto(sb, 12000)); } } catch (e) {}
@@ -3411,15 +3436,224 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   window.hwfAsisVentas = ctxVentas; window.hwfAsisExtra = extra; window.hwfAsisRemoto = remoto; window.hwfAsisPed = cargarPed;
 })();
 </script>
-<script>/* patch_iconosfix: ids únicos en los degradados de los íconos */
+<style>/* patch_mejoras_semana */
+.mj-c{background:var(--card,var(--surface,#fff));color:inherit;border:1px solid var(--line,#E3E9EE);border-radius:16px;padding:12px 14px;margin:0 0 12px;min-width:0;box-sizing:border-box}
+.mj-c h3{margin:0 0 4px;font-size:1rem;display:flex;gap:6px 8px;align-items:baseline;flex-wrap:wrap}.mj-c h3 small{font-weight:500;color:var(--muted,#5B6874);font-size:.76rem}
+.mj-c.al{border-left:5px solid #B42318}.mj-c.okc{border-left:5px solid #1C7A4E}.mj-c.rec{border-left:5px solid #F0A818}
+.mj-s{font-size:.78rem;color:var(--muted,#5B6874);margin:0 0 6px}
+.mj-l{display:grid;gap:8px;margin-top:6px}
+.mj-i{border:1px solid var(--line,#E3E9EE);border-radius:12px;padding:9px 10px;display:grid;gap:3px;min-width:0;background:var(--surface,#fff)}
+.mj-i .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}.mj-i .t b{overflow-wrap:anywhere;min-width:0}.mj-i .t span{font-weight:800;white-space:nowrap}
+.mj-i small{color:var(--muted,#5B6874);font-size:.76rem;overflow-wrap:anywhere}
+.mj-d{font-weight:900;color:#B42318}.mj-ruta{display:inline-block;background:#D8F2EF;color:#0F6E73;border-radius:999px;padding:2px 8px;font-size:.72rem;font-weight:800;margin-top:2px;justify-self:start}
+.mj-bs{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.mj-b{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:10px;padding:6px 11px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
+.mj-b.wa{border-color:#25D366;color:#128C4A}.mj-b:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+.mj-u{display:inline-flex;gap:6px;align-items:center;font-size:.76rem;font-weight:700;color:var(--muted,#5B6874)}.mj-u input{width:64px;padding:5px 6px;border:1px solid var(--line,#D5DEE5);border-radius:8px;font:inherit}
+.mj-av{border:1.5px solid #F1B8B3;background:#FFF6F5;color:#8A1C12;border-radius:12px;padding:9px 11px;font-size:.86rem;font-weight:700;margin:8px 0;display:flex;gap:8px;align-items:flex-start}
+.mj-vr{margin:6px 0 10px;font-size:.82rem;border-radius:10px;padding:7px 10px;background:#FFF1DC;color:#6B4100}.mj-vr b{color:#8A1C12}
+.mj-meta{background:rgba(255,255,255,.07);border-radius:16px;padding:12px;display:grid;gap:6px}
+.mj-meta h4{margin:0;font-size:.92rem}.mj-meta h4 small{font-weight:500;opacity:.8;font-size:.74rem}
+.mj-rs{display:grid}.mj-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.13);font-size:.84rem}
+.mj-r .n{min-width:0}.mj-r .n b{display:block;overflow-wrap:anywhere}.mj-r small{display:block;font-size:.7rem;opacity:.78}.mj-r .v{text-align:right}.mj-r .v b{white-space:nowrap;color:#FFD58A}.mj-r.tot .n b{font-weight:900}
+#mjDlg{position:fixed;inset:0;z-index:9999;background:rgba(11,49,70,.55);display:grid;place-items:end center}
+#mjDlg .mj-dd{background:var(--surface,#fff);color:var(--ink,#0F1E29);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+@media(min-width:700px){#mjDlg{place-items:center;padding:16px}#mjDlg .mj-dd{border-radius:18px}}
+#mjDlg .mj-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}#mjDlg h3{margin:0;font-size:1.05rem}
+#mjDlg .mj-x{border:0;background:var(--sunk,#EEF2F5);border-radius:10px;width:40px;height:40px;font-size:1.1rem;cursor:pointer;flex:none;color:inherit}
+@media (prefers-color-scheme: dark){.mj-av{background:rgba(180,35,24,.14);color:#FFC9C2;border-color:#7A2A22}.mj-vr{background:rgba(240,168,24,.14);color:#FFE1B0}.mj-vr b{color:#FFB4A9}.mj-ruta{background:#0F3F3B;color:#C8F1EC}}
+</style>
+<script>/* patch_mejoras_semana: revisión semanal 28-11-2026 (meta por día, deuda +90, recuperar, cobertura por proveedor) */
 (function () {
-  let n = 0, pend = false;
-  const fix = () => { pend = false; const vistos = new Set();
-    document.querySelectorAll("svg linearGradient[id], svg radialGradient[id]").forEach(g => { const id = g.id; if (!vistos.has(id)) { vistos.add(id); return; }
-      const nuevo = id + "-u" + (++n), svg = g.closest("svg"); g.id = nuevo; vistos.add(nuevo);
-      if (svg) svg.querySelectorAll("[fill],[stroke]").forEach(e => ["fill", "stroke"].forEach(a => { const v = e.getAttribute(a); if (v === "url(#" + id + ")") e.setAttribute(a, "url(#" + nuevo + ")"); })); }); };
-  const pide = () => { if (!pend) { pend = true; requestAnimationFrame(fix); } };
-  new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); pide();
+  const ADM = typeof navIrMas === "function" && typeof navIrTab === "function";
+  const ADM2 = ADM && /Administraci[oó]n/.test(document.title);
+  const VEN = !ADM && typeof setModo === "function" && !!document.getElementById("mInicio");
+  const LOG = !ADM && !VEN && !!document.querySelector('#nav [data-s="rutas"]') && typeof ir === "function";
+  if (ADM2 || (!ADM && !VEN && !LOG)) return;
+  const DIA = 864e5, UK = "hwf-cobprov-umbral";
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nor = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  const nrut = s => String(s || "").replace(/[^0-9kK]/g, "").toUpperCase();
+  const pm = n => { n = Math.round(Number(n) || 0); const a = Math.abs(n), s = n < 0 ? "−" : ""; return s + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MM" : a >= 1e4 ? Math.round(a / 1e3).toLocaleString("es-CL") + " mil" : a.toLocaleString("es-CL")); };
+  const n0 = n => Math.round(Number(n) || 0).toLocaleString("es-CL");
+  const fdm = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
+  const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
+  const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = eval(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conf(); if (!c) return null;
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  const umbral = () => { try { const v = Math.round(Number(localStorage.getItem(UK))); return v >= 1 && v <= 180 ? v : 21; } catch (e) { return 21; } };
+  const setUmbral = v => { try { localStorage.setItem(UK, String(v)); } catch (e) {} };
+  const provN = cat => { try { if (window.hwfBi && typeof hwfBi.prov === "function") return hwfBi.prov(cat)[0] || "Sin proveedor"; } catch (e) {} return String(cat || "").trim() || "Sin proveedor"; };
+
+  /* ---------- cobertura de stock por proveedor ----------
+     items: [{cod, nombre, prov, stock (bodega DISTRIBUIDORA), q3 / v3 (unidades / neto de 3 meses de la distribuidora), cu (costo unitario)}]
+     cobertura = Σ stock × costo ÷ Σ (venta diaria en unidades × costo); solo productos que se venden (q3 > 0). */
+  function cobProv(X, U) { if (!X) return null; const G = {};
+    X.L.forEach(o => { if (!(o.q3 > 0)) return; const w = o.cu > 0 ? o.cu : o.v3 > 0 ? o.v3 / o.q3 : 1, dia = o.q3 / X.dias3, st = Math.max(0, Number(o.stock) || 0);
+      const g = G[o.prov] = G[o.prov] || { prov: o.prov, st: 0, dd: 0, v3: 0, L: [] }; g.st += st * w; g.dd += dia * w; g.v3 += o.v3; g.L.push({ cod: o.cod, nombre: o.nombre, stock: st, dias: st / dia, vm: o.v3 / 3 }); });
+    return Object.values(G).map(g => ({ prov: g.prov, dias: g.dd ? g.st / g.dd : Infinity, ventaMes: g.v3 / 3, n: g.L.length, top: g.L.filter(x => x.dias < U).sort((a, b) => b.vm - a.vm || a.dias - b.dias).slice(0, 3) }))
+      .filter(g => g.dias < U && g.ventaMes > 0).sort((a, b) => a.dias - b.dias || b.ventaMes - a.ventaMes); }
+  const dTxt = d => !isFinite(d) ? "sin venta" : d < 10 ? (Math.round(d * 10) / 10).toLocaleString("es-CL") : Math.round(d).toLocaleString("es-CL");
+  function provHtml(X, P, U) { if (!X) return "";
+    const cab = `<span class="mj-u"><label for="mjU">Alerta bajo</label><input id="mjU" type="number" min="1" max="180" step="1" value="${U}" inputmode="numeric"> días</span>`;
+    const nota = `<p class="mj-s">Cobertura = stock de la bodega DISTRIBUIDORA (al ${es(X.fecha || "—")}) ÷ venta diaria promedio de los últimos 3 meses cerrados de la distribuidora, valorizado a costo. Solo productos con venta.</p>`;
+    if (!P.length) return `<section class="mj-c okc" id="mjProv" aria-live="polite"><h3>✅ Stock por proveedor <small>todos con ${U} días o más de cobertura</small> ${cab}</h3>${nota}</section>`;
+    return `<section class="mj-c al" id="mjProv" aria-live="polite"><h3>⚠️ ${P.length} proveedor${P.length > 1 ? "es" : ""} con menos de ${U} días de stock ${cab}</h3>${nota}
+      <div class="mj-l">${P.map(g => `<div class="mj-i" data-mjprov="${es(g.prov)}"><div class="t"><b>${es(g.prov)}</b><span class="mj-d">${dTxt(g.dias)} días</span></div>
+        <small>venta ${pm(g.ventaMes)}/mes · ${g.n} producto${g.n > 1 ? "s" : ""} con venta</small>
+        ${g.top.length ? `<small>En riesgo: ${g.top.map(x => `${es(x.nombre)} (${dTxt(x.dias)} d · stock ${n0(x.stock)})`).join(" · ")}</small>` : ""}</div>`).join("")}</div></section>`; }
+  function provEnganchar(box, repintar) { const i = box && box.querySelector("#mjU"); if (!i) return;
+    i.onchange = () => { const v = Math.round(Number(i.value)); if (v >= 1 && v <= 180) { setUmbral(v); MEMO.k = ""; repintar(); } else i.value = umbral(); }; }
+  const MEMO = { k: "", v: null };
+
+  /* ---------- Gerencia ---------- */
+  if (ADM) {
+    function itemsAdm() { const B = typeof D !== "undefined" ? D : null; if (!B || !B.rows || !B.corte || !B.stock || !Object.keys(B.stock).length) return null;
+      const [cy, cm] = String(B.corte).split("-").map(Number), tv = (B.vend || []).indexOf("Tienda Hellywoof"), an = r => r[8] || B.anio, prev = []; let dias3 = 0;
+      for (let i = 3; i >= 1; i--) { const d = new Date(cy, cm - 1 - i, 1); prev.push(d.getFullYear() * 100 + d.getMonth() + 1); dias3 += new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+      const bol = new Set(); (B.clientes || []).forEach((c, i) => { if (/CLIENTE\s+BOLETA/i.test(String((c && c[0]) || ""))) bol.add(i); });
+      const P = {}; B.rows.forEach(r => { if (r[7] === tv || bol.has(r[0]) || prev.indexOf(an(r) * 100 + r[2]) < 0) return; const x = (B.productos || [])[r[1]] || [], cod = String(x[2] == null ? "" : x[2]).replace(/'/g, "").trim(); if (!cod) return;
+        const o = P[cod] = P[cod] || { cod, nombre: x[0] || cod, prov: provN((B.cats || [])[x[1]]), q3: 0, v3: 0, c: 0 }; o.q3 += +r[4] || 0; o.v3 += +r[5] || 0; o.c += (+r[4] || 0) * (+r[6] || 0); });
+      return { dias3, fecha: B.stockFecha || "", L: Object.values(P).map(o => Object.assign(o, { cu: o.q3 > 0 ? o.c / o.q3 : 0, stock: typeof stockDe === "function" ? Number(stockDe(o.cod)) || 0 : 0 })) }; }
+    function provAdm() { const B = typeof D !== "undefined" ? D : null, U = umbral(); if (!B || !B.rows) return { X: null, P: [], U };
+      const k = [B.corte, B.rows.length, B.stockFecha, Object.keys(B.stock || {}).length, U].join("|"); if (MEMO.k !== k) { const X = itemsAdm(); MEMO.v = { X, P: cobProv(X, U) || [], U }; MEMO.k = k; } return MEMO.v; }
+    /* Abastecimiento: alerta arriba */
+    if (typeof pintarAbast === "function") { const _pa = pintarAbast; pintarAbast = function () { const r = _pa.apply(this, arguments);
+        try { const box = document.getElementById("masBody"), V = provAdm(); if (box && V.X) { const o = box.querySelector("#mjProv"); if (o) o.remove(); box.insertAdjacentHTML("afterbegin", provHtml(V.X, V.P, V.U)); provEnganchar(box, () => pintarAbast()); } } catch (e) { console.error(e); } return r; }; }
+    /* Inicio: «Para llegar a la meta» dentro del cuadro de avance */
+    function metaHtml() { if (typeof av2Datos !== "function" || typeof D === "undefined" || !D) return ""; const K = av2Datos(D); if (!K || !K.R) return "";
+      const R = K.R, q = Math.max(0, R.hTot - R.hPas), dm = new Date(K.y, K.m, 0).getDate(), qT = typeof av2DiasTienda === "function" ? Math.max(0, av2DiasTienda(K.y, K.m, dm) - av2DiasTienda(K.y, K.m, Math.min(R.ultDia, dm))) : 0;
+      const fila = (n, meta, f, p, d, cls) => { const fa = meta ? Math.max(0, meta - f - p) : null, pd = fa == null ? null : d > 0 ? fa / d : fa > 0 ? null : 0;
+        return `<div class="mj-r ${cls || ""}" data-mjv="${es(n)}" data-falta="${fa == null ? "" : Math.round(fa)}" data-dias="${d}" data-dia="${pd == null ? "" : Math.round(pd)}"><div class="n"><b>${es(n)}</b><small>${meta ? "meta " + pm(meta) : "sin meta"} · facturado ${pm(f)}${p ? " · pendientes " + pm(p) : ""}</small></div>
+          <div class="v"><b>${fa == null ? "–" : fa ? "falta " + pm(fa) : "✓ cumplida"}</b><small>${pd == null ? (fa ? "último día" : "") : pd ? pm(pd) + "/día · " + d + (d === 1 ? " día" : " días") : ""}</small></div></div>`; };
+      const npD = K.npDist || 0;
+      const filas = R.L.map(x => fila(x.v, x.meta, x.venta, K.np[av2N(x.v)] || 0, q)).join("") + fila("Distribuidora (sin tienda)", K.meta, K.venta, npD, q, "tot") +
+        (K.tienda && (K.tienda.meta || K.tienda.venta) ? fila("Tienda Hellywoof", K.tienda.meta, K.tienda.venta, K.tienda.np || 0, qT, "tot") : "");
+      return `<div class="mj-meta" id="mjMeta"><h4>🎯 Para llegar a la meta <small>quedan ${q} ${q === 1 ? "día hábil" : "días hábiles"} después del corte (día ${R.ultDia})${qT ? " · tienda " + qT + " días de apertura" : ""}</small></h4>
+        <div class="mj-rs">${filas}</div>
+        <p class="av2-nota" style="margin:0">Falta = meta − facturado − pedidos pendientes (NP Defontana). Por día = falta ÷ días hábiles que quedan (feriados de Chile; tienda: días de apertura). La proyección de cierre no cambia: es solo lo facturado.</p></div>`; }
+    function ponerMeta() { const k = document.getElementById("kpCard"); if (!k || k.querySelector("#mjMeta")) return; const h = metaHtml(); if (!h) return;
+      const blks = k.querySelectorAll(":scope > .av2-blk"), ref = blks.length > 1 ? blks[blks.length - 1] : null;   /* antes del bloque de la tienda si está */
+      if (ref && /Tienda/.test(ref.textContent)) ref.insertAdjacentHTML("beforebegin", h); else k.insertAdjacentHTML("beforeend", h); }
+    if (typeof pintarDashboard === "function") { const _pd = pintarDashboard; pintarDashboard = function () { const r = _pd.apply(this, arguments); try { ponerMeta(); } catch (e) { console.error(e); } return r; }; }
+    setInterval(() => { try { ponerMeta(); } catch (e) {} }, 1500);
+
+    /* Cobranza: vencido real */
+    function vrLinea(docs) { const v = docs.filter(d => d.dias > 0), v9 = docs.filter(d => d.dias > 90), s = l => l.reduce((t, d) => t + (+d.saldo || 0), 0);
+      return `<p class="mj-vr" id="mjVr">Vencido real (desde el vencimiento de cada documento): <b>${pm(s(v))}</b> · más de 90 días: <b>${pm(s(v9))}</b> en ${new Set(v9.map(d => d.rut || d.cli)).size} clientes.</p>`; }
+    if (typeof pintarCobranza === "function") { const _pc = pintarCobranza; pintarCobranza = function () { const r = _pc.apply(this, arguments);
+        try { const box = document.getElementById("masBody"), h2 = box && box.querySelector(".card h2"); if (h2 && !box.querySelector("#mjVr") && typeof cxTodos === "function") h2.insertAdjacentHTML("afterend", vrLinea(cxTodos())); } catch (e) {} return r; }; }
+
+    /* «Para hoy»: pedidos de clientes con deuda +90 */
+    const PD = { L: null, t: 0, cargando: false };
+    function pedidosCache() { let best = null; try { for (const k of Object.keys(localStorage)) if (/^hwf-pd-cache\|todos\|/.test(k)) { const c = JSON.parse(localStorage.getItem(k)); if (c && Array.isArray(c.L) && (!best || (c.t || 0) > (best.t || 0))) best = c; } } catch (e) {}
+      if (best && (!PD.t || (best.t || 0) > PD.t)) { PD.L = best.L; PD.t = best.t || Date.now(); } return PD.L; }
+    async function pedidosCargar() { if (PD.cargando || !conf()) return; PD.cargando = true; const r = await llamar({ accion: "pedidosVer", dias: 30 }); PD.cargando = false;
+      if (r && r.ok && Array.isArray(r.pedidos)) { PD.L = r.pedidos; PD.t = Date.now(); } else PD.t = PD.t || 1; }
+    setTimeout(() => { if (!pedidosCache()) pedidosCargar(); }, 9000); setInterval(() => { if (document.visibilityState !== "hidden" && Date.now() - PD.t > 15 * 60000) { if (!pedidosCache() || Date.now() - PD.t > 15 * 60000) pedidosCargar(); } }, 60000);
+    function deudores() { const o = {}; let docs = []; try { docs = typeof cxTodos === "function" ? cxTodos() : []; } catch (e) {}
+      docs.forEach(d => { if (!(d.dias > 0)) return; [nrut(d.rut) && "R" + nrut(d.rut), nor(d.cli) && "N" + nor(d.cli)].filter(Boolean).forEach(k => { const w = o[k] = o[k] || { venc: 0, v90: 0, max: 0, cli: d.cli };
+        w.venc += +d.saldo || 0; if (d.dias > 90) w.v90 += +d.saldo || 0; w.max = Math.max(w.max, d.dias); }); }); return o; }
+    function ped90() { const L = pedidosCache() || PD.L || [], Dd = deudores(), lim = new Date(Date.now() - 7 * DIA).toISOString().slice(0, 10);
+      return L.filter(p => (p.etapa || "recibido") === "recibido" && String(p.recibido || p.emision || "").slice(0, 10) >= lim).map(p => { const w = Dd["R" + nrut(p.rut)] || Dd["N" + nor(p.cliente)]; return w && w.v90 > 0 ? Object.assign({ deuda: w }, p) : null; }).filter(Boolean)
+        .sort((a, b) => b.deuda.v90 - a.deuda.v90); }
+    let dlg = null; const cerrar = () => { if (dlg) { dlg.remove(); dlg = null; } };
+    function abrir90() { cerrar(); const L = ped90(); dlg = document.createElement("div"); dlg.id = "mjDlg";
+      dlg.innerHTML = `<div class="mj-dd" role="dialog" aria-modal="true" aria-labelledby="mjDt"><div class="mj-top"><h3 id="mjDt">Pedidos de clientes con deuda +90</h3><button type="button" class="mj-x" data-mjx="1" aria-label="Cerrar">✕</button></div>
+        <p class="mj-s">Pedidos de la app y del portal B2B recibidos en los últimos 7 días, aún sin procesar, de clientes con documentos vencidos hace más de 90 días. Conviene cobrar antes de despachar.</p>
+        ${L.length ? `<div class="mj-l">${L.map(p => `<div class="mj-i"><div class="t"><b>${es(p.cliente || "Sin cliente")}</b><span>${pm(p.neto)}</span></div>
+          <small>N° ${es(p.num || p.id || "")} · ${p.b2b ? "portal B2B" : "app de ventas"} · ${es(fdm(String(p.recibido || p.emision || "").slice(0, 10)))}${p.cart || p.vend ? " · " + es(p.cart || p.vend) : ""}</small>
+          <small><span class="mj-d">Deuda +90: ${pm(p.deuda.v90)}</span> · vencido total ${pm(p.deuda.venc)} · hace ${p.deuda.max} días</small>
+          <div class="mj-bs">${p.id && window.hwfAcciones ? `<button type="button" class="mj-b" data-mjp="${es(p.id)}">Abrir pedido</button>` : ""}<button type="button" class="mj-b" data-mjc="1">Ver cobranza</button></div></div>`).join("")}</div>` : "<p>✅ No hay pedidos recientes de clientes con deuda +90.</p>"}</div>`;
+      dlg.onclick = e => { if (e.target === dlg) return cerrar(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.mjx) cerrar();
+        else if (b.dataset.mjp) { cerrar(); try { window.hwfAcciones.irPedido(b.dataset.mjp); } catch (x) {} } else if (b.dataset.mjc) { cerrar(); try { if (TAB !== "mas") navIrTab("mas"); navIrMas("cobranza"); } catch (x) {} } };
+      dlg.onkeydown = e => { if (e.key === "Escape") cerrar(); }; document.body.appendChild(dlg); const x = dlg.querySelector(".mj-x"); if (x) x.focus(); }
+    const prevE = window.urExtra, prevI = window.urIr;
+    window.urExtra = () => { let L = []; try { L = typeof prevE === "function" ? prevE() || [] : []; } catch (e) {}
+      try { const P = ped90(); if (P.length) L = L.concat([["x:mj90", P.length, "Pedidos de clientes con deuda +90", pm(P.reduce((t, p) => t + (+p.neto || 0), 0)) + " en pedidos · <b class=\"ac-venc\">deuda +90 " + pm(P.reduce((t, p) => t + p.deuda.v90, 0)) + "</b>"]]); } catch (e) {}
+      try { const V = provAdm(); if (V.P.length) L = L.concat([["x:mjprov", V.P.length, "Proveedores con menos de " + V.U + " días de stock", V.P.slice(0, 2).map(g => es(g.prov) + " " + dTxt(g.dias) + " d").join(" · ")]]); } catch (e) {}
+      return L; };
+    window.urIr = k => { if (k === "x:mj90") return abrir90(); if (k === "x:mjprov") { try { if (TAB !== "mas") navIrTab("mas"); navIrMas("abast"); } catch (e) {} return; } if (typeof prevI === "function") prevI(k); };
+    window.hwfMejoras = { provAdm, ped90, metaHtml, cobProv };
+  }
+
+  /* ---------- Logística ---------- */
+  if (LOG) {
+    function itemsLog() { const Dt = typeof DATA === "function" ? DATA() : null; if (!Dt || !Dt.bodegas) return null; const b = Object.keys(Dt.bodegas).find(x => /DISTRIBU/i.test(x)); if (!b) return null;
+      const st = {}; (Dt.bodegas[b] || []).forEach(([c, , s]) => { st[c] = Number(s) || 0; }); const Mm = Dt.meses || []; let dias3 = 0;
+      for (let i = 0; i < 3; i++) { const ym = Mm[i]; if (ym) dias3 += new Date(Math.floor(ym / 100), ym % 100, 0).getDate(); } if (!dias3) dias3 = 91;
+      const PI_ = Dt.productos || {}, z = [0, 0, 0, 0];
+      return { dias3, fecha: Dt.stockFecha || "", L: (Dt.dem || []).map(x => { const d = x[1] || z, dv = x[4] || z, cod = x[0], p = PI_[cod] || [cod, ""];
+        return { cod, nombre: p[0] || cod, prov: provN(p[1]), q3: (+d[0] || 0) + (+d[1] || 0) + (+d[2] || 0), v3: (+dv[0] || 0) + (+dv[1] || 0) + (+dv[2] || 0), cu: Number(x[3]) || Number((Dt.costo || {})[cod]) || 0, stock: st[cod] || 0 }; }) }; }
+    function provLog() { const U = umbral(), X = itemsLog(); return { X, P: cobProv(X, U) || [], U }; }
+    const poner = (id, rep) => { try { const box = document.getElementById(id), V = provLog(); if (!box || !V.X) return; const o = box.querySelector("#mjProv"); if (o) o.remove(); box.insertAdjacentHTML("afterbegin", provHtml(V.X, V.P, V.U)); provEnganchar(box, rep); } catch (e) { console.error(e); } };
+    if (typeof pintarDash === "function") { const _d = pintarDash; pintarDash = function () { const r = _d.apply(this, arguments); poner("s-dash", () => pintarDash()); return r; }; }
+    if (typeof pintarAbast === "function") { const _a = pintarAbast; pintarAbast = function () { const r = _a.apply(this, arguments); poner("s-abast", () => pintarAbast()); return r; }; }
+    try { if (typeof SEC !== "undefined" && (SEC === "dash" || SEC === "abast") && typeof DATA === "function" && DATA()) pintar(SEC); } catch (e) {}
+    window.hwfMejoras = { provLog, cobProv };
+  }
+
+  /* ---------- Ventas ---------- */
+  if (VEN) {
+    const PV = { L: null, t: 0, cargando: false };
+    function pedidosMios() { const n = yo(); if (!n) return PV.L || [];
+      try { for (const k of Object.keys(localStorage)) if (k.indexOf("hwf-pd-cache|" + n + "|") === 0) { const c = JSON.parse(localStorage.getItem(k)); if (c && Array.isArray(c.L) && (c.t || 0) > PV.t) { PV.L = c.L; PV.t = c.t || Date.now(); } } } catch (e) {}
+      return PV.L || []; }
+    async function pedidosCargar() { const n = yo(); if (PV.cargando || !n || !conf()) return; PV.cargando = true; const r = await llamar({ accion: "pedidosVer", dias: 30, vend: n }); PV.cargando = false;
+      if (r && r.ok && Array.isArray(r.pedidos)) { PV.L = r.pedidos; PV.t = Date.now(); pintarRec(); } }
+    const abierto = p => !/entregad|anulad|rechazad/i.test(String(p.etapa || "recibido"));
+    function recDatos() { const B = window.hwfBi && hwfBi.base ? hwfBi.base() : null, v = (SES && SES.vendedor) || null; if (!B || !B.rows || !B.corte || !v) return null;
+      const cart = nor(v.cartera || v.nombre), nom = nor(v.nombre), mio = s => { const k = nor(s); return !!k && !/SIN CARTERA|SIN VENDEDOR/.test(k) && (k === cart || k === nom); };
+      const CL = B.clientes || [], tv = (B.vend || []).indexOf("Tienda Hellywoof"), [cy, cm, cd] = String(B.corte).split("-").map(Number), tC = Date.UTC(cy, cm - 1, cd), d12 = tC - 365 * DIA;
+      const V12 = {}, U = {}; B.rows.forEach(r => { if (r[7] === tv) return; const c = CL[r[0]]; if (!c || !mio(c[2]) || /CLIENTE\s+BOLETA/i.test(String(c[0] || ""))) return;
+        const t = Date.UTC(r[8] || B.anio, r[2] - 1, r[3] || 1); if (t <= d12 || t > tC) return; V12[r[0]] = (V12[r[0]] || 0) + (+r[5] || 0); if (+r[5] > 0 && (!U[r[0]] || t > U[r[0]])) U[r[0]] = t; });
+      const ped = pedidosMios().filter(abierto), cots = B.cots || [], loc = (() => { try { return typeof clientesLocal === "function" ? clientesLocal() : []; } catch (e) { return []; } })();
+      const L = Object.keys(U).map(Number).filter(i => { const d = Math.round((tC - U[i]) / DIA); return d >= 31 && d <= 60 && V12[i] > 0; }).map(i => { const c = CL[i] || [], n = nor(c[0]), rt = nrut(c[4]);
+        const docs = (() => { try { return typeof cxDeCliente === "function" ? cxDeCliente({ nombre: c[0], rut: c[4] || "" }) : []; } catch (e) { return []; } })();
+        const f = loc.find(x => nor(x.nombre) === n || (rt && nrut(x.rut) === rt)) || null;
+        const enRuta = ped.some(p => nor(p.cliente) === n || (rt && nrut(p.rut) === rt)) || cots.some(x => nor(x[2]) === n);
+        return { i, nombre: c[0] || "Cliente", comuna: c[1] || "", dias: Math.round((tC - U[i]) / DIA), ult: new Date(U[i]).toISOString().slice(0, 10), v12: V12[i], mes: V12[i] / 12,
+          saldo: docs.reduce((t, d) => t + (+d.saldo || 0), 0), venc: docs.filter(d => d.dias > 0).reduce((t, d) => t + (+d.saldo || 0), 0), enRuta, cod: f && f.codigo, tel: f && f.telefono }; })
+        .sort((a, b) => b.mes - a.mes || a.dias - b.dias);
+      return { L, corte: B.corte }; }
+    const telN = t => { const n = String(t || "").replace(/\D/g, ""); return n.length === 9 ? "56" + n : n.length >= 11 ? n : ""; };
+    let recTodos = false;
+    function pintarRec() { const ini = document.getElementById("crmInicio"); if (!ini || ini.hidden && MODO !== "inicio") return; let c = document.getElementById("mjRec"); const X = recDatos();
+      if (!X || !X.L.length) { if (c) c.remove(); return; }
+      if (!c) { c = document.createElement("section"); c.id = "mjRec"; c.className = "mj-c rec"; c.setAttribute("aria-live", "polite");
+        c.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.mjt) { recTodos = !recTodos; pintarRec(); } else if (b.dataset.mjf) { try { abrirFicha(b.dataset.mjf); } catch (x) {} } }; }
+      const ref = ini.querySelector(".in-hero"); if (c.parentNode !== ini) { if (ref) ref.after(c); else ini.appendChild(c); }
+      const V = recTodos ? X.L : X.L.slice(0, 8), tot = X.L.reduce((t, x) => t + x.mes, 0);
+      const h = `<h3>🔁 Recuperar este mes <small>${X.L.length} cliente${X.L.length > 1 ? "s" : ""} con 31 a 60 días sin compra · ${pm(tot)}/mes en promedio</small></h3>
+        <p class="mj-s">De tu cartera, ordenados por compra mensual promedio de los últimos 12 meses. Días al ${es(fdm(X.corte))} (datos de Defontana).</p>
+        <div class="mj-l">${V.map(x => { const t = telN(x.tel); return `<div class="mj-i" data-mjrec="${es(x.nombre)}"><div class="t"><b>${es(typeof tc === "function" ? tc(x.nombre) : x.nombre)}</b><span>${pm(x.mes)}/mes</span></div>
+          <small>${x.dias} días sin compra · última ${es(fdm(x.ult))}${x.comuna ? " · " + es(x.comuna) : ""}</small>
+          <small>${x.saldo ? `Por cobrar ${pm(x.saldo)}${x.venc ? ` · <span class="mj-d">vencido ${pm(x.venc)}</span>` : ""}` : "Sin saldo por cobrar"}</small>
+          ${x.enRuta ? `<span class="mj-ruta">🚚 ya tiene pedido en ruta</span>` : ""}
+          ${t || x.cod ? `<div class="mj-bs">${t ? `<a class="mj-b" href="tel:+${t}">Llamar</a><a class="mj-b wa" href="https://wa.me/${t}" target="_blank" rel="noopener">WhatsApp</a>` : ""}${x.cod ? `<button type="button" class="mj-b" data-mjf="${es(x.cod)}">Ficha</button>` : ""}</div>` : ""}</div>`; }).join("")}</div>
+        ${X.L.length > 8 ? `<div class="mj-bs"><button type="button" class="mj-b" data-mjt="1">${recTodos ? "Ver menos" : "Ver los " + X.L.length}</button></div>` : ""}`;
+      if (c.dataset.h !== h) { c.innerHTML = h; c.dataset.h = h; } }
+    if (typeof pintarInicio === "function") { const _pi = pintarInicio; pintarInicio = function () { const r = _pi.apply(this, arguments); try { pintarRec(); } catch (e) { console.error(e); } if (Date.now() - PV.t > 10 * 60000) pedidosCargar(); return r; }; }
+    /* aviso al pedir para un cliente con deuda +90 (no bloquea) */
+    function aviso90() { const sel = document.getElementById("csSel"); if (!sel) return; let a = document.getElementById("mjAv90");
+      let docs = []; try { const c = S && S.cli; if (c && String(c.razon || "").trim() && typeof cxDeCliente === "function") docs = cxDeCliente({ nombre: c.razon, rut: c.rut || "" }); } catch (e) {}
+      const v = docs.filter(d => d.dias > 0), v9 = v.filter(d => d.dias > 90);
+      if (!v9.length) { if (a) a.remove(); return; }
+      const tot = v.reduce((t, d) => t + (+d.saldo || 0), 0), mx = Math.max.apply(null, v9.map(d => d.dias));
+      if (!a) { a = document.createElement("div"); a.id = "mjAv90"; a.className = "mj-av"; a.setAttribute("role", "alert"); }
+      if (a.parentNode !== sel.parentNode || a.previousElementSibling !== sel) sel.after(a);
+      const h = `<span aria-hidden="true">⚠️</span><span>Este cliente tiene ${pm(tot)} vencido hace ${mx} días: cobra antes de vender.</span>`; if (a.innerHTML !== h) a.innerHTML = h; }
+    if (typeof pintarClienteSel === "function") { const _pc = pintarClienteSel; pintarClienteSel = function () { const r = _pc.apply(this, arguments); try { aviso90(); } catch (e) {} return r; }; }
+    if (typeof seleccionarCliente === "function") { const _sc = seleccionarCliente; seleccionarCliente = function () { const r = _sc.apply(this, arguments); try { aviso90(); } catch (e) {} return r; }; }
+    setInterval(() => { try { if (MODO === "pedido") aviso90(); } catch (e) {} }, 2000);
+    /* Cobranza: vencido real */
+    if (typeof pintarCobranza === "function") { const _pk = pintarCobranza; pintarCobranza = function () { const r = _pk.apply(this, arguments);
+        try { const box = document.getElementById("crmCobranza"), hero = box && box.querySelector(".cx-hero"), docs = typeof cxMios === "function" ? cxMios() : [];
+          if (hero && !box.querySelector("#mjVr")) { const v = docs.filter(d => d.dias > 0), v9 = docs.filter(d => d.dias > 90), s = l => l.reduce((t, d) => t + (+d.saldo || 0), 0);
+            hero.insertAdjacentHTML("afterend", `<p class="mj-vr" id="mjVr">Vencido real (desde el vencimiento de cada documento): <b>${pm(s(v))}</b>${v9.length ? ` · más de 90 días: <b>${pm(s(v9))}</b>` : ""}.</p>`); } } catch (e) {} return r; }; }
+    setTimeout(() => { try { if (MODO === "inicio") pintarRec(); } catch (e) {} }, 300);
+    window.hwfMejoras = { recDatos, aviso90, pintarRec };
+  }
 })();
 </script>
 </body></html>
