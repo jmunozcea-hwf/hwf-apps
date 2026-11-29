@@ -1606,7 +1606,7 @@ function calcular() {
   const appCart = {}; pedApp.forEach(p => { appCart[p.cart] = (appCart[p.cart] || 0) + naNeto(p); });
   // por cartera
   const metaOk = METAS.mes === M && METAS.anio === Y;
-  const carts = CARTERAS().concat(Object.keys(pm.cart).filter(c => !CARTERAS().includes(c) && (OPC.tienda || c !== "Tienda Hellywoof")));
+  const carts = CARTERAS().concat(Object.keys(pm.cart).filter(c => !CARTERAS().includes(c) && (OPC.tienda || c !== "Tienda Hellywoof"))).filter(c => !/^(No cliente|Sin cartera|Gen[eé]rico)$/i.test(c)) /*cartlimpia*/;
   const vend = [...new Set(carts)].map(v => {
     const venta = pm.cart[v] || 0, app = appCart[v] || 0, avance = venta + app, meta = metaOk ? (METAS.metas[v] || 0) : 0;
     const proy = enCorte && transcurridos ? (v === "Tienda Hellywoof" ? venta / Math.max(1, tdaDiasAp(Y, M, ct.d)) * tdaDiasAp(Y, M, diasMes(Y, M)) : venta / transcurridos * totales) : venta;   /* patch_congruencia: solo facturado */
@@ -1680,7 +1680,7 @@ function pintarResumen() {
     <div class="card"><h2>Venta mensual ${Y} <span class="muted">por cartera, neto</span></h2><div class="chartbox"><canvas id="cMes"></canvas></div></div>
     <div class="card"><h2>Avance por vendedor</h2><div class="bars">${A.vend.filter(v => v.meta).map(v => `<div class="bar"><span class="lab">${esc(v.v)}</span><span class="tr"><i style="width:${Math.min(100, Math.round(v.avance / v.meta * 100))}%;background:${colorDe(v.v)}"></i></span><b class="num">${pct(v.avance / v.meta)}</b></div>`).join("") || '<p class="muted">Sin metas para este mes.</p>'}</div></div>`;
   const ms = A.ytd.concat(M < 12 && !A.porMes[M] ? [] : []);
-  const carts = [...new Set(A.ytd.flatMap(m => Object.keys(A.porMes[m] ? A.porMes[m].cart : {})))];
+  const carts = [...new Set(A.ytd.flatMap(m => Object.keys(A.porMes[m] ? A.porMes[m].cart : {})))].filter(c => !/^(No cliente|Sin cartera|Gen[eé]rico)$/i.test(c)) /*cartlimpia*/;
   chart("cMes", { type: "bar", data: { labels: ms.map(m => MC[m]), datasets: carts.map(c => ({ label: c, data: ms.map(m => A.porMes[m] ? (A.porMes[m].cart[c] || 0) : 0), backgroundColor: colorDe(c), borderRadius: 3, stack: "s" })) },
     options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10 } }, tooltip: { callbacks: { label: x => `${x.dataset.label}: ${fmt(x.raw)}` } } },
       scales: { x: { stacked: true, grid: { display: false } }, y: Object.assign({ stacked: true }, ejeMM) } } });
@@ -1741,7 +1741,7 @@ function detalleVendedor(v) {
 let vistaCli = "sin";
 function pintarClientes() {
   const vistas = { sin: "Habituales sin compra", con: "Habituales con compra", bajo: "Bajo su habitual", dorm: "Dormidos +60 días", top: "Top del año", nuevos: "Nuevos " + Y, todos: "Todos" };
-  const carts = [...new Set(A.clientes.map(c => c.cart))];
+  const carts = [...new Set(A.clientes.map(c => c.cart))].filter(c => !/^(No cliente|Sin cartera|Gen[eé]rico)$/i.test(c)) /*cartlimpia*/;
   $("s-cli").innerHTML = `<div class="seg" id="cliSeg" aria-label="Ver clientes">${Object.entries(vistas).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === vistaCli}">${t}</button>`).join("")}</div>
     ${typeof cliSegHtml === "function" ? cliSegHtml() : ""}<div class="tools"><input id="cliQ" type="search" placeholder="Buscar cliente, fantasía, RUT o dirección" aria-label="Buscar cliente"><select id="cliV" aria-label="Cartera"><option value="">Todas las carteras</option>${carts.map(c => `<option>${esc(c)}</option>`).join("")}</select></div>
     <div class="card"><h2 id="cliT"></h2><div class="lst" id="cliL"></div></div>
@@ -3340,7 +3340,7 @@ function pintarDashboard() {
   chart("cRitmo", { type: "line", data: { labels: dias, datasets: ds }, options: { maintainAspectRatio: false, animation: { duration: 250 }, interaction: { mode: "index", intersect: false },
     plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10 } }, tooltip: { callbacks: { title: x => `Día ${x[0].label}`, label: x => x.raw == null ? null : `${x.dataset.label}: ${fmt(x.raw)}` } } },
     scales: { y: ejeMM, x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } } } } });
-  const carts = [...new Set(A.ytd.flatMap(m => Object.keys(A.porMes[m] ? A.porMes[m].cart : {})))];
+  const carts = [...new Set(A.ytd.flatMap(m => Object.keys(A.porMes[m] ? A.porMes[m].cart : {})))].filter(c => !/^(No cliente|Sin cartera|Gen[eé]rico)$/i.test(c)) /*cartlimpia*/;
   chart("cMes", { type: "bar", data: { labels: A.ytd.map(m => MC[m]), datasets: carts.map(c => ({ label: c, data: A.ytd.map(m => A.porMes[m] ? (A.porMes[m].cart[c] || 0) : 0), backgroundColor: colorDe(c), borderRadius: 3, stack: "s" })) },
     options: { maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { position: "bottom", labels: { boxWidth: 10, boxHeight: 10 } }, tooltip: { callbacks: { label: x => `${x.dataset.label}: ${fmt(x.raw)}` } } },
       scales: { x: { stacked: true, grid: { display: false } }, y: Object.assign({ stacked: true }, ejeMM) } } });
@@ -8851,7 +8851,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261129102953";
+const HWF_VER = "20261129131140";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
