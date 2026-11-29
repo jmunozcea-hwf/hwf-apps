@@ -7235,7 +7235,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261129011323";
+const HWF_VER = "20261129012803";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -12349,6 +12349,19 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
     setTimeout(() => { try { if (MODO === "inicio") pintarRec(); } catch (e) {} }, 300);
     window.hwfMejoras = { recDatos, aviso90, pintarRec };
   }
+})();
+</script>
+<style>/* patch_dvaviso */.dv-ban{cursor:pointer}.dv-ban .dv-x{margin-left:auto;background:transparent!important;color:#fff!important;font-size:1.2rem;padding:4px 8px!important;display:inline-block!important}</style>
+<script>/* patch_dvaviso: el aviso de datos nuevos se cierra solo o al tocarlo */
+(function () {
+  const arma = b => { if (!b || b.dataset.dva) return; b.dataset.dva = "1";
+    const sp = b.querySelector("span"); if (sp && !/Toca para actualizar/.test(sp.textContent)) sp.insertAdjacentHTML("beforeend", " <small>Toca para actualizar.</small>");
+    const x = document.createElement("button"); x.type = "button"; x.className = "dv-x"; x.setAttribute("aria-label", "Cerrar aviso"); x.textContent = "×";
+    x.onclick = e => { e.stopPropagation(); b.remove(); }; b.appendChild(x);
+    b.addEventListener("click", () => location.reload());
+    setTimeout(() => { if (b.isConnected) b.remove(); }, 6000); };
+  new MutationObserver(() => arma(document.querySelector(".dv-ban"))).observe(document.body, { childList: true });
+  arma(document.querySelector(".dv-ban"));
 })();
 </script>
 </body>
