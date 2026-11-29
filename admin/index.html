@@ -1362,6 +1362,7 @@ function npRitmo(cots, Y, M, n, real, lim, ant) {
       <button type="button" data-m="catalogo" aria-pressed="false">Documentos</button>
       <button type="button" data-m="eerr" aria-pressed="false">Estado de resultados</button>
       <button type="button" data-m="fcaja" aria-pressed="false">Flujo de caja</button>
+      <button type="button" data-m="cadena" aria-pressed="false">Cadena de valor</button>
       <button type="button" data-m="info" aria-pressed="false">INFO</button><button type="button" data-m="metricas" aria-pressed="false">Métricas web y B2B</button>
       <button type="button" data-m="instagram" aria-pressed="false">Instagram</button>
       <button type="button" data-m="linkedin" aria-pressed="false">LinkedIn</button>
@@ -5198,7 +5199,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261128234324";
+const HWF_VER = "20261129003304";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9524,7 +9525,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
         <span class="c"><span class="pd-o ${p.b2b ? "b" : "a"}">${p.b2b ? "B2B" : "APP"}</span>${es(p.cliente)}</span><span class="n">${nf(p.neto)}</span>
         <small>${es(p.num)} · ${fch(p.emision)}${p.comuna ? " · " + es(p.comuna) : ""}${p.entrega ? " · entrega " + fch(p.entrega) : ""}</small><span class="pd-e">${es(p.estado)}</span></summary>
         <table class="pd-t">${(p.items || []).map(x => `<tr><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
-        ${p.obs ? `<div class="pd-ob">${es(p.obs)}</div>` : ""}<small>Total con IVA ${nf(p.total)}${p.despacho ? " · " + es(p.despacho) : ""}${p.rut ? " · RUT " + es(p.rut) : ""}</small><div class="pd-del"><button type="button" class="pd-wa" data-pdw="${es(p.id)}">📲 Imagen para WhatsApp</button>${puede(p) ? `<button type="button" data-pdx="${es(p.id)}">🗑 Eliminar pedido</button>` : ""}</div></details>`).join("")}</div>`).join("")
+        ${p.obs ? `<div class="pd-ob">${es(p.obs)}</div>` : ""}<small>Total con IVA ${nf(p.total)}${p.despacho ? " · " + es(p.despacho) : ""}${p.rut ? " · RUT " + es(p.rut) : ""}</small><div class="pd-del">${!VEN && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.etapa) ? `<button type="button" class="pd-ent" data-pdent="${es(p.id)}">✓ Marcar entregado</button>` : ""}<button type="button" class="pd-wa" data-pdw="${es(p.id)}">📲 Imagen para WhatsApp</button>${puede(p) ? `<button type="button" data-pdx="${es(p.id)}">🗑 Eliminar pedido</button>` : ""}</div></details>`).join("")}</div>`).join("")
         || `<p class="muted">${ST.cargando || !ST.L ? "Cargando pedidos…" : "No hay pedidos con ese filtro."}</p>`}</div>`;
     box.querySelectorAll("[data-pdd]").forEach(b => b.onclick = () => { ST.dias = +b.dataset.pdd; ST.L = null; try { const c = JSON.parse(localStorage.getItem(CK()) || "null"); if (c && Array.isArray(c.L)) ST.L = c.L; } catch (e) {} cargar(box); });
     box.querySelectorAll("[data-pdo]").forEach(b => b.onclick = () => { ST.o = b.dataset.pdo; pintarP(box); });
@@ -9537,6 +9538,10 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
       b.disabled = true; b.textContent = "Eliminando…";
       const r = await llamar(VEN ? { accion: "eliminar", id: p.id, vendedor: yo() } : { accion: "eliminar", id: p.id, admin: true });
       if (r && r.ok) { ST.L = ST.L.filter(x => x.id !== p.id); pintarP(box); } else { b.disabled = false; b.textContent = "🗑 Eliminar pedido"; alert((r && r.error) || "No se pudo eliminar."); } });
+    box.querySelectorAll("[data-pdent]").forEach(b => b.onclick = async ev => { ev.preventDefault(); const p = (ST.L || []).find(x => x.id === b.dataset.pdent); if (!p || VEN || typeof window.hwfEntregado !== "function") return;   /* patch_entregado */
+      const r = await window.hwfEntregado({ pedido: p.id, num: p.num, cliente: p.cliente, llamar, app: LOG ? "logistica" : "admin", por: LOG ? "Logística" : "Gerencia" }); if (!r) return;
+      if (r.ok) { p.etapa = "entregado"; p.estado = "Entregado" + (p.guia ? " · " + p.guia : ""); try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), L: ST.L })); } catch (e) {} pintarP(box); }
+      else alert(r.error || "No se pudo guardar."); });
     box.querySelectorAll("[data-pdw]").forEach(b => b.onclick = ev => { ev.preventDefault(); const p = (ST.L || []).find(x => x.id === b.dataset.pdw); if (p) pdImagen(p); });
     const i = box.querySelector("#pdQ"); i.oninput = () => { ST.q = i.value; clearTimeout(pintarP.t); pintarP.t = setTimeout(() => { pintarP(box); const j = box.querySelector("#pdQ"); j.focus(); j.setSelectionRange(j.value.length, j.value.length); }, 250); }; }
   /* Imagen del pedido completo para WhatsApp (24-11-2026, como «Imagen para WhatsApp» de Cobranza) */
@@ -10357,17 +10362,17 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   function abrirDet(id, origen) { if (!pedido(id)) return; prevFoco = origen || document.activeElement; DET = { id, est: null, msg: "", err: "", ocup: false };
     if (dlg) dlg.remove(); dlg = document.createElement("div"); dlg.id = "tzDlg"; dlg.onclick = e => { if (e.target === dlg) cerrarDet(); }; document.body.appendChild(dlg); document.addEventListener("keydown", tecla, true); pintarDet(true); }
   function pintarDet(foco) { if (!dlg || !DET) return; const p = pedido(DET.id); if (!p) { cerrarDet(); return; }
-    const ev = (p.eventos || []).slice().sort((a, b) => ms(a.fecha) - ms(b.fecha)), tr = (ST.trans[p.estado] || []).filter(k => k !== p.estado);
+    const ev = (p.eventos || []).slice().sort((a, b) => ms(a.fecha) - ms(b.fecha)), tr = (ST.trans[p.estado] || []).filter(k => k !== p.estado && !(k === "entregado" && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.estado)));   /* patch_entregado */
     const enl = u => /^https:\/\//i.test(u || "") ? `<a href="${es(u)}" target="_blank" rel="noopener noreferrer">Ver guía (PDF)</a>` : "";
     const campo = (t, v) => v ? `<div><span>${t}</span>${v}</div>` : "";
     dlg.innerHTML = `<div class="tz-d ${cls(p.estado)}" role="dialog" aria-modal="true" aria-labelledby="tzDt"><div class="tz-top"><div><h3 id="tzDt">Pedido ${es(nro(p))} · ${es(p.cliente || "Sin cliente")}</h3><span class="tz-e" style="margin-top:6px">${es(labP(p))}</span></div><button type="button" class="tz-x" data-tzc="1" aria-label="Cerrar">✕</button></div>
       <div class="tz-g">${campo("Vendedor", es(p.vendedor))}${campo("RUT", es(p.rut))}${campo("Compromiso", p.compromiso ? `<span class="${atrasado(p) ? "tz-at" : ""}">${fd(p.compromiso)}${atrasado(p) ? " (atrasado)" : ""}</span>` : "")}${campo("Ruta", es(rutaTxt(p)))}${campo("Guía", es(p.guia) + (p.guiaUrl ? " " + enl(p.guiaUrl) : ""))}${campo("Transportista", es(p.transportista))}${campo("NP Defontana", es(p.np))}${campo("Incidencias", p.incidencias ? String(p.incidencias) : "")}${campo("Recibido", fh(p.recibido))}${campo("Días", dias(p) !== "" ? dias(p) + " d" : "")}</div>
       <h4>Línea de tiempo</h4>${ev.length ? `<ol class="tz-t">${ev.map(e => `<li class="${cls(e.estado)}"><b>${es(labE(e))}</b> <small style="display:inline">${es(fh(e.fecha))}</small><small>${[e.por ? "por " + es(e.por) : "", e.origen ? "origen " + es(e.origen) : ""].filter(Boolean).join(" · ")}</small>${e.nota ? `<div class="nota">${es(e.nota)}</div>` : ""}${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).length ? `<small>${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).join(" · ")}</small>` : ""}</li>`).join("")}</ol>` : `<p class="tz-h">Sin eventos registrados.</p>`}
       <div role="status" aria-live="polite">${DET.msg ? `<div class="tz-av o">${es(DET.msg)}</div>` : ""}${DET.err ? `<div class="tz-av e">${es(DET.err)}</div>` : ""}</div>
-      <h4>Mover pedido</h4>${DET.est ? formulario(p) : (tr.length ? `<div class="tz-ac">${tr.map(k => `<button type="button" class="tz-b ${k === "anulado" ? "m" : k === "incidencia" ? "w" : "p"}" data-tze="${es(k)}">${es(lab(k))}</button>`).join("")}</div>` : `<p class="tz-h">Este pedido ya no tiene cambios posibles.</p>`)}</div>`;
+      <h4>Mover pedido</h4>${!DET.est && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.estado) ? `<div class="tz-ac"><button type="button" class="tz-b p" data-tzent="1">✓ Marcar entregado</button></div>` : ""}${DET.est ? formulario(p) : (tr.length ? `<div class="tz-ac">${tr.map(k => `<button type="button" class="tz-b ${k === "anulado" ? "m" : k === "incidencia" ? "w" : "p"}" data-tze="${es(k)}">${es(lab(k))}</button>`).join("")}</div>` : `<p class="tz-h">Este pedido ya no tiene cambios posibles.</p>`)}</div>`;
     dlg.onclick = e => { if (e.target === dlg) return cerrarDet(); const t = e.target.closest("button"); if (!t) return;
       if (t.dataset.tzc) cerrarDet(); else if (t.dataset.tze) { DET.est = t.dataset.tze; DET.v = null; DET.err = ""; DET.msg = ""; pintarDet(); const f = dlg.querySelector("#tzNota"); if (f) f.focus(); }
-      else if (t.dataset.tzv) { DET.est = null; DET.err = ""; pintarDet(); } else if (t.dataset.tzs) guardarEv(p); };
+      else if (t.dataset.tzv) { DET.est = null; DET.err = ""; pintarDet(); } else if (t.dataset.tzs) guardarEv(p); else if (t.dataset.tzent) marcarEnt(p); };
     if (foco) { const x = dlg.querySelector(".tz-x"); if (x) x.focus(); } }
   function formulario(p) { const k = DET.est, V = DET.v || {}, obl = k === "incidencia" || k === "anulado", pide = k === "despachado", fec = ["validado", "en_preparacion", "despachado", "en_ruta"].includes(k);
     return `<div class="tz-f"><p style="margin:0;font-weight:700">Pasar a «${es(lab(k))}»</p>
@@ -10376,6 +10381,12 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
       ${fec ? `<label for="tzComp">Fecha comprometida (opcional)</label><input class="tz-in" id="tzComp" type="date" value="${es(V.comp !== undefined ? V.comp : (p.compromiso || ""))}">` : ""}
       <label for="tzPor">Responsable</label><input class="tz-in" id="tzPor" type="text" autocomplete="off" value="${es(V.por !== undefined ? V.por : (lsG(PK, "") || (LOG ? "Logística" : "Administración")))}">
       <div class="tz-ac"><button type="button" class="tz-b ${k === "anulado" ? "m" : "p"}" data-tzs="1"${DET.ocup ? " disabled" : ""}>${DET.ocup ? "Guardando…" : "Guardar"}</button><button type="button" class="tz-b" data-tzv="1">Volver</button></div></div>`; }
+  async function marcarEnt(p) { if (!DET || typeof window.hwfEntregado !== "function") return;   /* patch_entregado */
+    const r = await window.hwfEntregado({ pedido: p.pedido, num: nro(p), cliente: p.cliente, llamar, app: APP, por: LOG ? "Logística" : "Gerencia" }); if (!r) return;
+    if (r.ok) { const i = (ST.L || []).findIndex(x => x.pedido === p.pedido); if (i >= 0) ST.L[i] = Object.assign({}, ST.L[i], r.pedido || {}, r.pedido && r.pedido.estado ? {} : { estado: "entregado" });
+      ST.tc = Date.now(); lsS(CK, { t: ST.tc, dias: ST.dias, L: ST.L, estados: ST.estados, trans: ST.trans, para: ST.para }); pintarLista();
+      if (DET && dlg) { DET.err = ""; DET.msg = "Listo: el pedido quedó «Entregado»."; pintarDet(); } cargar(null, true); }
+    else if (DET && dlg) { DET.err = r.error || "No se pudo guardar."; pintarDet(); } }
   async function guardarEv(p) { if (!DET || DET.ocup) return; const k = DET.est, v = id => ((dlg.querySelector("#" + id) || {}).value || "").trim();
     const nota = v("tzNota"), por = v("tzPor"), url = v("tzUrl"); DET.v = { nota, por, url, guia: v("tzGuia"), trans: v("tzTrans"), comp: v("tzComp") };   /* se conservan los datos si hay un error */
     if ((k === "incidencia" || k === "anulado") && !nota) { DET.err = "Escribe una nota: es obligatoria para " + (k === "anulado" ? "anular" : "registrar una incidencia") + "."; pintarDet(); const f = dlg.querySelector("#tzNota"); if (f) f.focus(); return; }
@@ -11222,7 +11233,7 @@ body.m-b2b #crmMeta{display:none!important}
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
   const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
-    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
+    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
     ord(); setTimeout(ord, 0); setTimeout(ord, 1500);   /* BI, Catálogos y Técnicas se agregan al cargar */ }
@@ -12642,6 +12653,508 @@ const FCN = (function () {
     setTimeout(() => { try { if (MODO === "inicio") pintarRec(); } catch (e) {} }, 300);
     window.hwfMejoras = { recDatos, aviso90, pintarRec };
   }
+})();
+</script>
+<style>/* patch_entregado */
+#entDlg{position:fixed;inset:0;z-index:10000;background:rgba(11,49,70,.55);display:grid;place-items:end center}
+#entDlg .ent-d{background:var(--surface,#fff);color:var(--ink,#0F1E29);width:100%;max-width:460px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-sizing:border-box}
+@media(min-width:700px){#entDlg{place-items:center;padding:16px}#entDlg .ent-d{border-radius:18px}}
+#entDlg h3{margin:0 0 4px;font-size:1.05rem;overflow-wrap:anywhere}#entDlg p{margin:0 0 10px;font-size:.84rem;color:var(--muted,#5B6874);overflow-wrap:anywhere}
+#entDlg label{display:block;font-size:.78rem;font-weight:700;margin-top:8px}
+#entDlg input,#entDlg textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--line,#D5DEE5);border-radius:12px;padding:10px;background:var(--surface,#fff);color:inherit;margin:4px 0}
+#entDlg .ent-ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#entDlg .ent-ac button,.pd-del button.pd-ent{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:10px;padding:9px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;min-height:40px}
+#entDlg .ent-ac button.ok,.pd-del button.pd-ent{background:#1C7A4E;border-color:#1C7A4E;color:#fff}
+#entDlg button:disabled{opacity:.6;cursor:default}#entDlg button:focus-visible,.pd-del button.pd-ent:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+#entDlg .ent-e{background:#FDECEA;color:#B42318;border-radius:10px;padding:8px 10px;font-size:.82rem;margin-top:8px}
+</style>
+<script>/* patch_entregado: «Marcar entregado» (Gerencia y Logística) */
+(function () {
+  const ETAPAS = ["validado", "en_preparacion", "despachado", "en_ruta"];   /* NP en Defontana, en preparación, despachado, en ruta */
+  window.hwfEntregadoPuede = etapa => ETAPAS.indexOf(String(etapa || "")) >= 0;
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hoy = () => { const o = {}; new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).forEach(x => o[x.type] = x.value); return o.year + "-" + o.month + "-" + o.day; };
+  /* o = { pedido, num, cliente, llamar, app, por } → resultado del script, o null si se cancela */
+  window.hwfEntregado = o => new Promise(fin => {
+    const prev = document.activeElement, h = hoy(), d = document.createElement("div"); d.id = "entDlg";
+    d.innerHTML = `<div class="ent-d" role="dialog" aria-modal="true" aria-labelledby="entT"><h3 id="entT">¿Marcar como entregado?</h3>
+      <p>Pedido ${es(o.num || o.pedido)}${o.cliente ? " · " + es(o.cliente) : ""}</p>
+      <label for="entF">Fecha de entrega</label><input id="entF" type="date" value="${h}" max="${h}">
+      <label for="entN">Nota (opcional)</label><textarea id="entN" maxlength="400" rows="2" placeholder="Ej.: recibió bodega"></textarea>
+      <div id="entE" role="alert"></div>
+      <div class="ent-ac"><button type="button" class="ok" data-ento="1">✓ Confirmar entregado</button><button type="button" data-entc="1">Cancelar</button></div></div>`;
+    const cerrar = r => { document.removeEventListener("keydown", tecla, true); d.remove(); try { if (prev && prev.isConnected) prev.focus(); } catch (e) {} fin(r); };
+    const tecla = e => { if (e.key === "Escape") { e.stopPropagation(); cerrar(null); } };
+    document.addEventListener("keydown", tecla, true); document.body.appendChild(d);
+    const ok = d.querySelector("[data-ento]"), err = t => { d.querySelector("#entE").innerHTML = t ? `<div class="ent-e">${es(t)}</div>` : ""; };
+    d.onclick = async e => { if (e.target === d || e.target.closest("[data-entc]")) return cerrar(null); if (!e.target.closest("[data-ento]") || ok.disabled) return;
+      const f = d.querySelector("#entF").value, n = d.querySelector("#entN").value.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return err("Elige la fecha de entrega.");
+      if (f > h) return err("La fecha de entrega no puede ser futura.");
+      ok.disabled = true; ok.textContent = "Guardando…"; err("");
+      const q = { accion: "trazaEvento", pedido: o.pedido, estado: "entregado", marcar: true, fecha: f, por: o.por, app: o.app }; if (n) q.nota = n;
+      let r = null; try { r = await o.llamar(q); } catch (x) { r = null; }
+      if (r && r.ok) return cerrar(r);
+      ok.disabled = false; ok.textContent = "✓ Confirmar entregado"; err((r && r.error) || "No se pudo guardar. Revisa la conexión e intenta de nuevo."); };
+    ok.focus(); });
+})();
+</script>
+<style>/* patch_cadenavalor */
+.cv-h{font-size:.82rem;color:var(--muted,#5B6874);margin:4px 0 8px}
+.cv-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}.cv-tabs button{flex:1 1 0;min-width:0;border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:12px;padding:8px 10px;font:inherit;font-size:.86rem;font-weight:800;cursor:pointer;min-height:44px}
+.cv-tabs button[aria-selected="true"]{background:#0B3146;border-color:#0B3146;color:#fff}
+.cv-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}@media(min-width:900px){.cv-k{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cv-k div{background:var(--sunk,#EEF2F5);border-radius:12px;padding:10px 12px;font-size:.74rem;color:var(--muted,#5B6874);min-width:0}
+.cv-k b{display:block;font-size:1.15rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.cv-k small{display:block}
+.cv-s{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}@media(min-width:900px){.cv-s{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cv-s label{display:grid;gap:3px;align-content:start;font-size:.74rem;color:var(--muted,#5B6874);font-weight:700;min-width:0}.cv-s small{font-weight:400;font-size:.7rem;overflow-wrap:anywhere}
+.cv-s input,.cv-s select,.cv-f input,.cv-f select,.cv-bar input,.cv-bar select{font:inherit;font-size:.9rem;padding:8px 10px;border:1px solid var(--line,#D5DEE5);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#0F1E29);min-width:0;width:100%;box-sizing:border-box;min-height:40px}
+.cv-s input.ed,.cv-mt input.ed{border-color:#F28C28;box-shadow:0 0 0 1px #F28C28}
+.cv-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cv-bt{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;min-height:44px}
+.cv-bt.p{background:#0B3146;border-color:#0B3146;color:#fff}.cv-bt:focus-visible,.cv-tabs button:focus-visible,.cv-s input:focus-visible,.cv-f input:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+.cv-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}@media(min-width:900px){.cv-bar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cv-bar label{display:grid;gap:3px;font-size:.72rem;color:var(--muted,#5B6874);font-weight:700;min-width:0}
+.cv-w{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;border:1px solid var(--line,#E3E9EE);border-radius:12px}
+.cv-t{border-collapse:separate;border-spacing:0;font-size:.8rem;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
+.cv-t th,.cv-t td{padding:6px 8px;border-bottom:1px solid var(--line,#E3E9EE);text-align:right;white-space:nowrap;background:var(--surface,#fff)}
+.cv-t th:first-child,.cv-t td:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:160px;max-width:220px;white-space:normal;box-shadow:2px 0 0 var(--line,#E3E9EE)}
+@media(max-width:600px){.cv-t th:first-child,.cv-t td:first-child{min-width:118px;max-width:140px;font-size:.74rem}}
+.cv-t thead th{font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5B6874);white-space:normal;min-width:64px}
+.cv-t thead tr.g th{background:var(--sunk,#EEF2F5);text-align:center;color:var(--ink,#0F1E29)}
+.cv-t tbody tr{cursor:pointer}.cv-t tbody tr:hover td{background:var(--sunk,#F3F6F8)}.cv-t tr.tot td{font-weight:800;border-top:2px solid var(--line,#C9D3DB);cursor:default}
+.cv-t td.neg{color:var(--bad,#B42318);font-weight:800}.cv-t td small{display:block;color:var(--muted,#5B6874);font-size:.66rem}
+.cv-sem{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:middle;margin-right:4px}.cv-sem.v{background:#1B7F5A}.cv-sem.a{background:#E0A100}.cv-sem.r{background:#C2361F}.cv-sem.n{background:transparent;border:1.5px solid var(--line,#C9D3DB)}
+.cv-bd{display:inline-block;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;border-radius:6px;padding:1px 6px;vertical-align:middle}
+.cv-bd.r{background:#E3EEF5;color:#0B3146}.cv-bd.i{background:#FFF1DC;color:#7A4700}.cv-bd.e{background:#DDF3E8;color:#14613F}
+.cv-mt{width:100%;border-collapse:collapse;font-size:.8rem}.cv-mt td,.cv-mt th{padding:4px 6px;border-bottom:1px solid var(--line,#E3E9EE);text-align:left;vertical-align:middle}.cv-mt input{width:84px;font:inherit;padding:6px 8px;border:1px solid var(--line,#D5DEE5);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#0F1E29)}
+.cv-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;padding:10px;border:1px dashed var(--line,#C9D3DB);border-radius:12px}@media(min-width:900px){.cv-f{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cv-f label{display:grid;gap:3px;font-size:.74rem;color:var(--muted,#5B6874);font-weight:700;min-width:0}.cv-f .w{grid-column:1/-1}
+.cv-msg{font-size:.84rem;margin-top:6px}.cv-msg.ok{color:#14613F}.cv-msg.mal{color:var(--bad,#B42318)}
+.cv-sim{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}@media(min-width:900px){.cv-sim{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.cv-esl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cv-esl div{background:var(--sunk,#EEF2F5);border-radius:10px;padding:8px;font-size:.72rem;color:var(--muted,#5B6874);min-width:0}.cv-esl b{display:block;font-size:1rem;color:var(--ink,#0F1E29);overflow-wrap:anywhere}
+.cv-mv{margin:6px 0 0;padding-left:18px;font-size:.84rem;line-height:1.45}.cv-mv li{margin:0 0 4px}
+.cv-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.cv-q div{border-radius:12px;padding:10px;font-size:.78rem;background:var(--sunk,#EEF2F5);min-width:0}.cv-q b{display:block;font-size:.92rem;color:var(--ink,#0F1E29)}.cv-q ol{margin:4px 0 0;padding-left:18px}
+.cv-q .estrella{box-shadow:inset 4px 0 0 #1B7F5A}.cv-q .revisar{box-shadow:inset 4px 0 0 #C2361F}.cv-q .desarrollar{box-shadow:inset 4px 0 0 #3D8BB0}.cv-q .costo{box-shadow:inset 4px 0 0 #E0A100}
+.cv-map{width:100%;height:auto;display:block;margin-top:6px}.cv-map .nd{fill:var(--surface,#fff);stroke:var(--line,#C9D3DB);stroke-width:1.5}.cv-map .hd{fill:#0B3146}.cv-map .hd.h{fill:#5B2A86}.cv-map .ht{fill:#fff;font-weight:800;font-size:14px}
+.cv-map .ac{fill:var(--muted,#5B6874);font-size:11px}.cv-map .kv{fill:var(--ink,#0F1E29);font-size:12.5px}.cv-map .kv tspan.n{font-weight:800}.cv-map .al{fill:#C2361F;font-size:11.5px;font-weight:700}.cv-map .ok{fill:#1B7F5A;font-size:11.5px;font-weight:700}
+.cv-map .ar{stroke:#F28C28;stroke-width:3;fill:none}.cv-map .ah{fill:#F28C28}.cv-map .fl{fill:var(--muted,#5B6874);font-size:10.5px}
+.cv-al{margin:6px 0 0;padding-left:18px;font-size:.84rem;line-height:1.45}
+.cv-det summary{cursor:pointer;font-weight:700;font-size:.86rem;padding:6px 0;min-height:32px}
+/* Gerencia no tiene tema oscuro propio: la vista usa las variables de color de la app (--surface, --ink, --line…), así sigue el tema que tenga.
+   Las etiquetas, el semáforo, las pestañas y el mapa llevan fondo y letra juntos: se leen igual sobre fondo claro u oscuro. */
+</style>
+<script>/* patch_cadenavalor: Gerencia → «Cadena de valor» (precios y márgenes, rentabilidad por cliente y mapa de la cadena) */
+(function () {
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg") || /\/administracion\//.test(location.pathname)) return;
+/* CV-NUCLEO-INICIO: cálculo puro (sin DOM); lo prueba pruebas/cadenavalor.js */
+const CVN = (function () {
+  const IVA = 0.19, TIENDA = "Tienda Hellywoof";
+  const N = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  /* kilos del envase desde el nombre (misma regla que kgDe de Logística, pero 0 si el nombre no trae el peso) */
+  function kgDe(n) { const s = N(n).replace(/(\d),(\d)/g, "$1.$2");
+    if (/PIPETA|COMPRIMID|COLLAR|CORREA|ARN[E]S|JUGUETE|SIMPARICA|NEXGARD|BRAVECTO|DRONTAL|PECHERA|PLATO|COMEDERO|CAMA\b/.test(s)) return 0;
+    const k = /(\d+(?:\.\d+)?)\s*(KG|KILOS?|KGS)\b/.exec(s), g = /(\d+(?:\.\d+)?)\s*(GRS?|GRAMOS|G)\b/.exec(s); let kg = k ? Number(k[1]) : g ? Number(g[1]) / 1000 : 0;
+    const u = /\(\s*(?:PACK\s*|CAJA\s*|X\s*)?(\d+)\s*(?:U|UN|UNID|UNIDADES)?\.?\s*\)|\bX\s*(\d+)\s*(?:U|UN|UNID|UNIDADES)\b|\b(\d+)\s*(?:UNID|UNIDADES)\b|\bPACK\s*(?:X\s*)?(\d+)\b/.exec(s);
+    const m = u ? Number(u[1] || u[2] || u[3] || u[4]) || 1 : 1; if (m > 1 && m <= 48 && kg > 0 && kg <= 5) kg *= m; return kg > 0 ? kg : 0; }
+  const mediana = a => { const L = a.filter(x => typeof x === "number" && isFinite(x)).sort((x, y) => x - y), n = L.length; if (!n) return null; return n % 2 ? L[(n - 1) / 2] : (L[n / 2 - 1] + L[n / 2]) / 2; };
+  /* semáforo de la diferencia de PVP (fracción: 0,05 = +5 %): verde ≤ U.v %, amarillo ≤ U.a %, rojo sobre U.a % */
+  const semaforo = (dif, U) => dif == null || !isFinite(dif) ? "" : dif <= (U && U.v != null ? U.v : 3) / 100 + 1e-9 ? "v" : dif <= (U && U.a != null ? U.a : 10) / 100 + 1e-9 ? "a" : "r";
+  /* cascada de un producto: costo y precio NETOS (sin IVA); margen del punto de venta = % sobre su precio de venta */
+  function cascada(o) { const c = Math.max(0, num(o.costo)), p = Math.max(0, num(o.precio)), m = clamp(num(o.margenPdv), 0, 0.95), kg = num(o.kg);
+    const pvpN = p / (1 - m), pvp = pvpN * (1 + IVA);
+    return { costo: c, precio: p, mHwf: p - c, mHwfP: p > 0 ? (p - c) / p : 0, costoPdvIva: p * (1 + IVA), margenPdv: m, mPdv: pvpN - p, mPdvIva: (pvpN - p) * (1 + IVA),
+      pvpNeto: pvpN, pvp, pvpKg: kg > 0 ? pvp / kg : 0, cadena: pvpN - c, cadenaP: pvpN > 0 ? (pvpN - c) / pvpN : 0 }; }
+  const comparar = (pvp, ref, U) => !(ref > 0) || !(pvp > 0) ? { dif: null, sem: "" } : { dif: pvp / ref - 1, sem: semaforo(pvp / ref - 1, U) };
+  /* margen del punto de venta que se deduce de un PVP de mercado: 1 − costo con IVA ÷ PVP (null si no tiene sentido) */
+  const margenInferido = (precioNeto, pvp) => { if (!(precioNeto > 0) || !(pvp > 0)) return null; const m = 1 - precioNeto * (1 + IVA) / pvp; return m > 0 && m < 0.8 ? m : null; };
+  /* observaciones de mercado → por producto (código; sin código, nombre normalizado): última observación de cada tienda y su mediana */
+  const claveObs = o => o.codigo ? "C:" + String(o.codigo).replace(/'/g, "").trim() : "N:" + N(o.producto);
+  function mercado(obs) { const G = {};
+    (obs || []).forEach((o, i) => { if (!o || !(num(o.precio) > 0) || !o.tienda) return; const k = claveObs(o), t = N(o.tienda), g = G[k] = G[k] || {}, f = String(o.fecha || "");
+      if (!g[t] || f > g[t].fecha || (f === g[t].fecha && i > g[t].i)) g[t] = { tienda: String(o.tienda).trim(), precio: num(o.precio), fecha: f, url: o.url || "", origen: o.origen || "", i }; });
+    const R = {}; Object.keys(G).forEach(k => { const L = Object.values(G[k]).sort((a, b) => a.precio - b.precio); R[k] = { tiendas: L, mediana: mediana(L.map(x => x.precio)), n: L.length, ult: L.reduce((a, x) => x.fecha > a ? x.fecha : a, "") }; });
+    return R; }
+  const mercadoDe = (M, cod, nombre) => (M && (M["C:" + String(cod || "").trim()] || M["N:" + N(nombre)])) || null;
+  /* simulador: o = { costo, lista, dcto (%), margenPdv (fracción), kg }; ref = PVP de comparación con IVA. Devuelve la cascada y cuánto mover cada eslabón para quedar verde */
+  function simular(o, ref, U) { const lista = Math.max(0, num(o.lista)), dcto = clamp(num(o.dcto), 0, 95), precio = lista * (1 - dcto / 100), C = cascada({ costo: o.costo, precio, margenPdv: o.margenPdv, kg: o.kg }), cmp = comparar(C.pvp, ref, U);
+    let mover = null;
+    if (ref > 0 && precio > 0) { const meta = ref * (1 + (U && U.v != null ? U.v : 3) / 100);
+      if (C.pvp <= meta + 0.5) mover = { ok: true, meta, holgura: meta - C.pvp };
+      else { const mP = 1 - C.costoPdvIva / meta, pN = meta * (1 - C.margenPdv) / (1 + IVA), cN = pN * (1 - C.mHwfP);
+        mover = { ok: false, meta, pdv: { m: mP, puntos: (mP - C.margenPdv) * 100, posible: mP > 0 },
+          hwf: { precio: pN, dp: pN / precio - 1, dcto: lista > 0 ? (1 - pN / lista) * 100 : null, mHwfP: pN > 0 ? (pN - C.costo) / pN : 0, posible: pN > C.costo },
+          costo: { costo: cN, dp: C.costo > 0 ? cN / C.costo - 1 : null } }; } }
+    return { precio, C, cmp, mover }; }
+  /* fechas de BASE.rows → días (UTC) */
+  const dia = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5);
+  const diaIso = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || "")); return m ? dia(+m[1], +m[2], +m[3]) : null; };
+  function corteDe(B) { const c = diaIso(B && B.corte); if (c != null) return c; let mx = null; ((B && B.rows) || []).forEach(r => { const d = dia(r[8] || B.anio, r[2], r[3] || 1); if (mx == null || d > mx) mx = d; }); return mx; }
+  /* ¿la línea es de la tienda? vendedor de la línea = la tienda (script hpTdaLinea_) o cliente «CLIENTE BOLETA» */
+  function esTienda(B) { const tv = (B.vend || []).indexOf(TIENDA), C = B.clientes || []; return r => r[7] === tv || /^CLIENTE BOLETA\b/.test(N((C[r[0]] || [])[0])); }
+  /* agregados por producto: 90 días (precio y costo por unidad de las facturas, sin NC), 12 meses (neto con NC) y tienda (90 días) */
+  function productos(B, o) { o = o || {}; const R = (B && B.rows) || [], P = (B && B.productos) || [], cats = (B && B.cats) || [], fin = corteDe(B), dias = o.dias || 90; if (fin == null) return [];
+    const tda = esTienda(B), A = {};
+    for (const r of R) { const d = dia(r[8] || B.anio, r[2], r[3] || 1); if (d > fin || d <= fin - 365) continue; const q = num(r[4]), v = num(r[5]), cu = num(r[6]), x = A[r[1]] = A[r[1]] || { q90: 0, v90: 0, c90: 0, n90: 0, qT: 0, vT: 0, q12: 0, v12: 0, c12: 0, cli: new Set() };
+      const en = d > fin - dias;
+      if (tda(r)) { if (en && q > 0 && v > 0) { x.qT += q; x.vT += v; } continue; }
+      x.q12 += q; x.v12 += v; x.c12 += q * cu; if (v > 0) x.cli.add(r[0]);
+      if (en && q > 0 && v > 0) { x.q90 += q; x.v90 += v; x.c90 += q * cu; x.n90++; } }
+    return Object.keys(A).map(i => { const x = A[i], p = P[i] || [], cod = String(p[2] == null ? "" : p[2]).replace(/'/g, "").trim();
+      return { i: +i, cod, nombre: p[0] || cod, cat: cats[p[1]] || "Sin categoría", kg: kgDe(p[0]), q90: x.q90, v90: x.v90, c90: x.c90, n90: x.n90,
+        precioReal: x.q90 > 0 ? x.v90 / x.q90 : 0, costoU: x.q90 > 0 ? x.c90 / x.q90 : (x.q12 > 0 ? x.c12 / x.q12 : 0), pvpTienda: x.qT > 0 ? x.vT / x.qT * (1 + IVA) : 0, qT: x.qT,
+        q12: x.q12, v12: x.v12, c12: x.c12, clientes: x.cli.size, cs: x.cli }; }).sort((a, b) => b.v90 - a.v90 || b.v12 - a.v12); }
+  /* canal del punto de venta inferido del nombre (no hay campo canal en los datos) */
+  function canalDe(n) { const s = N(n); return /VETERINAR|CLINICA|HOSPITAL|\bVET\b|MEDICO/.test(s) ? "Veterinaria" : /PET|MASCOT|ANIMAL|PELUQ|CANIN|FELIN|PERR|GATO|AGRO|FORRAJ/.test(s) ? "Pet shop / agro" : /ALMACEN|MINIMARKET|MARKET|SUPERMERC|COMERCIAL|DISTRIB|BOTILLER/.test(s) ? "Almacén / comercio" : "Otro"; }
+  /* agregados por cliente de la DISTRIBUIDORA (sin líneas de la tienda): 12 meses al corte y el mes del corte */
+  function clientes(B, o) { o = o || {}; const R = (B && B.rows) || [], C = (B && B.clientes) || [], P = (B && B.productos) || [], fin = corteDe(B); if (fin == null) return [];
+    const tda = esTienda(B), KG = P.map(p => kgDe(p && p[0])), f = new Date(fin * 864e5), ym = f.getUTCFullYear() * 100 + f.getUTCMonth() + 1, A = {};
+    const nuevo = () => ({ v: 0, c: 0, nc: 0, q: 0, kg: 0, desp: new Set(), meses: new Set() });
+    for (const r of R) { const y = r[8] || B.anio, d = dia(y, r[2], r[3] || 1); if (d > fin || d <= fin - 365) continue; if (tda(r)) continue; const c = C[r[0]]; if (!c || c[2] === TIENDA) continue;
+      const q = num(r[4]), v = num(r[5]), cu = num(r[6]), kg = q * (KG[r[1]] || 0), x = A[r[0]] = A[r[0]] || { a: nuevo(), m: nuevo() }, add = z => { z.v += v; z.c += q * cu; z.q += q; z.kg += kg; if (v < 0) z.nc += -v; if (v > 0) { z.desp.add(d); z.meses.add(y * 100 + r[2]); } };
+      add(x.a); if (y * 100 + r[2] === ym) add(x.m); }
+    const sal = z => ({ v: z.v, c: z.c, mb: z.v - z.c, nc: z.nc, q: z.q, kg: z.kg, desp: z.desp.size, meses: z.meses.size });
+    return Object.keys(A).map(i => { const c = C[i] || [], x = A[i]; return { i: +i, nombre: c[0] || "", comuna: c[1] || "Sin comuna", cartera: c[2] || "Sin cartera", region: c[9] || "", canal: canalDe(c[0]), a: sal(x.a), m: sal(x.m) }; })
+      .filter(x => x.a.v !== 0 || x.a.q !== 0).sort((a, b) => b.a.v - a.a.v); }
+  /* costo de servir y rentabilidad neta de un agregado z ({v, mb, kg, desp}); S = { fk: $/kg, fd: $/despacho, com: % venta, tasa: % mensual }; dc = días calle */
+  function servir(z, S, dc) { const v = num(z.v), mb = num(z.mb), flete = Math.max(0, num(z.kg)) * num(S.fk) + Math.max(0, num(z.desp)) * num(S.fd), com = Math.max(0, v) * num(S.com) / 100,
+      fin = Math.max(0, v) * (1 + IVA) * num(S.tasa) / 100 * Math.max(0, num(dc)) / 30, neto = mb - flete - com - fin;
+    return { v, mb, mbP: v > 0 ? mb / v : 0, flete, com, fin, servir: flete + com + fin, neto, pct: v > 0 ? neto / v : 0, dc: num(dc) }; }
+  /* sell-out estimado de un cliente: compras al mes, unidades al mes y venta a público al mes (su compra con IVA ÷ (1 − margen del punto de venta)) */
+  function sellout(z, meses, mPdv) { const n = Math.max(1, num(meses)); return { frec: num(z.desp) / n, uds: num(z.q) / n, pvpMes: Math.max(0, num(z.v)) / n * (1 + IVA) / (1 - clamp(num(mPdv), 0, 0.95)) }; }
+  /* cuadrantes por mediana de venta y de rentabilidad % */
+  function cuadrantes(L) { const C = L.filter(x => x.v > 0), mv = mediana(C.map(x => x.v)), mp = mediana(C.map(x => x.pct));
+    L.forEach(x => { x.q = !(x.v > 0) ? "" : x.v >= mv ? (x.pct >= mp ? "estrella" : "revisar") : (x.pct >= mp ? "desarrollar" : "costo"); }); return { mv, mp }; }
+  /* agrupa filas ya calculadas (por cartera, canal, comuna) sumando los montos */
+  function agrupar(L, campo) { const G = {}; L.forEach(x => { const k = x[campo] || "Sin dato", g = G[k] = G[k] || { nombre: k, n: 0, v: 0, mb: 0, flete: 0, com: 0, fin: 0, neto: 0, nc: 0, kg: 0, desp: 0, q: 0, sv: 0, dcV: 0 };
+      g.n++; ["v", "mb", "flete", "com", "fin", "neto", "nc", "kg", "desp", "q"].forEach(c => g[c] += num(x[c])); g.dcV += num(x.dc) * Math.max(0, num(x.v)); g.sv += Math.max(0, num(x.v)); });
+    return Object.values(G).map(g => Object.assign(g, { mbP: g.v > 0 ? g.mb / g.v : 0, pct: g.v > 0 ? g.neto / g.v : 0, servir: g.flete + g.com + g.fin, dc: g.sv > 0 ? g.dcV / g.sv : 0 })).sort((a, b) => b.neto - a.neto); }
+  /* flete inferido: Estado de resultados (% de la venta de la distribuidora en choferes/vehículos y combustible/fletes) ÷ kilos; con la hoja «Conducción»
+     (combustible ÷ entregas) el combustible pasa a costo por despacho y el $/kg queda solo con choferes y vehículos */
+  function fleteInferido(o) { const v = num(o.venta), kg = num(o.kg), pCh = num(o.pctChofer), pCo = num(o.pctComb), F = o.conduccion;
+    const ent = F ? num(F.entregas) : 0, comb = F ? num(F.combustible) : 0, real = ent > 0 && comb > 0;
+    return { fk: kg > 0 ? v * ((pCh + (real ? 0 : pCo)) / 100) / kg : 0, fd: real ? comb / ent : 0, real, kgMes: kg / 12 }; }
+  return { IVA, TIENDA, N, kgDe, mediana, semaforo, cascada, comparar, margenInferido, mercado, mercadoDe, simular, corteDe, productos, canalDe, clientes, servir, sellout, cuadrantes, agrupar, fleteInferido, dia };
+})();
+/* CV-NUCLEO-FIN */
+
+  const LS = "hwf-cadena", LSP = "hwf-cadena-pvp", IVA = CVN.IVA, MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clp = n => n == null || !isFinite(n) ? "—" : (n < -0.5 ? "−$" : "$") + Math.round(Math.abs(n)).toLocaleString("es-CL");
+  const mm = n => { if (n == null || !isFinite(n)) return "—"; const a = Math.abs(n); return (n < -0.5 ? "−" : "") + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : Math.round(a).toLocaleString("es-CL")); };
+  const pc = (x, d) => x == null || !isFinite(x) ? "—" : (x * 100).toLocaleString("es-CL", { minimumFractionDigits: d == null ? 1 : d, maximumFractionDigits: d == null ? 1 : d }) + " %";
+  const sg = x => x == null || !isFinite(x) ? "—" : (x > 0.0005 ? "+" : x < -0.0005 ? "−" : "") + Math.abs(x * 100).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+  const nf = (x, d) => x == null || !isFinite(x) ? "—" : Number(x).toLocaleString("es-CL", { maximumFractionDigits: d == null ? 1 : d });
+  const okN = v => v !== "" && v != null && isFinite(+v);
+  const tc = s => String(s || "").toLowerCase().replace(/(^|[\s\-])([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
+  const SEMT = { v: "verde", a: "amarillo", r: "rojo", "": "sin comparación" };
+  const sem = s => `<span class="cv-sem ${s || "n"}" aria-hidden="true"></span>${s ? ({ v: "🟢", a: "🟡", r: "🔴" })[s] : "—"}`;
+  const bd = o => `<span class="cv-bd ${o === "real" ? "r" : o === "ingresado" ? "e" : "i"}">${es(o)}</span>`;
+  const hoyIso = () => { const d = new Date(), z = v => String(v).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); };
+  const fch = f => f && /^\d{4}-\d{2}-\d{2}/.test(f) ? f.slice(8, 10) + "-" + f.slice(5, 7) + "-" + f.slice(0, 4) : (f || "");
+  let ED = {}, PV = { filas: [], comp: [], flete: null, t: 0 }, box = null, X = null, pidiendo = false;
+  try { ED = JSON.parse(localStorage.getItem(LS) || "{}") || {}; if (typeof ED !== "object" || Array.isArray(ED)) ED = {}; } catch (e) { ED = {}; }
+  try { const p = JSON.parse(localStorage.getItem(LSP) || "null"); if (p && Array.isArray(p.filas)) PV = Object.assign(PV, p); } catch (e) {}
+  const guarda = () => { try { localStorage.setItem(LS, JSON.stringify(ED)); } catch (e) {} };
+  const guardaPV = () => { try { localStorage.setItem(LSP, JSON.stringify(PV)); } catch (e) {} };
+  const ST = { tab: ["a", "b", "c"].indexOf(ED.tab) >= 0 ? ED.tab : "a", qA: "", nA: 60, qB: "", nB: 60, form: false, msg: "", msgOk: true };
+  const base = () => { try { return (window.hwfBi && window.hwfBi.base && window.hwfBi.base()) || {}; } catch (e) { return {}; } };
+  const provDe = cat => { try { if (window.hwfBi && typeof window.hwfBi.prov === "function") return window.hwfBi.prov(cat); } catch (e) {} return [tc(cat), tc(cat)]; };
+  /* catálogo con precio lista neto: hwfProd si la app ya lo tiene; si no, ../datos/publicos.json (archivo público, sin datos de clientes) */
+  let PUB = null, pubPedido = false;
+  function bajarPub() { if (pubPedido) return; pubPedido = true; try { fetch("../datos/publicos.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (j && j.prods && j.prods.length) { PUB = {}; j.prods.forEach(p => PUB[String(p.i)] = p); X = null; if (activa()) pintar(); } }).catch(() => {}); } catch (e) {} }
+  const PRD = c => { try { const x = typeof hwfProd === "function" ? hwfProd(c) : null; if (x) return x; } catch (e) {} if (PUB && PUB[c]) return PUB[c]; bajarPub(); return null; };
+  const eerr = () => { try { const e = JSON.parse(localStorage.getItem("hwf-eerr") || "{}") || {}; return e.gas || {}; } catch (e) { return {}; } };
+  const pctEerr = (id, def) => { const g = eerr(); return okN(g[id]) ? { v: +g[id], ed: true } : { v: def, ed: false }; };
+  /* días calle reales (cobranza de Gerencia, dcCalc): generales y por cliente */
+  function diasCalle() { try { if (typeof dcCalc !== "function" || typeof cxTodos !== "function") return null; const B = base();
+      const r = dcCalc({ docs: cxTodos(), rows: B.rows || [], clientes: B.clientes || [], anio: B.anio, corte: B.corte, pagos: (window.__dvGet && __dvGet("CXC_PAGOS")) || [], fuente: (window.__dvGet && __dvGet("CXC_PAGOS_FUENTE")) || "cobranza" });
+      if (!r || !r.T) return null; const ref = x => x.real != null ? x.real : x.dso != null ? x.dso : (x.saldo > 0 ? x.edad : null), M = {};
+      (r.clientes || []).forEach(c => { const v = ref(c); if (v != null && isFinite(v)) M[CVN.N(c.nom)] = { dc: v, saldo: c.saldo }; });
+      const T = ref(r.T); return { T: T != null && isFinite(T) && T > 0 ? T : null, M, pagos: !!r.conPagos }; } catch (e) { return null; } }
+  const activa = () => typeof vistaMas !== "undefined" && vistaMas === "cadena";
+  const q = id => document.getElementById(id);
+  /* supuesto: valor sugerido + origen; lo ingresado manda */
+  const sup = (id, sug, org, fte) => okN(ED[id]) ? { v: +ED[id], sug, org: "ingresado", fte, ed: true } : { v: sug, sug, org, fte, ed: false };
+
+  function calcular() {
+    const B = base(), U = { v: okN(ED.uv) ? +ED.uv : 3, a: okN(ED.ua) ? +ED.ua : 10 }, M = CVN.mercado(PV.filas), lista = ED.base === "lista";
+    const P = CVN.productos(B).filter(p => p.q90 > 0 || p.v12 > 0);
+    P.forEach(p => { const x = PRD(p.cod); p.lista = x && +x.p > 0 ? +x.p : 0; p.dcLista = x ? +x.dc || 0 : 0; p.listaNeta = p.lista * (1 - p.dcLista / 100);
+      p.gcat = (x && x.g) || p.cat; const pv = provDe(p.cat); p.prov = pv[0] || "Sin proveedor"; p.marca = (x && x.m ? tc(x.m) : pv[1]) || p.prov; if (!p.kg && x) p.kg = CVN.kgDe(x.d);
+      /* lista comparable con lo facturado (descarta listas por caja o por unidad distinta: facturado entre 30 % y 160 % de la lista) */
+      const rz = p.lista > 0 && p.precioReal > 0 ? p.precioReal / p.lista : null; if (rz != null && (rz < 0.3 || rz > 1.6)) { p.listaRara = true; p.lista = 0; p.listaNeta = 0; }
+      p.dReal = p.lista > 0 && p.precioReal > 0 ? 1 - p.precioReal / p.lista : null;
+      p.precio = lista ? (p.listaNeta || p.precioReal) : (p.precioReal || p.listaNeta); p.precioOrg = lista ? (p.listaNeta ? "lista" : "facturado") : (p.precioReal ? "facturado" : "lista");
+      p.mk = CVN.mercadoDe(M, p.cod, p.nombre); p.stock = B.stock && okN(B.stock[p.cod]) ? +B.stock[p.cod] : null; });
+    /* margen del punto de venta por categoría: inferido del PVP de mercado (mediana) o 30 % */
+    const inf = {}, vc = {}; P.forEach(p => { vc[p.gcat] = (vc[p.gcat] || 0) + p.v90 + p.v12 / 1e3; if (p.mk && p.mk.mediana) { const m = CVN.margenInferido(p.precio, p.mk.mediana); if (m != null) (inf[p.gcat] = inf[p.gcat] || []).push(m); } });
+    const MP = {}; Object.keys(vc).sort((a, b) => vc[b] - vc[a]).forEach(c => { const m = inf[c] ? CVN.mediana(inf[c]) : null, e = ED.mpdv && okN(ED.mpdv[c]);
+      MP[c] = { sug: m != null ? m : 0.30, org: e ? "ingresado" : "inferido", fte: m != null ? "PVP de mercado de " + inf[c].length + " producto" + (inf[c].length === 1 ? "" : "s") : "supuesto típico de un pet shop (30 %)", v: e ? +ED.mpdv[c] / 100 : (m != null ? m : 0.30), ed: e }; });
+    P.forEach(p => { p.mPdv = MP[p.gcat].v; p.C = CVN.cascada({ costo: p.costoU, precio: p.precio, margenPdv: p.mPdv, kg: p.kg });
+      p.cmpM = CVN.comparar(p.C.pvp, p.mk && p.mk.mediana, U); p.cmpT = CVN.comparar(p.C.pvp, p.pvpTienda, U); p.sem = p.cmpM.sem || p.cmpT.sem; p.semRef = p.cmpM.sem ? "mercado" : p.cmpT.sem ? "tienda" : "";
+      p.diasStock = p.stock != null && p.q90 > 0 ? p.stock / (p.q90 / 90) : null; });
+    /* rentabilidad por cliente */
+    const Cl = CVN.clientes(B), DC = diasCalle(), vT = Cl.reduce((a, c) => a + c.a.v, 0), kgT = Cl.reduce((a, c) => a + Math.max(0, c.a.kg), 0), dsT = Cl.reduce((a, c) => a + c.a.desp, 0);
+    const ch = pctEerr("dcho", 3), co = pctEerr("dcom2", 2), cm = pctEerr("dcom", 2), FL = CVN.fleteInferido({ venta: vT, kg: kgT, pctChofer: ch.v, pctComb: co.v, conduccion: PV.flete });
+    const fteFk = "Estado de resultados: " + nf(ch.v) + " % choferes y vehículos" + (FL.real ? "" : " + " + nf(co.v) + " % combustible y fletes") + " de la venta de la distribuidora (" + mm(vT) + " en 12 meses) ÷ " + nf(kgT, 0) + " kg vendidos";
+    const mpB = (() => { let s = 0, w = 0; P.forEach(p => { s += p.mPdv * p.v90; w += p.v90; }); return w > 0 ? s / w : 0.30; })();
+    const S = { fk: sup("fk", Math.round(FL.fk * 10) / 10, "inferido", fteFk), fd: sup("fd", Math.round(FL.fd), FL.real ? "real" : "inferido", FL.real ? "hoja «Conducción»: combustible " + clp(PV.flete.combustible) + " ÷ " + nf(PV.flete.entregas, 0) + " entregas (" + fch(PV.flete.desde) + " a " + fch(PV.flete.hasta) + ")" : "sin datos de la hoja «Conducción»: el combustible va en el $/kg"),
+      com: sup("com", cm.v, cm.ed ? "ingresado" : "inferido", cm.ed ? "lo ingresado en el Estado de resultados" : "Estado de resultados (comisiones de venta 2 %)"),
+      tasa: sup("tasa", 1.5, "inferido", "costo de financiamiento típico de capital de trabajo en Chile (1,5 % mensual)"),
+      dc: sup("dc", DC && DC.T ? Math.round(DC.T) : 45, DC && DC.T ? "real" : "inferido", DC && DC.T ? "cobranza de Gerencia (" + (DC.pagos ? "pagos reales" : "saldo ÷ venta diaria") + "); por cliente se usan sus días calle reales" : "sin cobranza cargada: 45 días"),
+      mpB: sup("mpB", Math.round(mpB * 1000) / 10, "inferido", "promedio ponderado de los márgenes del punto de venta (pestaña Precios y márgenes)") };
+    const SV = { fk: S.fk.v, fd: S.fd.v, com: S.com.v, tasa: S.tasa.v };
+    const fila = (c, z, n) => { const d = DC && DC.M[CVN.N(c.nombre)], dc = d ? d.dc : S.dc.v, r = CVN.servir(z, SV, dc), so = CVN.sellout(z, n, S.mpB.v / 100);
+      return Object.assign(r, { nombre: c.nombre, cartera: c.cartera, canal: c.canal, comuna: c.comuna, nc: z.nc, kg: z.kg, desp: z.desp, q: z.q, dcOrg: d ? "real" : S.dc.org, frec: so.frec, uds: so.uds, pvpMes: so.pvpMes, i: c.i }); };
+    const LA = Cl.map(c => fila(c, c.a, 12)), LM = Cl.filter(c => c.m.v !== 0 || c.m.q !== 0).map(c => fila(c, c.m, 1)); CVN.cuadrantes(LA); CVN.cuadrantes(LM);
+    const fin = CVN.corteDe(B), fc = fin != null ? new Date(fin * 864e5) : null;
+    return { B, U, P, MP, M, S, SV, LA, LM, DC, FL, vT, kgT, dsT, corte: fc ? fc.toISOString().slice(0, 10) : "", mesTxt: fc ? MES[fc.getUTCMonth()] + " " + fc.getUTCFullYear() : "" };
+  }
+  const calc = () => X || (X = calcular());
+  /* ---------- pestaña A ---------- */
+  function filtrarA(L) { const t = CVN.N(ST.qA); return t ? L.filter(p => CVN.N(p.nombre + " " + p.cod + " " + p.marca + " " + p.prov).indexOf(t) >= 0) : L; }
+  function aggA(P, campo) { const G = {}; P.forEach(p => { const k = p[campo], g = G[k] = G[k] || { nombre: k, n: 0, v: 0, c: 0, sp: 0, wp: 0, sm: 0, wm: 0, st: 0, wt: 0, sv: { v: 0, a: 0, r: 0 } };
+      g.n++; g.v += p.v90; g.c += p.c90; g.sp += p.mPdv * p.v90; g.wp += p.v90; if (p.cmpM.dif != null) { g.sm += p.cmpM.dif * p.v90; g.wm += p.v90; } if (p.cmpT.dif != null) { g.st += p.cmpT.dif * p.v90; g.wt += p.v90; } if (p.sem) g.sv[p.sem]++; });
+    return Object.values(G).map(g => Object.assign(g, { mHwfP: g.v > 0 ? (g.v - g.c) / g.v : 0, mPdv: g.wp > 0 ? g.sp / g.wp : null, difM: g.wm > 0 ? g.sm / g.wm : null, difT: g.wt > 0 ? g.st / g.wt : null }))
+      .map(g => Object.assign(g, { sem: CVN.semaforo(g.difM != null ? g.difM : g.difT, X.U) })).sort((a, b) => b.v - a.v); }
+  function tablaA() { const dim = ED.dimA || "prod", P = filtrarA(X.P.filter(p => p.precio > 0));
+    if (!P.length) return `<p class="cv-h">${X.P.length ? "Ningún producto calza con la búsqueda." : "Sin ventas de la distribuidora en los últimos 12 meses (actualiza los datos en Más → Datos)."}</p>`;
+    if (dim !== "prod") { const G = aggA(P, dim === "marca" ? "marca" : "prov");
+      return `<div class="cv-w"><table class="cv-t" id="cvTA"><thead><tr><th>${dim === "marca" ? "Marca" : "Proveedor"}</th><th>Productos</th><th>Venta 90 días</th><th>Margen HWF</th><th>Margen punto de venta</th><th>Dif. PVP vs tienda</th><th>Dif. PVP vs mercado</th><th>🟢 / 🟡 / 🔴</th><th>Semáforo</th></tr></thead><tbody>
+        ${G.map(g => `<tr data-cvg="${es(g.nombre)}"><td>${es(g.nombre)}</td><td>${g.n}</td><td>${mm(g.v)}</td><td class="${g.mHwfP < 0 ? "neg" : ""}">${pc(g.mHwfP)}</td><td>${pc(g.mPdv)}</td><td>${sg(g.difT)}</td><td>${sg(g.difM)}</td><td>${g.sv.v} / ${g.sv.a} / ${g.sv.r}</td><td>${sem(g.sem)}</td></tr>`).join("")}</tbody></table></div>`; }
+    const L = P.slice(0, ST.nA);
+    return `<div class="cv-w"><table class="cv-t" id="cvTA"><thead><tr class="g"><th></th><th colspan="5">Distribuidora HWF (neto)</th><th colspan="3">Punto de venta</th><th colspan="2">Cliente final</th><th colspan="5">Comparación de PVP (con IVA)</th></tr>
+      <tr><th>Producto</th><th>Venta 90 días</th><th>Costo unitario</th><th>Precio a punto de venta</th><th>Dcto. real vs lista</th><th>Margen HWF</th><th>Costo con IVA</th><th>Margen</th><th>Margen $</th><th>PVP cadena</th><th>$ por kg</th><th>PVP tienda</th><th>Dif. tienda</th><th>PVP mercado</th><th>Dif. mercado</th><th>Semáforo</th></tr></thead><tbody>
+      ${L.map(p => `<tr data-cvp="${es(p.cod)}"><td>${es(p.nombre)}<small>${es(p.cod)} · ${es(p.marca)}</small></td><td>${mm(p.v90)}<small>${nf(p.q90, 0)} u.</small></td><td>${clp(p.C.costo)}</td><td>${clp(p.precio)}<small>${p.precioOrg === "lista" ? "lista neta" : "facturado"}</small></td><td>${pc(p.dReal)}</td>
+        <td class="${p.C.mHwf < 0 ? "neg" : ""}">${pc(p.C.mHwfP)}<small>${clp(p.C.mHwf)}</small></td><td>${clp(p.C.costoPdvIva)}</td><td>${pc(p.mPdv)}</td><td>${clp(p.C.mPdvIva)}</td><td><b>${clp(p.C.pvp)}</b></td><td>${p.C.pvpKg ? clp(p.C.pvpKg) : "—"}</td>
+        <td>${p.pvpTienda ? clp(p.pvpTienda) : "—"}</td><td>${sg(p.cmpT.dif)}</td><td>${p.mk ? clp(p.mk.mediana) + "<small>" + p.mk.n + " tienda" + (p.mk.n === 1 ? "" : "s") + "</small>" : "—"}</td><td>${sg(p.cmpM.dif)}</td><td>${sem(p.sem)}${p.semRef ? "<small>vs " + p.semRef + "</small>" : ""}</td></tr>`).join("")}</tbody></table></div>
+      ${P.length > L.length ? `<div class="cv-b"><button type="button" class="cv-bt" data-cvb="masA">Ver ${Math.min(60, P.length - L.length)} más (${P.length - L.length} quedan)</button></div>` : ""}`; }
+  function margenesHtml() { const ks = Object.keys(X.MP); if (!ks.length) return "";
+    return `<details class="cv-det"${ED.abreMp ? " open" : ""} id="cvMpD"><summary>Margen del punto de venta por categoría (${ks.length})</summary><div class="cv-w"><table class="cv-mt"><thead><tr><th>Categoría</th><th>Margen %</th><th>Sugerido</th><th>Origen</th></tr></thead><tbody>
+      ${ks.map(c => { const m = X.MP[c]; return `<tr><td>${es(c)}</td><td><input type="number" step="0.5" min="0" max="90" inputmode="decimal" data-cvm="${es(c)}" value="${Math.round(m.v * 1000) / 10}" class="${m.ed ? "ed" : ""}" aria-label="Margen del punto de venta ${es(c)}"></td><td>${pc(m.sug)}</td><td>${bd(m.org)} <small>${es(m.fte)}</small></td></tr>`; }).join("")}</tbody></table></div></details>`; }
+  function pvpHtml() { const n = PV.filas.length, tiendas = [...new Set(PV.filas.map(o => o.tienda))], auto = PV.filas.filter(o => o.origen === "auto").length, ult = PV.filas.reduce((a, o) => o.fecha > a ? o.fecha : a, "");
+    const prods = X.P.filter(p => p.precio > 0).slice(0, 400);
+    return `<div class="card" id="cvPvp"><h2>PVP de mercado</h2><p class="cv-h">${n ? n + " observaciones de " + tiendas.length + " tienda" + (tiendas.length === 1 ? "" : "s") + " (" + auto + " automáticas, " + (n - auto) + " manuales) · última " + es(fch(ult)) : "Aún no hay precios de mercado registrados."}${PV.t ? " · revisado " + es(new Date(PV.t).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) : ""}. Por producto se usa la mediana de la última observación de cada tienda.</p>
+      <div class="cv-b"><button type="button" class="cv-bt p" data-cvb="add">Agregar precio de mercado</button><button type="button" class="cv-bt" data-cvb="sync">Actualizar desde el script</button></div>
+      ${ST.form ? `<form class="cv-f" id="cvForm" autocomplete="off"><label class="w">Producto<select id="cvFp" required>${prods.map(p => `<option value="${es(p.cod)}"${p.cod === ED.simCod ? " selected" : ""}>${es(p.nombre)} (${es(p.cod)})</option>`).join("")}</select></label>
+        <label>Tienda o sitio<input id="cvFt" list="cvFtl" maxlength="80" required placeholder="Ej.: tienda online"><datalist id="cvFtl">${tiendas.map(t => `<option value="${es(t)}">`).join("")}</datalist></label>
+        <label>Precio con IVA ($)<input id="cvFv" type="number" min="100" step="1" inputmode="numeric" required></label><label>Fecha<input id="cvFf" type="date" value="${hoyIso()}" max="${hoyIso()}" required></label>
+        <label class="w">Link (opcional)<input id="cvFu" type="url" maxlength="500" placeholder="https://"></label>
+        <div class="cv-b w"><button type="submit" class="cv-bt p" data-cvb="save">Guardar</button><button type="button" class="cv-bt" data-cvb="cancel">Cancelar</button></div></form>` : ""}
+      ${ST.msg ? `<p class="cv-msg ${ST.msgOk ? "ok" : "mal"}" role="status">${es(ST.msg)}</p>` : ""}
+      ${n ? `<details class="cv-det"><summary>Últimas observaciones</summary><div class="cv-w"><table class="cv-t"><thead><tr><th>Producto</th><th>Tienda</th><th>Precio</th><th>Fecha</th><th>Origen</th><th>Link</th></tr></thead><tbody>
+        ${PV.filas.slice(-80).reverse().map(o => `<tr><td>${es(o.producto || o.codigo)}<small>${es(o.codigo)}</small></td><td>${es(o.tienda)}</td><td>${clp(o.precio)}</td><td>${es(fch(o.fecha))}</td><td>${es(o.origen)}</td><td>${/^https?:\/\//.test(o.url || "") ? `<a href="${es(o.url)}" target="_blank" rel="noopener noreferrer">abrir</a>` : "—"}</td></tr>`).join("")}</tbody></table></div></details>` : ""}
+      ${(PV.comp || []).length ? `<details class="cv-det"><summary>Referencia de la competencia (hoja «Competencia», $ por kg)</summary><div class="cv-w"><table class="cv-t"><thead><tr><th>Producto</th><th>Precio</th><th>Kg</th><th>$ por kg</th><th>Fecha</th></tr></thead><tbody>
+        ${PV.comp.slice(-60).reverse().map(c => `<tr><td>${es(c.marca + " " + c.producto)}</td><td>${clp(c.precio)}</td><td>${nf(c.kg)}</td><td>${clp(c.precio / c.kg)}</td><td>${es(fch(c.fecha))}</td></tr>`).join("")}</tbody></table></div></details>` : ""}</div>`; }
+  function simHtml() { const L = X.P.filter(p => p.precio > 0); if (!L.length) return ""; const p = L.find(x => x.cod === ED.simCod) || L[0], s = (ED.sim || {})[p.cod] || {};
+    const v = (k, d) => okN(s[k]) ? +s[k] : d, lista0 = p.lista || p.precio, dc0 = p.lista > 0 ? Math.max(0, Math.round((1 - p.precio / p.lista) * 1000) / 10) : 0;
+    return `<div class="card" id="cvSim"><h2>Simulador de la cadena</h2><p class="cv-h">Elige un producto (o toca una fila de la tabla) y cambia cualquier eslabón: se recalculan los tres márgenes, el PVP y cuánto habría que mover cada uno para quedar en verde.</p>
+      <div class="cv-s"><label class="w" style="grid-column:1/-1">Producto<select data-cvs="cod">${L.slice(0, 400).map(x => `<option value="${es(x.cod)}"${x.cod === p.cod ? " selected" : ""}>${es(x.nombre)}</option>`).join("")}</select></label>
+        <label>Costo unitario neto ($)<input type="number" step="1" min="0" inputmode="numeric" data-cvs="costo" value="${Math.round(v("costo", p.C.costo))}" class="${okN(s.costo) ? "ed" : ""}"><small>real: ${clp(p.C.costo)} (facturas 90 días, con bonificados)</small></label>
+        <label>Precio lista neto HWF ($)<input type="number" step="1" min="0" inputmode="numeric" data-cvs="lista" value="${Math.round(v("lista", lista0))}" class="${okN(s.lista) ? "ed" : ""}"><small>${p.lista ? "catálogo: " + clp(p.lista) : "sin lista: precio facturado"}</small></label>
+        <label>Descuento (%)<input type="number" step="0.5" min="0" max="95" inputmode="decimal" data-cvs="dcto" value="${v("dcto", dc0)}" class="${okN(s.dcto) ? "ed" : ""}"><small>real: ${pc(p.dReal)} vs lista</small></label>
+        <label>Margen del punto de venta (%)<input type="number" step="0.5" min="0" max="90" inputmode="decimal" data-cvs="m" value="${v("m", Math.round(p.mPdv * 1000) / 10)}" class="${okN(s.m) ? "ed" : ""}"><small>categoría: ${pc(p.mPdv)}</small></label></div>
+      <div class="cv-b"><button type="button" class="cv-bt" data-cvb="simReset">Volver a los valores reales</button></div><div id="cvSimR"></div></div>`; }
+  function simRes() { const c = q("cvSimR"); if (!c) return; const L = X.P.filter(p => p.precio > 0), p = L.find(x => x.cod === ED.simCod) || L[0]; if (!p) return; const s = (ED.sim || {})[p.cod] || {};
+    const v = (k, d) => okN(s[k]) ? +s[k] : d, lista0 = p.lista || p.precio, dc0 = p.lista > 0 ? Math.max(0, (1 - p.precio / p.lista) * 100) : 0, ref = p.mk && p.mk.mediana ? p.mk.mediana : p.pvpTienda, refT = p.mk && p.mk.mediana ? "mercado (mediana)" : p.pvpTienda ? "Tienda Hellywoof" : "";
+    const R = CVN.simular({ costo: v("costo", p.C.costo), lista: v("lista", lista0), dcto: v("dcto", dc0), margenPdv: v("m", p.mPdv * 100) / 100, kg: p.kg }, ref, X.U), C = R.C, mv = R.mover;
+    c.innerHTML = `<div class="cv-sim"><div><div class="cv-esl"><div>Distribuidora<b>${pc(C.mHwfP)}</b>${clp(C.mHwf)} por unidad</div><div>Punto de venta<b>${pc(C.margenPdv)}</b>${clp(C.mPdvIva)} con IVA</div><div>Cliente final<b>${clp(C.pvp)}</b>${C.pvpKg ? clp(C.pvpKg) + " por kg" : "PVP con IVA"}</div></div>
+        <p class="cv-h" style="margin-top:8px">Precio a punto de venta ${clp(R.precio)} neto (${clp(C.costoPdvIva)} con IVA) · margen total de la cadena ${pc(C.cadenaP)} del PVP neto.</p></div>
+      <div>${!ref ? `<p class="cv-h">Sin PVP de mercado ni de la tienda para comparar: agrega un precio de mercado de este producto.</p>` : `<p><b>${sem(R.cmp.sem)} ${sg(R.cmp.dif)}</b> vs ${es(refT)} (${clp(ref)}).</p>
+        ${mv && mv.ok ? `<p class="cv-h">Queda en verde: hay ${clp(mv.holgura)} de holgura hasta ${clp(mv.meta)} (+${nf(X.U.v)} %).</p>` : mv ? `<p class="cv-h">Para quedar en verde (PVP ≤ ${clp(mv.meta)}), basta UNO de estos cambios:</p><ul class="cv-mv">
+          <li>Punto de venta: margen ${mv.pdv.posible ? pc(mv.pdv.m) + " (" + (mv.pdv.puntos > 0 ? "+" : "−") + nf(Math.abs(mv.pdv.puntos)) + " puntos)" : "no alcanza ni con margen 0"}.</li>
+          <li>HWF: precio neto ${clp(mv.hwf.precio)} (${sg(mv.hwf.dp)}${mv.hwf.dcto != null ? ", descuento " + nf(mv.hwf.dcto) + " % sobre lista" : ""}); margen HWF quedaría en ${pc(mv.hwf.mHwfP)}${mv.hwf.posible ? "" : " (bajo el costo)"}.</li>
+          <li>Proveedor: costo ${clp(mv.costo.costo)} (${sg(mv.costo.dp)}) para mantener el margen HWF de ${pc(C.mHwfP)} con ese precio.</li></ul>` : ""}`}</div></div>`; }
+  function pintarA(c) { c.innerHTML = `<div class="card"><h2>Supuestos de precios</h2><p class="cv-h">Cambia cualquiera y todo se recalcula al instante (se guarda en este equipo).</p>
+      <div class="cv-s"><label>Base del precio HWF<select data-cv="base"><option value="real"${ED.base !== "lista" ? " selected" : ""}>Promedio facturado (90 días)</option><option value="lista"${ED.base === "lista" ? " selected" : ""}>Precio lista neto del catálogo</option></select><small>${bd(ED.base === "lista" ? "ingresado" : "real")} facturas − descuentos reales</small></label>
+        <label>Verde hasta (%)<input type="number" step="0.5" inputmode="decimal" data-cv="uv" value="${X.U.v}" class="${okN(ED.uv) ? "ed" : ""}"><small>${bd(okN(ED.uv) ? "ingresado" : "inferido")} PVP sobre la referencia</small></label>
+        <label>Amarillo hasta (%)<input type="number" step="0.5" inputmode="decimal" data-cv="ua" value="${X.U.a}" class="${okN(ED.ua) ? "ed" : ""}"><small>${bd(okN(ED.ua) ? "ingresado" : "inferido")} sobre eso, rojo</small></label></div>
+      ${margenesHtml()}<div class="cv-b"><button type="button" class="cv-bt" data-cvb="resetA">Volver a los valores sugeridos</button></div></div>
+      ${pvpHtml()}
+      <div class="card"><h2>Cascada de precios y márgenes</h2><p class="cv-h">Distribuidora (sin la tienda), últimos 90 días al ${es(fch(X.corte))}. Costo con los bonificados ya ajustados. PVP de la tienda: promedio cobrado en 90 días con IVA. Semáforo contra el mercado (si no hay, contra la tienda): 🟢 ≤ +${nf(X.U.v)} % · 🟡 hasta +${nf(X.U.a)} % · 🔴 más.</p>
+        <div class="cv-bar"><label>Ver por<select data-cvf="dimA"><option value="prod"${(ED.dimA || "prod") === "prod" ? " selected" : ""}>Producto</option><option value="marca"${ED.dimA === "marca" ? " selected" : ""}>Marca</option><option value="prov"${ED.dimA === "prov" ? " selected" : ""}>Proveedor</option></select></label>
+          <label>Buscar<input type="search" data-cvf="qA" value="${es(ST.qA)}" placeholder="producto, marca, código"></label></div>
+        <div id="cvAres">${tablaA()}</div><div class="cv-b"><button type="button" class="cv-bt p" data-cvb="xa">Descargar Excel</button><button type="button" class="cv-bt" data-cvb="pa">Descargar PDF</button></div></div>
+      ${simHtml()}`; simRes(); }
+  /* ---------- pestaña B ---------- */
+  const CAMB = [["fk", "Flete por kilo", "$/kg"], ["fd", "Flete por despacho", "$"], ["com", "Comisión de venta", "% venta"], ["tasa", "Tasa de financiamiento", "% mensual"], ["dc", "Días calle (sin dato del cliente)", "días"], ["mpB", "Margen del punto de venta (sell-out)", "%"]];
+  const filasB = () => (ED.perB === "m" ? X.LM : X.LA);
+  function datosB() { const dim = ED.dimB || "cli", L = filasB(); if (dim === "cli") return L; const G = CVN.agrupar(L, dim === "cart" ? "cartera" : dim === "canal" ? "canal" : "comuna"); CVN.cuadrantes(G);
+    G.forEach(g => { const n = ED.perB === "m" ? 1 : 12, so = CVN.sellout(g, n, X.S.mpB.v / 100); Object.assign(g, { frec: so.frec, uds: so.uds, pvpMes: so.pvpMes }); }); return G; }
+  const QN = { estrella: "Alta venta y alta rentabilidad", revisar: "Alta venta, baja rentabilidad", desarrollar: "Baja venta, alta rentabilidad", costo: "Baja venta y baja rentabilidad" };
+  function tablaB() { const D = datosB(), t = CVN.N(ST.qB), L0 = (t ? D.filter(x => CVN.N(x.nombre + " " + (x.cartera || "") + " " + (x.comuna || "")).indexOf(t) >= 0) : D).slice().sort((a, b) => b.neto - a.neto), L = L0.slice(0, ST.nB), dim = ED.dimB || "cli";
+    if (!D.length) return `<p class="cv-h">Sin ventas de la distribuidora en el período.</p>`;
+    const T = L0.reduce((a, x) => { ["v", "mb", "flete", "com", "fin", "neto", "nc"].forEach(k => a[k] += x[k] || 0); return a; }, { v: 0, mb: 0, flete: 0, com: 0, fin: 0, neto: 0, nc: 0 });
+    return `<div class="cv-w"><table class="cv-t" id="cvTB"><thead><tr><th>${dim === "cli" ? "Cliente" : dim === "cart" ? "Cartera" : dim === "canal" ? "Canal" : "Comuna"}</th>${dim === "cli" ? "" : "<th>Clientes</th>"}<th>Venta neta</th><th>Margen bruto</th><th>Margen %</th><th>Flete</th><th>Comisión</th><th>Costo financiero</th><th>Notas de crédito</th><th>Rentabilidad neta</th><th>Rent. %</th><th>Días calle</th><th>Compras al mes</th><th>Unidades al mes</th><th>Sell-out est. al mes</th><th>Cuadrante</th></tr></thead><tbody>
+      ${L.map((x, i) => `<tr><td>${i + 1}. ${es(x.nombre)}${dim === "cli" ? `<small>${es(x.cartera)} · ${es(x.comuna)}</small>` : ""}</td>${dim === "cli" ? "" : `<td>${x.n}</td>`}<td>${mm(x.v)}</td><td>${mm(x.mb)}</td><td>${pc(x.mbP)}</td><td>${mm(x.flete)}</td><td>${mm(x.com)}</td><td>${mm(x.fin)}</td><td>${x.nc ? mm(x.nc) : "—"}</td>
+        <td class="${x.neto < 0 ? "neg" : ""}"><b>${mm(x.neto)}</b></td><td class="${x.pct < 0 ? "neg" : ""}">${pc(x.pct)}</td><td>${nf(x.dc, 0)}${dim === "cli" ? "<small>" + es(x.dcOrg) + "</small>" : ""}</td><td>${nf(x.frec)}</td><td>${nf(x.uds, 0)}</td><td>${mm(x.pvpMes)}</td><td>${x.q ? es(QN[x.q]) : "—"}</td></tr>`).join("")}
+      <tr class="tot"><td>Total (${L0.length})</td>${dim === "cli" ? "" : "<td></td>"}<td>${mm(T.v)}</td><td>${mm(T.mb)}</td><td>${pc(T.v > 0 ? T.mb / T.v : 0)}</td><td>${mm(T.flete)}</td><td>${mm(T.com)}</td><td>${mm(T.fin)}</td><td>${mm(T.nc)}</td><td>${mm(T.neto)}</td><td>${pc(T.v > 0 ? T.neto / T.v : 0)}</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>
+      ${L0.length > L.length ? `<div class="cv-b"><button type="button" class="cv-bt" data-cvb="masB">Ver ${Math.min(60, L0.length - L.length)} más (${L0.length - L.length} quedan)</button></div>` : ""}`; }
+  function kpiB() { const L = filasB(), T = L.reduce((a, x) => { a.v += x.v; a.mb += x.mb; a.s += x.servir; a.n += x.neto; return a; }, { v: 0, mb: 0, s: 0, n: 0 }), per = ED.perB === "m" ? X.mesTxt : "12 meses";
+    return `<div class="cv-k" id="cvKB"><div><span>Venta neta (${es(per)})</span><b>${mm(T.v)}</b><small>${L.length} clientes con compra</small></div><div><span>Margen bruto</span><b>${pc(T.v > 0 ? T.mb / T.v : 0)}</b><small>${mm(T.mb)}</small></div>
+      <div><span>Costo de servir</span><b>${mm(T.s)}</b><small>${pc(T.v > 0 ? T.s / T.v : 0)} de la venta</small></div><div><span>Rentabilidad neta</span><b>${pc(T.v > 0 ? T.n / T.v : 0)}</b><small>${mm(T.n)}</small></div></div>`; }
+  function cuadHtml() { const D = datosB(), G = { estrella: [], revisar: [], desarrollar: [], costo: [] }; D.forEach(x => { if (x.q) G[x.q].push(x); });
+    return `<div class="cv-q" id="cvQ">${Object.keys(G).map(k => { const L = G[k].sort((a, b) => b.v - a.v); return `<div class="${k}"><b>${es(QN[k])}</b>${L.length} · ${mm(L.reduce((a, x) => a + x.v, 0))}<ol>${L.slice(0, 5).map(x => `<li>${es(x.nombre)} (${pc(x.pct)})</li>`).join("")}</ol></div>`; }).join("")}</div>`; }
+  function resB() { const a = q("cvBres"); if (a) a.innerHTML = tablaB(); const k = q("cvKBw"); if (k) k.innerHTML = kpiB(); const z = q("cvQw"); if (z) z.innerHTML = cuadHtml(); }
+  function pintarB(c) { const S = X.S;
+    c.innerHTML = `<div class="card"><h2>Rentabilidad por cliente</h2><p class="cv-h">Distribuidora (sin la tienda) al ${es(fch(X.corte))}. Venta neta = facturas − notas de crédito, sin IVA. Rentabilidad neta = margen bruto − flete − comisión − costo financiero (venta con IVA × tasa × días calle ÷ 30). Las notas de crédito ya están restadas de la venta.</p><div id="cvKBw">${kpiB()}</div></div>
+      <div class="card"><h2>Supuestos del costo de servir</h2><p class="cv-h">Por omisión, el valor real o inferido de la empresa (con su origen). Cambia cualquiera y se recalcula al instante (se guarda en este equipo).</p>
+        <div class="cv-s">${CAMB.map(([k, t, u]) => `<label>${es(t)} (${es(u)})<input type="number" step="any" min="0" inputmode="decimal" data-cv="${k}" id="cvS-${k}" value="${Math.round(S[k].v * 100) / 100}" class="${S[k].ed ? "ed" : ""}"><small>${bd(S[k].org)} sugerido ${nf(S[k].sug, 2)} · ${es(S[k].fte)}</small></label>`).join("")}</div>
+        <div class="cv-b"><button type="button" class="cv-bt" data-cvb="resetB">Volver a los valores reales/inferidos</button></div></div>
+      <div class="card"><h2>Ranking</h2><div class="cv-bar"><label>Ver por<select data-cvf="dimB"><option value="cli"${(ED.dimB || "cli") === "cli" ? " selected" : ""}>Cliente</option><option value="cart"${ED.dimB === "cart" ? " selected" : ""}>Cartera</option><option value="canal"${ED.dimB === "canal" ? " selected" : ""}>Canal (inferido del nombre)</option><option value="com"${ED.dimB === "com" ? " selected" : ""}>Comuna</option></select></label>
+          <label>Período<select data-cvf="perB"><option value="a"${ED.perB !== "m" ? " selected" : ""}>Últimos 12 meses</option><option value="m"${ED.perB === "m" ? " selected" : ""}>${es(X.mesTxt || "Mes del corte")}</option></select></label>
+          <label>Buscar<input type="search" data-cvf="qB" value="${es(ST.qB)}" placeholder="cliente, cartera, comuna"></label></div>
+        <div id="cvBres">${tablaB()}</div><div class="cv-b"><button type="button" class="cv-bt p" data-cvb="xb">Descargar Excel</button><button type="button" class="cv-bt" data-cvb="pb">Descargar PDF</button></div></div>
+      <div class="card"><h2>Cuadrantes</h2><p class="cv-h">Corte en la mediana de la venta y de la rentabilidad %. «Alta venta, baja rentabilidad» = revisar condiciones (descuentos, despachos, plazo).</p><div id="cvQw">${cuadHtml()}</div></div>`; }
+  /* ---------- pestaña C ---------- */
+  function filtroC() { const f = ED.filC || "", P = X.P; if (!f) return P; const [t, v] = [f.slice(0, 1), f.slice(2)]; return P.filter(p => t === "p" ? p.prov === v : t === "m" ? p.marca === v : p.cod === v); }
+  function mapaDatos() { const P = filtroC(), B = X.B, todo = !ED.filC, sum = (k, L) => (L || P).reduce((a, p) => a + (+p[k] || 0), 0);
+    const v12 = sum("v12"), c12 = sum("c12"), q90 = sum("q90"), c90 = sum("c90"), v90 = sum("v90"), kg12 = P.reduce((a, p) => a + Math.max(0, p.q12) * (p.kg || 0), 0);
+    const conSt = P.filter(p => p.stock != null), st = conSt.reduce((a, p) => a + Math.max(0, p.stock), 0), q90s = sum("q90", conSt), dSt = q90s > 0 ? st / (q90s / 90) : null;
+    const fc = X.corte ? +X.corte.slice(0, 4) * 100 + +X.corte.slice(5, 7) : 0, desde = fc - 100, cods = new Set(P.map(p => p.cod));
+    let comp = 0; ((B.compras && B.compras.rows) || []).forEach(r => { if (cods.has(String(r[0])) && r[1] > desde && r[1] <= fc && !r[4]) comp += +r[3] || 0; });
+    const flete = kg12 * X.SV.fk + X.SV.fd * X.dsT * (X.vT > 0 ? v12 / X.vT : 0); const cli = new Set(); P.forEach(p => p.cs && p.cs.forEach(c => cli.add(c)));
+    const wM = P.filter(p => p.cmpM.dif != null), wT = P.filter(p => p.cmpT.dif != null), pond = (L, f) => { const w = L.reduce((a, p) => a + p.v90, 0); return w > 0 ? L.reduce((a, p) => a + f(p) * p.v90, 0) / w : null; };
+    const difM = pond(wM, p => p.cmpM.dif), difT = pond(wT, p => p.cmpT.dif), mPdv = pond(P.filter(p => p.v90 > 0), p => p.mPdv), pvpU = pond(P.filter(p => p.v90 > 0), p => p.C.pvp);
+    const kgL = P.filter(p => p.kg > 0 && p.q90 > 0), pkg = kgL.reduce((a, p) => a + p.C.pvp * p.q90, 0) / Math.max(1e-9, kgL.reduce((a, p) => a + p.kg * p.q90, 0));
+    const nCli = cli.size, rojos = P.filter(p => p.sem === "r").length, amar = P.filter(p => p.sem === "a").length, verdes = P.filter(p => p.sem === "v").length;
+    const dc = X.S.dc.v, mH = v12 > 0 ? (v12 - c12) / v12 : null, fleteP = v12 > 0 ? flete / v12 : null, ca = B.costoAjuste;
+    const al = { prov: [], hwf: [], pdv: [], fin: [] };
+    if (dSt != null && dSt < 21) al.prov.push("Cobertura baja: " + nf(dSt, 0) + " días de stock (reponer)"); if (dSt != null && dSt > 120) al.hwf.push("Sobre-stock: " + nf(dSt, 0) + " días");
+    if (mH != null && mH < 0.2) al.hwf.push("Margen HWF bajo (" + pc(mH) + ")"); if (fleteP != null && fleteP > 0.06) al.hwf.push("Flete alto: " + pc(fleteP) + " de la venta"); if (dc > 45) al.pdv.push("Días calle altos (" + nf(dc, 0) + ")");
+    if (rojos) al.fin.push(rojos + " producto" + (rojos === 1 ? "" : "s") + " 🔴 sobre la referencia"); if (!wM.length) al.fin.push("Sin PVP de mercado: agrégalos en Precios y márgenes");
+    return { n: P.length, todo, v12, c12, q90, cu: q90 > 0 ? c90 / q90 : null, comp, ca, mH, dSt, dc, flete, fleteP, kg12, nCli, mPdv, pvpU, pkg: kgL.length ? pkg : null, difM, difT, rojos, amar, verdes, v90, al }; }
+  function envolver(s, n) { const out = []; let l = ""; String(s).split(/\s+/).forEach(w => { const t = l ? l + " " + w : w; if (t.length > n && l) { out.push(l); l = w; } else l = t; }); if (l) out.push(l); return out; }
+  function mapaSvg(D, ancho) { const H = ancho >= 720, W = H ? 1000 : 360, nw = H ? 222 : 340, gap = H ? 32 : 34, ch = H ? 34 : 50;
+    const ND = [{ t: "Proveedor", act: "Fabrica, factura y bonifica", kv: [["Costo unitario", clp(D.cu)], ["Costo 12 meses", mm(D.c12)], ["Compras 12 meses", D.comp ? mm(D.comp) : "—"], D.todo && D.ca ? ["Bonificados ajustados", nf(D.ca.unidades, 0) + " u."] : ["Productos", String(D.n)]], al: D.al.prov },
+      { t: "HWF distribuidora", h: 1, act: "Compras · bodega · despacho · venta · cobranza · postventa", kv: [["Venta neta 12 meses", mm(D.v12)], ["Margen HWF", pc(D.mH)], ["Días de stock", D.dSt == null ? "—" : nf(D.dSt, 0)], ["Flete estimado", mm(D.flete) + (D.fleteP != null ? " (" + pc(D.fleteP) + ")" : "")]], al: D.al.hwf },
+      { t: "Punto de venta", act: "Compra, exhibe, aconseja y revende", kv: [["Clientes que compran", nf(D.nCli, 0)], ["Margen punto de venta", pc(D.mPdv)], ["Días calle", nf(D.dc, 0)], ["Compra con IVA 12 meses", mm(D.v12 * (1 + IVA))]], al: D.al.pdv },
+      { t: "Cliente final", act: "Compra para su mascota", kv: [["PVP cadena (prom.)", clp(D.pvpU)], ["$ por kg", D.pkg ? clp(D.pkg) : "—"], ["Dif. vs mercado", sg(D.difM)], ["Dif. vs tienda", sg(D.difT)]], al: D.al.fin }];
+    const lt = H ? 34 : 52, filas = ND.map(n => ({ act: envolver(n.act, lt), al: n.al.length ? n.al.flatMap(a => envolver("⚠ " + a, lt)) : ["✓ Sin alertas"] }));
+    const alto = n => 40 + n.act.length * 15 + 8 + 4 * 19 + 8 + n.al.length * 15 + 10, hMax = Math.max(...filas.map(alto));
+    const pos = ND.map((n, i) => H ? { x: 10 + i * (nw + gap), y: 10, h: hMax } : { x: 10, y: 10 + ND.slice(0, i).reduce((a, _, j) => a + alto(filas[j]) + gap, 0), h: alto(filas[i]) });
+    const tot = H ? hMax + 20 : pos[3].y + pos[3].h + 10;
+    let s = `<svg class="cv-map" id="cvMap" viewBox="0 0 ${W} ${tot}" role="img" aria-label="Mapa de la cadena de valor: proveedor, HWF, punto de venta y cliente final">`;
+    ND.forEach((n, i) => { const p = pos[i], F = filas[i]; let y = p.y + 24;
+      s += `<g class="cv-n" data-n="${i}"><rect class="nd" x="${p.x}" y="${p.y}" width="${nw}" height="${p.h}" rx="14"/><path class="hd${n.h ? " h" : ""}" d="M${p.x} ${p.y + 14}a14 14 0 0 1 14-14h${nw - 28}a14 14 0 0 1 14 14v18h-${nw}z"/><text class="ht" x="${p.x + 12}" y="${y}">${i + 1}. ${es(n.t)}</text>`;
+      y += 24; F.act.forEach(l => { s += `<text class="ac" x="${p.x + 12}" y="${y}">${es(l)}</text>`; y += 15; }); y += 8;
+      n.kv.forEach(([k, v]) => { s += `<text class="kv" x="${p.x + 12}" y="${y}">${es(k)}: <tspan class="n">${es(v)}</tspan></text>`; y += 19; }); y += 6;
+      F.al.forEach(l => { s += `<text class="${n.al.length ? "al" : "ok"}" x="${p.x + 12}" y="${y}">${es(l)}</text>`; y += 15; }); s += `</g>`;
+      if (i < 3) { if (H) { const x1 = p.x + nw + 3, x2 = p.x + nw + gap - 5, ym = p.y + 60; s += `<path class="ar" d="M${x1} ${ym}H${x2 - 6}"/><path class="ah" d="M${x2} ${ym}l-9 -6v12z"/>`; }
+        else { const y1 = p.y + p.h + 3, y2 = p.y + p.h + gap - 4, xm = p.x + nw / 2; s += `<path class="ar" d="M${xm} ${y1}V${y2 - 6}"/><path class="ah" d="M${xm} ${y2}l-6 -9h12z"/><text class="fl" x="${xm + 12}" y="${y1 + 18}">${["costo del proveedor", "precio HWF + IVA", "PVP sugerido"][i]}</text>`; } } });
+    return s + `</svg>`; }
+  function pintarC(c) { const provs = [...new Set(X.P.map(p => p.prov))].sort(), marcas = [...new Set(X.P.map(p => p.marca))].sort(), prods = X.P.slice(0, 300), f = ED.filC || "";
+    c.innerHTML = `<div class="card"><h2>Mapa de la cadena</h2><p class="cv-h">Del proveedor al cliente final, con las cifras reales de 12 meses (márgenes y PVP de los últimos 90 días) y las alertas de cada eslabón.</p>
+      <div class="cv-bar"><label style="grid-column:1/-1">Filtrar<select data-cvf="filC"><option value="">Toda la distribuidora</option><optgroup label="Proveedor">${provs.map(v => `<option value="p:${es(v)}"${f === "p:" + v ? " selected" : ""}>${es(v)}</option>`).join("")}</optgroup>
+        <optgroup label="Marca">${marcas.map(v => `<option value="m:${es(v)}"${f === "m:" + v ? " selected" : ""}>${es(v)}</option>`).join("")}</optgroup><optgroup label="Producto">${prods.map(p => `<option value="c:${es(p.cod)}"${f === "c:" + p.cod ? " selected" : ""}>${es(p.nombre)}</option>`).join("")}</optgroup></select></label></div>
+      <div id="cvMapW"></div><ul class="cv-al" id="cvMapL"></ul></div>`; mapaRes(); }
+  function mapaRes() { const w = q("cvMapW"); if (!w) return; const D = mapaDatos(); w.innerHTML = D.n ? mapaSvg(D, w.clientWidth || 360) : `<p class="cv-h">No hay ventas para ese filtro.</p>`;
+    const l = q("cvMapL"); if (l) l.innerHTML = D.n ? `<li>Semáforo de precios: ${D.verdes} 🟢 · ${D.amar} 🟡 · ${D.rojos} 🔴 (de ${D.n} productos).</li><li>Flete con ${clp(X.SV.fk)} por kg${X.SV.fd ? " + " + clp(X.SV.fd) + " por despacho" : ""} (supuestos de la pestaña Rentabilidad) sobre ${nf(D.kg12, 0)} kg.</li><li>Días calle: ${X.S.dc.org === "real" ? "reales de la cobranza" : "supuesto"}; días de stock con el inventario de la bodega distribuidora ÷ venta diaria de 90 días.</li>` : ""; }
+  /* ---------- general ---------- */
+  function pintar() {
+    if (!box || !activa()) return;
+    X = calcular(); PRD("");
+    box.innerHTML = `<div class="card"><h2>Cadena de valor</h2><p class="cv-h">Proveedor → HWF → punto de venta → cliente final: márgenes de cada eslabón, rentabilidad por cliente y el PVP que resulta comparado con la Tienda Hellywoof y el mercado.</p>
+      <div class="cv-tabs" role="tablist" aria-label="Pestaña">${[["a", "Precios y márgenes"], ["b", "Rentabilidad por cliente"], ["c", "Mapa de la cadena"]].map(([k, t]) => `<button type="button" role="tab" data-cvt="${k}" aria-selected="${ST.tab === k}">${t}</button>`).join("")}</div></div><div id="cvC"></div>`;
+    const c = q("cvC"); if (ST.tab === "b") pintarB(c); else if (ST.tab === "c") pintarC(c); else pintarA(c);
+    if (!PV.t || Date.now() - PV.t > 10 * 60000) leerPvp(false);
+  }
+  async function leerPvp(manual) {
+    if (pidiendo) return; const cfg = typeof SYC === "function" ? SYC() : null; if (!cfg || !cfg.url || typeof syCall !== "function") { if (manual) { ST.msg = "La app no está conectada al script de Google (Más → Datos)."; ST.msgOk = false; pintar(); } return; }
+    pidiendo = true; const r = await syCall(cfg, { accion: "pvpLeer", app: "admin" }); pidiendo = false;
+    if (r && r.ok) { PV = { filas: Array.isArray(r.filas) ? r.filas : [], comp: Array.isArray(r.comp) ? r.comp : [], flete: r.flete || null, t: Date.now() }; guardaPV(); if (manual) { ST.msg = "Precios de mercado al día (" + PV.filas.length + ")."; ST.msgOk = true; } X = null; if (activa()) pintar(); }
+    else { PV.t = Date.now(); if (manual) { ST.msg = (r && r.error) || "No se pudo leer los precios de mercado."; ST.msgOk = false; if (activa()) pintar(); } }
+  }
+  async function guardarPvp() {
+    const cod = (q("cvFp") || {}).value, p = X.P.find(x => x.cod === cod), precio = Math.round(+((q("cvFv") || {}).value || 0)), tienda = ((q("cvFt") || {}).value || "").trim(), fecha = (q("cvFf") || {}).value || hoyIso(), url = ((q("cvFu") || {}).value || "").trim();
+    if (!p || !tienda || !(precio >= 100)) { ST.msg = "Completa producto, tienda y precio con IVA (desde $100)."; ST.msgOk = false; pintar(); return; }
+    if (url && !/^https?:\/\//i.test(url)) { ST.msg = "El link debe empezar con http:// o https://."; ST.msgOk = false; pintar(); return; }
+    const cfg = typeof SYC === "function" ? SYC() : null, fila = { fecha, codigo: p.cod, producto: p.nombre, tienda, precio, url, origen: "manual" };
+    const r = cfg && typeof syCall === "function" ? await syCall(cfg, { accion: "pvpGuardar", app: "admin", filas: [fila] }) : { ok: false, error: "La app no está conectada al script de Google (Más → Datos)." };
+    if (r && r.ok) { if (r.guardadas) PV.filas.push(fila); guardaPV(); ST.form = false; ST.msg = r.guardadas ? "Precio guardado: " + p.nombre + " · " + tienda + " · " + clp(precio) + "." : "Ese precio ya estaba registrado."; ST.msgOk = true; X = null; }
+    else { ST.msg = (r && r.error) || "No se pudo guardar el precio."; ST.msgOk = false; }
+    pintar(); }
+  function recalcular() { X = calcular(); if (ST.tab === "a") { const a = q("cvAres"); if (a) a.innerHTML = tablaA(); simRes(); } else if (ST.tab === "b") resB(); else mapaRes(); }
+  /* ---------- exportar (solo Excel .xlsx y PDF) ---------- */
+  const fechaArch = () => { const h = new Date(), z = v => String(v).padStart(2, "0"); return h.getFullYear() + "-" + z(h.getMonth() + 1) + "-" + z(h.getDate()); };
+  const R0 = v => v == null || !isFinite(v) ? "" : Math.round(v), R3 = v => v == null || !isFinite(v) ? "" : Math.round(v * 1000) / 1000;
+  function excelA() { try { if (typeof XLSX === "undefined") throw new Error("falta la librería de Excel"); const P = X.P.filter(p => p.precio > 0);
+      const A = [["Cadena de valor HWF · precios y márgenes (CLP; distribuidora sin tienda, 90 días al " + fch(X.corte) + ")"], ["Producto", "Código", "Marca", "Proveedor", "Categoría", "Unidades 90 días", "Venta neta 90 días", "Costo unitario (con bonificados)", "Precio lista neto", "Precio a punto de venta (neto)", "Base del precio", "Descuento real vs lista", "Margen HWF $", "Margen HWF %", "Costo punto de venta con IVA", "Margen punto de venta %", "Margen punto de venta $ (con IVA)", "PVP cadena con IVA", "Kg", "$ por kg", "PVP tienda con IVA", "Dif. vs tienda", "PVP mercado (mediana)", "Tiendas", "Dif. vs mercado", "Semáforo", "Semáforo vs", "Días de stock"]]
+        .concat(P.map(p => [p.nombre, p.cod, p.marca, p.prov, p.gcat, R3(p.q90), R0(p.v90), R0(p.C.costo), R0(p.lista), R0(p.precio), p.precioOrg, R3(p.dReal), R0(p.C.mHwf), R3(p.C.mHwfP), R0(p.C.costoPdvIva), R3(p.mPdv), R0(p.C.mPdvIva), R0(p.C.pvp), p.kg || "", R0(p.C.pvpKg) || "", R0(p.pvpTienda) || "", R3(p.cmpT.dif), p.mk ? R0(p.mk.mediana) : "", p.mk ? p.mk.n : "", R3(p.cmpM.dif), SEMT[p.sem], p.semRef, p.diasStock == null ? "" : Math.round(p.diasStock)]));
+      const ag = c => [[c === "marca" ? "Marca" : "Proveedor", "Productos", "Venta neta 90 días", "Margen HWF %", "Margen punto de venta %", "Dif. vs tienda", "Dif. vs mercado", "Verdes", "Amarillos", "Rojos", "Semáforo"]].concat(aggA(P, c).map(g => [g.nombre, g.n, R0(g.v), R3(g.mHwfP), R3(g.mPdv), R3(g.difT), R3(g.difM), g.sv.v, g.sv.a, g.sv.r, SEMT[g.sem]]));
+      const O = [["Fecha", "Código", "Producto", "Tienda", "Precio con IVA", "Link", "Origen"]].concat(PV.filas.map(o => [o.fecha, o.codigo, o.producto, o.tienda, o.precio, o.url, o.origen]));
+      const S = [["Supuesto", "Valor", "Sugerido", "Origen", "De dónde sale"], ["Base del precio HWF", ED.base === "lista" ? "lista neta" : "promedio facturado 90 días", "promedio facturado", ED.base === "lista" ? "ingresado" : "real", "facturas de la distribuidora"], ["Verde hasta (%)", X.U.v, 3, okN(ED.uv) ? "ingresado" : "inferido", ""], ["Amarillo hasta (%)", X.U.a, 10, okN(ED.ua) ? "ingresado" : "inferido", ""]]
+        .concat(Object.keys(X.MP).map(c => ["Margen punto de venta · " + c, R3(X.MP[c].v), R3(X.MP[c].sug), X.MP[c].org, X.MP[c].fte]));
+      const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(A); w1["!cols"] = [{ wch: 42 }].concat(A[1].slice(1).map(() => ({ wch: 14 })));
+      XLSX.utils.book_append_sheet(wb, w1, "Precios y márgenes"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ag("marca")), "Por marca"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ag("prov")), "Por proveedor");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(O), "PVP mercado"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(S), "Supuestos");
+      XLSX.writeFile(wb, "Cadena de valor HWF - precios " + fechaArch() + ".xlsx"); } catch (e) { alert("No se pudo generar el Excel: " + e.message); } }
+  function excelB() { try { if (typeof XLSX === "undefined") throw new Error("falta la librería de Excel"); const per = ED.perB === "m" ? X.mesTxt : "12 meses";
+      const cab = ["Venta neta", "Margen bruto", "Margen %", "Flete", "Comisión", "Costo financiero", "Notas de crédito", "Rentabilidad neta", "Rentabilidad %", "Días calle", "Compras al mes", "Unidades al mes", "Sell-out estimado al mes (PVP)", "Cuadrante"];
+      const fl = x => [R0(x.v), R0(x.mb), R3(x.mbP), R0(x.flete), R0(x.com), R0(x.fin), R0(x.nc), R0(x.neto), R3(x.pct), Math.round(x.dc || 0), R3(x.frec), R3(x.uds), R0(x.pvpMes), x.q ? QN[x.q] : ""];
+      const L = filasB().slice().sort((a, b) => b.neto - a.neto), A = [["Cadena de valor HWF · rentabilidad por cliente (" + per + " al " + fch(X.corte) + "; distribuidora sin tienda; CLP sin IVA)"], ["Cliente", "Cartera", "Canal (inferido)", "Comuna", "Kg", "Despachos", "Origen días calle"].concat(cab)]
+        .concat(L.map(x => [x.nombre, x.cartera, x.canal, x.comuna, R3(x.kg), x.desp, x.dcOrg].concat(fl(x))));
+      const ag = (c, t) => { const G = CVN.agrupar(L, c); CVN.cuadrantes(G); G.forEach(g => Object.assign(g, CVN.sellout(g, ED.perB === "m" ? 1 : 12, X.S.mpB.v / 100))); return [[t, "Clientes"].concat(cab)].concat(G.map(g => [g.nombre, g.n].concat(fl(g)))); };
+      const S = [["Supuesto", "Valor", "Sugerido", "Unidad", "Origen", "De dónde sale"]].concat(CAMB.map(([k, t, u]) => [t, X.S[k].v, X.S[k].sug, u, X.S[k].org, X.S[k].fte]));
+      const wb = XLSX.utils.book_new(), w1 = XLSX.utils.aoa_to_sheet(A); w1["!cols"] = [{ wch: 40 }, { wch: 20 }, { wch: 18 }, { wch: 18 }].concat(cab.map(() => ({ wch: 14 })));
+      XLSX.utils.book_append_sheet(wb, w1, "Rentabilidad clientes"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ag("cartera", "Cartera")), "Por cartera"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ag("canal", "Canal")), "Por canal");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ag("comuna", "Comuna")), "Por comuna"); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(S), "Supuestos");
+      XLSX.writeFile(wb, "Cadena de valor HWF - rentabilidad " + fechaArch() + ".xlsx"); } catch (e) { alert("No se pudo generar el Excel: " + e.message); } }
+  /* PDF con el generador de la app (hwfPdfKit): tabla con encabezado repetido y semáforo de color */
+  function pdfTabla(nombre, titulo, sub, cols, filas, notas) { const K = window.hwfPdfKit; if (!K || !K.Pdf) { alert("No se pudo generar el PDF: falta el generador de la app."); return; }
+    const d = K.Pdf(), Mg = K.M, AZ = K.AZ, GR = K.GR, SU = K.SU, x0 = Mg, wT = cols.reduce((a, c) => a + c.w, 0), esc = (d.W - 2 * Mg) / wT; cols.forEach(c => c.w *= esc);
+    const COL = { v: [27, 127, 90], a: [224, 161, 0], r: [194, 54, 31] }, pie = () => K.pie(d, "Cadena de valor HWF · " + fch(X.corte)); let pag = 1;
+    const cab = () => { let x = x0; d.rect(Mg, d.y - 11, d.W - 2 * Mg, 16, SU); cols.forEach(c => { d.texto(c.al === "l" ? x + 2 : x + c.w - 2, d.y, d.corta(c.t, c.w - 4, 7, true), { sz: 7, b: 1, c: GR, al: c.al === "l" ? "l" : "r" }); x += c.w; }); d.y += 14; };
+    K.cabecera(d, titulo, fch(X.corte), sub); notas.forEach(n => d.partir(n, d.W - 2 * Mg, 8).forEach(l => { d.texto(Mg, d.y, l, { sz: 8, c: GR }); d.y += 11; })); d.y += 6; cab();
+    filas.forEach((f, i) => { if (d.y > d.H - 60) { pie(); d.pagina(); pag++; K.cabecera(d, titulo, fch(X.corte), sub); cab(); } let x = x0; if (i % 2) d.rect(Mg, d.y - 9, d.W - 2 * Mg, 12, [248, 250, 251]);
+      cols.forEach((c, j) => { const v = f[j]; if (c.sem) { if (COL[v]) d.rect(x + c.w / 2 - 4, d.y - 7, 8, 8, COL[v]); else d.texto(x + c.w / 2, d.y, "-", { sz: 7, c: GR, al: "c" }); } else d.texto(c.al === "l" ? x + 2 : x + c.w - 2, d.y, d.corta(String(v == null ? "" : v), c.w - 4, 7, false), { sz: 7, al: c.al === "l" ? "l" : "r" }); x += c.w; }); d.y += 12; });
+    pie(); K.bajar({ bytes: d.bytes(), nombre }); }
+  const sgP = x => sg(x).replace("−", "-"), pcP = x => pc(x).replace("−", "-"), mmP = x => mm(x).replace("−", "-");
+  function pdfA() { const P = filtrarA(X.P.filter(p => p.precio > 0)).slice(0, 300);
+    pdfTabla("Cadena de valor HWF - precios " + fechaArch() + ".pdf", "Cadena de valor", "Precios y márgenes", [{ t: "Producto", w: 150, al: "l" }, { t: "Costo", w: 44 }, { t: "Precio HWF", w: 46 }, { t: "Mg HWF", w: 36 }, { t: "Mg PdV", w: 36 }, { t: "PVP cadena", w: 48 }, { t: "PVP tienda", w: 48 }, { t: "PVP mercado", w: 50 }, { t: "Dif.", w: 34 }, { t: "Sem.", w: 24, sem: 1 }],
+      P.map(p => [p.nombre, clp(p.C.costo), clp(p.precio), pcP(p.C.mHwfP), pcP(p.mPdv), clp(p.C.pvp), p.pvpTienda ? clp(p.pvpTienda) : "-", p.mk ? clp(p.mk.mediana) : "-", sgP(p.cmpM.dif != null ? p.cmpM.dif : p.cmpT.dif), p.sem]),
+      ["Distribuidora sin tienda, últimos 90 días. Montos netos salvo costo del punto de venta y PVP (con IVA 19 %). Costo con bonificados ajustados.", "Semáforo vs mercado (o tienda si no hay mercado): verde hasta +" + nf(X.U.v) + " %, amarillo hasta +" + nf(X.U.a) + " %, rojo sobre eso. Precio HWF: " + (ED.base === "lista" ? "lista neta" : "promedio facturado") + "."]); }
+  function pdfB() { const L = filasB().slice().sort((a, b) => b.neto - a.neto).slice(0, 300), S = X.S;
+    pdfTabla("Cadena de valor HWF - rentabilidad " + fechaArch() + ".pdf", "Cadena de valor", "Rentabilidad por cliente", [{ t: "Cliente", w: 150, al: "l" }, { t: "Venta neta", w: 54 }, { t: "Mg %", w: 36 }, { t: "Flete", w: 46 }, { t: "Comisión", w: 46 }, { t: "Costo fin.", w: 46 }, { t: "Rent. neta", w: 54 }, { t: "Rent. %", w: 38 }, { t: "Días calle", w: 40 }],
+      L.map(x => [x.nombre, mmP(x.v), pcP(x.mbP), mmP(x.flete), mmP(x.com), mmP(x.fin), mmP(x.neto), pcP(x.pct), nf(x.dc, 0)]),
+      [(ED.perB === "m" ? X.mesTxt : "Últimos 12 meses") + "; distribuidora sin tienda; venta neta = facturas - notas de crédito, sin IVA.", "Supuestos: flete " + clp(S.fk.v) + "/kg + " + clp(S.fd.v) + "/despacho; comisión " + nf(S.com.v) + " %; tasa " + nf(S.tasa.v) + " % mensual; días calle del cliente (o " + nf(S.dc.v, 0) + ")."]); }
+  /* ---------- eventos ---------- */
+  const mb = document.getElementById("masBody");
+  if (mb) {
+    mb.addEventListener("click", ev => { if (!activa()) return; const t = ev.target.closest("[data-cvt]"); if (t) { ST.tab = t.dataset.cvt; ED.tab = ST.tab; guarda(); ST.msg = ""; pintar(); return; }
+      const b = ev.target.closest("[data-cvb]"); if (b) { const a = b.dataset.cvb; if (a === "save") return;
+        if (a === "xa") excelA(); else if (a === "pa") pdfA(); else if (a === "xb") excelB(); else if (a === "pb") pdfB();
+        else if (a === "masA") { ST.nA += 60; recalcular(); } else if (a === "masB") { ST.nB += 60; recalcular(); }
+        else if (a === "add") { ST.form = !ST.form; ST.msg = ""; pintar(); const f = q("cvFt"); if (f) f.focus(); } else if (a === "cancel") { ST.form = false; pintar(); } else if (a === "sync") leerPvp(true);
+        else if (a === "resetA") { ["uv", "ua", "base", "mpdv"].forEach(k => delete ED[k]); guarda(); pintar(); } else if (a === "resetB") { CAMB.forEach(([k]) => delete ED[k]); guarda(); pintar(); }
+        else if (a === "simReset") { if (ED.sim) delete ED.sim[ED.simCod || ""]; guarda(); pintar(); const s = q("cvSim"); if (s && s.scrollIntoView) s.scrollIntoView({ block: "start" }); }
+        return; }
+      const r = ev.target.closest("tr[data-cvp]"); if (r && ST.tab === "a") { ED.simCod = r.dataset.cvp; guarda(); const s = q("cvSim"); if (s) { s.outerHTML = simHtml(); simRes(); const n = q("cvSim"); if (n && n.scrollIntoView) n.scrollIntoView({ behavior: "smooth", block: "start" }); } } });
+    mb.addEventListener("submit", ev => { if (!activa() || !ev.target.closest("#cvForm")) return; ev.preventDefault(); guardarPvp(); });
+    const leer = ev => { if (!activa()) return; const d = ev.target.dataset || {}, v = ev.target.value;
+      if (d.cv) { if (d.cv === "base") { if (v === "lista") ED.base = "lista"; else delete ED.base; } else if (v === "" || !isFinite(+v)) delete ED[d.cv]; else ED[d.cv] = +v; ev.target.classList.toggle("ed", d.cv in ED); guarda(); recalcular(); return; }
+      if (d.cvm) { ED.mpdv = ED.mpdv || {}; if (v === "" || !isFinite(+v)) delete ED.mpdv[d.cvm]; else ED.mpdv[d.cvm] = +v; ev.target.classList.toggle("ed", d.cvm in ED.mpdv); ED.abreMp = 1; guarda(); recalcular(); return; }
+      if (d.cvs) { if (d.cvs === "cod") { ED.simCod = v; guarda(); const s = q("cvSim"); if (s) { s.outerHTML = simHtml(); simRes(); } return; }
+        const cod = ED.simCod || ((X.P.filter(p => p.precio > 0)[0]) || {}).cod; if (!cod) return; ED.simCod = cod; ED.sim = ED.sim || {}; const o = ED.sim[cod] = ED.sim[cod] || {}; if (v === "" || !isFinite(+v)) delete o[d.cvs]; else o[d.cvs] = +v; ev.target.classList.toggle("ed", d.cvs in o); guarda(); simRes(); return; }
+      if (d.cvf) { if (d.cvf === "qA") { ST.qA = v; ST.nA = 60; const a = q("cvAres"); if (a) a.innerHTML = tablaA(); } else if (d.cvf === "qB") { ST.qB = v; ST.nB = 60; resB(); }
+        else if (ev.type === "change") { if (v) ED[d.cvf] = v; else delete ED[d.cvf]; guarda(); recalcular(); } } };
+    mb.addEventListener("input", ev => { const d = ev.target.dataset || {}; if (d.cv === "base" || (d.cvf && d.cvf !== "qA" && d.cvf !== "qB") || d.cvs === "cod") return; leer(ev); });
+    mb.addEventListener("change", ev => { const d = ev.target.dataset || {}; if (d.cv === "base" || (d.cvf && d.cvf !== "qA" && d.cvf !== "qB") || d.cvs === "cod") leer(ev); });
+    mb.addEventListener("toggle", ev => { if (ev.target && ev.target.id === "cvMpD") { if (ev.target.open) ED.abreMp = 1; else delete ED.abreMp; guarda(); } }, true);
+  }
+  let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (activa() && ST.tab === "c") mapaRes(); }, 250); });
+  try { if (typeof window.hwfContCambio === "function") { const _c = window.hwfContCambio; window.hwfContCambio = function () { X = null; return _c.apply(this, arguments); }; } } catch (e) {}
+  const ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mcdv\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#B05CC9\"/><stop offset=\"1\" stop-color=\"#5B2A86\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mcdv)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1\"/><path d=\"M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/></g></svg>", GLI = "<path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1\"/><path d=\"M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/>";
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.cadena = "Cadena de valor"; if (typeof NAV_MICO !== "undefined") NAV_MICO.cadena = GLI; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="cadena"]'); if (b && !b.querySelector("svg") && typeof NAV_MICO !== "undefined") b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLI}</svg><span>Cadena de valor</span>`; }
+  /* ícono HWF en el menú lateral (mismo estilo que patch_iconosmenu, que corre antes) */
+  { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="cadena"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  const _pm = pintarMas; pintarMas = function () { if (activa()) { box = document.getElementById("masBody"); X = null; pintar(); return; } return _pm.apply(this, arguments); };
+  window.hwfCadena = { CVN, calc: () => { try { return calc(); } catch (e) { return null; } }, pintar, leerPvp };
+
 })();
 </script>
 </body>
