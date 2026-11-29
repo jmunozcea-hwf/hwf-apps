@@ -7736,9 +7736,9 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   if (T === "ventas" || T === "tienda") document.body.classList.add("ia-izq");
   const $m = pan.querySelector("#iaMsgs"), $q = pan.querySelector("#iaQ"), $go = pan.querySelector("#iaGo");
   const burbuja = (cls, html) => { const d = document.createElement("div"); d.className = "ia-b " + cls; d.innerHTML = html; $m.appendChild(d); $m.scrollTop = $m.scrollHeight; return d; };
-  function inicio() { $m.innerHTML = ""; burbuja("ia-a", "<p>Hola" + (usuario() && usuario() !== T ? ", " + esc(String(usuario()).split(" ")[0]) : "") + ". Pregúntame sobre los datos de esta app: " + ({ log: "ventas, metas, stock, compras, pedidos, despachos y rutas", ventas: "ventas, metas, tu ruta y direcciones de clientes, stock de la distribuidora, prospectos y cobranza", tienda: "ventas de la tienda, metas y stock de la tienda" }[T] || "ventas, metas, clientes, productos y stock") + ".</p>");
+  function inicio() { $m.innerHTML = "";/*dm<*/ if (window.hwfDemModo && window.hwfAbast) { burbuja("ia-a", window.hwfAbast.bienvenida()); const sd = document.createElement("div"); sd.className = "ia-s"; sd.innerHTML = window.hwfAbast.sug().map(x => '<button type="button">' + esc(x) + "</button>").join(""); sd.onclick = e => { const b = e.target.closest("button"); if (b) preguntar(b.textContent); }; $m.appendChild(sd); return; }/*>dm*/ burbuja("ia-a", "<p>Hola" + (usuario() && usuario() !== T ? ", " + esc(String(usuario()).split(" ")[0]) : "") + ". Pregúntame sobre los datos de esta app: " + ({ log: "ventas, metas, stock, compras, pedidos, despachos y rutas", ventas: "ventas, metas, tu ruta y direcciones de clientes, stock de la distribuidora, prospectos y cobranza", tienda: "ventas de la tienda, metas y stock de la tienda" }[T] || "ventas, metas, clientes, productos y stock") + ".</p>");
     const s = document.createElement("div"); s.className = "ia-s"; s.innerHTML = SUG.map(x => '<button type="button">' + esc(x) + "</button>").join(""); s.onclick = e => { const b = e.target.closest("button"); if (b) preguntar(b.textContent); }; $m.appendChild(s); }
-  async function preguntar(q) { q = String(q || "").trim(); if (!q || OCUP) return; OCUP = true; $go.disabled = true; $q.value = ""; burbuja("ia-u", esc(q)); const esp = burbuja("ia-a", '<span class="ia-p">Pensando…</span>');
+  async function preguntar(q) { q = String(q || "").trim(); if (!q || OCUP) return; OCUP = true; $go.disabled = true; $q.value = ""; burbuja("ia-u", esc(q)); const esp = burbuja("ia-a", '<span class="ia-p">Pensando…</span>');/*dm<*/ if (window.hwfDemModo && window.hwfAbast) { let rd = null; try { rd = await window.hwfAbast.responder(q, H.slice(), usuario()); } catch (e) { rd = { ok: true, local: true, respuesta: "No pude calcular eso (" + (e && e.message) + ")." }; } esp.innerHTML = md(rd.respuesta) + '<p class="ia-l">' + (rd.local ? "Sin costo · calculado en la app" : "Experto en demanda · IA") + "</p>"; H.push({ role: "user", content: q }, { role: "assistant", content: rd.respuesta }); $m.scrollTop = $m.scrollHeight; OCUP = false; $go.disabled = false; return; }/*>dm*/
     let res; const loc = () => { let t; try { t = local(q); } catch (e) { t = "No pude calcular eso (" + (e && e.message) + ")."; } return { ok: true, respuesta: t, local: true }; };
     res = loc();   /* respuestas calculadas en la app con sus datos (sin IA externa desde 15-11-2026; rama Gemini quitada el 28-11-2026, patch_depurar) */
     if (res && res.ok) { esp.innerHTML = md(res.respuesta) + (res.local ? '<p class="ia-l">Sin costo · calculado en la app</p>' : ""); H.push({ role: "user", content: q }, { role: "assistant", content: res.respuesta }); }
@@ -7746,13 +7746,15 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     $m.scrollTop = $m.scrollHeight; OCUP = false; $go.disabled = false; }
   const abrir = () => { pan.classList.add("on"); btn.style.display = "none"; if (!$m.children.length) inicio(); setTimeout(() => $q.focus(), 50); };
   const cerrar = () => { pan.classList.remove("on"); btn.style.display = ""; btn.focus(); };
-  btn.onclick = abrir; pan.querySelector("#iaX").onclick = cerrar;
+  btn.onclick = abrir;/*dm<*/
+  const titAs = m => { const t = pan.querySelector(".ia-h b"); if (t) t.textContent = m ? "🐾 Experto en demanda" : "🐾 Asistente " + NOM.split(" ")[0]; $q.placeholder = m ? "Pregunta sobre quiebres, compras, proveedores, sobrestock…" : "Pregunta sobre ventas, metas, clientes, stock…"; pan.classList.toggle("dm-modo", !!m); };
+  btn.onclick = () => { if (window.hwfDemModo) { window.hwfDemModo = null; H = []; CTX = null; $m.innerHTML = ""; titAs(null); } abrir(); };/*>dm*/ pan.querySelector("#iaX").onclick = cerrar;
   pan.querySelector("#iaNew").onclick = () => { H = []; CTX = null; inicio(); };   /* nueva conversación: vuelve a leer los datos (por si se actualizaron) */
   pan.querySelector("#iaF").onsubmit = e => { e.preventDefault(); preguntar($q.value); };
   $q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); preguntar($q.value); } });
   $q.addEventListener("input", () => { $q.style.height = "auto"; $q.style.height = Math.min(140, $q.scrollHeight) + "px"; });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && pan.classList.contains("on")) cerrar(); });
-  window.hwfAsistente = { contexto };   /* para pruebas */
+  window.hwfAsistente = { contexto };/*dm<*/ window.hwfAsistente.abrirModo = m => { window.hwfDemModo = m || null; H = []; CTX = null; $m.innerHTML = ""; titAs(m); abrir(); };/*>dm*/   /* para pruebas */
 })();
 </script>
 <style>/* patch_pdf_log */
@@ -8849,7 +8851,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261129012803";
+const HWF_VER = "20261129102953";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9485,6 +9487,230 @@ html,body{max-width:100%;overflow-x:clip}
     setTimeout(() => { if (b.isConnected) b.remove(); }, 6000); };
   new MutationObserver(() => arma(document.querySelector(".dv-ban"))).observe(document.body, { childList: true });
   arma(document.querySelector(".dv-ban"));
+})();
+</script>
+<style>/* patch_demanda */
+.dm-box{display:grid;gap:10px;margin:0 0 12px}
+.dm-ask{display:inline-flex;align-items:center;gap:8px;justify-self:start;background:#0B3146;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:800;font-size:.95rem;cursor:pointer;min-height:44px;box-shadow:0 2px 8px rgba(11,49,70,.18)}
+.dm-ask:focus-visible,.dm-b:focus-visible{outline:3px solid #F28C28;outline-offset:2px}
+.dm-card{background:#fff;color:#13222D;border:1px solid #DAE1E7;border-left:5px solid #1C7A4E;border-radius:14px;padding:12px 14px}
+.dm-card h3{margin:0 0 2px;font-size:1.02rem;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.dm-card h3 small{color:#5B6874;font-weight:600;font-size:.76rem}
+.dm-res{font-size:.9rem;line-height:1.45;margin:6px 0}.dm-res ul{margin:4px 0;padding-left:18px}.dm-res li{margin:2px 0}.dm-res p{margin:4px 0}
+.dm-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}
+.dm-k div{background:#F4F7F9;border-radius:10px;padding:8px 10px}.dm-k span{display:block;font-size:.72rem;color:#5B6874;font-weight:700}.dm-k b{font-size:1.05rem}.dm-k .bad{color:#B42318}
+.dm-card details{border-top:1px solid #EDF1F4;padding:6px 0}.dm-card summary{cursor:pointer;font-weight:800;font-size:.88rem;min-height:32px;display:flex;align-items:center;gap:6px}
+.dm-card summary small{color:#5B6874;font-weight:600}
+.dm-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}.dm-t{border-collapse:collapse;font-size:.8rem;width:100%}
+.dm-t th,.dm-t td{padding:5px 6px;border-bottom:1px solid #EDF1F4;text-align:left;white-space:nowrap}.dm-t td.r,.dm-t th.r{text-align:right}.dm-t td small{display:block;color:#5B6874}
+.dm-bs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.dm-b{border:1px solid #0B3146;background:#fff;color:#0B3146;border-radius:10px;padding:8px 12px;font-weight:800;cursor:pointer;min-height:40px}
+@media screen{body #iaPan.on.dm-modo{display:flex!important}}   /* Administración oculta el 🐾 flotante: el modo demanda se abre igual desde Abastecimiento */
+.dm-b[disabled]{opacity:.6;cursor:wait}.dm-n{font-size:.74rem;color:#5B6874;margin:6px 0 0}
+@media (prefers-color-scheme:dark){.dm-card{background:#13222D;color:#EEF3F6;border-color:#2B3C48}.dm-k div{background:#1B2D3A}.dm-card summary small,.dm-k span,.dm-n,.dm-t td small,.dm-card h3 small{color:#A9B7C2}.dm-b{background:#13222D;color:#EEF3F6;border-color:#A9B7C2}.dm-t th,.dm-t td{border-color:#2B3C48}}
+</style>
+<script>/* patch_demanda: experto en demanda para Abastecimiento (botón del asistente en modo «demanda» + informe semanal) */
+(function () {
+  const LOG = typeof abastDatos === "function" && typeof DATA === "function", ADM = !LOG && typeof abDatos === "function";
+  if (!LOG && !ADM) return;
+  const APP = LOG ? "logistica" : /\/administracion\//.test(location.pathname) ? "administracion" : "admin";
+  const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/* DEM-NUCLEO-INICIO (puro: lo prueban pruebas/demanda.js) */
+const DEMN = (function () {
+  const nor = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const n0 = v => Math.round(Number(v) || 0).toLocaleString("es-CL"), n1 = v => (Math.round((Number(v) || 0) * 10) / 10).toLocaleString("es-CL");
+  const pm = n => { n = Math.round(Number(n) || 0); const a = Math.abs(n), s = n < 0 ? "−" : ""; return s + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MM" : a.toLocaleString("es-CL")); };
+  const pl = (n, s, p) => n + " " + (n === 1 ? s : p);
+  const dT = d => d == null || !isFinite(d) ? "sin venta" : d < 10 ? n1(d) : n0(d);
+  const tabla = (cab, filas) => "| " + cab.join(" | ") + " |\n|" + cab.map(() => "---").join("|") + "|\n" + filas.map(f => "| " + f.join(" | ") + " |").join("\n");
+  /* entrada: { app, bodega, corte, stockFecha, lead, rev, servicio, meses: [etiquetas], items: [{cod, nombre, prov, cls, hist: [u…], fcMes, stock, ss, compra, monto, cu, desc}], sinVenta: [{cod, nombre, prov, stock, cu}], desc: [{cod, nombre, prov, stock}] } */
+  function armar(E) {
+    const LR = (Number(E.lead) || 0) + (Number(E.rev) || 0), L = [];
+    (E.items || []).forEach(o => { const dia = (Number(o.fcMes) || 0) / 30, st = Math.max(0, Number(o.stock) || 0), dias = dia > 0 ? st / dia : Infinity, cu = Number(o.cu) || 0, h = (o.hist || []).map(Number);
+      const cer = h.slice(0, Math.max(0, h.length - 1)), k = Math.floor(cer.length / 2), rec = k ? cer.slice(-k) : [], ant = k ? cer.slice(-2 * k, -k) : [], av = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
+      const tend = ant.length && av(ant) > 0 ? (av(rec) - av(ant)) / av(ant) : null;
+      L.push(Object.assign({}, o, { dia, stock: st, dias, cu, ss: Number(o.ss) || 0, compra: Number(o.compra) || 0, monto: Number(o.monto) || 0, tend, recU: av(rec), antU: av(ant),
+        riesgo: !o.desc && dia > 0 && dias < LR, sinStock: st <= 0 && dia > 0, sobre: dia > 0 && dias > 90, inmov: dia > 0 && dias > 90 ? (st - 90 * dia) * cu : 0 })); });
+    (E.sinVenta || []).forEach(o => { const st = Math.max(0, Number(o.stock) || 0); if (!(st > 0)) return;
+      L.push(Object.assign({ hist: [], fcMes: 0, ss: 0, compra: 0, monto: 0, cls: "" }, o, { dia: 0, stock: st, dias: Infinity, cu: Number(o.cu) || 0, tend: null, riesgo: false, sinStock: false, sobre: true, sinVenta: true, inmov: st * (Number(o.cu) || 0) })); });
+    const G = {}; L.forEach(o => { const g = G[o.prov] = G[o.prov] || { prov: o.prov, n: 0, riesgo: 0, compra: 0, nCompra: 0, st: 0, dd: 0, inmov: 0 }; g.n++;
+      if (o.riesgo) g.riesgo++; if (o.compra > 0) { g.nCompra++; g.compra += o.monto; } if (o.dia > 0) { const w = o.cu > 0 ? o.cu : 1; g.st += o.stock * w; g.dd += o.dia * w; } g.inmov += o.inmov || 0; });
+    const prov = Object.values(G).map(g => Object.assign(g, { cob: g.dd > 0 ? g.st / g.dd : Infinity })).sort((a, b) => a.cob - b.cob || b.compra - a.compra);
+    const riesgo = L.filter(o => o.riesgo).sort((a, b) => a.dias - b.dias || b.dia * b.cu - a.dia * a.cu);
+    const sobre = L.filter(o => o.sobre && o.inmov > 0).sort((a, b) => b.inmov - a.inmov);
+    const tendL = L.filter(o => o.tend != null && Math.abs(o.tend) >= 0.25 && o.cu * Math.abs(o.recU - o.antU) >= 100000).sort((a, b) => b.cu * Math.abs(b.recU - b.antU) - a.cu * Math.abs(a.recU - a.antU));
+    const tot = { compra: L.reduce((s, o) => s + o.monto, 0), nCompra: L.filter(o => o.compra > 0).length, riesgo: riesgo.length, sinStock: riesgo.filter(o => o.sinStock).length,
+      sobre: sobre.length, inmov: sobre.reduce((s, o) => s + o.inmov, 0), conVenta: L.filter(o => o.dia > 0).length, desc: (E.desc || []).length };
+    return Object.assign({}, E, { LR, L, prov, riesgo, sobre, tend: tendL, tot }); }
+  /* producto o proveedor mencionado en la pregunta */
+  const STOP = new Set("que cuanto cuantos cuantas comprar compro pedir pido debo deberia hay del de la las los el un una con para por sin stock kg gr unidades unidad producto productos proveedor proveedores como esta estan cual cuales mas menos bajo alto se quiebra quiebran quiebre quiebres sobre orden sugerida demanda me nos mes semana dias hoy ahora antes reponer reposicion cambian cambia tendencia tendencias resumen sobrestock exceso descontinuados riesgo hacer tengo tenemos vamos estamos compra compras falta faltan crece crecen caen baja sube suben bajan todo todos y o".split(" "));
+  function buscar(X, q) { const t = nor(q).split(" ").filter(w => w.length >= 3 && !STOP.has(w) || /^\d+$/.test(w)); if (!t.length) return null;
+    const sw = t.filter(w => !/^\d+$/.test(w)).length; let max = 0; const sc = X.L.map(o => { const nm = " " + nor(o.nombre) + " ", s = t.filter(w => nm.includes(" " + w + " ") || (w.length >= 4 && nm.includes(" " + w))).length; if (s > max) max = s; return s; });
+    const pv = X.prov.find(g => { const k = nor(g.prov); return k && t.some(w => k.split(" ").includes(w)); });
+    const L = max > 0 ? X.L.filter((o, i) => sc[i] === max).sort((a, b) => b.monto - a.monto || b.dia - a.dia) : [];
+    if (max >= 2 && L.length) return { tipo: "prod", o: L[0] };
+    if (pv) return { tipo: "prov", g: pv };
+    if (max === 1 && sw === 1 && L.length === 1) return { tipo: "prod", o: L[0] };
+    if (max === 1 && L.length > 1) return { tipo: "grupo", l: L, w: t.join(" ") };
+    return null; }
+  const filaP = o => [o.nombre, o.cls || "–", n0(o.stock), dT(o.dias), n0(o.compra), pm(o.monto)];
+  const cabP = ["Producto", "Clase", "Stock", "Días", "Comprar u", "Comprar $"];
+  function local(X, q) { if (!X) return null; const s = nor(q), has = (...w) => w.some(x => s.includes(x)), pie = "\n\n_Bodega " + X.bodega + " · ventas al " + X.corte + " · stock al " + (X.stockFecha || "–") + "._";
+    const hit = buscar(X, q);
+    if (hit && hit.tipo === "prod") { const o = hit.o, h = (o.hist || []);
+      return "**" + o.nombre + "** (" + o.prov + (o.cls ? ", clase " + o.cls : "") + (o.desc ? ", descontinuado: no se compra" : "") + ")\n" +
+        "- Stock " + n0(o.stock) + " u · " + (o.dia > 0 ? dT(o.dias) + " días al ritmo del pronóstico (" + n1(o.dia * 30) + " u/mes)" : "sin venta reciente") + "\n" +
+        (h.length ? "- Venta mensual (" + X.meses.slice(-h.length).join(", ") + "): " + h.map(n0).join(" · ") + " u" + (o.tend != null ? " · tendencia " + (o.tend >= 0 ? "+" : "−") + Math.abs(Math.round(o.tend * 100)) + " %" : "") + "\n" : "") +
+        (o.sinVenta ? "- Con stock y sin venta: " + pm(o.inmov) + " inmovilizados; no reponer." : "- Seguridad " + n0(o.ss) + " u · punto de reorden ≈ " + n0(o.dia * X.LR + o.ss) + " u (plazo + revisión " + X.LR + " días)\n" +
+        "- **Comprar " + n0(o.compra) + " u (" + pm(o.monto) + " a costo)**" + (o.riesgo ? " · ⚠️ se quiebra antes de reponer" : o.sobre ? " · sobrestock: " + pm(o.inmov) + " sobre 90 días" : "")) + pie; }
+    if (hit && hit.tipo === "grupo") { const l = hit.l, tot = l.reduce((s, o) => s + o.monto, 0), r = l.filter(o => o.riesgo).length;
+      return "**Productos con «" + hit.w + "»: " + l.length + "** · comprar **" + pm(tot) + "** a costo" + (r ? " · " + r + " en riesgo de quiebre" : "") + ".\n\n" + tabla(cabP, l.slice(0, 12).map(filaP)) + pie; }
+    if (hit && hit.tipo === "prov" || has("proveedor", "proveedores")) { if (hit && hit.tipo === "prov") { const g = hit.g, l = X.L.filter(o => o.prov === g.prov && (o.compra > 0 || o.riesgo)).sort((a, b) => b.monto - a.monto);
+        return "**" + g.prov + "**: cobertura " + dT(g.cob) + " días · " + g.riesgo + " en riesgo · orden sugerida **" + pm(g.compra) + "** (" + g.nCompra + " productos)" + (g.inmov > 0 ? " · sobrestock " + pm(g.inmov) : "") + ".\n\n" + (l.length ? tabla(cabP, l.slice(0, 12).map(filaP)) : "Nada que comprar ahora.") + pie; }
+      const P = X.prov.filter(g => isFinite(g.cob)).slice(0, 10);
+      return "**Proveedores con menos cobertura** (stock ÷ venta diaria, a costo; plazo + revisión " + X.LR + " días)\n\n" + tabla(["Proveedor", "Cobertura días", "En riesgo", "Orden $"], P.map(g => [g.prov, dT(g.cob), g.riesgo, pm(g.compra)])) +
+        (P[0] ? "\n\nMás bajo: **" + P[0].prov + "** con " + dT(P[0].cob) + " días" + (P[0].cob < X.LR ? " (menos que plazo + revisión: pedir ya)" : "") + "." : "") + pie; }
+    if (has("quiebr", "quiebre", "se acaba", "agot", "sin stock", "riesgo", "falta stock", "faltan", "urgente")) { const R = X.riesgo;
+      if (!R.length) return "✅ Ningún producto con venta se quiebra antes de reponer (todos con más de " + X.LR + " días de stock: plazo " + X.lead + " + revisión " + X.rev + ")." + pie;
+      return "**Se quiebran antes de reponer: " + pl(R.length, "producto", "productos") + "**" + (X.tot.sinStock ? " (" + X.tot.sinStock + " ya sin stock)" : "") + " — días de stock < plazo " + X.lead + " + revisión " + X.rev + " = " + X.LR + " días.\n\n" +
+        tabla(cabP, R.slice(0, 12).map(filaP)) + "\n\nComprar ya esos " + R.length + ": **" + pm(R.reduce((t, o) => t + o.monto, 0)) + "** a costo. Prioriza clase A." + pie; }
+    if (has("sobrestock", "sobre stock", "exceso", "inmoviliz", "sobra", "mucho stock", "capital", "demasiado", "lento", "no rota", "sin venta")) { const S = X.sobre;
+      if (!S.length) return "✅ Sin sobrestock: ningún producto supera 90 días de stock ni queda con stock sin venta." + pie;
+      return "**Sobrestock: " + pl(S.length, "producto", "productos") + ", " + pm(X.tot.inmov) + " inmovilizados** (stock sobre 90 días de venta, o con stock y sin venta, a costo).\n\n" +
+        tabla(["Producto", "Proveedor", "Stock", "Días", "Inmovilizado"], S.slice(0, 12).map(o => [o.nombre, o.prov, n0(o.stock), o.sinVenta ? "sin venta" : dT(o.dias), pm(o.inmov)])) + "\n\nNo reponer; empujar con el equipo de ventas o promociones." + pie; }
+    if (has("tendencia", "crece", "crecen", "cae", "caen", "sube", "suben", "baja ", "bajan", "aumenta", "disminuy")) { const T = X.tend;
+      if (!T.length) return "Sin cambios de tendencia relevantes (±25 % y más de $100 mil al mes a costo) entre los últimos meses cerrados." + pie;
+      return "**Cambios de tendencia** (promedio de los meses cerrados más recientes vs los anteriores, unidades)\n\n" + tabla(["Producto", "Proveedor", "Antes u/mes", "Ahora u/mes", "Variación"], T.slice(0, 12).map(o => [o.nombre, o.prov, n1(o.antU), n1(o.recU), (o.tend >= 0 ? "+" : "−") + Math.abs(Math.round(o.tend * 100)) + " %"])) +
+        "\n\nRevisa el pronóstico de los que crecen (riesgo de quiebre) y frena la compra de los que caen." + pie; }
+    if (has("descontinu")) { const Dd = X.desc || []; return Dd.length ? "**Descontinuados** (no se compran; su stock se sigue vendiendo): " + Dd.length + "\n\n" + tabla(["Producto", "Proveedor", "Stock"], Dd.slice(0, 15).map(o => [o.nombre, o.prov || "", n0(o.stock)])) + pie : "No hay productos descontinuados en la hoja «Descontinuados»." + pie; }
+    if (has("cuanto compr", "que compr", "comprar", "pedir", "orden", "pedido al", "reponer", "reposicion")) { const P = X.prov.filter(g => g.compra > 0).sort((a, b) => b.compra - a.compra);
+      return "**Orden sugerida ahora: " + pm(X.tot.compra) + "** a costo (" + X.tot.nCompra + " productos; " + X.servicio + ").\n\n" + tabla(["Proveedor", "Productos", "Orden $", "Cobertura días", "En riesgo"], P.slice(0, 10).map(g => [g.prov, g.nCompra, pm(g.compra), dT(g.cob), g.riesgo])) +
+        "\n\nPregunta por un producto o proveedor («¿cuánto comprar de …?») para ver el detalle." + pie; }
+    if (has("resumen", "como estamos", "como vamos", "panorama", "estado", "demanda", "general")) return resumen(X) + pie;
+    return null; }
+  function resumen(X) { const P = X.prov.filter(g => isFinite(g.cob));
+    return "**Demanda y abastecimiento** (bodega " + X.bodega + ")\n- Productos con venta: " + X.tot.conVenta + " · orden sugerida **" + pm(X.tot.compra) + "** a costo (" + X.tot.nCompra + " productos)\n" +
+      "- Se quiebran antes de reponer: **" + X.tot.riesgo + "**" + (X.riesgo.length ? " (primero: " + X.riesgo.slice(0, 3).map(o => o.nombre + " " + dT(o.dias) + " d").join("; ") + ")" : "") + "\n" +
+      (P[0] ? "- Proveedor más bajo: " + P[0].prov + " con " + dT(P[0].cob) + " días de cobertura\n" : "") + "- Sobrestock: " + X.tot.sobre + " productos, " + pm(X.tot.inmov) + " inmovilizados" + (X.tot.desc ? "\n- Descontinuados excluidos de la compra: " + X.tot.desc : ""); }
+  function texto(X, extra) { if (!X) return ""; const L = [], cab = c => L.push(c.join(" | "));
+    L.push("## DEMANDA Y ABASTECIMIENTO (app " + X.app + ", bodega " + X.bodega + ")", "Ventas al " + X.corte + " (neto sin IVA, distribuidora sin tienda" + (/TIENDA|HELLY/i.test(X.bodega) ? "; en esta bodega: venta de la tienda" : "") + "); stock al " + (X.stockFecha || "?") + ".",
+      "Parámetros: plazo del proveedor " + X.lead + " días + revisión " + X.rev + " días = " + X.LR + " días; stock de seguridad " + X.servicio + ". Venta/mes = pronóstico por producto escalado a la meta del plan (como la pantalla Abastecimiento). Días de stock = stock ÷ venta diaria. Riesgo = días < " + X.LR + ". Sobrestock = más de 90 días (inmovilizado a costo).",
+      "Totales: " + X.tot.conVenta + " productos con venta · compra sugerida " + pm(X.tot.compra) + " a costo en " + X.tot.nCompra + " productos · en riesgo " + X.tot.riesgo + " (sin stock " + X.tot.sinStock + ") · sobrestock " + X.tot.sobre + " (" + pm(X.tot.inmov) + ") · descontinuados excluidos " + X.tot.desc + ".");
+    L.push("", "## Proveedores (cobertura = stock ÷ venta diaria, ponderado a costo)"); cab(["Proveedor", "Cobertura días", "En riesgo", "Compra sugerida $", "Productos a comprar", "Sobrestock $"]);
+    X.prov.forEach(g => cab([g.prov, dT(g.cob), g.riesgo, pm(g.compra), g.nCompra, pm(g.inmov)]));
+    if (extra && extra.alertas) L.push("", "## Alertas de cobertura", extra.alertas);
+    const top = new Set(); X.L.filter(o => o.compra > 0).sort((a, b) => b.monto - a.monto).slice(0, 40).forEach(o => top.add(o)); X.riesgo.forEach(o => top.add(o));
+    L.push("", "## Productos (top 40 por compra sugerida a costo + todos los con riesgo de quiebre)"); cab(["Código", "Producto", "Proveedor", "Clase", "Venta mensual u (" + X.meses.join(", ") + "; el último va en curso)", "Pronóstico u/mes", "Stock u", "Días de stock", "Seguridad u", "Comprar u", "Comprar $ a costo", "Nota"]);
+    [...top].forEach(o => cab([o.cod, o.nombre, o.prov, o.cls || "–", (o.hist || []).map(n0).join(" · "), n1(o.dia * 30), n0(o.stock), dT(o.dias), n0(o.ss), n0(o.compra), pm(o.monto),
+      [o.riesgo ? (o.sinStock ? "SIN STOCK" : "riesgo de quiebre") : "", o.tend != null && Math.abs(o.tend) >= 0.25 ? "tendencia " + (o.tend >= 0 ? "+" : "−") + Math.abs(Math.round(o.tend * 100)) + " %" : ""].filter(Boolean).join(", ")]));
+    if (X.sobre.length) { L.push("", "## Sobrestock (top 20)"); cab(["Producto", "Proveedor", "Stock u", "Días", "Inmovilizado $"]); X.sobre.slice(0, 20).forEach(o => cab([o.nombre, o.prov, n0(o.stock), o.sinVenta ? "sin venta" : dT(o.dias), pm(o.inmov)])); }
+    if ((X.desc || []).length) L.push("", "## Descontinuados (no se compran): " + X.desc.slice(0, 30).map(o => o.nombre + " (stock " + n0(o.stock) + ")").join("; "));
+    if (extra && extra.informe) L.push("", "## Último informe semanal de demanda (" + extra.informe.semana + ", generado " + (extra.informe.generado || "") + ")", String(extra.informe.resumen || "").slice(0, 3000));
+    return L.join("\n").slice(0, 120000); }
+  return { armar, local, texto, resumen, buscar, nor, pm, n0, dT };
+})();
+/* DEM-NUCLEO-FIN */
+
+  const provN = cat => { try { if (window.hwfBi && typeof hwfBi.prov === "function") return hwfBi.prov(cat)[0] || "Sin proveedor"; } catch (e) {} return String(cat || "").trim() || "Sin proveedor"; };
+  const ymL = ym => MES[ym % 100 - 1] + "-" + String(Math.floor(ym / 100)).slice(2);
+  /* ---------- entrada desde los cálculos que ya hace la pantalla ---------- */
+  function entradaAdm() { const B = typeof D !== "undefined" ? D : null; if (!B || !B.rows || !B.corte) return null; const X = abDatos(); if (!X) return null;
+    const [cy, cm] = String(B.corte).split("-").map(Number), Ms = []; for (let i = 6; i >= 0; i--) { const d = new Date(cy, cm - 1 - i, 1); Ms.push(d.getFullYear() * 100 + d.getMonth() + 1); }
+    const tv = (B.vend || []).indexOf("Tienda Hellywoof"), bol = new Set(); (B.clientes || []).forEach((c, i) => { if (/CLIENTE\s+BOLETA/i.test(String((c && c[0]) || ""))) bol.add(i); });
+    const Hh = {}, cuV = {}; B.rows.forEach(r => { if (r[7] === tv || bol.has(r[0])) return; const j = Ms.indexOf((r[8] || B.anio) * 100 + r[2]); if (j < 0) return; const x = (B.productos || [])[r[1]] || [], cod = String(x[2] == null ? "" : x[2]).replace(/'/g, "").trim(); if (!cod) return;
+      (Hh[cod] = Hh[cod] || Ms.map(() => 0))[j] += Number(r[4]) || 0; if (r[4] > 0 && r[6] > 0) { const c = cuV[cod] = cuV[cod] || [0, 0]; c[0] += r[4] * r[6]; c[1] += r[4]; } });
+    const f1 = X.tot[1] ? X.tot[1].meta / X.base : X.tot[0] ? X.tot[0].meta / X.base : 1, en = new Set(), DESC = new Set(B.desc || []), nomDe = {}, provDe = {};
+    (B.productos || []).forEach(x => { const c = String(x[2] == null ? "" : x[2]).replace(/'/g, "").trim(); if (c) { nomDe[c] = x[0] || c; provDe[c] = provN((B.cats || [])[x[1]]); } });
+    const items = X.L.map(o => { en.add(o.cod); return { cod: o.cod, nombre: o.nombre, prov: provDe[o.cod] || provN(o.prov), cls: o.cls || "", hist: Hh[o.cod] || Ms.map(() => 0), fcMes: o.qm * f1, stock: o.stock, ss: o.ss || 0, compra: o.compras[0] ? o.compras[0].q : 0, monto: o.compras[0] ? o.compras[0].monto : 0, cu: o.cu }; });
+    const cuDe = c => { const v = cuV[c]; if (v && v[1]) return v[0] / v[1]; const k = typeof COSTO !== "undefined" && COSTO ? Number(COSTO[c]) : 0; return k > 0 ? k : 0; };
+    const sinVenta = [], desc = [];
+    Object.keys(B.stock || {}).forEach(c => { const s = Number(typeof stockDe === "function" ? stockDe(c) : B.stock[c]) || 0; if (!(s > 0)) return;
+      if (DESC.has(c)) desc.push({ cod: c, nombre: nomDe[c] || c, prov: provDe[c] || "", stock: s });
+      if (!en.has(c) && !(Hh[c] && Hh[c].some(v => v > 0))) sinVenta.push({ cod: c, nombre: nomDe[c] || c, prov: provDe[c] || "Sin proveedor", stock: s, cu: cuDe(c), desc: DESC.has(c) }); });
+    return { app: APP, bodega: "DISTRIBUIDORA", corte: B.corte, stockFecha: B.stockFecha || "", lead: X.P.lead, rev: X.P.rev || 7, servicio: X.NV ? "según error y clase, servicio " + X.NV.t : X.P.seg + " días fijos",
+      meses: Ms.map(ymL), items, sinVenta, desc, informe: B.demanda || null }; }
+  function entradaLog() { const Dt = DATA(); if (!Dt || !Dt.bodegas) return null; const bods = Object.keys(Dt.bodegas);
+    const b = (typeof abB !== "undefined" && abB && bods.includes(abB)) ? abB : bods.find(esDistB) || bods[0]; if (!b) return null;
+    const X = abastDatos(b), dm = demanda(Dt), esT = esTiendaB(b), Ms = (Dt.meses || []).slice(-4), PI_ = Dt.productos || {}, en = new Set(), DESC = new Set(Dt.desc || []);
+    const hist = c => { const x = dm[c]; if (!x) return Ms.map(() => 0); return (esT ? x.t : esDistB(b) ? x.d : x.d.map((v, i) => v + x.t[i])).map(Number); };
+    const items = X.L.map(x => { en.add(x.cod); return { cod: x.cod, nombre: x.nombre, prov: provN((PI_[x.cod] || [])[1] || x.prov), cls: x.cls || "", hist: hist(x.cod), fcMes: x.q, stock: x.s, ss: x.ss || 0, compra: x.compra, monto: x.monto, cu: x.cu }; });
+    const sinVenta = [], desc = []; (Dt.bodegas[b] || []).forEach(([c, nm, s]) => { s = Number(s) || 0; if (!(s > 0)) return; const p = PI_[c] || [nm || c, ""];
+      if (DESC.has(c)) desc.push({ cod: c, nombre: p[0] || nm || c, prov: provN(p[1]), stock: s });
+      if (!en.has(c) && !hist(c).some(v => v > 0)) sinVenta.push({ cod: c, nombre: p[0] || nm || c, prov: provN(p[1]), stock: s, cu: cuDe(Dt, dm, c), desc: DESC.has(c) }); });
+    return { app: APP, bodega: b, corte: Dt.corte || "", stockFecha: Dt.stockFecha || "", lead: X.A.lead, rev: X.A.rev || 7, servicio: X.N ? "según error y clase, servicio " + X.N.t : X.A.seg + " días fijos",
+      meses: Ms.map(ymL), items, sinVenta, desc, informe: Dt.demanda || null }; }
+  const MEMO = { k: "", X: null };
+  function calc() { try { let k;
+      if (LOG) { const Dt = DATA(); k = [Dt && Dt.corte, Dt && Dt.stockFecha, typeof abB !== "undefined" ? abB : "", JSON.stringify(parA())].join("|"); }
+      else { const B = typeof D !== "undefined" ? D : null; k = [B && B.corte, B && B.rows && B.rows.length, B && B.stockFecha, JSON.stringify(abPar())].join("|"); }
+      if (MEMO.k !== k || !MEMO.X) { const E = LOG ? entradaLog() : entradaAdm(); MEMO.X = E ? DEMN.armar(E) : null; MEMO.k = k; } return MEMO.X; } catch (e) { console.error(e); return null; } }
+  function alertas() { try { const M = window.hwfMejoras; const V = M && (M.provAdm ? M.provAdm() : M.provLog ? M.provLog() : null); if (!V || !V.X) return "";
+      return V.P.length ? "Proveedores bajo " + V.U + " días de cobertura (3 meses de venta): " + V.P.map(g => g.prov + " " + DEMN.dT(g.dias) + " días").join("; ") + "." : "Todos los proveedores con " + V.U + " días o más de cobertura."; } catch (e) { return ""; } }
+  const texto = () => { const X = calc(); return X ? DEMN.texto(X, { alertas: alertas(), informe: informe() }) : ""; };
+
+  /* ---------- conexión con el script ---------- */
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  let IA = null;
+  async function responder(q, hist, usu) { const X = calc();
+    if (!X) return { ok: true, local: true, respuesta: "Todavía no hay datos de ventas y stock para calcular la demanda." };
+    const r = DEMN.local(X, q); if (r) return { ok: true, local: true, respuesta: r };
+    if (IA === null) { const p = await llamar({ accion: "asistente", ping: true }); IA = !!(p && p.ok && p.configurado); }
+    if (IA) { const a = await llamar({ accion: "asistente", modo: "demanda", app: APP, usuario: usu || APP, contexto: texto(), historial: (hist || []).slice(-10), pregunta: q });
+      if (a && a.ok && a.respuesta) return { ok: true, respuesta: a.respuesta }; if (a && a.sinClave) IA = false; }
+    return { ok: true, local: true, respuesta: DEMN.resumen(X) + "\n\nSin IA activada solo respondo lo típico: «¿qué se quiebra?», «¿cuánto comprar de …?», «¿qué proveedor está más bajo?», «¿hay sobrestock?», «tendencias», «descontinuados»." }; }
+  const SUG = ["¿Qué se quiebra antes de reponer?", "¿Qué proveedor está más bajo?", "¿Hay sobrestock?", "¿Cuánto hay que comprar?", "¿Qué productos cambian de tendencia?", "Resumen de la demanda"];
+  const bienvenida = () => { const X = calc(); return "<p><b>Experto en demanda</b> · " + (X ? "bodega " + X.bodega.replace(/[<>&]/g, "") + ", " + X.tot.conVenta + " productos con venta, " + X.tot.riesgo + " en riesgo de quiebre, orden sugerida " + DEMN.pm(X.tot.compra) + "." : "sin datos todavía.") +
+    " Pregunta por quiebres, compras, proveedores, sobrestock, tendencias o un producto por su nombre. Lo típico se calcula gratis en la app.</p>"; };
+
+  /* ---------- informe semanal (script demandaSemanal_) ---------- */
+  const IK = "hwf-dem-inf|" + APP;
+  const fechaOrd = I => { const m = /(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2})/.exec((I && I.generado) || ""); return m ? m[3] + m[2] + m[1] + m[4] + m[5] : ""; };
+  function informe() { let c = null; try { c = JSON.parse(localStorage.getItem(IK) || "null"); } catch (e) {} const a = c && c.I, X = MEMO.X, b = (X && X.informe) || (() => { try { return LOG ? DATA().demanda : D.demanda; } catch (e) { return null; } })();
+    if (a && b) return fechaOrd(a) >= fechaOrd(b) ? a : b; return a || b || null; }
+  const guardar = I => { try { localStorage.setItem(IK, JSON.stringify({ t: Date.now(), I })); } catch (e) {} };
+  const es = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const mdc = t => { const L = String(t || "").split("\n"), o = []; let ul = false; const inl = s => es(s).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+    L.forEach(l => { if (/^\s*[-•]\s+/.test(l)) { if (!ul) { o.push("<ul>"); ul = true; } o.push("<li>" + inl(l.replace(/^\s*[-•]\s+/, "")) + "</li>"); } else { if (ul) { o.push("</ul>"); ul = false; } if (l.trim()) o.push("<p>" + inl(l) + "</p>"); } }); if (ul) o.push("</ul>"); return o.join(""); };
+  const d1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toLocaleString("es-CL"), pm = DEMN.pm, n0 = DEMN.n0;
+  const SEC = [["riesgo", "Riesgo de quiebre antes de reponer", ["Producto", "Proveedor", "Stock", "Días", "Comprar u", "$ costo"], z => [z.nombre + (z.sinStock ? " · SIN STOCK" : ""), z.prov, n0(z.stock), d1(z.dias), n0(z.compra), pm(z.monto)]],
+    ["orden", "Orden sugerida por proveedor", ["Proveedor", "Productos", "$ costo", "Cobertura días", "En riesgo"], z => [z.prov, z.productos, pm(z.monto), d1(z.cobertura), z.riesgo]],
+    ["sobre", "Sobrestock (capital inmovilizado)", ["Producto", "Proveedor", "Stock", "Días", "Inmovilizado"], z => [z.nombre, z.prov, n0(z.stock), z.sinVenta ? "sin venta" : d1(z.dias), pm(z.inmovilizado)]],
+    ["tend", "Cambios de tendencia (4 semanas vs 8 anteriores)", ["Producto", "Proveedor", "4 sem. u", "Antes u", "Variación"], z => [z.nombre, z.prov, n0(z.u4), d1(z.uAntes), (z.variacion >= 0 ? "+" : "−") + Math.abs(Math.round(z.variacion * 100)) + " %"]],
+    ["nuevos", "Nuevos o reactivados con demanda", ["Producto", "Proveedor", "4 sem. u", "Neto 4 sem.", "Estado"], z => [z.nombre, z.prov, n0(z.u4), pm(z.neto4), z.estado]],
+    ["quiebres", "Quiebres de la semana pasada", ["Producto", "Proveedor", "Días sin stock", "Venta perdida"], z => [z.nombre, z.prov, d1(z.diasSinStock), pm(z.perdida)]]];
+  function cardHtml(I) {
+    const bot = `<div class="dm-bs"><button type="button" class="dm-b" data-dm="gen">Generar ahora</button>${I ? '<button type="button" class="dm-b" data-dm="xls">Excel</button>' : ""}</div>`;
+    if (!I) return `<section class="dm-card" id="dmCard" aria-live="polite"><h3>📈 Informe de demanda de la semana</h3><p class="dm-n">Aún no hay informe. El script lo arma solo los lunes desde las 8:20 (riesgo de quiebre, sobrestock, tendencias, nuevos, quiebres de la semana pasada y orden por proveedor), o tócalo ahora.</p>${bot}</section>`;
+    const K = I.kpi || {};
+    return `<section class="dm-card" id="dmCard" aria-live="polite"><h3>📈 Informe de demanda de la semana <small>${es(I.semana)} · ${es(I.generado || "")} · ${I.fuente === "ia" ? "redactado con IA" : "por reglas"}</small></h3>
+      <div class="dm-k"><div><span>Riesgo de quiebre</span><b class="${K.riesgo ? "bad" : ""}">${n0(K.riesgo)}</b></div><div><span>Orden sugerida</span><b>${pm(K.orden)}</b></div><div><span>Inmovilizado</span><b>${pm(K.inmovilizado)}</b></div><div><span>Venta perdida sem. pasada</span><b>${I.param && I.param.fotosSemana ? pm(K.perdida) : "sin fotos"}</b></div></div>
+      <div class="dm-res">${mdc(I.resumen)}</div>
+      ${SEC.map(([k, t, cab, f]) => { const l = I[k] || []; if (!l.length) return ""; return `<details data-dmsec="${k}"><summary>${t} <small>${l.length}</small></summary><div class="dm-tw"><table class="dm-t"><thead><tr>${cab.map((c, i) => `<th${i > 1 ? ' class="r"' : ""}>${c}</th>`).join("")}</tr></thead><tbody>
+        ${l.slice(0, 15).map(z => `<tr>${f(z).map((v, i) => `<td${i > 1 ? ' class="r"' : ""}>${es(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${l.length > 15 ? `<p class="dm-n">Mostrando 15 de ${l.length}; el resto en Excel.</p>` : ""}</details>`; }).join("")}
+      <p class="dm-n">${es(I.alcance || "Distribuidora")} · ventas al ${es(String(I.corte || "").split("-").reverse().join("-"))} · plazo ${I.param ? I.param.plazo : 7} + revisión ${I.param ? I.param.revision : 7} días · historial por semana en la hoja «Demanda» de «HWF Reportes».</p>${bot}</section>`; }
+  function excel(I) { const F = [["Informe de demanda " + I.semana + " · generado " + (I.generado || "") + " · " + (I.alcance || "")], [], ["Resumen"]];
+    String(I.resumen || "").replace(/\*\*/g, "").split("\n").forEach(l => F.push([l]));
+    SEC.forEach(([k, t, cab, f]) => { const l = I[k] || []; if (!l.length) return; F.push([], [t], cab); l.forEach(z => F.push(f(z).map(v => typeof v === "string" && /^[\d.]+$/.test(v) ? Number(v.replace(/\./g, "")) : v))); });
+    const nom = "Informe demanda " + I.semana + ".xlsx";
+    try { if (typeof window.hwfXlsx === "function") { const bl = window.hwfXlsx(F, "Demanda"), u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = nom; document.body.appendChild(a); HTMLAnchorElement.prototype.click.call(a); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; } } catch (e) {}
+    try { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(F), "Demanda"); XLSX.writeFile(wb, nom); return true; } catch (e) { alert("No se pudo generar el Excel: " + e.message); return false; } }
+  let cargando = false;
+  function refrescar(box) { const c = box.querySelector("#dmCard"); if (c) c.outerHTML = cardHtml(informe()); enganchar(box); }
+  function enganchar(box) { const c = box.querySelector("#dmCard"); if (!c || c.dataset.ok) return; c.dataset.ok = "1";
+    c.addEventListener("click", async e => { const b = e.target.closest("[data-dm]"); if (!b) return;
+      if (b.dataset.dm === "xls") { const I = informe(); if (I) excel(I); return; }
+      if (b.dataset.dm === "gen") { if (!conn()) { alert("Sin conexión con el script de Google: conéctate en Datos para generar el informe."); return; }
+        b.disabled = true; b.textContent = "Generando…"; const r = await llamar({ accion: "demandaAhora" });
+        if (r && r.ok && r.informe) { guardar(r.informe); refrescar(box); } else { b.disabled = false; b.textContent = "Generar ahora"; alert((r && r.error) || "No se pudo generar el informe ahora."); } } }); }
+  async function traer(box) { if (cargando || !conn()) return; let c = null; try { c = JSON.parse(localStorage.getItem(IK) || "null"); } catch (e) {} if (c && Date.now() - (c.t || 0) < 3 * 3600e3) return;
+    cargando = true; const r = await llamar({ accion: "demandaVer" }); cargando = false;
+    if (r && r.ok && r.informe) { const v = informe(); guardar(r.informe); if (!v || fechaOrd(r.informe) !== fechaOrd(v)) refrescar(box); } else if (r && r.ok) guardar(null); }
+  function poner(id) { const box = document.getElementById(id); if (!box) return; const o = box.querySelector("#dmBox"); if (o) o.remove();
+    box.insertAdjacentHTML("afterbegin", `<div class="dm-box" id="dmBox"><button type="button" class="dm-ask" id="dmAsk" aria-label="Preguntar sobre demanda al asistente">🐾 Preguntar sobre demanda</button>${cardHtml(informe())}</div>`);
+    box.querySelector("#dmAsk").onclick = () => abrirAsis(); enganchar(box); traer(box); }
+  function abrirAsis() { if (window.hwfAsistente && typeof hwfAsistente.abrirModo === "function") return hwfAsistente.abrirModo("demanda"); alert("El asistente no está disponible en esta versión de la app."); }
+  if (typeof pintarAbast === "function") { const _pa = pintarAbast; pintarAbast = function () { const r = _pa.apply(this, arguments); try { poner(LOG ? "s-abast" : "masBody"); } catch (e) { console.error(e); } return r; }; }
+  window.hwfAbast = { DEMN, calc, texto, local: q => DEMN.local(calc(), q), responder, bienvenida, sug: () => SUG.slice(), informe, cardHtml, excel, app: APP };
 })();
 </script>
 </body>
