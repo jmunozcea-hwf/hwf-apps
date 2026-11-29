@@ -73,6 +73,26 @@ input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:10
 [hidden]{display:none!important}
 @media print{nav.bn,.top button,.np{display:none!important}body{background:#fff}.card{box-shadow:none}}
 </style><style>/* patch_cardvar */:root{--card:var(--surface)}</style>
+<script>/* patch_notasflujo:head (29-11-2026): grupo de cada nota/pedido en el flujo; lo usan el avance de meta, Pedidos y Notas de la app */
+window.nfGrupoEtapa = e => ({ validado: "def", en_preparacion: "def", despachado: "fac", en_ruta: "fac", entregado: "fac", incidencia: "fac", anulado: "anu" })[e] || "pen";
+window.nfGrupo = p => { const z = p && p.tz; return z && z.g ? z.g : "pen"; };
+window.nfCerrada = p => window.nfGrupo(p) !== "pen";   /* En Defontana, Facturada o anulada: ya no es pendiente */
+window.nfTxt = z => { if (!z || !z.g || z.g === "pen") return "";
+  const corto = d => String(d || "").replace(/Factura N° /g, "FA ").replace(/Guía N° /g, "GD "), dm = f => /^\d{4}-\d{2}-\d{2}/.test(f || "") ? f.slice(8, 10) + "-" + f.slice(5, 7) : "";
+  const t = z.g === "fac" ? "Facturada" : z.g === "def" ? "En Defontana" : "Anulada";
+  return [t, z.g === "fac" ? corto(z.doc) : z.g === "def" && z.np ? "NP " + z.np : "", dm(z.f)].filter(Boolean).join(" · ") + (z.auto ? " (auto)" : ""); };
+/* Pedidos (patch_pedidos): filtro por etapa del seguimiento */
+window.nfPedClave = () => "hwf-nf-ped:" + (location.pathname.split("/").filter(Boolean).slice(-1)[0] || "inicio");
+window.nfPedSel = (VEN, LOG) => { let f = ""; try { f = localStorage.getItem(window.nfPedClave()) || ""; } catch (e) {} return /^(pen|def|fac|todas)$/.test(f) ? f : VEN ? "pen" : "todas"; };   /* Ventas: sus pendientes; Gerencia y Logística: todos (despachos, «Marcar entregado») */
+window.nfPedOk = (p, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG); return f === "todas" || window.nfGrupoEtapa(p && p.etapa) === f; };
+window.nfPedBar = (L, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG), c = { pen: 0, def: 0, fac: 0, todas: (L || []).length };
+  (L || []).forEach(p => { const k = window.nfGrupoEtapa(p.etapa); if (c[k] != null) c[k]++; });
+  return '<div class="pd-f nf-pf" role="group" aria-label="Estado en el flujo">' + [["pen", "Pendientes"], ["def", "En Defontana"], ["fac", "Facturadas"], ["todas", "Todas"]]
+    .map(([k, t]) => `<button type="button" data-nfp="${k}" aria-pressed="${f === k}">${t} · ${c[k]}</button>`).join("") + "</div>"; };
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nfp]"); if (!b) return;
+  try { localStorage.setItem(window.nfPedClave(), b.dataset.nfp); } catch (x) {}
+  const w = b.closest(".pd-w"), o = w && w.querySelector('[data-pdo][aria-pressed="true"]'); if (o) o.click(); });
+</script>
 </head><body>
 <div class="top"><div><h1>🚚 LOGÍSTICA HWF</h1><small id="tAct">Datos de Drive: —</small></div><button type="button" id="tRef">⟳ Actualizar</button></div>
 <main><section id="s-dash"></section><section id="s-inv" hidden></section><section id="s-abast" hidden></section><section id="s-rutas" hidden></section><section id="s-seg" hidden></section><section id="s-flota" hidden></section></main>
@@ -505,7 +525,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261129203640";
+const HWF_VER = "20261129224035";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2337,13 +2357,13 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
   const fch = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "-" + m[2] : ""; };
   function pintarP(box) { if (!box) return; const L = ST.L || [], hoy = new Date().toISOString().slice(0, 10);
     const q = ST.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-    const F = L.filter(p => (ST.o === "todos" || (ST.o === "b2b") === !!p.b2b) && (!ST.v || (p.cart || p.vend) === ST.v) && (!q || [p.cliente, p.num, p.comuna, p.rut, p.vend].join(" ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q)));
+    const F = L.filter(p => (typeof window.nfPedOk !== "function" || window.nfPedOk(p, VEN, LOG)) && (ST.o === "todos" || (ST.o === "b2b") === !!p.b2b) && (!ST.v || (p.cart || p.vend) === ST.v) && (!q || [p.cliente, p.num, p.comuna, p.rut, p.vend].join(" ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q)));
     const vends = [...new Set(L.map(p => p.cart || p.vend).filter(Boolean))].sort(), g = {}; F.forEach(p => { const k = p.cart || p.vend || "Sin vendedor"; (g[k] = g[k] || []).push(p); });
     const nB = F.filter(p => p.b2b).length, nHoy = F.filter(p => p.b2b && (p.emision === hoy || String(p.recibido).slice(0, 10) === hoy)).length;
     box.innerHTML = `<div class="card pd-w"><h2>${VEN ? "Mis pedidos" : "Pedidos"} <span class="muted">app de ventas y portal B2B · últimos ${ST.dias} días</span></h2>
       <p class="muted" style="font-size:.8rem;margin:4px 0 0">${VEN ? "Tus notas de pedido de la app y todos los pedidos del portal B2B (de todos los vendedores, marcados B2B). Los de tus clientes te llegan además por correo en PDF y Excel." : "Todos los pedidos, por vendedor. Los del portal van marcados B2B y llegan por correo (PDF y Excel) al vendedor, a gerencia y a administración."}</p>
       <div class="pd-f">${[7, 30, 90].map(d => `<button type="button" data-pdd="${d}" aria-pressed="${ST.dias === d}">${d} días</button>`).join("")}<button type="button" data-pda="1">${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
-      <div class="pd-f">${[["todos", "Todos"], ["b2b", "Portal B2B"], ["app", "App ventas"]].map(([k, t]) => `<button type="button" data-pdo="${k}" aria-pressed="${ST.o === k}">${t}</button>`).join("")}</div>
+      ${typeof window.nfPedBar === "function" ? window.nfPedBar(L, VEN, LOG) : ""}<div class="pd-f">${[["todos", "Todos"], ["b2b", "Portal B2B"], ["app", "App ventas"]].map(([k, t]) => `<button type="button" data-pdo="${k}" aria-pressed="${ST.o === k}">${t}</button>`).join("")}</div>
       ${vends.length > 1 ? `<div class="pd-f"><button type="button" data-pdv="" aria-pressed="${!ST.v}">Todos</button>${vends.filter(v => String(v || "").trim()).map(v => `<button type="button" data-pdv="${es(v)}" aria-pressed="${ST.v === v}">${es(v)}</button>`).join("")}</div>` : ""}
       <input class="pd-q" id="pdQ" type="search" placeholder="Buscar cliente, N°, comuna o RUT" value="${es(ST.q)}">
       ${ST.err ? `<p style="color:#B3261E;font-weight:600">${es(ST.err)}</p>` : ""}
@@ -3941,6 +3961,8 @@ const DEMN = (function () {
 @media (max-width:760px){
 html.uf-dk #ufDock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--dp-fb,12px) * 2 + 56px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid rgba(11,49,70,.12);box-shadow:0 -4px 14px rgba(11,49,70,.07);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #snBtn,#iaBtn,#snBtnLog,#ufDock{transition:translate .22s ease,opacity .22s ease}
+html.uf-dk #snBtn.mf-fl,html.uf-dk #snBtnLog.mf-fl{left:12px!important;right:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + env(safe-area-inset-bottom))!important}   /* 29-11-2026: posición arrastrada guardada (mf-fl/ia-fl) dejaba los botones sobre el texto y la franja vacía */
+html.uf-dk #iaBtn.ia-fl{right:12px!important;left:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + 3px + env(safe-area-inset-bottom))!important}
 html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html.uf-md #snBtn,html.uf-md #iaBtn,html.uf-md #snBtnLog,html.uf-md #ufDock{translate:0 calc(100% + 96px);opacity:0;pointer-events:none}
 .top-in{gap:6px!important}
 @media (max-width:480px){.top-in>.t{display:none}.top-in #btnSinc{margin-left:auto}.top-in #btnBus{margin-left:0}}   /* el título no cabía («P… Ve…»); la fecha de los datos está en Inicio */
@@ -4001,4 +4023,21 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
   franja(); modal(); msCuenta(); setInterval(() => { franja(); modal(); msCuenta(); }, 1500); addEventListener("resize", franja);
 })();
 </script>
+<style>/* patch_notasflujo */
+.nf-seg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.nf-seg button{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:7px 12px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;min-height:40px}
+.nf-seg button b{font-variant-numeric:tabular-nums;margin-left:2px}
+.nf-seg button[aria-pressed="true"]{background:#0B3146;border-color:#0B3146;color:#fff}
+.nf-st{display:inline-block;margin-top:6px;font-size:.76rem;font-weight:800;border-radius:999px;padding:3px 9px}
+.nf-st.fac{background:#DDF3E5;color:#1C7A4E}.nf-st.def{background:#E3EEF5;color:#1F5673}.nf-st.anu{background:#ECEFF2;color:#5B6874}
+.na-n.nf-cerr{border-left-color:#3FBF7F}
+.nf-acc{display:flex;justify-content:flex-end;margin:-4px 0 10px}
+.nf-re{font-size:.8rem;min-height:40px}
+.nf-det{border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px}.nf-det small{color:#33414D}
+.nf-det.fac{background:#E9F7EF}.nf-det.def{background:#EEF3F7}.nf-det.pen{background:#FFF7E3}.nf-det.anu{background:#F1F3F5}
+.nf-det .nf-re{justify-self:start;margin-top:4px}
+.nf-pf button[aria-pressed="true"]{background:#1C7A4E!important;border-color:#1C7A4E!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nf-det small{color:inherit}}
+:root[data-theme="dark"] .nf-det small{color:inherit}
+</style>
 </body></html>
