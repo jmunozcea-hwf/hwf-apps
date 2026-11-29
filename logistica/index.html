@@ -505,7 +505,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261129185749";
+const HWF_VER = "20261129203640";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -3934,6 +3934,71 @@ const DEMN = (function () {
   function abrirAsis() { if (window.hwfAsistente && typeof hwfAsistente.abrirModo === "function") return hwfAsistente.abrirModo("demanda"); alert("El asistente no está disponible en esta versión de la app."); }
   if (typeof pintarAbast === "function") { const _pa = pintarAbast; pintarAbast = function () { const r = _pa.apply(this, arguments); try { poner(LOG ? "s-abast" : "masBody"); } catch (e) { console.error(e); } return r; }; }
   window.hwfAbast = { DEMN, calc, texto, local: q => DEMN.local(calc(), q), responder, bienvenida, sug: () => SUG.slice(), informe, cardHtml, excel, app: APP };
+})();
+</script>
+<style>/* patch_usabilidad */
+#ufDock{display:none}
+@media (max-width:760px){
+html.uf-dk #ufDock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--dp-fb,12px) * 2 + 56px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid rgba(11,49,70,.12);box-shadow:0 -4px 14px rgba(11,49,70,.07);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:translate .22s ease,opacity .22s ease}
+html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html.uf-md #snBtn,html.uf-md #iaBtn,html.uf-md #snBtnLog,html.uf-md #ufDock{translate:0 calc(100% + 96px);opacity:0;pointer-events:none}
+.top-in{gap:6px!important}
+@media (max-width:480px){.top-in>.t{display:none}.top-in #btnSinc{margin-left:auto}.top-in #btnBus{margin-left:0}}   /* el título no cabía («P… Ve…»); la fecha de los datos está en Inicio */
+.top-in #selMes{flex:0 0 auto!important;min-width:max-content!important;height:40px}
+.top-in #admFiltV{flex:0 1 auto;min-width:66px!important;max-width:34vw;height:40px;text-overflow:ellipsis}
+.top-in #btnSinc,.top-in #btnBus{flex:0 0 auto;min-width:40px;height:40px}
+:where(main) :where(select,input[type=text],input[type=search],input[type=number],input[type=date],input[type=month],input[type=email],input[type=tel],input:not([type])){min-height:40px}   /* :where = sin especificidad: nunca achica lo que ya era más alto */
+:where(main) :where(summary){padding-top:10px;padding-bottom:10px}
+:where(main) :where(button),:where(#mwBand) :where(button),:where(#vcWrap) :where(select,input:not([type=checkbox]):not([type=radio])){min-height:40px}
+:where(main) :where(.lk){min-height:40px;display:inline-flex;align-items:center}
+#snPanel button.uf-toc,#ifTabs button.uf-toc,.mg-tabs button.uf-toc,#urHoy button.uf-toc,#ifMas button.uf-toc,nav.bottom button.uf-toc{background:rgba(38,166,154,.18)!important;transition:none}
+}
+@media (max-width:760px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
+@media (max-width:760px){:root[data-theme="dark"] #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
+@media (prefers-reduced-motion:reduce){#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:none}}
+</style>
+<script>/* patch_usabilidad: botones flotantes sin tapar texto, foco a la vista y señal al tocar */
+(function () {
+  if (window.__ufOk) return; window.__ufOk = 1;
+  const de = document.documentElement, BT = () => ["snBtn", "iaBtn", "snBtnLog"].map(i => document.getElementById(i)).filter(Boolean);
+  const tel = () => matchMedia("(max-width:760px)").matches;
+  let dock = null;
+  function franja() { const hay = tel() && BT().some(b => b.id !== "iaBtn" && b.getClientRects().length && getComputedStyle(b).position === "fixed" && getComputedStyle(b).display !== "none");
+    if (hay && !dock) { dock = document.createElement("div"); dock.id = "ufDock"; dock.setAttribute("aria-hidden", "true"); document.body.appendChild(dock); }
+    de.classList.toggle("uf-dk", hay); }
+  /* esconder al bajar, mostrar al subir / arriba / al final */
+  let y0 = scrollY, oc = false, tecl = false;
+  const poner = v => { v = v || tecl; if (v === oc) return; oc = v; de.classList.toggle("uf-oc", v); };
+  window.ufMostrar = () => { tecl = false; poner(false); };
+  addEventListener("scroll", () => { const y = scrollY, dy = y - y0; if (Math.abs(dy) < 8) return; y0 = y;
+    const fin = y + innerHeight >= de.scrollHeight - 12; poner(!(y < 60 || fin || dy < 0)); }, { passive: true });
+  /* teclado: esconder botones y llevar el campo a la vista */
+  const esCampo = e => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(e.type)) || e.isContentEditable);
+  document.addEventListener("focusin", e => { if (!tel() || !esCampo(e.target)) return; tecl = true; poner(true); });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!esCampo(document.activeElement)) { tecl = false; poner(false); } }, 120));
+  const vv = window.visualViewport;
+  if (vv) vv.addEventListener("resize", () => { const a = document.activeElement; if (!tel() || !esCampo(a)) return; const r = a.getBoundingClientRect();
+    if (r.bottom > vv.height - 8 || r.top < 0) a.scrollIntoView({ block: "center" }); });
+  /* señal inmediata al apoyar el dedo */
+  document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest("#snPanel button,#ifTabs button,.mg-tabs button,#urHoy button,#ifMas button,nav.bottom button"); if (!b) return;
+    b.classList.add("uf-toc"); setTimeout(() => b.classList.remove("uf-toc"), 450); }, { passive: true, capture: true });
+  /* desplegables de patch_menusel: no ofrecer opciones que la app oculta con CSS (p. ej. Marketing › Instagram y Mailing, quitadas
+     el 29-11-2026: elegirlas desde el desplegable daba error y dejaba otra pantalla) */
+  const ocultoCss = b => getComputedStyle(b).display === "none";
+  const bsDe = g => [...g.children].filter(b => b.tagName === "BUTTON" && b.style.display !== "none" && !b.hidden);
+  let msG = null;
+  function msLimpiar() { const h = document.querySelector(".ms-hoja"); if (!h || !msG) return; const bs = bsDe(msG);
+    h.querySelectorAll(".ms-op").forEach(o => { const b = bs[Number(o.dataset.i)]; if (b && ocultoCss(b)) o.remove(); }); }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ms-btn"); if (b) { msG = b.nextElementSibling; setTimeout(msLimpiar, 0); } }, true);
+  function msCuenta() { document.querySelectorAll(".ms-btn").forEach(b => { const g = b.nextElementSibling, n = b.querySelector(".ms-n"); if (!g || !n || !g.classList.contains("ms-oc")) return;
+    const k = bsDe(g).filter(x => !ocultoCss(x)).length, t = k + " opciones"; if (n.textContent !== t && /opciones$/.test(n.textContent)) n.textContent = t; }); }
+  /* ventana a pantalla completa abierta (ficha, Verificar carteras, Detalle…): los flotantes se esconden, la ventana tiene su cierre */
+  function modal() { let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2), m = false;
+    for (; e && e !== document.body; e = e.parentElement) { if (e.id === "ufDock" || e.id === "snPanel") break; const cs = getComputedStyle(e);
+      if (cs.position === "fixed" && !e.closest("header,.top") && e.getBoundingClientRect().height > innerHeight * .7) { m = true; break; } }
+    de.classList.toggle("uf-md", m && tel()); }
+  document.addEventListener("click", () => { setTimeout(modal, 350); setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
+  franja(); modal(); msCuenta(); setInterval(() => { franja(); modal(); msCuenta(); }, 1500); addEventListener("resize", franja);
 })();
 </script>
 </body></html>
