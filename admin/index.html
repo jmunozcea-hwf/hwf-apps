@@ -19,7 +19,12 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
       L.sort(function (a, b) { return b[1] - a[1]; });
       for (var j = 0; j < L.length; j++) { this.removeItem(L[j][0]); try { return set.call(this, k, v); } catch (e3) { if (!esCuota(e3)) throw e3; } }
       throw e; } };
-  S.getItem = function (k) { var v = get.call(this, k); if (v && v.charCodeAt(0) === 1 && v.slice(0, 4) === MK) { try { var d = LZString.decompressFromUTF16(v.slice(4)); return d == null ? null : d; } catch (e) { return null; } } return v; };
+  /* 30-11-2026: memo de la última descompresión por clave (al abrir, Gerencia leía hwf-dv-admin 4–5 veces y descomprimía cada vez;
+     ~100 ms con CPU 4× y los datos de prueba, más con los reales). Se compara el texto guardado completo: si cambió, se descomprime de nuevo. */
+  var MEMO = typeof WeakMap === "function" ? new WeakMap() : null;
+  S.getItem = function (k) { var v = get.call(this, k); if (v && v.charCodeAt(0) === 1 && v.slice(0, 4) === MK) { var m = null, c;
+      if (MEMO) { m = MEMO.get(this); if (!m) { m = Object.create(null); try { MEMO.set(this, m); } catch (e) { m = null; } } c = m && m[k]; if (c && c[0] === v) return c[1]; }
+      try { var d = LZString.decompressFromUTF16(v.slice(4)); if (d == null) return null; if (m) m[k] = [v, d]; return d; } catch (e) { return null; } } return v; };
 })();</script>
 <script>/* patch_acciones_h */try{var m=/[#&]pedido=([^&]+)/.exec(location.hash);if(m)sessionStorage.setItem("hwf-ir-pedido",decodeURIComponent(m[1]))}catch(e){}</script>
 <script>/* patch_congruencia_cat: contenido público (promos, ofertas, novedades, sin stock) y precio final único (publicos/FUENTES.md) */
@@ -5226,7 +5231,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261130140347";
+const HWF_VER = "20261130160853";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -6252,7 +6257,12 @@ function npVer(n) {
       });
     } catch (e) {}
   }
-  let pend = false; const prog = () => { if (pend) return; pend = true; setTimeout(() => { pend = false; aplicar(); }, 120); };
+  /* 30-11-2026: mientras el navegador todavía lee la página (readyState «loading») no se recalcula: cada tanda de nodos del arranque
+     disparaba aplicar() (5 de 7 veces antes de DOMContentLoaded en Gerencia, ~40 ms c/u con CPU 4×, forzando estilo y diseño) y el
+     Inicio recién se dibuja al terminar de leerla. Se calcula una vez al terminar y luego igual que antes. */
+  let pend = false, leyendo = document.readyState === "loading";
+  const prog = () => { if (pend) return; pend = true; if (leyendo) return; setTimeout(() => { pend = false; aplicar(); }, 120); };
+  if (leyendo) document.addEventListener("DOMContentLoaded", () => { leyendo = false; pend = false; prog(); });
   prog(); setTimeout(prog, 1500);
   new MutationObserver(m => { if (m.every(x => x.type === "attributes" && x.attributeName === "data-par")) return; prog(); }).observe(document.body, { childList: true, subtree: true });
   addEventListener("resize", prog);
