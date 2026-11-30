@@ -525,7 +525,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261129224035";
+const HWF_VER = "20261130140347";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -4040,4 +4040,166 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nf-det small{color:inherit}}
 :root[data-theme="dark"] .nf-det small{color:inherit}
 </style>
+<style>/* patch_rutaorden */
+.ro-gen{margin:10px 0 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);color:var(--ink)}
+.ro-gen>b,.ro-rt .ro-lab{font-size:.84rem;font-weight:800}.ro-gen small,.ro-rt small{color:var(--muted);font-weight:600}
+.ro-rt{margin:6px 0 8px;padding:8px 10px;border:1px dashed var(--line);border-radius:12px;color:var(--ink)}
+.ro-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 4px}
+@media(min-width:700px){.ro-seg{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ro-seg button{font:inherit;font-size:.84rem;font-weight:700;min-height:44px;padding:6px 8px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;overflow-wrap:anywhere;line-height:1.2}
+.ro-seg button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.ro-seg button:focus-visible,.ro-ctl button:focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+.ro-dif{margin:4px 0 0;font-size:.84rem;font-weight:800;overflow-wrap:anywhere}.ro-dif.mas{color:#8A5300}.ro-dif.ok{color:var(--verde)}
+.ro-av{margin:6px 0 0;font-size:.82rem;font-weight:700;color:var(--rojo);overflow-wrap:anywhere}
+.ro-ayuda{margin:4px 0 0;font-size:.78rem;color:var(--muted)}
+.ro-ctl{display:flex;gap:6px;align-items:center;margin:6px 0 4px}
+.ro-ctl button{font:inherit;font-weight:800;min-width:46px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;padding:0 10px}
+.ro-ctl button:disabled{opacity:.35;cursor:default}
+.ro-ctl .ro-h{flex:1 1 auto;touch-action:none;cursor:grab;font-size:1.25rem;letter-spacing:.1em;user-select:none;-webkit-user-select:none}
+.ro-ctl .ro-hl{font-size:.74rem;font-weight:700;letter-spacing:0;color:var(--muted)}
+.ro-ctl .ro-pos{margin-left:auto;font-size:.76rem;color:var(--muted);white-space:nowrap}
+.rt li.ro-drag{background:var(--sunk);outline:2px solid var(--oro);border-radius:8px;position:relative;z-index:2}
+.rt li.ro-drag .ro-h{cursor:grabbing}
+.ro-imp{display:none}
+.ro-pin{background:none!important;border:0!important}
+.ro-pin b{display:grid;place-items:center;width:20px;height:20px;font:800 11px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.75),0 0 3px rgba(0,0,0,.75);pointer-events:none}
+@media print{.ro-imp{display:block;margin:2px 0 4px;font-size:.8rem}}
+</style>
+<script>/* patch_rutaorden: orden de las paradas por ruta (óptimo · cerca→lejos · lejos→cerca · manual) */
+/* rutaorden:puro */
+const RO_MODOS = [["opt", "Óptimo", "Óptimo (menor recorrido)"], ["cerca", "Cerca → lejos", "De más cerca a más lejos de la bodega"], ["lejos", "Lejos → cerca", "De más lejos a más cerca (se vuelve entregando hacia la bodega)"], ["man", "Manual", "Manual (orden elegido a mano)"]];
+const roValido = m => RO_MODOS.some(x => x[0] === m);
+const roClave = (u, vi) => u.v.id + "|" + (vi + 1);
+const roModoDe = (k, ST, def) => { const e = ST && ST[k]; return e && roValido(e.m) ? e.m : (roValido(def) ? def : "opt"); };
+/* distancia desde la bodega = la del optimizador (RT.d0: por calles o línea recta × factor de ruta) */
+const roPorDist = (r, d0, desc) => r.slice().sort((a, b) => (desc ? d0[b] - d0[a] : d0[a] - d0[b]) || a - b);
+/* orden manual: lo guardado (por id) que sigue en la ruta, y al final las paradas nuevas (en orden óptimo) */
+function roManual(r, opt, ids, idDe) {
+  const porId = {}, usado = {}, orden = []; r.forEach(x => { porId[idDe(x)] = x; });
+  (ids || []).forEach(id => { if (porId[id] != null && !usado[id]) { usado[id] = 1; orden.push(porId[id]); } });
+  const pos = x => { const i = (opt || []).indexOf(x); return i < 0 ? 1e9 + x : i; };
+  const nuevas = r.filter(x => !usado[idDe(x)]).sort((a, b) => pos(a) - pos(b));
+  const ausentes = (ids || []).filter((id, i, a) => porId[id] == null && a.indexOf(id) === i).length;
+  return { orden: orden.concat(nuevas), nuevas, ausentes };
+}
+/* mejor orden (menor recorrido) de un conjunto de paradas: 2-opt y traslado de una parada, desde tres partidas; ok(o) = respeta horarios */
+function roMejorar(r, len, ok, d0) {
+  const bus = ini => { let o = ini.slice(), mej = true, it = 0;
+    while (mej && it++ < 40) { mej = false;
+      for (let a = 0; a < o.length - 1; a++) for (let b = a + 1; b < o.length; b++) { const n = o.slice(0, a).concat(o.slice(a, b + 1).reverse(), o.slice(b + 1)); if (len(n) < len(o) - 1e-6 && ok(n)) { o = n; mej = true; } }
+      for (let a = 0; a < o.length; a++) { const x = o[a], sin = o.slice(0, a).concat(o.slice(a + 1));
+        for (let p = 0; p <= sin.length; p++) { if (p === a) continue; const n = sin.slice(0, p).concat([x], sin.slice(p)); if (len(n) < len(o) - 1e-6 && ok(n)) { o = n; mej = true; break; } } } }
+    return o; };
+  const ini = [r.slice(), roPorDist(r, d0, false), roPorDist(r, d0, true)].filter(ok); let mejor = null;
+  ini.forEach(i => { const o = bus(i); if (!mejor || len(o) < len(mejor) - 1e-9) mejor = o; });
+  return mejor || r.slice(); }
+const roMueve1 = (o, i, d) => { const j = i + d; if (i < 0 || j < 0 || i >= o.length || j >= o.length) return o.slice(); const n = o.slice(); n[i] = o[j]; n[j] = o[i]; return n; };
+const roSigno = (n, f) => (n > 0 ? "+" : n < 0 ? "−" : "") + f(Math.abs(n));
+/* diferencia contra el óptimo: d = { km, costo, h }; nf y fmt son los de la app (miles con punto) */
+function roDifTxt(d, nf, fmt) {
+  if (Math.abs(d.km) < 0.5 && Math.abs(d.costo) < 500) return "igual que el óptimo (menor recorrido)";
+  const km = v => (v < 10 ? nf(v, 1) : nf(v)) + " km";
+  return roSigno(d.km, km) + " · " + roSigno(d.costo, fmt) + " vs óptimo" + (Math.abs(d.h) >= 0.05 ? " · " + roSigno(d.h, v => nf(v, 1) + " h") + " de jornada" : ""); }
+/* aplica el modo de cada ruta sobre RT.res (en el mismo lugar). ST = { "veh|vuelta": { m, ids } } se actualiza; def = modo general.
+   Devuelve { cambio, avisos }. Idempotente. */
+function roAplicar(RT, ST, def) {
+  const R = RT.res, avisos = []; let cambio = false; RT.roAv = RT.roAv || {}; RT.roInfo = {};
+  const idDe = x => String(RT.S[x].id);
+  R.usos.forEach(u => u.viajes.forEach((r, vi) => {
+    const k = roClave(u, vi), sig = r.slice().sort((a, b) => a - b).join(","), conV = r.some(x => RT.S[x].ven), okf = o => !conV || RT.sim(o, u.v).ok;
+    if (!r._ro) r._ro = { sig, opt: r.slice() };                                       /* recién armada: el orden del optimizador es el óptimo */
+    else if (r._ro.sig !== sig) r._ro = { sig, opt: roMejorar(r, RT.len, okf, RT.d0) }; /* cambiaron sus paradas (p. ej. «Mover a…») */
+    const opt = r._ro.opt, m = roModoDe(k, ST, def); let obj;
+    if (m === "opt") obj = opt;
+    else if (m === "cerca") obj = roPorDist(r, RT.d0, false);
+    else if (m === "lejos") obj = roPorDist(r, RT.d0, true);
+    else { const e = ST[k] || {}, hay = e.ids && e.ids.length;
+      if (!hay) { obj = r.slice(); ST[k] = Object.assign({}, e, { ids: obj.map(idDe) }); cambio = true; }
+      else { const g = roManual(r, opt, e.ids, idDe); obj = g.orden;
+        if (g.nuevas.length || g.ausentes) { ST[k] = Object.assign({}, e, { ids: obj.map(idDe) }); cambio = true;
+          const msg = "Cambiaron las paradas de esta ruta: " + (g.nuevas.length ? g.nuevas.length + (g.nuevas.length === 1 ? " nueva queda al final" : " nuevas quedan al final") : "") + (g.nuevas.length && g.ausentes ? " y " : "") + (g.ausentes ? g.ausentes + (g.ausentes === 1 ? " ya no está" : " ya no están") : "") + ".";
+          RT.roAv[k] = msg; avisos.push(msg); } } }
+    if (obj.join() !== r.join()) r.splice(0, r.length, ...obj);
+    RT.roInfo[k] = { m, opt: opt.slice() }; }));
+  R.total = R.usos.reduce((t, u) => t + u.v.fijo + u.viajes.reduce((s, r) => s + RT.costo(r, u.v), 0), 0);
+  return { cambio, avisos }; }
+/* /rutaorden:puro */
+(function () {
+  if (typeof pintarResultado !== "function" || typeof ruOptimizar !== "function" || typeof rtFecha !== "function") return;
+  const $r = id => document.getElementById(id);
+  const stK = () => "rtOrd:" + rtFecha();
+  const stGet = () => { const o = lsGet(stK(), {}); return o && typeof o === "object" ? o : {}; };
+  const stSet = o => { lsSet(stK(), o); try { const lim = "rtOrd:" + fLocal(new Date(Date.now() - 30 * 864e5)); Object.keys(localStorage).filter(x => x.indexOf("hwf-log:rtOrd:") === 0 && x.slice(9) < lim).forEach(x => localStorage.removeItem(x)); } catch (e) {} };
+  const defGet = () => { const m = lsGet("ordenDef", "opt"); return roValido(m) ? m : "opt"; };
+  const NOM = Object.fromEntries(RO_MODOS.map(x => [x[0], x[1]])), LARGO = Object.fromEntries(RO_MODOS.map(x => [x[0], x[2]]));
+  const rutas = () => { const L = []; if (RT && RT.res) RT.res.usos.forEach(u => u.viajes.forEach((r, vi) => L.push({ u, r, vi, k: roClave(u, vi) }))); return L; };
+  function aplicar() { if (!RT || !RT.res || !RT.d0) return; const ST = stGet(), z = roAplicar(RT, ST, defGet()); if (z.cambio) stSet(ST);
+    try { const U = lsGet("ultimaRuta", null); if (U) { U.total = RT.res.total; U.km = RT.res.usos.reduce((t, u) => t + u.viajes.reduce((s, r) => s + RT.len(r), 0), 0); lsSet("ultimaRuta", U); } } catch (e) {}
+    if (z.avisos.length) toast(z.avisos[0] + (z.avisos.length > 1 ? " (y " + (z.avisos.length - 1) + " ruta" + (z.avisos.length > 2 ? "s" : "") + " más)" : "")); }
+  const seg = (act, extra) => `<div class="ro-seg" role="group" aria-label="Orden de las paradas">${RO_MODOS.map(([m, t, l]) => `<button type="button" data-ro-m="${m}" aria-pressed="${m === act}" title="${esc(l)}">${t}</button>`).join("")}</div>`;
+  function decorar() {
+    const box = $r("rRes"); if (!box || !RT || !RT.res || !RT.sim || !RT.roInfo) return;
+    box.querySelectorAll(".ro-gen,.ro-rt,.ro-ctl,.ro-imp").forEach(e => e.remove());
+    const L = rutas(), cards = box.querySelectorAll(".card.rt"), jor = rtHor() ? par().jornada : null, ST = stGet(), def = defGet(), horasU = new Map();
+    ruPlan().forEach(o => horasU.set(o.u, (o.z.fin - RT.sal) / 60));
+    const T = { km: 0, costo: 0, h: 0, n: 0, exc: 0 };
+    L.forEach((o, i) => { const c = cards[i]; if (!c) return; const { u, r, k } = o, info = RT.roInfo[k]; if (!info) return; const m = info.m, opt = info.opt, n = r.length, ol = c.querySelector("ol"); if (!ol) return;
+      ol.querySelectorAll(":scope > li").forEach((li, j) => { li.dataset.x = r[j]; });
+      if (n < 2) return;
+      const d = { km: RT.len(r) - RT.len(opt), costo: RT.costo(r, u.v) - RT.costo(opt, u.v), h: RT.horas(r, u.v) - RT.horas(opt, u.v) };
+      const exc = jor != null && horasU.get(u) > jor + 1e-9, fuera = r.filter(x => RT.eta && RT.eta[x] && RT.eta[x].fuera).length, igual = Math.abs(d.km) < 0.5 && Math.abs(d.costo) < 500;
+      T.km += d.km; T.costo += d.costo; T.h += d.h; T.n++; if (exc) T.exc++;
+      const av = RT.roAv && RT.roAv[k];
+      const html = `<div class="ro-rt np" data-ro-k="${esc(k)}"><span class="ro-lab">Orden de las paradas${ST[k] && roValido(ST[k].m) ? "" : ' <small>(el general)</small>'}</span>${seg(m)}
+        <p class="ro-dif ${igual || d.km <= 0 ? "ok" : "mas"}">${esc(roDifTxt(d, nf, fmt))}</p>
+        ${m === "man" ? '<p class="ro-ayuda">Arrastra ≡ o usa ▲ ▼ para cambiar el orden. Se guarda en este equipo para este día.</p>' : ""}
+        ${av && m === "man" ? `<p class="ro-av" role="status">${esc(av)}</p>` : ""}
+        ${exc ? `<p class="ro-av" role="alert">⚠ Con este orden la jornada de ${esc(u.v.nombre)} llega a ${nf(horasU.get(u), 1)} h (máximo ${nf(jor, 1)} h).</p>` : ""}
+        ${fuera && m !== "opt" ? `<p class="ro-av" role="alert">⚠ ${fuera} ${fuera === 1 ? "parada queda fuera" : "paradas quedan fuera"} del horario de recepción con este orden.</p>` : ""}</div>
+        <p class="ro-imp">Orden de las paradas: ${esc(LARGO[m])}</p>`;
+      (c.querySelector(".ru-sal") || ol).insertAdjacentHTML("beforebegin", html);
+      if (m === "man") ol.querySelectorAll(":scope > li").forEach((li, j) => { const cli = esc(RT.S[r[j]].cli);
+        li.insertAdjacentHTML("beforeend", `<div class="ro-ctl np" data-k="${esc(k)}"><button type="button" class="ro-h" aria-label="Arrastrar para reordenar: ${cli}" title="Arrastra para cambiar el orden">≡ <span class="ro-hl">arrastrar</span></button><button type="button" class="ro-up" aria-label="Subir ${cli}"${j === 0 ? " disabled" : ""}>▲</button><button type="button" class="ro-dn" aria-label="Bajar ${cli}"${j === n - 1 ? " disabled" : ""}>▼</button><span class="ro-pos">${j + 1} de ${n}</span></div>`); }); });
+    const env = box.querySelector("#rEnv"), fila = env && env.parentNode;
+    if (fila) { const igual = Math.abs(T.km) < 0.5 && Math.abs(T.costo) < 500;
+      fila.insertAdjacentHTML("beforebegin", `<div class="ro-gen np"><b>Orden de las paradas</b> <small>de todas las rutas; cada ruta puede cambiar el suyo abajo</small>${seg(def)}
+        ${T.n ? `<p class="ro-dif ${igual || T.km <= 0 ? "ok" : "mas"}">Total del día: ${esc(roDifTxt(T, nf, fmt))}</p>` : ""}${T.exc ? `<p class="ro-av" role="alert">⚠ ${T.exc} ${T.exc === 1 ? "ruta excede" : "rutas exceden"} la jornada con el orden elegido.</p>` : ""}</div>`); }
+    /* número visible de cada parada en el mapa (según el orden elegido) */
+    try { if (window.L && typeof mapa !== "undefined" && mapa) L.forEach(o => o.r.forEach((x, j) => { const s = RT.S[x]; window.L.marker([s.lat, s.lng], { icon: window.L.divIcon({ className: "ro-pin", html: "<b>" + (j + 1) + "</b>", iconSize: [20, 20], iconAnchor: [10, 10] }), interactive: false, keyboard: false }).addTo(mapa); })); } catch (e) { console.error(e); }
+    if (RT.roFoco) { const f = RT.roFoco; RT.roFoco = null; const li = box.querySelector(`.card.rt li[data-x="${f.x}"]`); if (li) { let b = li.querySelector(f.dir < 0 ? ".ro-up" : ".ro-dn"); if (b && b.disabled) b = li.querySelector(f.dir < 0 ? ".ro-dn" : ".ro-up"); if (b) b.focus(); } }
+  }
+  /* «rutaGuardar»: cada ruta lleva su modo de orden (`orden`); las paradas ya van en ese orden */
+  function armar() { const f = window.rtArmaRutas; if (typeof f !== "function" || f._ro) return;
+    const g = function () { const rs = f.apply(this, arguments), ST = stGet(), def = defGet(); rs.forEach(o => { o.orden = roModoDe(o.veh + "|" + o.vuelta, ST, def); }); return rs; }; g._ro = 1; window.rtArmaRutas = g; }
+  const _pr = pintarResultado;
+  pintarResultado = function () { try { aplicar(); } catch (e) { console.error(e); } const r = _pr.apply(this, arguments); try { decorar(); armar(); } catch (e) { console.error(e); } return r; };
+  /* acciones */
+  const ruta = k => rutas().find(o => o.k === k);
+  function commit(k, orden, foco) { const ST = stGet(); ST[k] = Object.assign({}, ST[k], { m: "man", ids: orden.map(x => String(RT.S[x].id)) }); stSet(ST); if (RT.roAv) delete RT.roAv[k]; RT.roFoco = foco || null; pintarResultado(); }
+  function cambiarModo(k, m) { const ST = stGet(); if (k) ST[k] = Object.assign({}, ST[k], { m }); else { Object.keys(ST).forEach(x => { if (ST[x]) delete ST[x].m; }); lsSet("ordenDef", m); }
+    stSet(ST); pintarResultado();
+    const o = k ? ruta(k) : null, inf = o && RT.roInfo[k], tx = $r("rRes") && $r("rRes").querySelector(k ? `.ro-rt[data-ro-k="${k}"] .ro-dif` : ".ro-gen .ro-dif");
+    toast((k ? "Orden de esta ruta: " : "Orden de todas las rutas: ") + NOM[m] + (tx ? " · " + tx.textContent.replace(/^Total del día: /, "") : "") + "."); }
+  document.addEventListener("click", e => { const t = e.target; if (!t.closest) return; const b = t.closest("[data-ro-m]");
+    if (b && b.closest("#rRes")) { const rt = b.closest("[data-ro-k]"); cambiarModo(rt ? rt.dataset.roK : "", b.dataset.roM); return; }
+    const mv = t.closest(".ro-up,.ro-dn"); if (!mv || mv.disabled) return; const li = mv.closest("li"), k = mv.closest(".ro-ctl").dataset.k, o = ruta(k); if (!o || !li) return;
+    const x = +li.dataset.x, i = o.r.indexOf(x), d = mv.classList.contains("ro-up") ? -1 : 1; commit(k, roMueve1(o.r, i, d), { x, dir: d }); });
+  document.addEventListener("keydown", e => { const h = e.target.closest && e.target.closest(".ro-h"); if (!h || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return; e.preventDefault(); const li = h.closest("li"), k = h.closest(".ro-ctl").dataset.k, o = ruta(k); if (!o) return;
+    const x = +li.dataset.x, d = e.key === "ArrowUp" ? -1 : 1; commit(k, roMueve1(o.r, o.r.indexOf(x), d), { x, dir: d }); });
+  /* arrastrar con el asa ≡ (táctil y mouse); al soltar se guarda el orden y se repinta */
+  let DR = null;
+  function mueve() { if (!DR) return; const { li, ol } = DR, y = DR.y, hs = [...ol.children].filter(s => s !== li); if (!hs.length) return;
+    const p = hs[0].getBoundingClientRect(), q = hs[hs.length - 1].getBoundingClientRect();
+    if (y < p.top) { if (ol.firstElementChild !== li) ol.insertBefore(li, ol.firstElementChild); return; } if (y > q.bottom) { if (ol.lastElementChild !== li) ol.appendChild(li); return; }
+    for (const s of hs) { const b = s.getBoundingClientRect(); if (y >= b.top && y <= b.bottom) { if (y < b.top + b.height / 2) { if (s.previousElementSibling !== li) ol.insertBefore(li, s); } else if (s.nextElementSibling !== li) ol.insertBefore(li, s.nextElementSibling); return; } } }
+  function fin() { if (!DR) return; const { li, ol, k, h, ini } = DR; DR = null; clearInterval(fin.t); li.classList.remove("ro-drag"); try { h.releasePointerCapture(fin.id); } catch (e) {}
+    const orden = [...ol.children].map(s => +s.dataset.x); if (orden.join() !== ini.join()) commit(k, orden, { x: +li.dataset.x, dir: 1 }); }
+  document.addEventListener("pointerdown", e => { const h = e.target.closest && e.target.closest(".ro-h"); if (!h || (e.button != null && e.button > 0)) return; const li = h.closest("li"), ol = li && li.parentNode; if (!ol) return; e.preventDefault();
+    DR = { li, ol, h, y: e.clientY, k: h.closest(".ro-ctl").dataset.k, ini: [...ol.children].map(s => +s.dataset.x) }; fin.id = e.pointerId; try { h.setPointerCapture(e.pointerId); } catch (x) {} li.classList.add("ro-drag");
+    clearInterval(fin.t); fin.t = setInterval(() => { if (!DR) return; if (DR.y < 70) window.scrollBy(0, -14); else if (DR.y > innerHeight - 110) window.scrollBy(0, 14); mueve(); }, 30); });
+  document.addEventListener("pointermove", e => { if (!DR) return; DR.y = e.clientY; mueve(); });
+  document.addEventListener("pointerup", fin); document.addEventListener("pointercancel", fin);
+  try { if (RT && RT.res && $r("rRes")) pintarResultado(); } catch (e) {}   /* si ya había rutas armadas antes de cargar este bloque */
+})();
+</script>
 </body></html>
