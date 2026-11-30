@@ -1406,6 +1406,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="cots" aria-pressed="false">NP Defontana</button>
       <button type="button" data-m="pedidos" aria-pressed="false">Pedidos</button>
       <button type="button" data-m="traza" aria-pressed="false">Trazabilidad</button>
+      <button type="button" data-m="caldesp" aria-pressed="false">Despachos de la semana</button>
       <button type="button" data-m="napp" aria-pressed="false">NP App</button>
       <button type="button" data-m="clientes" aria-pressed="false">Clientes por vendedor</button>
       <button type="button" data-m="cobranza" aria-pressed="false">Cobranza</button>
@@ -5231,7 +5232,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261130160853";
+const HWF_VER = "20261130174636";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11278,7 +11279,7 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:cubo", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -14432,6 +14433,136 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
         const s = store.get("adm-prosp", null); if (s && s.lista && x.prospecto) { s.lista = s.lista.map(p => p.id === o.id ? x.prospecto : p); s.version = ""; store.set("adm-prosp", s); }
         toast(`${o.id} volvió a prospecto. Ese documento no lo vuelve a convertir.`); try { cerrarSheet(); } catch (e) {} pintarEmbudo(); }; } catch (e) { console.error(e); }
     return r; };
+})();
+</script>
+<style>/* patch_caldespacho */
+.cd{--cd-sf:var(--surface,#fff);--cd-sk:var(--sunk,#EEF2F5);--cd-ln:var(--line,#DAE1E7);--cd-tx:var(--ink,#0F1E29);--cd-mu:var(--muted,#5B6874);--cd-nv:var(--navy,#0B3146);--cd-hoy:#FFF4D6;--cd-hoyb:#E5B94A;--cd-fer:#FDECEA;--cd-ferx:#B42318;--cd-chip:#E6EEF3;--cd-chipx:#0B3146;color:var(--cd-tx);max-width:100%;box-sizing:border-box}
+.cd *{box-sizing:border-box}
+.cd h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.cd h2 small{font-size:.78rem;color:var(--cd-mu);font-weight:600}
+.cd-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0 8px}
+.cd-nav button,.cd-acc button,.cd-bt{font:inherit;font-weight:800;font-size:.86rem;min-height:44px;min-width:44px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer}
+.cd-nav button:disabled{opacity:.4;cursor:default}
+.cd-sem{text-align:center;min-width:0}.cd-sem b{display:block;font-size:.98rem}.cd-sem small{display:block;color:var(--cd-mu);font-size:.76rem;font-weight:600}
+.cd-est{margin:0 0 8px;font-size:.82rem;color:var(--cd-mu);font-weight:600;overflow-wrap:anywhere}.cd-est.mal{color:var(--cd-ferx)}.cd-est.suc{color:#8A5300}.cd-est.ok{color:var(--verde,#1C7A4E)}
+.cd-dias{display:grid;gap:8px}
+.cd-dia{border:1px solid var(--cd-ln);border-radius:14px;padding:10px;background:var(--cd-sf);min-width:0}
+.cd-dia.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}
+.cd-dia.fer{background:var(--cd-fer)}
+.cd-dh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}.cd-dh b{font-size:.95rem}.cd-dh .cd-f{color:var(--cd-mu);font-weight:700;font-size:.84rem}
+.cd-tag{font-style:normal;font-size:.7rem;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--cd-nv);color:#fff}.cd-tag.fer{background:var(--cd-ferx)}
+.cd-dh .cd-n{margin-left:auto;font-size:.76rem;color:var(--cd-mu);font-weight:700}
+.cd-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cd-chip{font:inherit;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:6px 10px;border-radius:999px;border:0;background:var(--cd-chip);color:var(--cd-chipx);overflow-wrap:anywhere;text-align:left}
+button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:1;opacity:.75}
+.cd-add{font:inherit;font-weight:800;font-size:.86rem;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px dashed var(--cd-ln);background:transparent;color:var(--cd-tx);cursor:pointer}
+.cd-vac{font-size:.84rem;color:var(--cd-mu);margin:2px 0}
+.cd-nota{display:block;width:100%;margin:8px 0 0;font:inherit;font-size:.88rem;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-ntx{margin:6px 0 0;font-size:.84rem;color:var(--cd-mu);overflow-wrap:anywhere}
+.cd-acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.cd-acc .cd-pri,.cd-bt.cd-pri{background:var(--cd-nv);border-color:var(--cd-nv);color:#fff}
+.cd-acc .cd-hoyb{grid-column:1/-1}
+.cd button:focus-visible,.cd input:focus-visible,#cdPick button:focus-visible,#cdPick input:focus-visible,#cdMod button:focus-visible{outline:3px solid var(--oro,#F0A818);outline-offset:2px}
+.cd-ini{border:1px solid var(--cd-ln);border-radius:16px;padding:10px 12px;margin:0 0 10px;background:var(--cd-sf)}
+.cd-ini .cd-ih{display:flex;align-items:center;gap:8px;margin:0 0 4px}.cd-ini .cd-ih b{font-size:.95rem}.cd-ini .cd-ih button{margin-left:auto;min-height:40px;font-size:.8rem;padding:4px 10px}
+.cd-ini ul{list-style:none;margin:0;padding:0}.cd-ini li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--cd-ln);font-size:.86rem;min-width:0}.cd-ini li:first-child{border-top:0}
+.cd-ini li .cd-dn{flex:0 0 74px;font-weight:800;color:var(--cd-mu)}.cd-ini li.hoy .cd-dn{color:var(--cd-tx)}.cd-ini li span:last-child{min-width:0;overflow-wrap:anywhere}
+.cd-ini li.hoy{font-weight:700}.cd-ini .cd-est{margin:6px 0 0}
+.cd-cli{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;overflow-wrap:anywhere}
+#cdPick,#cdMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
+#cdPick .cd-pk,#cdMod .cd-mb{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+#cdMod .cd-mb{overflow-y:auto}
+.cd-pt{display:flex;align-items:center;gap:8px;margin:0 0 8px}.cd-pt h3{margin:0;font-size:1rem;flex:1;min-width:0}
+.cd-x{font:inherit;font-size:1.2rem;min-width:44px;min-height:44px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+#cdQ{width:100%;font:inherit;font-size:1rem;min-height:46px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-lst{overflow-y:auto;margin:8px 0;display:grid;gap:4px;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
+.cd-op{font:inherit;font-size:.95rem;text-align:left;display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer;overflow-wrap:anywhere}
+.cd-op[aria-pressed="true"]{background:var(--cd-chip);border-color:var(--cd-nv);font-weight:800}.cd-op .cd-ck{margin-left:auto;font-weight:800}
+.cd-op.cd-nueva{border-style:dashed;font-weight:800}
+.cd-op small{color:var(--cd-mu);font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd,:root:not([data-theme="light"]) #cdPick,:root:not([data-theme="light"]) #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}}
+:root[data-theme="dark"] .cd,:root[data-theme="dark"] #cdPick,:root[data-theme="dark"] #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}
+#cdPick .cd-pk,#cdMod .cd-mb{background:var(--cd-sf);color:var(--cd-tx)}
+@media(max-width:480px){.cd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+#cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
+body.it-av #cdIni{display:none!important}
+@media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
+</style>
+<script>/* patch_caldespacho: Gerencia → Más › Despachos de la semana (solo lectura; se lee al abrirla) */
+(function () {
+
+/* calendario:puro — semana ISO, días lunes–sábado, feriados (web/feriados.py), nombres de comuna; lo prueba pruebas/caldespacho_apps.js */
+const CD_FER = ["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"];
+const cdZ = n => String(n).padStart(2, "0");
+const cdISO = d => d.getFullYear() + "-" + cdZ(d.getMonth() + 1) + "-" + cdZ(d.getDate());
+const cdLunes = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const cdMas = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
+const cdSem = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); const y = t.getUTCFullYear();
+  return y + "-W" + cdZ(Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)); };
+const CD_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const cdDias = l => CD_DIAS.map((n, i) => { const d = cdMas(l, i), f = cdISO(d); return { i: i + 1, n, c: n.slice(0, 3), f, dd: cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1), fer: CD_FER.indexOf(f) >= 0, hoy: f === cdISO(new Date()) }; });
+const cdNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
+const cdBonito = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s\-(])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|El) /g, m => m.toLowerCase());
+const cdEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cdRango = l => { const s = cdMas(l, 5); return cdZ(l.getDate()) + "-" + cdZ(l.getMonth() + 1) + " al " + cdZ(s.getDate()) + "-" + cdZ(s.getMonth() + 1); };
+const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1) + " " + cdZ(d.getHours()) + ":" + cdZ(d.getMinutes()); };
+/* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
+const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
+const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
+/* /calendario:puro */
+const CDX = (function () {
+  const K = "hwf-cd";
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
+      try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+  const ls = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const cache = () => { const o = lg(K, null); return o && typeof o === "object" && o.sems ? o : { sems: {} }; };
+  const guardaCache = (sems, leido) => { const C = cache(); Object.keys(sems || {}).forEach(s => { C.sems[s] = sems[s] || null; }); if (leido) C.leido = leido;
+    Object.keys(C.sems).sort().slice(0, -12).forEach(s => delete C.sems[s]); ls(K, C); return C; };
+  const desconocida = r => r && r.ok === false && /desconocid/i.test(String(r.error || ""));
+  /* lee semanas: { ok, sems, red, sinAccion, error } (si falla, devuelve lo guardado en el equipo) */
+  async function leer(sems) { const r = await llamar({ accion: "calLeer", sems });
+    if (r && r.ok && r.semanas) { guardaCache(r.semanas, new Date().toISOString()); return { ok: true, sems: r.semanas }; }
+    const C = cache(), o = {}; sems.forEach(s => { o[s] = C.sems[s] || null; });
+    return { ok: false, sems: o, red: !!(r && (r.red || r.sinConexion)), sinAccion: desconocida(r), error: (r && r.error) || "", leido: C.leido || "" }; }
+  const MSG_SIN = "El calendario de despacho aún no está activo en el script de Google; aparecerá apenas se actualice.";
+  return { llamar, leer, cache, guardaCache, lg, ls, desconocida, MSG_SIN };
+})();
+
+  /* vista de solo lectura de una semana */
+  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cal && cal.dias && Object.keys(cal.dias).some(i => (cal.dias[i] || []).length);
+    const fil = D.filter(d => !op.desdeHoy || d.f >= cdISO(new Date()));
+    if (!tiene) return `<p class="cd-vac">${cal === undefined ? "Aún no se ha leído la programación de esta semana." : "Logística aún no programa los despachos de esta semana."}</p>`;
+    return `<div class="cd-dias">${fil.map(d => { const L = cal.dias[d.i] || [], n = cal.notas && cal.notas[d.i];
+      return `<div class="cd-dia${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}"><div class="cd-dh"><b>${d.n}</b><span class="cd-f">${d.dd}</span>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}</div>
+        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`}${n ? `<p class="cd-ntx">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
+  function pie(cal, r) { const p = [];
+    if (r && !r.ok) p.push(r.sinAccion ? CDX.MSG_SIN : (r.red || r.error) ? "Sin conexión: se muestra la última programación guardada en este equipo" + (r.leido ? " (leída " + cdHora(r.leido) + ")" : "") + "." : "");
+    if (cal && cal.en) p.push("Actualizado " + cdHora(cal.en) + (cal.por ? " por " + cal.por : "") + ".");
+    return p.filter(Boolean).map(t => `<p class="cd-est${/Sin conexión|aún no está/.test(t) ? " mal" : ""}">${cdEsc(t)}</p>`).join(""); }
+
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg") || /\/administracion\//.test(location.pathname)) return;
+  const $c = id => document.getElementById(id), hoyL = () => cdLunes(new Date());
+  let d = 0, R = null, cargando = false;
+  const activa = () => { try { return vistaMas === "caldesp"; } catch (e) { return false; } };
+  const cal = () => { const C = CDX.cache().sems, s = cdSem(cdMas(hoyL(), 7 * d)); return s in C ? C[s] : undefined; };
+  function pintarV() { const box = $c("masBody"); if (!box || !activa()) return; const l = cdMas(hoyL(), 7 * d), k = cal();
+    box.innerHTML = `<div class="card cd"><h2>Despachos de la semana <small>comunas por día · programa Logística</small></h2>
+      <div class="cd-nav"><button type="button" data-cdg="-1" aria-label="Semana anterior">◀</button><div class="cd-sem"><b>${cdRango(l)}</b><small>Semana ${+cdSem(l).slice(6)}${d === 0 ? " · esta semana" : d === 1 ? " · próxima semana" : d === -1 ? " · semana pasada" : ""}</small></div><button type="button" data-cdg="1" aria-label="Semana siguiente">▶</button></div>
+      ${cargando && k === undefined ? '<p class="cd-vac">Leyendo la programación…</p>' : semHtml(l, k)}${pie(k, R)}
+      ${d !== 0 ? '<div class="cd-acc"><button type="button" class="cd-hoyb" data-cdg="0">Volver a esta semana</button></div>' : ""}</div>`; }
+  async function cargar() { cargando = true; pintarV(); const s = cdSem(cdMas(hoyL(), 7 * d)); R = await CDX.leer(d === 0 ? [s, cdSem(cdMas(hoyL(), 7))] : [s]); cargando = false; pintarV(); }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cdg]"); if (!b || !activa()) return; const v = +b.dataset.cdg; d = v === 0 ? 0 : d + v; pintarV(); cargar(); });
+  const GLI = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M7 14h3"/><path d="M14 14h3"/><path d="M7 17.5h3"/>';
+  const ICO = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-caldesp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC94A"/><stop offset="1" stop-color="#F28C28"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-caldesp)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + GLI + '</g></svg>';
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.caldesp = "Despachos de la semana"; if (typeof NAV_MICO !== "undefined") NAV_MICO.caldesp = GLI; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="caldesp"]'); if (b && !b.querySelector("svg") && typeof NAV_MICO !== "undefined") b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLI}</svg><span>Despachos de la semana</span>`; }
+  { const poner = () => { const p = $c("snPanel"); if (!p) return; p.querySelectorAll('[data-m="caldesp"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    const iv = setInterval(() => { const p = $c("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  const _pm = pintarMas; pintarMas = function () { if (activa()) { d = 0; pintarV(); cargar(); return; } return _pm.apply(this, arguments); };
+  window.hwfCal = { cargar, pintar: pintarV };
 })();
 </script>
 </body>
