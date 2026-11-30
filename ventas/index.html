@@ -7265,7 +7265,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261130174636";
+const HWF_VER = "20261130200042";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -12657,6 +12657,7 @@ button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:
 :root[data-theme="dark"] .cd,:root[data-theme="dark"] #cdPick,:root[data-theme="dark"] #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}
 #cdPick .cd-pk,#cdMod .cd-mb{background:var(--cd-sf);color:var(--cd-tx)}
 @media(max-width:480px){.cd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.cd-ped{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
 #cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
 body.it-av #cdIni{display:none!important}
 @media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
@@ -12720,7 +12721,7 @@ const CDX = (function () {
   const $c = id => document.getElementById(id), hoyL = () => cdLunes(new Date());
   let R = null, cargando = false, ult = 0, modSem = 0;
   const cal = d => { const C = CDX.cache().sems, s = cdSem(cdMas(hoyL(), 7 * (d || 0))); return s in C ? C[s] : undefined; };
-  async function cargar() { if (cargando) return; cargando = true; ult = Date.now(); R = await CDX.leer([cdSem(hoyL()), cdSem(cdMas(hoyL(), 7))]); cargando = false; pintarIni(); pintarMod(); pintarCli(); }
+  async function cargar() { if (cargando) return; cargando = true; ult = Date.now(); R = await CDX.leer([cdSem(hoyL()), cdSem(cdMas(hoyL(), 7))]); cargando = false; pintarIni(); pintarMod(); pintarCli(); pintarPed(); }
   /* tarjeta compacta en Inicio › Mi día: desde hoy hasta el sábado */
   function pintarIni() { const ini = $c("crmInicio"); if (!ini) return; let c = $c("cdIni");
     if (!c) { c = document.createElement("div"); c.id = "cdIni"; c.className = "cd cd-ini"; c.setAttribute("aria-label", "Despachos de la semana"); }
@@ -12747,6 +12748,22 @@ const CDX = (function () {
     const t = L.length ? "🚚 Despacho a " + cdBonito(c.comuna) + " esta semana: " + cdLista(L) : "🚚 " + cdBonito(c.comuna) + ": sin despacho programado esta semana";
     let p = box.querySelector(".cd-cli"); if (!p) { const h = box.querySelector(".f-head"); if (!h) return; p = document.createElement("p"); p.className = "cd cd-cli"; h.appendChild(p); } if (p.textContent !== t) p.textContent = t; }
   try { if (typeof pintarFicha === "function" && typeof cliente === "function") { const _pf = pintarFicha; pintarFicha = function (cod) { const r = _pf.apply(this, arguments); try { window.__cdCli = cliente(cod); pintarCli(); } catch (e) {} return r; }; } } catch (e) {}
+  /* aviso al armar el pedido (bajo el cliente elegido): días de despacho a su comuna, esta semana (desde hoy) o, si ya no quedan, la próxima.
+     Usa lo que ya está guardado en el equipo (sin llamadas nuevas) y no toca el pedido: solo lee S.cli.comuna */
+  const tieneCal = k => !!(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length));
+  function avisoPedido(comuna) { const k0 = cal(0), k1 = cal(1); if (!comuna || !tieneCal(k0)) return ""; const nom = cdBonito(comuna), hoy = cdISO(new Date());
+    const D0 = cdDias(hoyL()), pend = cdDiasDe(k0, comuna).filter(i => { const d = D0[i - 1]; return d.f >= hoy && !d.fer; });
+    if (pend.length) return "🚚 Despacho a " + nom + " esta semana: " + cdLista(pend.map(i => D0[i - 1].hoy ? "hoy" : CD_DIAS[i - 1].toLowerCase()));
+    if (!cdDiasDe(k0, comuna).length) return "🚚 Sin despacho programado a " + nom + " esta semana";
+    if (tieneCal(k1)) { const D1 = cdDias(cdMas(hoyL(), 7)), prox = cdDiasDe(k1, comuna).filter(i => !D1[i - 1].fer);
+      return prox.length ? "🚚 Despacho a " + nom + " la próxima semana: " + cdLista(prox.map(i => CD_DIAS[i - 1].toLowerCase())) : "🚚 Sin despacho programado a " + nom + " la próxima semana"; }
+    return "🚚 Ya no quedan despachos a " + nom + " esta semana"; }
+  function pintarPed() { const sel = $c("csSel"); if (!sel) return; let p = $c("cdPed"); let t = "";
+    try { if (typeof S !== "undefined" && S && S.cli && (S.cli.razon || "").trim() && !sel.hidden) t = avisoPedido(S.cli.comuna); } catch (e) {}
+    if (!t) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement("p"); p.id = "cdPed"; p.className = "cd cd-ped"; p.setAttribute("role", "status"); }
+    if (p.previousElementSibling !== sel) sel.after(p); if (p.textContent !== t) p.textContent = t; }
+  try { if (typeof pintarClienteSel === "function") { const _pc = pintarClienteSel; pintarClienteSel = function () { const r = _pc.apply(this, arguments); setTimeout(pintarPed, 0); return r; }; } } catch (e) {}
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('#cdIni [data-cdv="sem"]'); if (b) abrirMod(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $c("cdMod")) cerrarMod(); });
   /* ítem en el menú lateral (se vuelve a dibujar cada vez que se abre): después de «Ruta», si no al final */

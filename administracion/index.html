@@ -8882,7 +8882,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261130174636";
+const HWF_VER = "20261130200042";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9999,5 +9999,37 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
   try { naDetalle = naVer; } catch (e) {}
 })();
 </script>
+<style>/* patch_iniciolegible */
+/* 1) Venta del día: casillas que caben y valor exacto */
+.vd-k > div{min-width:0}
+.vd-k b{font-size:clamp(1.05rem,5vw,1.35rem);overflow-wrap:anywhere;line-height:1.2}
+.vd-k small{display:block;overflow-wrap:anywhere;line-height:1.3;margin-top:2px}
+@media (max-width:560px){
+  .vd-k{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .vd-k > div:first-child{grid-column:1/-1}
+  .vd-k > div:first-child b{font-size:clamp(1.2rem,6vw,1.45rem)}
+  .vd-k > div:not(:first-child) b{font-size:clamp(1rem,4.6vw,1.25rem)}
+}
+/* 2) y 3) tarjetas de indicadores: texto secundario completo y etiqueta que no tapa el título */
+.db-k button{grid-template-columns:minmax(0,1fr) auto;align-content:start;column-gap:8px}
+.db-k button > span{padding-right:0;grid-column:1;min-width:0;overflow-wrap:anywhere}
+.db-k button > b,.db-k button > small{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+.db-k button > b{font-size:clamp(1.05rem,5vw,1.25rem)}
+.db-k button > small{overflow:visible;text-overflow:clip;white-space:normal;line-height:1.3}
+.db-k button > .chip{position:static;grid-column:2;grid-row:1;align-self:start;justify-self:end;margin:-1px -3px 0 0}
+.kpi:has(> .chip){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-content:start}
+.kpi:has(> .chip) > span{grid-column:1;min-width:0;overflow-wrap:anywhere}
+.kpi:has(> .chip) > b,.kpi:has(> .chip) > small{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+.kpi:has(> .chip) > .chip{position:static;grid-column:2;grid-row:1;align-self:start;justify-self:end;margin:-1px -3px 0 0}
+.kpi small{overflow-wrap:anywhere}
+/* nombres de las listas: hasta 2 renglones */
+.db-l .n,.db-l .it .n,.cz .db-l .it .n{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-overflow:clip}
+/* 4) barra de pestañas: placa sólida del color de fondo, de ancho completo (::before) y la «píldora» gris encima (::after); sin overflow
+   para que no las recorte (las 4 pestañas caben desde 320 px) */
+#ifTabs{overflow:visible;background:none;box-shadow:none;isolation:isolate}
+#ifTabs::before{content:"";position:absolute;z-index:-2;left:-16px;right:-16px;top:-24px;bottom:-6px;background:var(--bg,#F2F5F7);pointer-events:none}
+#ifTabs::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:14px;background:var(--sunk,#EEF2F5);box-shadow:0 2px 6px rgba(11,49,70,.08);pointer-events:none}
+@media (max-width:340px){#ifTabs button{padding:8px 6px;font-size:.8rem}}
+</style>
 </body>
 </html>

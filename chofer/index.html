@@ -258,7 +258,7 @@ function arrancar() { const P = perfil(); if (!P || !cfg()) return puerta(); if 
 if (!cfg() || !perfil()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script><script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261130174636";
+const HWF_VER = "20261130200042";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -827,6 +827,102 @@ nav.bn{grid-template-columns:repeat(4,1fr)}
       if (svg) svg.querySelectorAll("[fill],[stroke]").forEach(e => ["fill", "stroke"].forEach(a => { const v = e.getAttribute(a); if (v === "url(#" + id + ")") e.setAttribute(a, "url(#" + nuevo + ")"); })); }); };
   const pide = () => { if (!pend) { pend = true; requestAnimationFrame(fix); } };
   new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); pide();
+})();
+</script>
+<style>/* patch_fueraruta */
+.fr-pill{background:#EDE5FA;color:#4B2A85}
+.fr-w{margin:0 0 12px}.fr-b{width:100%;border:2px dashed #7A3E9D;background:#fff;color:#4B2A85}
+.fr-x{min-height:36px;padding:6px 10px;color:#B42318}
+.fr-reg{margin:-4px 0 10px;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.fr-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0;font-size:.8rem;color:var(--muted);overflow-wrap:anywhere}
+.fr-e{color:var(--rojo);font-size:.85rem;font-weight:700;min-height:1em;margin:0 0 8px}
+.fr-ov .g2{margin-bottom:8px}
+</style>
+<script>/* patch_fueraruta: Chofer → «➕ Entrega fuera de ruta» (30-11-2026) */
+(function () {
+  if (typeof misParadas !== "function" || typeof registrar !== "function" || typeof api !== "function" || !document.getElementById("s-ruta")) return;
+  const TIPOS = [["Factura", "Factura"], ["Guía", "Guía de despacho"], ["Nota de pedido", "Nota de pedido"]];
+  const nm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const kL = () => "fr_" + hoy(), kX = () => "frX_" + hoy();
+  const loc = () => lsGet(kL(), []), locSet = L => lsSet(kL(), L), ocultas = () => lsGet(kX(), []);
+  const cola = () => lsGet("colaFR", []), colaSet = L => lsSet("colaFR", L);
+  const esFR = p => !!(p && (p.fr || /^FR/.test(String(p.id || ""))));
+  let avisado = false, enviandoFR = null;
+  /* paradas = las de la ruta + las agregadas en este teléfono que el script aún no devuelve (sin las que el chofer quitó) */
+  const _mp = misParadas;
+  misParadas = function () { const X = _mp.apply(this, arguments), P = perfil(), H = ocultas(); X.paradas = (X.paradas || []).filter(p => H.indexOf(p.id) < 0);
+    if (X.km == null) X.km = 0; if (!X.vueltas) X.vueltas = 1;
+    if (P) { const ids = new Set(X.paradas.map(p => p.id)); loc().forEach(p => { if (p.veh === P.veh && !ids.has(p.id) && H.indexOf(p.id) < 0) X.paradas.push(Object.assign({ vuelta: 1 }, p)); }); }
+    X.paradas.forEach((p, i) => { p.ord = i + 1; }); return X; };
+  /* al bajar la ruta: las ya recibidas por el script vienen en la ruta (o Logística las quitó) */
+  const _br = bajarRuta;
+  bajarRuta = async function () { const r = await _br.apply(this, arguments); if (r) locSet(loc().filter(p => !p.env)); return r; };
+  /* la entrega de una parada fuera de ruta lleva la marca y lo que el script completó */
+  const _api = api;
+  api = async function (d) { try { if (d && d.accion === "entrega" && d.entrega) { if (cola().some(o => o.op === "a" && o.id === d.entrega.parada)) await frEnviar();   /* primero la parada, después su entrega */
+      const e = d.entrega, p = misParadas().paradas.find(x => x.id === e.parada);
+      if (esFR(p) || /^FR/.test(String(e.parada || ""))) { const m = "Fuera de ruta" + (p && p.doc ? " · " + p.doc : ""), x = Object.assign({}, e, { obs: /^Fuera de ruta/.test(e.obs || "") ? e.obs : m + (e.obs ? " · " + e.obs : "") });
+        if (p) { x.cli = p.cli || x.cli; x.num = p.num || x.num; } d = Object.assign({}, d, { entrega: x }); } } } catch (x) {}
+    return _api.apply(this, [d].concat([].slice.call(arguments, 1))); };
+  /* cola propia (sin señal): agregar y quitar, antes que las entregas */
+  function frEnviar() { if (!enviandoFR) enviandoFR = frEnviar1().finally(() => { enviandoFR = null; }); return enviandoFR; }   /* una sola pasada a la vez; quien llama espera la misma */
+  async function frEnviar1() { if (!navigator.onLine || !cola().length) return; let cambio = false;
+    try { for (const o of cola()) { const r = await api(o.op === "q" ? { accion: "rutaQuitar", app: "chofer", fecha: o.fecha, veh: o.veh, id: o.id } : { accion: "rutaAgregar", app: "chofer", fecha: o.fecha, veh: o.veh, vehNombre: vehNom(o.veh), chofer: o.chofer, parada: o.parada });
+        if (!r || r.red) break;
+        if (r.ok && r.parada) { const L = loc(), p = L.find(x => x.id === o.id); if (p) { ["cli", "dir", "comuna", "tel", "lat", "lng", "kg", "monto", "num", "vend", "items", "doc"].forEach(k => { if (r.parada[k] !== undefined && r.parada[k] !== "" && r.parada[k] !== 0) p[k] = r.parada[k]; }); p.env = 1; locSet(L); } }
+        else if (r.ok) { const L = loc(), p = L.find(x => x.id === o.id); if (p) { p.env = 1; locSet(L); } }
+        else if (/desconocid/i.test(String(r.error || ""))) { if (!avisado) { avisado = true; toast("La parada quedó en este teléfono: el script aún no recibe paradas fuera de ruta. La entrega se registra igual y Logística la ve en Seguimiento."); } }
+        else toast("La parada quedó solo en este teléfono: " + (r.error || "no se pudo enviar") + ".");
+        colaSet(cola().filter(x => !(x.id === o.id && x.op === o.op))); cambio = true; } } catch (e) {}
+    if (cambio && SEC === "ruta") pintar("ruta"); }
+  const _ec = enviarCola;
+  enviarCola = async function () { await frEnviar(); return _ec.apply(this, arguments); };
+  setInterval(frEnviar, 60000); window.addEventListener("online", () => { frEnviar().then(() => enviarCola()); });
+  /* clientes que el teléfono ya conoce: ruta de hoy y «Mis rutas» */
+  function conocidos() { const S = new Map(), add = p => { if (p && typeof p.cli === "string" && p.cli && !/ N° /.test(p.cli) && !S.has(nm(p.cli))) S.set(nm(p.cli), p); };
+    misParadas().paradas.forEach(add); let k = 0; const walk = o => { if (!o || typeof o !== "object" || ++k > 20000) return; if (Array.isArray(o)) return o.forEach(walk); if (typeof o.cli === "string") add(o); Object.keys(o).forEach(j => { if (o[j] && typeof o[j] === "object") walk(o[j]); }); };
+    walk(lsGet("misRutas", null)); return [...S.values()].sort((a, b) => a.cli.localeCompare(b.cli)); }
+  function formulario() { const P = perfil(); if (!P) return; const L = conocidos(), o = document.createElement("div"); o.className = "ov fr-ov";
+    o.innerHTML = `<div class="in"><div class="card" role="dialog" aria-modal="true" aria-labelledby="frTit"><h2 id="frTit">➕ Entrega fuera de ruta</h2>
+      <p class="muted" style="margin:0 0 10px">Un cliente que no estaba en tu ruta de hoy (por ejemplo, con la factura ya emitida). Queda como una parada más de tu ruta, marcada «fuera de ruta», y se confirma igual que las demás.</p>
+      <div class="g2"><label class="f">Documento<select id="frT">${TIPOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label><label class="f">N.º<input id="frN" inputmode="numeric" autocomplete="off" placeholder="Ej.: 4884"></label></div>
+      <label class="f">Cliente${L.length ? " (escribe para buscar)" : ""}<input id="frC" list="frCL" autocomplete="off" placeholder="Nombre del cliente"></label><datalist id="frCL">${L.map(p => `<option value="${esc(p.cli)}">${esc(p.comuna || "")}</option>`).join("")}</datalist>
+      <label class="f">Nota (opcional)<textarea id="frO" rows="2" maxlength="140" placeholder="Ej.: pidió en la calle, dejar en bodega…"></textarea></label>
+      <p class="fr-e" id="frE" role="alert"></p>
+      <button type="button" class="btn ver" id="frSi" style="width:100%;margin-bottom:8px">Agregar y registrar entrega</button>
+      <div class="g2"><button type="button" class="btn" id="frNo">Cancelar</button><button type="button" class="btn" id="frSolo">Solo agregar</button></div>
+      <p class="nota">Con el n.º de documento, el script completa el cliente, la dirección y el monto si los tiene. Sin señal queda en el teléfono y se envía sola.</p></div></div>`;
+    document.body.appendChild(o); $("frNo").onclick = () => o.remove();
+    const agregar = ya => { const tipo = $("frT").value, n = $("frN").value.replace(/\D/g, "").slice(0, 12), c = $("frC").value.trim().slice(0, 120), nota = $("frO").value.trim().slice(0, 140);
+      if (!n && !c) { $("frE").textContent = "Escribe el n.º del documento o el nombre del cliente."; return; }
+      const k = c ? L.find(x => nm(x.cli) === nm(c)) : null, dat = k ? { dir: k.dir || "", comuna: k.comuna || "", tel: k.tel || "", lat: Number(k.lat) || 0, lng: Number(k.lng) || 0 } : { dir: "", comuna: "", tel: "", lat: 0, lng: 0 };
+      const doc = n ? tipo + " N° " + n : "", p = Object.assign({ kg: 0, monto: 0, items: [], vend: "" }, dat, { id: "FR-" + P.veh + "-" + Date.now().toString(36), fr: 1, veh: P.veh, cli: (k && k.cli) || c || doc, doc, num: tipo === "Nota de pedido" ? n : "", nota, t: Date.now() });
+      if (!locSet(loc().concat([p]))) return;
+      colaSet(cola().concat([{ op: "a", id: p.id, fecha: hoy(), veh: P.veh, chofer: P.chofer, parada: Object.assign({ id: p.id, cli: c, tipo, ndoc: n, nota }, dat) }]));
+      o.remove(); toast("Parada fuera de ruta agregada a tu ruta de hoy."); pintar(SEC); frEnviar();
+      if (ya) { const q = misParadas().paradas.find(x => x.id === p.id); if (q) registrar(q); } };
+    $("frSi").onclick = () => agregar(true); $("frSolo").onclick = () => agregar(false); setTimeout(() => { const i = $("frN"); if (i) i.focus(); }, 60); }
+  function quitar(id) { if (!confirm("¿Quitar esta parada fuera de ruta? (todavía no tiene entrega registrada)")) return; const P = perfil(), sinEnviar = cola().some(o => o.op === "a" && o.id === id);
+    locSet(loc().filter(p => p.id !== id));
+    if (sinEnviar) colaSet(cola().filter(o => o.id !== id)); else { colaSet(cola().concat([{ op: "q", id, fecha: hoy(), veh: P.veh }])); lsSet(kX(), ocultas().concat([id])); }
+    toast("Parada quitada."); pintar(SEC); frEnviar(); }
+  const etiqueta = p => `<span class="pill fr-pill">fuera de ruta</span>${p.doc ? `<span>${esc(p.doc)}</span>` : ""}${p.nota ? `<span>· ${esc(p.nota)}</span>` : ""}`;
+  function decorar() { const box = $("s-ruta"); if (!box) return; const X = misParadas(), E = estados(), by = {}; X.paradas.forEach(p => { by[p.id] = p; });
+    box.querySelectorAll("[data-reg]").forEach(b => { const p = by[b.dataset.reg]; if (!esFR(p)) return; const row = b.closest(".pd"), nx = b.closest(".nx"), el = row || nx; if (!el || el.querySelector(".fr-t")) return;
+      if (row) { row.children[1].insertAdjacentHTML("beforeend", `<div class="fr-t">${etiqueta(p)}</div>`); if (!E[p.id]) b.parentNode.insertAdjacentHTML("beforeend", `<button type="button" class="btn fr-x" data-frq="${esc(p.id)}" aria-label="Quitar la parada fuera de ruta ${esc(p.cli)}">✕</button>`); }
+      else { const t = nx.querySelector(".t"); if (t) t.insertAdjacentHTML("afterend", `<div class="fr-t">${etiqueta(p)}</div>`); }
+      if (!(Number(p.lat) && Number(p.lng))) el.querySelectorAll('a[href*="google.com/maps/dir"]').forEach(a => { a.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([p.dir, p.comuna].filter(Boolean).join(", ") || p.cli); }); });
+    box.querySelectorAll("[data-frq]").forEach(b => { b.onclick = () => quitar(b.dataset.frq); });
+    if (!$("frBtn")) { const n = cola().length, w = document.createElement("div"); w.className = "fr-w";
+      w.innerHTML = `<button type="button" class="btn fr-b" id="frBtn" style="width:100%">➕ Entrega fuera de ruta</button>${n ? `<p class="nota">${n} ${n === 1 ? "cambio" : "cambios"} de ruta por enviar (se envían solos con señal).</p>` : ""}`;
+      const f = box.firstElementChild; if (f) f.after(w); else box.appendChild(w); $("frBtn").onclick = formulario; } }
+  const _pr = pintarRuta; pintarRuta = function () { const r = _pr.apply(this, arguments); try { decorar(); } catch (e) { console.error(e); } return r; };
+  /* el mapa solo marca paradas con ubicación */
+  const _pmapa = pintarMapa; pintarMapa = function () { const f = misParadas; misParadas = function () { const X = f.apply(this, arguments); X.paradas = X.paradas.filter(p => Number(p.lat) && Number(p.lng)); return X; };
+    try { return _pmapa.apply(this, arguments); } finally { misParadas = f; } };
+  const _rg = registrar; registrar = function (p) { const r = _rg.apply(this, arguments); try { if (esFR(p)) { const o = [...document.querySelectorAll(".ov")].pop(), h = o && o.querySelector("h2"); if (h && !o.querySelector(".fr-reg")) h.insertAdjacentHTML("afterend", `<p class="fr-reg">${etiqueta(p)}</p>`); } } catch (e) {} return r; };
+  try { if (perfil() && cfg() && SEC === "ruta") pintar("ruta"); } catch (e) {}
+  frEnviar();
 })();
 </script>
 </body></html>
