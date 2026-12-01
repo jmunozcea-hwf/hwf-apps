@@ -1634,7 +1634,7 @@ function calcular() {
   const metaOk = METAS.mes === M && METAS.anio === Y;
   const carts = CARTERAS().concat(Object.keys(pm.cart).filter(c => !CARTERAS().includes(c) && (OPC.tienda || c !== "Tienda Hellywoof"))).filter(c => !/^(No cliente|Sin cartera|Gen[eé]rico)$/i.test(c)) /*cartlimpia*/;
   const vend = [...new Set(carts)].map(v => {
-    const venta = pm.cart[v] || 0, app = appCart[v] || 0, avance = venta + app, meta = metaOk ? (METAS.metas[v] || 0) : 0;
+    const venta = pm.cart[v] || 0, app = appCart[v] || 0, avance = venta + app, meta = metaOk ? (METAS.metas[v] || 0) : (typeof mnMetaV === "function" ? mnMetaV(v) : 0);
     const proy = enCorte && transcurridos ? (v === "Tienda Hellywoof" ? venta / Math.max(1, tdaDiasAp(Y, M, ct.d)) * tdaDiasAp(Y, M, diasMes(Y, M)) : venta / transcurridos * totales) : venta;   /* patch_congruencia: solo facturado */
     const cs = clientes.filter(c => c.cart === v);
     const costo = D.rows.reduce((s, r) => (anio(r) === Y && r[2] === M && cartRow(r) === v) ? s + r[4] * r[6] : s, 0);
@@ -3106,7 +3106,7 @@ function hwDatos() {
   const yr = r => r[8] || D.anio; let v = 0, ant = 0;
   D.rows.forEach(r => { if (yr(r) !== Y || cartRow(r) !== "Tienda Hellywoof") return; if (r[2] === M) v += r[5]; else if (r[2] === M - 1) ant += r[5]; });
   const ct = corte(), metaOk = METAS.mes === M && METAS.anio === Y;
-  return { v, ant, meta: metaOk ? (METAS.metas["Tienda Hellywoof"] || 0) : 0, esp: A.enCorte && A.totales ? A.transcurridos / A.totales : 1,
+  return { v, ant, meta: metaOk ? (METAS.metas["Tienda Hellywoof"] || 0) : (typeof mnMetaV === "function" ? mnMetaV("Tienda Hellywoof") : 0), esp: A.enCorte && A.totales ? A.transcurridos / A.totales : 1,
     mesTxt: `${MESES[M]} ${Y}`, corte: A.enCorte ? `${String(ct.d).padStart(2, "0")}-${String(ct.m).padStart(2, "0")}-${ct.y}` : "" };
 }
 const _pintarAvanceHw = pintarAvance;
@@ -5002,6 +5002,7 @@ function rkdCalc(B, y, m) {
   const bTicket = base.docs ? base.venta / base.docs : 0, bCont = base.venta ? base.cont / base.venta : 0, bMarg = base.venta ? 1 - base.costo / base.venta : 0;
   const bSku = (() => { const l = Object.values(base.cli); return l.length ? l.reduce((s, x) => s + x.size, 0) / l.length : 0; })();
   const metas = B.metas || {}, cap = x => Math.max(0, Math.min(1.2, x || 0));
+  if (enCurso) Object.keys(metas).forEach(v => { if (metas[v] > 0 && !fuera(v) && !V[v]) V[v] = { v, venta: 0, costo: 0, cli: {}, docs: 0, cont: 0, nuevos: 0, vw: 0 }; });   /* patch_mesnuevo: con meta aunque aún no facture */
   const L = Object.values(V).filter(o => metas[o.v] > 0 || o.venta > 0).map(o => {
     const meta = metas[o.v] || 0, esp = meta * prog, ncli = Object.keys(o.cli).length, sku = ncli ? Object.values(o.cli).reduce((s, x) => s + x.size, 0) / ncli : 0;
     const marg = o.venta - o.costo, ticket = o.docs ? o.venta / o.docs : 0, cont = o.venta ? o.cont / o.venta : 0, objNuevos = 4 * prog;
@@ -5533,7 +5534,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     if (D.bi && D.bi.rows) D.bi.rows.forEach(r => { const q = Number(r[3]) || 0; rows.push([0, idx(String(r[0])), r[1] % 100, 0, q, Number(r[4]) || 0, q ? (Number(r[5]) || 0) / q : 0, r[2] ? 1 : 0, Math.floor(r[1] / 100)]); });
     else (D.dem || []).forEach(x => { (D.meses || []).forEach((ym, j) => { [[x[1], x[4], 0], [x[2], x[5], 1]].forEach(([qs, vs, t]) => { const q = Number((qs || [])[j]) || 0, v = Number((vs || [])[j]) || 0; if (q || v) rows.push([0, idx(String(x[0])), ym % 100, 0, q, v, Number(x[3]) || 0, t, Math.floor(ym / 100)]); }); }); });
     const stock = {}, stockT = {}; let hayT = false; Object.keys(D.bodegas || {}).forEach(b => { const esT = /TIENDA|HELLY/i.test(b), esD = /DISTRIBU/i.test(b); if (!esT && !esD) return; if (esT) hayT = true; (D.bodegas[b] || []).forEach(([c, , st]) => { const m = esT ? stockT : stock; m[c] = (m[c] || 0) + (Number(st) || 0); }); });
-    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
+    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
     LOGC = { f: firma, B }; return B; };
   /* VENTAS (12-11-2026): la Inteligencia de negocio es un apartado propio del menú, aparte del Panel */
   function montarVentas(f) { if (document.getElementById("mBi") || !document.getElementById("mDash")) return;
@@ -5572,7 +5573,12 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
   const SUF = ["PLANET PET", "MONTARAZ", "COMERCIAL PET-FOOD", "NADAL", "COMECAN", "MY PET CHILE", "HALLMARK SA", "SABORES ALTO PERFIL SPA"];
   const tc = s => String(s || "").toLowerCase().replace(/(^|[\s\-])([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
   /* categoría Defontana → [proveedor, marca] */
+  /* proveedores inactivos (01-12-2026): la lista viene en los datos (BASE.provInact / LOG.provInact, HWF_PROV_INACTIVOS del script);
+     PINA es solo el respaldo mientras los datos no la traen. Se muestran como «Otros / proveedor inactivo» (la venta sigue sumando) */
+  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
+  let PIN = PINA; const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
+    if (PIN.some(s => c === s || c.endsWith(" " + s))) { const s = PIN.find(s => c === s || c.endsWith(" " + s)); return [PROV_OTRO, tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; }
     for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(s), tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; return [tc(c), tc(c)]; };
   /* formato (tamaño del envase) desde el nombre: «Agility Adulto 20 Kg» → «20 Kg» */
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
@@ -5591,7 +5597,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
   const fm = n => { const a = Math.abs(n); return (n < 0 ? "−" : "") + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : a >= 1e4 ? Math.round(a / 1e3).toLocaleString("es-CL") + " mil" : Math.round(a).toLocaleString("es-CL")); };
   const fu = n => (n < 0 ? "−" : "") + Math.round(Math.abs(n)).toLocaleString("es-CL");
   const F = n => E.u === "$" ? fm(n) : fu(n) + " u";
-  function datos() { const B = HOST.base() || {}, P = B.productos || [], cats = B.cats || [];
+  function datos() { const B = HOST.base() || {}, P = B.productos || [], cats = B.cats || []; pinDe(B);
     const porCod = {}; P.forEach((p, i) => porCod[String(p[2])] = i);
     const provFijo = (p, r) => { const c = String(p[2]), n = String(p[0] || "");   /* gerencia 16/22-11-2026: todo IKAI y Felicity → Planet Pet */
     return new Set(["111", "112", "764", "765", "766", "767", "768", "769", "770", "771", "772"]).has(c) || /\bikai\b/i.test(n) ? ["Planet Pet", "IKAI"] : /felicity/i.test(n) ? ["Planet Pet", "Felicity"] : /^49816[5-9]$/.test(c) || /goodwell/i.test(n) ? ["Planet Pet", "Goodwell"] : r; };
@@ -5713,7 +5719,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     const L = Object.values(prod).map(o => { const inf = X.info[o.i], sd = inv === "d" || inv === "all" ? stD(inf.cod) : null, stt = inv === "t" || inv === "all" ? stT(inf.cod) : null, st = sd == null && stt == null ? null : Math.max(0, Number(sd) || 0) + Math.max(0, Number(stt) || 0); o.n = inf.n; o.cod = inf.cod; o.grp = nivel() === "producto" ? inf.n : nivel() === "marca" ? inf.ma : inf.pv;
       o.st = st == null ? null : Math.max(0, Number(st) || 0); o.sv = (o.st || 0) * o.cu; o.dias = o.c3 > 0 ? o.sv / (o.c3 / 91) : (o.sv > 0 ? Infinity : 0);
       const ks = Object.keys(o.pm).sort(); o.alza = null; if (ks.length >= 2) { const r = o.pm[ks[ks.length - 1]] / o.pm[ks[0]]; if (r > 0.5 && r < 2) o.alza = r - 1; }
-      const f = FC && FC[inf.cod]; o.fvd = f && E.canal !== "t" ? (f[1] || 0) * fD : 0; o.fv = o.fvd + (f && E.canal !== "d" ? (f[5] || 0) * 3 : 0); o.fvi = inv === "d" ? o.fvd : inv === "t" ? o.fv - o.fvd : inv ? o.fv : 0; o.desc = DESC.has(inf.cod); return o; });
+      const f = FC && FC[inf.cod]; o.fvd = f && E.canal !== "t" ? (f[1] || 0) * fD : 0; o.fv = o.fvd + (f && E.canal !== "d" ? (f[5] || 0) * 3 : 0); o.fvi = inv === "d" ? o.fvd : inv === "t" ? o.fv - o.fvd : inv ? o.fv : 0; o.desc = DESC.has(inf.cod); o.ina = inf.pv === PROV_OTRO; return o; });
     const G = {}; L.forEach(o => { const a = G[o.grp] = G[o.grp] || { n: o.grp, v: 0, c: 0, va: 0, v3: 0, c3: 0, sv: 0, cq: 0, cv: 0, an: 0, ad: 0, fv: 0, fvd: 0, fvi: 0, np: 0 };
       a.v += o.v; a.c += o.c; a.va += o.va; a.v3 += o.v3; a.c3 += o.c3; a.sv += o.sv; a.cq += o.cq; a.cv += o.cv; a.fv += o.fv; a.fvd += o.fvd; a.fvi += o.fvi; if (o.v > 0) a.np++; if (o.alza != null && o.cv > 0) { a.an += o.alza * o.cv; a.ad += o.cv; } });
     const GL = Object.values(G).filter(a => a.v || a.cv || a.sv).sort((a, b) => b.v - a.v), T = GL.reduce((t, a) => { ["v", "c", "va", "v3", "c3", "sv", "cv", "an", "ad", "fv", "fvd", "fvi"].forEach(k => t[k] = (t[k] || 0) + a[k]); return t; }, { n: "Total" });
@@ -5733,8 +5739,9 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     if (!RC && R.hayC && T.c > 0) { const d = T.cv - T.c, o = A.GL.map(a => [a, a.cv - a.c]).sort((x, y) => y[1] - x[1]);
       H.push([d > 0 ? "!" : "✓", `<b>Compras:</b> se compró ${fm(Math.abs(d))} ${d > 0 ? "más" : "menos"} de lo que salió (a costo).` + (o.length > 1 && o[0][1] > 0 ? ` Mayor sobrecompra: ${esc(o[0][0].n)} (${fm(o[0][1])}).` : "")]); }
     if (!RC && IT.alza != null) { const o = sig.map(a => [a, ind(a).alza]).filter(x => x[1] != null).sort((x, y) => y[1] - x[1]); H.push([IT.alza > 0.02 ? "!" : "i", `<b>Costo de compra:</b> varió ${sg(IT.alza)} entre la primera y la última compra del año.` + (o.length && o[0][1] > 0.02 ? ` Mayor alza: ${esc(o[0][0].n)} (${sg(o[0][1])}).` : "")]); }
-    const qb = A.L.filter(o => o.st != null && o.st <= 0 && o.q3 > 0 && !o.desc).sort((a, b) => b.v3 - a.v3), sob = A.L.filter(o => o.sv > 0 && o.q3 > 0 && o.dias > 120).sort((a, b) => b.sv - a.sv),
-      muerto = A.L.filter(o => o.sv > 0 && !(o.q3 > 0)).sort((a, b) => b.sv - a.sv), alz = A.L.filter(o => o.alza != null && o.alza > 0.05 && o.cv > 0).sort((a, b) => b.alza * b.cv - a.alza * a.cv);
+    /* alertas por producto: sin los de proveedores inactivos (o.ina); su stock sigue sumando al inventario */
+    const qb = A.L.filter(o => o.st != null && o.st <= 0 && o.q3 > 0 && !o.desc && !o.ina).sort((a, b) => b.v3 - a.v3), sob = A.L.filter(o => o.sv > 0 && o.q3 > 0 && o.dias > 120 && !o.ina).sort((a, b) => b.sv - a.sv),
+      muerto = A.L.filter(o => o.sv > 0 && !(o.q3 > 0) && !o.ina).sort((a, b) => b.sv - a.sv), alz = A.L.filter(o => o.alza != null && o.alza > 0.05 && o.cv > 0 && !o.ina).sort((a, b) => b.alza * b.cv - a.alza * a.cv);
     if (qb.length) H.push(["!", `<b>Quiebres:</b> ${qb.length} productos con venta están sin stock (${A.invTxt}); vendían ${fm(qb.reduce((t, o) => t + o.v3, 0) / 3)} al mes.`]);
     if (IT.dias != null) H.push(["▣", `<b>Inventario (${A.invTxt}):</b> ${RC ? "" : fm(T.sv) + " a costo = "}${Math.round(IT.dias)} días de venta; rota ${IT.rot.toLocaleString("es-CL", { maximumFractionDigits: 1 })} veces al año.` + (sob.length || muerto.length ? (RC ? ` Sobrestock (más de 120 días): ${sob.length} productos; sin venta en 3 meses: ${muerto.length} productos.` : ` Sobrestock (más de 120 días): ${fm(sob.reduce((t, o) => t + o.sv, 0))}; sin venta en 3 meses: ${fm(muerto.reduce((t, o) => t + o.sv, 0))}.`) : "")]);
     /* --- tabla de indicadores --- */
@@ -7031,8 +7038,11 @@ function npVer(n) {
 
   /* marca y formato: igual que el BI (categoría Defontana → proveedor/marca; formato desde el nombre) */
   const SUF = ["PLANET PET", "MONTARAZ", "COMERCIAL PET-FOOD", "NADAL", "COMECAN", "MY PET CHILE", "HALLMARK SA", "SABORES ALTO PERFIL SPA"];
+  /* proveedores inactivos (01-12-2026): lista de los datos (D.provInact, HWF_PROV_INACTIVOS del script); PINA es solo el respaldo */
+  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
+  const pin = () => (typeof D !== "undefined" && D && Array.isArray(D.provInact) ? D.provInact : PINA).map(x => String(x).toUpperCase());
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
-    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc2(s), tc2(c.slice(0, c.length - s.length).trim()) || tc2(s)]; return [tc2(c), tc2(c)]; };
+    const PI = pin(); for (const s of SUF.concat(PI)) if (c === s || c.endsWith(" " + s)) return [PI.indexOf(s) >= 0 ? PROV_OTRO : tc2(s), tc2(c.slice(0, c.length - s.length).trim()) || tc2(s)]; return [tc2(c), tc2(c)]; };
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
     const u = m[2].toLowerCase(), U = /^k/.test(u) ? "Kg" : /^g/.test(u) ? "g" : /^(ml|cc)/.test(u) ? "ml" : /^l/.test(u) ? "L" : /^c/.test(u) ? "caps" : "un"; return m[1].replace(".", ",") + " " + U; };
   const fmtOrd = f => { const m = /^([\d,]+)\s*(.*)$/.exec(f); return m ? [m[2], parseFloat(m[1].replace(",", "."))] : ["zz", 0]; };
@@ -8882,7 +8892,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201112547";
+const HWF_VER = "20261201133429";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9642,6 +9652,9 @@ const DEMN = (function () {
 /* DEM-NUCLEO-FIN */
 
   const provN = cat => { try { if (window.hwfBi && typeof hwfBi.prov === "function") return hwfBi.prov(cat)[0] || "Sin proveedor"; } catch (e) {} return String(cat || "").trim() || "Sin proveedor"; };
+  /* proveedores inactivos (lista del script vía hwfBi.prov → «Otros / proveedor inactivo»): fuera del análisis de demanda (no se compran;
+     sin cobertura ni sobrestock por proveedor). Siguen en «Descontinuados» si tienen stock. */
+  const PROV_OTRO = "Otros / proveedor inactivo", activo = o => o.prov !== PROV_OTRO;
   const ymL = ym => MES[ym % 100 - 1] + "-" + String(Math.floor(ym / 100)).slice(2);
   /* ---------- entrada desde los cálculos que ya hace la pantalla ---------- */
   function entradaAdm() { const B = typeof D !== "undefined" ? D : null; if (!B || !B.rows || !B.corte) return null; const X = abDatos(); if (!X) return null;
@@ -9658,7 +9671,7 @@ const DEMN = (function () {
       if (DESC.has(c)) desc.push({ cod: c, nombre: nomDe[c] || c, prov: provDe[c] || "", stock: s });
       if (!en.has(c) && !(Hh[c] && Hh[c].some(v => v > 0))) sinVenta.push({ cod: c, nombre: nomDe[c] || c, prov: provDe[c] || "Sin proveedor", stock: s, cu: cuDe(c), desc: DESC.has(c) }); });
     return { app: APP, bodega: "DISTRIBUIDORA", corte: B.corte, stockFecha: B.stockFecha || "", lead: X.P.lead, rev: X.P.rev || 7, servicio: X.NV ? "según error y clase, servicio " + X.NV.t : X.P.seg + " días fijos",
-      meses: Ms.map(ymL), items, sinVenta, desc, informe: B.demanda || null }; }
+      meses: Ms.map(ymL), items: items.filter(activo), sinVenta: sinVenta.filter(activo), desc, informe: B.demanda || null }; }
   function entradaLog() { const Dt = DATA(); if (!Dt || !Dt.bodegas) return null; const bods = Object.keys(Dt.bodegas);
     const b = (typeof abB !== "undefined" && abB && bods.includes(abB)) ? abB : bods.find(esDistB) || bods[0]; if (!b) return null;
     const X = abastDatos(b), dm = demanda(Dt), esT = esTiendaB(b), Ms = (Dt.meses || []).slice(-4), PI_ = Dt.productos || {}, en = new Set(), DESC = new Set(Dt.desc || []);
@@ -9668,7 +9681,7 @@ const DEMN = (function () {
       if (DESC.has(c)) desc.push({ cod: c, nombre: p[0] || nm || c, prov: provN(p[1]), stock: s });
       if (!en.has(c) && !hist(c).some(v => v > 0)) sinVenta.push({ cod: c, nombre: p[0] || nm || c, prov: provN(p[1]), stock: s, cu: cuDe(Dt, dm, c), desc: DESC.has(c) }); });
     return { app: APP, bodega: b, corte: Dt.corte || "", stockFecha: Dt.stockFecha || "", lead: X.A.lead, rev: X.A.rev || 7, servicio: X.N ? "según error y clase, servicio " + X.N.t : X.A.seg + " días fijos",
-      meses: Ms.map(ymL), items, sinVenta, desc, informe: Dt.demanda || null }; }
+      meses: Ms.map(ymL), items: items.filter(activo), sinVenta: sinVenta.filter(activo), desc, informe: Dt.demanda || null }; }
   const MEMO = { k: "", X: null };
   function calc() { try { let k;
       if (LOG) { const Dt = DATA(); k = [Dt && Dt.corte, Dt && Dt.stockFecha, typeof abB !== "undefined" ? abB : "", JSON.stringify(parA())].join("|"); }
@@ -9854,13 +9867,7 @@ const DEMN = (function () {
 })();
 </script>
 <style>/* patch_usabilidad */
-#ufDock{display:none}
 @media (max-width:760px){
-html.uf-dk #ufDock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--dp-fb,12px) * 2 + 56px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid rgba(11,49,70,.12);box-shadow:0 -4px 14px rgba(11,49,70,.07);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:translate .22s ease,opacity .22s ease}
-html.uf-dk #snBtn.mf-fl,html.uf-dk #snBtnLog.mf-fl{left:12px!important;right:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + env(safe-area-inset-bottom))!important}   /* 29-11-2026: posición arrastrada guardada (mf-fl/ia-fl) dejaba los botones sobre el texto y la franja vacía */
-html.uf-dk #iaBtn.ia-fl{right:12px!important;left:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + 3px + env(safe-area-inset-bottom))!important}
-html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html.uf-md #snBtn,html.uf-md #iaBtn,html.uf-md #snBtnLog,html.uf-md #ufDock{translate:0 calc(100% + 96px);opacity:0;pointer-events:none}
 .top-in{gap:6px!important}
 @media (max-width:480px){.top-in>.t{display:none}.top-in #btnSinc{margin-left:auto}.top-in #btnBus{margin-left:0}}   /* el título no cabía («P… Ve…»); la fecha de los datos está en Inicio */
 .top-in #selMes{flex:0 0 auto!important;min-width:max-content!important;height:40px}
@@ -9872,29 +9879,13 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
 :where(main) :where(.lk){min-height:40px;display:inline-flex;align-items:center}
 #snPanel button.uf-toc,#ifTabs button.uf-toc,.mg-tabs button.uf-toc,#urHoy button.uf-toc,#ifMas button.uf-toc,nav.bottom button.uf-toc{background:rgba(38,166,154,.18)!important;transition:none}
 }
-@media (max-width:760px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
-@media (max-width:760px){:root[data-theme="dark"] #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
-@media (prefers-reduced-motion:reduce){#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:none}}
 </style>
-<script>/* patch_usabilidad: botones flotantes sin tapar texto, foco a la vista y señal al tocar */
+<script>/* patch_usabilidad: foco a la vista, señal al tocar y desplegables sin opciones ocultas */
 (function () {
   if (window.__ufOk) return; window.__ufOk = 1;
-  const de = document.documentElement, BT = () => ["snBtn", "iaBtn", "snBtnLog"].map(i => document.getElementById(i)).filter(Boolean);
   const tel = () => matchMedia("(max-width:760px)").matches;
-  let dock = null;
-  function franja() { const hay = tel() && BT().some(b => b.id !== "iaBtn" && b.getClientRects().length && getComputedStyle(b).position === "fixed" && getComputedStyle(b).display !== "none");
-    if (hay && !dock) { dock = document.createElement("div"); dock.id = "ufDock"; dock.setAttribute("aria-hidden", "true"); document.body.appendChild(dock); }
-    de.classList.toggle("uf-dk", hay); }
-  /* esconder al bajar, mostrar al subir / arriba / al final */
-  let y0 = scrollY, oc = false, tecl = false;
-  const poner = v => { v = v || tecl; if (v === oc) return; oc = v; de.classList.toggle("uf-oc", v); };
-  window.ufMostrar = () => { tecl = false; poner(false); };
-  addEventListener("scroll", () => { const y = scrollY, dy = y - y0; if (Math.abs(dy) < 8) return; y0 = y;
-    const fin = y + innerHeight >= de.scrollHeight - 12; poner(!(y < 60 || fin || dy < 0)); }, { passive: true });
-  /* teclado: esconder botones y llevar el campo a la vista */
+  /* teclado: llevar el campo con el foco a la vista (esconder los flotantes lo hace patch_flotantes) */
   const esCampo = e => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(e.type)) || e.isContentEditable);
-  document.addEventListener("focusin", e => { if (!tel() || !esCampo(e.target)) return; tecl = true; poner(true); });
-  document.addEventListener("focusout", () => setTimeout(() => { if (!esCampo(document.activeElement)) { tecl = false; poner(false); } }, 120));
   const vv = window.visualViewport;
   if (vv) vv.addEventListener("resize", () => { const a = document.activeElement; if (!tel() || !esCampo(a)) return; const r = a.getBoundingClientRect();
     if (r.bottom > vv.height - 8 || r.top < 0) a.scrollIntoView({ block: "center" }); });
@@ -9911,13 +9902,8 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ms-btn"); if (b) { msG = b.nextElementSibling; setTimeout(msLimpiar, 0); } }, true);
   function msCuenta() { document.querySelectorAll(".ms-btn").forEach(b => { const g = b.nextElementSibling, n = b.querySelector(".ms-n"); if (!g || !n || !g.classList.contains("ms-oc")) return;
     const k = bsDe(g).filter(x => !ocultoCss(x)).length, t = k + " opciones"; if (n.textContent !== t && /opciones$/.test(n.textContent)) n.textContent = t; }); }
-  /* ventana a pantalla completa abierta (ficha, Verificar carteras, Detalle…): los flotantes se esconden, la ventana tiene su cierre */
-  function modal() { let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2), m = false;
-    for (; e && e !== document.body; e = e.parentElement) { if (e.id === "ufDock" || e.id === "snPanel") break; const cs = getComputedStyle(e);
-      if (cs.position === "fixed" && !e.closest("header,.top") && e.getBoundingClientRect().height > innerHeight * .7) { m = true; break; } }
-    de.classList.toggle("uf-md", m && tel()); }
-  document.addEventListener("click", () => { setTimeout(modal, 350); setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
-  franja(); modal(); msCuenta(); setInterval(() => { franja(); modal(); msCuenta(); }, 1500); addEventListener("resize", franja);
+  document.addEventListener("click", () => { setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
+  msCuenta(); setInterval(msCuenta, 1500);
 })();
 </script>
 <style>/* patch_notasflujo */
@@ -10031,5 +10017,35 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
 #ifTabs::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:14px;background:var(--sunk,#EEF2F5);box-shadow:0 2px 6px rgba(11,49,70,.08);pointer-events:none}
 @media (max-width:340px){#ifTabs button{padding:8px 6px;font-size:.8rem}}
 </style>
+<script>/* patch_mesnuevo: metas fijas del mes elegido (BASE.metasMes) */
+function mnMetaV(v) { try { const B = typeof D !== "undefined" ? D : null, k = Y + "-" + String(M).padStart(2, "0"); return Number(((B && B.metasMes) || {})[k] && B.metasMes[k][v]) || 0; } catch (e) { return 0; } }
+</script>
+<script>/* patch_mesnuevo: mes nuevo sin ventas → proyección «sin datos» */
+(function () {
+  const datos = () => { try { return typeof D !== "undefined" ? D : null; } catch (e) { return null; } };
+  let cK = "", cV = 0;
+  function mesSin() { const B = datos(); if (!B || !Array.isArray(B.rows)) return 0; const [y, m] = String(B.corte || "").split("-").map(Number); if (!y || !m) return 0;
+    const k = y * 100 + m, f = k + "|" + B.rows.length + "|" + (B.rows[B.rows.length - 1] || []).join(","); if (f === cK) return cV;
+    cK = f; cV = B.rows.some(r => ((r[8] || B.anio) * 100 + r[2]) === k) ? 0 : k; return cV; }
+  const CERO = /^[−-]?\$\s?0(,0+)?(\s?(MM|mil))?(\s*·\s*0\s?%)?$|^0\s?%$/, FRASE = /(proyecci[oó]n[^$]{0,40})\$\s?0(,0+)?(\s?(MM|mil))?(?![\d.,])(\s*\(0\s?%\))?/gi;
+  const esP = t => /^(venta del mes \()?proyecci[oó]n/i.test(t);
+  function arreglar() { const k = mesSin(); if (!k) return; const vista = typeof Y !== "undefined" && typeof M !== "undefined" && Y && M ? Y * 100 + M : 0 || k;
+    document.querySelectorAll("span,div,th,button,small").forEach(el => {
+      const t = ((el.firstChild && el.firstChild.nodeType === 3) ? el.firstChild.textContent : el.children.length ? "" : el.textContent).trim(); if (!esP(t)) return;
+      if (vista !== k && !el.closest(".av2")) return;
+      if (el.tagName === "TH") { const i = el.cellIndex, tb = el.closest("table"); if (tb && i >= 0) tb.querySelectorAll("tbody tr").forEach(tr => { const c = tr.cells[i]; if (c && CERO.test(c.textContent.trim())) c.textContent = "sin datos"; }); return; }
+      const n = el.nextElementSibling, b = el.querySelector(":scope > b") || (n && n.tagName === "B" ? n : null); if (!b || !CERO.test(b.textContent.trim())) return;
+      b.textContent = "sin datos"; const s = b.nextElementSibling; if (s && s.tagName === "SMALL") s.textContent = "aún no hay ventas del mes"; });
+    const B = datos(), cv = String((B && B.corteV) || "").split("-");
+    document.querySelectorAll(".av2-fe").forEach(e => { const t = e.firstChild; if (t && t.nodeType === 3 && /^datos al \d+ ·/.test(t.textContent)) t.textContent = t.textContent.replace(/^datos al \d+/, "sin ventas del mes aún" + (cv.length === 3 ? " · últimas al " + cv[2] + "-" + cv[1] : "")); });
+    if (vista !== k) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), L = []; let x; while ((x = w.nextNode())) { FRASE.lastIndex = 0; if (FRASE.test(x.textContent)) L.push(x); }
+    L.forEach(t => { t.textContent = t.textContent.replace(FRASE, "$1sin datos (aún no hay ventas del mes)"); }); }
+  let pend = false; const pedir = () => { if (pend) return; pend = true; setTimeout(() => { pend = false; try { if (mesSin()) { ob.disconnect(); arreglar(); ob.observe(document.body, { childList: true, subtree: true }); } } catch (e) {} }, 0); };
+  const ob = new MutationObserver(pedir); const ini = () => { try { ob.observe(document.body, { childList: true, subtree: true }); pedir(); } catch (e) {} };
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
+  window.hwfMesSinVentas = mesSin;
+})();
+</script>
 </body>
 </html>

@@ -7054,6 +7054,7 @@ function rkdCalc(B, y, m) {
   const bTicket = base.docs ? base.venta / base.docs : 0, bCont = base.venta ? base.cont / base.venta : 0, bMarg = base.venta ? 1 - base.costo / base.venta : 0;
   const bSku = (() => { const l = Object.values(base.cli); return l.length ? l.reduce((s, x) => s + x.size, 0) / l.length : 0; })();
   const metas = B.metas || {}, cap = x => Math.max(0, Math.min(1.2, x || 0));
+  if (enCurso) Object.keys(metas).forEach(v => { if (metas[v] > 0 && !fuera(v) && !V[v]) V[v] = { v, venta: 0, costo: 0, cli: {}, docs: 0, cont: 0, nuevos: 0, vw: 0 }; });   /* patch_mesnuevo: con meta aunque aún no facture */
   const L = Object.values(V).filter(o => metas[o.v] > 0 || o.venta > 0).map(o => {
     const meta = metas[o.v] || 0, esp = meta * prog, ncli = Object.keys(o.cli).length, sku = ncli ? Object.values(o.cli).reduce((s, x) => s + x.size, 0) / ncli : 0;
     const marg = o.venta - o.costo, ticket = o.docs ? o.venta / o.docs : 0, cont = o.venta ? o.cont / o.venta : 0, objNuevos = 4 * prog;
@@ -7265,7 +7266,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201112547";
+const HWF_VER = "20261201133429";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -7867,7 +7868,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     if (D.bi && D.bi.rows) D.bi.rows.forEach(r => { const q = Number(r[3]) || 0; rows.push([0, idx(String(r[0])), r[1] % 100, 0, q, Number(r[4]) || 0, q ? (Number(r[5]) || 0) / q : 0, r[2] ? 1 : 0, Math.floor(r[1] / 100)]); });
     else (D.dem || []).forEach(x => { (D.meses || []).forEach((ym, j) => { [[x[1], x[4], 0], [x[2], x[5], 1]].forEach(([qs, vs, t]) => { const q = Number((qs || [])[j]) || 0, v = Number((vs || [])[j]) || 0; if (q || v) rows.push([0, idx(String(x[0])), ym % 100, 0, q, v, Number(x[3]) || 0, t, Math.floor(ym / 100)]); }); }); });
     const stock = {}, stockT = {}; let hayT = false; Object.keys(D.bodegas || {}).forEach(b => { const esT = /TIENDA|HELLY/i.test(b), esD = /DISTRIBU/i.test(b); if (!esT && !esD) return; if (esT) hayT = true; (D.bodegas[b] || []).forEach(([c, , st]) => { const m = esT ? stockT : stock; m[c] = (m[c] || 0) + (Number(st) || 0); }); });
-    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
+    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
     LOGC = { f: firma, B }; return B; };
   /* VENTAS (12-11-2026): la Inteligencia de negocio es un apartado propio del menú, aparte del Panel */
   function montarVentas(f) { if (document.getElementById("mBi") || !document.getElementById("mDash")) return;
@@ -7908,7 +7909,12 @@ rutaElegirPr = function () { return rutaSoloPr(); };
   const SUF = ["PLANET PET", "MONTARAZ", "COMERCIAL PET-FOOD", "NADAL", "COMECAN", "MY PET CHILE", "HALLMARK SA", "SABORES ALTO PERFIL SPA"];
   const tc = s => String(s || "").toLowerCase().replace(/(^|[\s\-])([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
   /* categoría Defontana → [proveedor, marca] */
+  /* proveedores inactivos (01-12-2026): la lista viene en los datos (BASE.provInact / LOG.provInact, HWF_PROV_INACTIVOS del script);
+     PINA es solo el respaldo mientras los datos no la traen. Se muestran como «Otros / proveedor inactivo» (la venta sigue sumando) */
+  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
+  let PIN = PINA; const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
+    if (PIN.some(s => c === s || c.endsWith(" " + s))) { const s = PIN.find(s => c === s || c.endsWith(" " + s)); return [PROV_OTRO, tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; }
     for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(s), tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; return [tc(c), tc(c)]; };
   /* formato (tamaño del envase) desde el nombre: «Agility Adulto 20 Kg» → «20 Kg» */
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
@@ -7927,7 +7933,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
   const fm = n => { const a = Math.abs(n); return (n < 0 ? "−" : "") + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : a >= 1e4 ? Math.round(a / 1e3).toLocaleString("es-CL") + " mil" : Math.round(a).toLocaleString("es-CL")); };
   const fu = n => (n < 0 ? "−" : "") + Math.round(Math.abs(n)).toLocaleString("es-CL");
   const F = n => E.u === "$" ? fm(n) : fu(n) + " u";
-  function datos() { const B = HOST.base() || {}, P = B.productos || [], cats = B.cats || [];
+  function datos() { const B = HOST.base() || {}, P = B.productos || [], cats = B.cats || []; pinDe(B);
     const porCod = {}; P.forEach((p, i) => porCod[String(p[2])] = i);
     const provFijo = (p, r) => { const c = String(p[2]), n = String(p[0] || "");   /* gerencia 16/22-11-2026: todo IKAI y Felicity → Planet Pet */
     return new Set(["111", "112", "764", "765", "766", "767", "768", "769", "770", "771", "772"]).has(c) || /\bikai\b/i.test(n) ? ["Planet Pet", "IKAI"] : /felicity/i.test(n) ? ["Planet Pet", "Felicity"] : /^49816[5-9]$/.test(c) || /goodwell/i.test(n) ? ["Planet Pet", "Goodwell"] : r; };
@@ -8057,7 +8063,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     const L = Object.values(prod).map(o => { const inf = X.info[o.i], sd = inv === "d" || inv === "all" ? stD(inf.cod) : null, stt = inv === "t" || inv === "all" ? stT(inf.cod) : null, st = sd == null && stt == null ? null : Math.max(0, Number(sd) || 0) + Math.max(0, Number(stt) || 0); o.n = inf.n; o.cod = inf.cod; o.grp = nivel() === "producto" ? inf.n : nivel() === "marca" ? inf.ma : inf.pv;
       o.st = st == null ? null : Math.max(0, Number(st) || 0); o.sv = (o.st || 0) * o.cu; o.dias = o.c3 > 0 ? o.sv / (o.c3 / 91) : (o.sv > 0 ? Infinity : 0);
       const ks = Object.keys(o.pm).sort(); o.alza = null; if (ks.length >= 2) { const r = o.pm[ks[ks.length - 1]] / o.pm[ks[0]]; if (r > 0.5 && r < 2) o.alza = r - 1; }
-      const f = FC && FC[inf.cod]; o.fvd = f && E.canal !== "t" ? (f[1] || 0) * fD : 0; o.fv = o.fvd + (f && E.canal !== "d" ? (f[5] || 0) * 3 : 0); o.fvi = inv === "d" ? o.fvd : inv === "t" ? o.fv - o.fvd : inv ? o.fv : 0; o.desc = DESC.has(inf.cod); return o; });
+      const f = FC && FC[inf.cod]; o.fvd = f && E.canal !== "t" ? (f[1] || 0) * fD : 0; o.fv = o.fvd + (f && E.canal !== "d" ? (f[5] || 0) * 3 : 0); o.fvi = inv === "d" ? o.fvd : inv === "t" ? o.fv - o.fvd : inv ? o.fv : 0; o.desc = DESC.has(inf.cod); o.ina = inf.pv === PROV_OTRO; return o; });
     const G = {}; L.forEach(o => { const a = G[o.grp] = G[o.grp] || { n: o.grp, v: 0, c: 0, va: 0, v3: 0, c3: 0, sv: 0, cq: 0, cv: 0, an: 0, ad: 0, fv: 0, fvd: 0, fvi: 0, np: 0 };
       a.v += o.v; a.c += o.c; a.va += o.va; a.v3 += o.v3; a.c3 += o.c3; a.sv += o.sv; a.cq += o.cq; a.cv += o.cv; a.fv += o.fv; a.fvd += o.fvd; a.fvi += o.fvi; if (o.v > 0) a.np++; if (o.alza != null && o.cv > 0) { a.an += o.alza * o.cv; a.ad += o.cv; } });
     const GL = Object.values(G).filter(a => a.v || a.cv || a.sv).sort((a, b) => b.v - a.v), T = GL.reduce((t, a) => { ["v", "c", "va", "v3", "c3", "sv", "cv", "an", "ad", "fv", "fvd", "fvi"].forEach(k => t[k] = (t[k] || 0) + a[k]); return t; }, { n: "Total" });
@@ -8077,8 +8083,9 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     if (!RC && R.hayC && T.c > 0) { const d = T.cv - T.c, o = A.GL.map(a => [a, a.cv - a.c]).sort((x, y) => y[1] - x[1]);
       H.push([d > 0 ? "!" : "✓", `<b>Compras:</b> se compró ${fm(Math.abs(d))} ${d > 0 ? "más" : "menos"} de lo que salió (a costo).` + (o.length > 1 && o[0][1] > 0 ? ` Mayor sobrecompra: ${esc(o[0][0].n)} (${fm(o[0][1])}).` : "")]); }
     if (!RC && IT.alza != null) { const o = sig.map(a => [a, ind(a).alza]).filter(x => x[1] != null).sort((x, y) => y[1] - x[1]); H.push([IT.alza > 0.02 ? "!" : "i", `<b>Costo de compra:</b> varió ${sg(IT.alza)} entre la primera y la última compra del año.` + (o.length && o[0][1] > 0.02 ? ` Mayor alza: ${esc(o[0][0].n)} (${sg(o[0][1])}).` : "")]); }
-    const qb = A.L.filter(o => o.st != null && o.st <= 0 && o.q3 > 0 && !o.desc).sort((a, b) => b.v3 - a.v3), sob = A.L.filter(o => o.sv > 0 && o.q3 > 0 && o.dias > 120).sort((a, b) => b.sv - a.sv),
-      muerto = A.L.filter(o => o.sv > 0 && !(o.q3 > 0)).sort((a, b) => b.sv - a.sv), alz = A.L.filter(o => o.alza != null && o.alza > 0.05 && o.cv > 0).sort((a, b) => b.alza * b.cv - a.alza * a.cv);
+    /* alertas por producto: sin los de proveedores inactivos (o.ina); su stock sigue sumando al inventario */
+    const qb = A.L.filter(o => o.st != null && o.st <= 0 && o.q3 > 0 && !o.desc && !o.ina).sort((a, b) => b.v3 - a.v3), sob = A.L.filter(o => o.sv > 0 && o.q3 > 0 && o.dias > 120 && !o.ina).sort((a, b) => b.sv - a.sv),
+      muerto = A.L.filter(o => o.sv > 0 && !(o.q3 > 0) && !o.ina).sort((a, b) => b.sv - a.sv), alz = A.L.filter(o => o.alza != null && o.alza > 0.05 && o.cv > 0 && !o.ina).sort((a, b) => b.alza * b.cv - a.alza * a.cv);
     if (qb.length) H.push(["!", `<b>Quiebres:</b> ${qb.length} productos con venta están sin stock (${A.invTxt}); vendían ${fm(qb.reduce((t, o) => t + o.v3, 0) / 3)} al mes.`]);
     if (IT.dias != null) H.push(["▣", `<b>Inventario (${A.invTxt}):</b> ${RC ? "" : fm(T.sv) + " a costo = "}${Math.round(IT.dias)} días de venta; rota ${IT.rot.toLocaleString("es-CL", { maximumFractionDigits: 1 })} veces al año.` + (sob.length || muerto.length ? (RC ? ` Sobrestock (más de 120 días): ${sob.length} productos; sin venta en 3 meses: ${muerto.length} productos.` : ` Sobrestock (más de 120 días): ${fm(sob.reduce((t, o) => t + o.sv, 0))}; sin venta en 3 meses: ${fm(muerto.reduce((t, o) => t + o.sv, 0))}.`) : "")]);
     /* --- tabla de indicadores --- */
@@ -9379,38 +9386,6 @@ body.ini-u.it-dia .iu-pl{max-height:190px;overflow:hidden;position:relative}
   def("rkdCalc", (B, y, m) => { const f = firma(B); return f ? f + "|" + y + "|" + m : null; });
 })();
 </script>
-<style>/* patch_iaflotante */
-#iaBtn{background:#0B3146!important;border:2px solid #80C6C9!important;box-shadow:0 4px 14px rgba(11,49,70,.35)!important;width:50px!important;height:50px!important;
-  touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;opacity:.92}
-#iaBtn svg{width:27px!important;height:27px!important}#iaBtn svg *{fill:#fff}
-#iaBtn.ia-fl{right:auto!important;bottom:auto!important}
-#iaBtn.ia-mov{transition:none;transform:scale(1.08);opacity:1;box-shadow:0 10px 26px rgba(11,49,70,.45)!important}
-#iaBtn.ia-sc{transform:scale(.78);opacity:.38}
-#iaBtn:hover{opacity:1}
-.ia-h{background:#0B3146!important;border-bottom:3px solid #80C6C9}
-.ia-u{background:#0B3146!important}.ia-f button{background:#0B3146!important}.ia-f button:hover{background:#164560!important}
-.ia-s button{border-color:#80C6C9!important}
-</style>
-<script>/* patch_iaflotante: arrastrar y ocultar al desplazar */
-(function ini(n) {
-  const b = document.getElementById("iaBtn"); if (!b) { if ((n || 0) < 40) setTimeout(() => ini((n || 0) + 1), 250); return; } if (b.dataset.fl) return; b.dataset.fl = "1";
-  const K = "hwf-ia-pos:" + location.pathname.split("/").filter(Boolean).slice(-1)[0];
-  const M = 10, tam = () => b.offsetWidth || 50, alto = () => window.innerHeight, ancho = () => document.documentElement.clientWidth;
-  const poner = (x, y) => { const s = tam(); x = Math.min(Math.max(M, x), ancho() - s - M); y = Math.min(Math.max(70, y), alto() - s - 80);
-    b.classList.add("ia-fl"); b.style.left = x + "px"; b.style.top = y + "px"; };
-  const pegar = () => { const s = tam(), x = parseFloat(b.style.left) || 0, der = x + s / 2 > ancho() / 2; poner(der ? ancho() - s - M : M, parseFloat(b.style.top) || 0); return der; };
-  try { const p = JSON.parse(localStorage.getItem(K) || "null"); if (p) { poner(p.der ? ancho() : 0, p.y * alto()); pegar(); } } catch (e) {}
-  let ini = null, movido = false;
-  b.addEventListener("pointerdown", e => { const r = b.getBoundingClientRect(); ini = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; movido = false; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-  b.addEventListener("pointermove", e => { if (!ini) return; if (!movido && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 7) return; movido = true; b.classList.add("ia-mov"); poner(e.clientX - ini.dx, e.clientY - ini.dy); });
-  const soltar = () => { if (!ini) return; ini = null; b.classList.remove("ia-mov"); if (!movido) return;
-    const der = pegar(); try { localStorage.setItem(K, JSON.stringify({ der, y: (parseFloat(b.style.top) || 0) / alto() })); } catch (e) {} };
-  b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar);
-  b.addEventListener("click", e => { if (movido) { e.stopImmediatePropagation(); e.preventDefault(); movido = false; } }, true);
-  addEventListener("resize", () => { if (b.classList.contains("ia-fl")) pegar(); });
-  let t = 0; addEventListener("scroll", () => { b.classList.add("ia-sc"); clearTimeout(t); t = setTimeout(() => b.classList.remove("ia-sc"), 450); }, { passive: true });
-})();
-</script>
 <script>/* patch_congruencia_cat: VENTAS (catálogo y pedido, Inicio) */
 { const _rh = rowHTML; rowHTML = function (p) { let h = _rh.apply(this, arguments);
     try { const ch = hwfPxChips(p), li = hwfPxLinea(p);
@@ -10082,27 +10057,7 @@ try { if (document.getElementById("crmInicio") && SES) pintarInicio(); } catch (
 #snBtn.mf-mov,#snBtnLog.mf-mov{transition:none;transform:scale(1.08);box-shadow:0 10px 26px rgba(11,49,70,.45)}
 #snBtn.mf-sc,#snBtnLog.mf-sc{transform:scale(.78);opacity:.38}
 </style>
-<script>/* patch_menuflotante: arrastrar el botón Menú y ocultarlo al desplazar */
-(function ini(n) {
-  const b = document.getElementById("snBtn") || document.getElementById("snBtnLog");
-  if (!b) { if ((n || 0) < 40) setTimeout(() => ini((n || 0) + 1), 250); return; } if (b.dataset.mf) return; b.dataset.mf = "1";
-  const K = "hwf-menu-pos:" + location.pathname.split("/").filter(Boolean).slice(-1)[0];
-  const MG = 10, tam = () => b.offsetWidth || 56, alto = () => window.innerHeight, ancho = () => document.documentElement.clientWidth;
-  const poner = (x, y) => { const s = tam(); x = Math.min(Math.max(MG, x), ancho() - s - MG); y = Math.min(Math.max(70, y), alto() - s - 40);
-    b.classList.add("mf-fl"); b.style.left = x + "px"; b.style.top = y + "px"; };
-  const pegar = () => { const s = tam(), x = parseFloat(b.style.left) || 0, der = x + s / 2 > ancho() / 2; poner(der ? ancho() - s - MG : MG, parseFloat(b.style.top) || 0); return der; };
-  try { const p = JSON.parse(localStorage.getItem(K) || "null"); if (p) { poner(p.der ? ancho() : 0, p.y * alto()); pegar(); } } catch (e) {}
-  let o = null, movido = false;
-  b.addEventListener("pointerdown", e => { const r = b.getBoundingClientRect(); o = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; movido = false; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-  b.addEventListener("pointermove", e => { if (!o) return; if (!movido && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 7) return; movido = true; b.classList.add("mf-mov"); poner(e.clientX - o.dx, e.clientY - o.dy); });
-  const soltar = () => { if (!o) return; o = null; b.classList.remove("mf-mov"); if (!movido) return;
-    const der = pegar(); try { localStorage.setItem(K, JSON.stringify({ der, y: (parseFloat(b.style.top) || 0) / alto() })); } catch (e) {} };
-  b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar);
-  b.addEventListener("click", e => { if (movido) { e.stopImmediatePropagation(); e.preventDefault(); movido = false; } }, true);
-  addEventListener("resize", () => { if (b.classList.contains("mf-fl")) pegar(); });
-  let t = 0; addEventListener("scroll", () => { b.classList.add("mf-sc"); clearTimeout(t); t = setTimeout(() => b.classList.remove("mf-sc"), 450); }, { passive: true });
-})();
-</script>
+<script>/* patch_menuflotante: retirado el 01-12-2026 (arrastre y ocultar al desplazar pasan a patch_flotantes) */</script>
 <script>/* patch_marcafija: marca fija desde publicos.json (campo m) */
 (function () {
   let MAPA = null;
@@ -12213,13 +12168,14 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
     try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const umbral = () => { try { const v = Math.round(Number(localStorage.getItem(UK))); return v >= 1 && v <= 180 ? v : 21; } catch (e) { return 21; } };
   const setUmbral = v => { try { localStorage.setItem(UK, String(v)); } catch (e) {} };
+  const PROV_OTRO = "Otros / proveedor inactivo";   /* etiqueta de HWF_PROV_OTRO (script/Codigo.gs) */
   const provN = cat => { try { if (window.hwfBi && typeof hwfBi.prov === "function") return hwfBi.prov(cat)[0] || "Sin proveedor"; } catch (e) {} return String(cat || "").trim() || "Sin proveedor"; };
 
   /* ---------- cobertura de stock por proveedor ----------
      items: [{cod, nombre, prov, stock (bodega DISTRIBUIDORA), q3 / v3 (unidades / neto de 3 meses de la distribuidora), cu (costo unitario)}]
      cobertura = Σ stock × costo ÷ Σ (venta diaria en unidades × costo); solo productos que se venden (q3 > 0). */
   function cobProv(X, U) { if (!X) return null; const G = {};
-    X.L.forEach(o => { if (!(o.q3 > 0)) return; const w = o.cu > 0 ? o.cu : o.v3 > 0 ? o.v3 / o.q3 : 1, dia = o.q3 / X.dias3, st = Math.max(0, Number(o.stock) || 0);
+    X.L.forEach(o => { if (!(o.q3 > 0) || o.prov === PROV_OTRO) return;   /* proveedores inactivos (lista del script, vía hwfBi.prov): sin cobertura */ const w = o.cu > 0 ? o.cu : o.v3 > 0 ? o.v3 / o.q3 : 1, dia = o.q3 / X.dias3, st = Math.max(0, Number(o.stock) || 0);
       const g = G[o.prov] = G[o.prov] || { prov: o.prov, st: 0, dd: 0, v3: 0, L: [] }; g.st += st * w; g.dd += dia * w; g.v3 += o.v3; g.L.push({ cod: o.cod, nombre: o.nombre, stock: st, dias: st / dia, vm: o.v3 / 3 }); });
     return Object.values(G).map(g => ({ prov: g.prov, dias: g.dd ? g.st / g.dd : Infinity, ventaMes: g.v3 / 3, n: g.L.length, top: g.L.filter(x => x.dias < U).sort((a, b) => b.vm - a.vm || a.dias - b.dias).slice(0, 3) }))
       .filter(g => g.dias < U && g.ventaMes > 0).sort((a, b) => a.dias - b.dias || b.ventaMes - a.ventaMes); }
@@ -12399,40 +12355,6 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   arma(document.querySelector(".dv-ban"));
 })();
 </script>
-<style>/* patch_motivacion */
-#mdCard{order:1;position:relative;display:grid;gap:6px;background:var(--surface,var(--card,#fff));border:1px solid var(--line,#DAE1E7);border-left:4px solid #1C7A4E;border-radius:14px;padding:11px 38px 10px 12px;min-width:0}
-#mdCard.md-b{border-left-color:#E07B24}
-#mdCard .md-t{display:flex;align-items:center;gap:6px;font-size:.74rem;font-weight:800;letter-spacing:.02em;color:var(--muted,#5B6874);text-transform:uppercase}
-#mdCard .md-i{font-size:1.05rem;line-height:1}
-#mdCard blockquote{margin:0;font-style:italic;font-size:.95rem;line-height:1.4;color:var(--ink,#13222D);overflow-wrap:anywhere}
-#mdCard .md-r{font-size:.8rem;color:var(--muted,#5B6874);font-style:normal}
-#mdCard .md-a{display:flex;justify-content:flex-end}
-#mdCard .md-s{border:1px solid var(--line,#C9D3DB);background:transparent;color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
-#mdCard .md-x{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted,#5B6874);font:700 18px/1 system-ui,sans-serif;cursor:pointer}
-body.ini-u.it-av #mdCard{display:none!important}
-</style>
-<script>/* patch_motivacion: «Mensaje del día» en Inicio (bíblico RV1909 / motivador alternados, hora de Chile) */
-(function () {
-  const BIB = [["Todo lo puedo en Cristo que me fortalece.", "Filipenses 4:13"], ["Y todo lo que hagáis, hacedlo de ánimo, como al Señor, y no á los hombres…", "Colosenses 3:23"], ["Encomienda á Jehová tus obras, y tus pensamientos serán afirmados.", "Proverbios 16:3"], ["Mira que te mando que te esfuerces y seas valiente: no temas ni desmayes, porque Jehová tu Dios será contigo en donde quiera que fueres.", "Josué 1:9"], ["No nos cansemos, pues, de hacer bien; que á su tiempo segaremos, si no hubiéremos desmayado.", "Gálatas 6:9"], ["Este es el día que hizo Jehová: nos gozaremos y alegraremos en él.", "Salmo 118:24"], ["Mas los que esperan á Jehová tendrán nuevas fuerzas; levantarán las alas como águilas; correrán, y no se cansarán; caminarán, y no se fatigarán.", "Isaías 40:31"], ["Fíate de Jehová de todo tu corazón, y no estribes en tu prudencia. Reconócelo en todos tus caminos, y él enderezará tus veredas.", "Proverbios 3:5-6"], ["Todo lo que te viniere á la mano para hacer, hazlo según tus fuerzas…", "Eclesiastés 9:10"], ["En el cuidado no perezosos; ardientes en espíritu; sirviendo al Señor…", "Romanos 12:11"], ["Porque no nos ha dado Dios el espíritu de temor, sino el de fortaleza, y de amor, y de templanza.", "2 Timoteo 1:7"], ["Encomienda á Jehová tu camino, y espera en él; y él hará.", "Salmo 37:5"], ["¿Has visto hombre solícito en su obra? delante de los reyes estará; no estará delante de los de baja suerte.", "Proverbios 22:29"], ["La mano negligente hace pobre: mas la mano de los diligentes enriquece.", "Proverbios 10:4"], ["La mano de los diligentes se enseñoreará: mas la negligencia será tributaria.", "Proverbios 12:24"], ["En toda labor hay fruto: mas la palabra de los labios solamente empobrece.", "Proverbios 14:23"], ["La blanda respuesta quita la ira: mas la palabra áspera hace subir el furor.", "Proverbios 15:1"], ["El corazón del hombre piensa su camino: mas Jehová endereza sus pasos.", "Proverbios 16:9"], ["Hierro con hierro se aguza; y el hombre aguza el rostro de su amigo.", "Proverbios 27:17"], ["El alma liberal será engordada: y el que saciare, él también será saciado.", "Proverbios 11:25"], ["Mejores son dos que uno; porque tienen mejor paga de su trabajo.", "Eclesiastés 4:9"], ["Así que, hermanos míos amados, estad firmes y constantes, creciendo en la obra del Señor siempre, sabiendo que vuestro trabajo en el Señor no es vano.", "1 Corintios 15:58"], ["Todas vuestras cosas sean hechas con caridad.", "1 Corintios 16:14"], ["Estad siempre gozosos.", "1 Tesalonicenses 5:16"], ["Dad gracias en todo; porque esta es la voluntad de Dios para con vosotros en Cristo Jesús.", "1 Tesalonicenses 5:18"], ["Por lo cual, consolaos los unos á los otros, y edificaos los unos á los otros, así como lo hacéis.", "1 Tesalonicenses 5:11"], ["Pedid, y se os dará; buscad, y hallaréis; llamad, y se os abrirá.", "Mateo 7:7"], ["No temas, que yo soy contigo; no desmayes, que yo soy tu Dios que te esfuerzo: siempre te ayudaré, siempre te sustentaré con la diestra de mi justicia.", "Isaías 41:10"], ["Los que sembraron con lágrimas, con regocijo segarán.", "Salmo 126:5"], ["Cada uno dé como propuso en su corazón: no con tristeza, ó por necesidad; porque Dios ama el dador alegre.", "2 Corintios 9:7"], ["Servid á Jehová con alegría: venid ante su acatamiento con regocijo.", "Salmo 100:2"], ["Sobre toda cosa guardada guarda tu corazón; porque de él mana la vida.", "Proverbios 4:23"], ["Desea, y nada alcanza el alma del perezoso: mas el alma de los diligentes será engordada.", "Proverbios 13:4"], ["Panal de miel son los dichos suaves: suavidad al alma y medicina á los huesos.", "Proverbios 16:24"], ["El corazón alegre produce buena disposición: mas el espíritu triste seca los huesos.", "Proverbios 17:22"], ["Echa sobre Jehová tu carga, y él te sustentará; no dejará para siempre caído al justo.", "Salmo 55:22"], ["Por Jehová son ordenados los pasos del hombre, y aprueba su camino.", "Salmo 37:23"], ["Cada uno según el don que ha recibido, adminístrelo á los otros, como buenos dispensadores de las diferentes gracias de Dios.", "1 Pedro 4:10"]], MOT = ["Cada visita es una siembra: hoy conversas, mañana cosechas. Sigue tocando puertas con buena actitud.", "Un cliente bien atendido vuelve, y trae a otro. Tu trato vale tanto como tu producto.", "Un «no» hoy solo es un «todavía no». Anota, aprende y vuelve con una mejor propuesta.", "Las mascotas dependen de que haya buen alimento en la tienda. Tu trabajo llega hasta el plato de cada una.", "Constancia vence al talento que se rinde: pequeños pasos todos los días arman un mes excelente.", "Escuchar primero y ofrecer después: así se vende bien, sin presionar.", "Nadie llega solo a la meta. Pide ayuda, comparte lo que te funciona y celebra el logro del equipo.", "Llegar puntual y cumplir lo prometido es la mejor publicidad de la distribuidora.", "Cuando el día pesa, piensa en la tienda que hoy podrías ayudar a crecer. Eso da fuerzas para la siguiente visita.", "Un pedido bien tomado ahorra reclamos. Revisa dos veces, sonríe una vez más.", "No vendas solo un saco: ofrece soluciones para que el cliente y su mascota estén mejor.", "La meta del mes se arma con las visitas de hoy. Parte por la primera y deja que la rutina trabaje.", "Conocer a tus clientes por su nombre y por lo que necesitan marca la diferencia.", "Un problema bien resuelto fideliza más que un día sin problemas. Responde con calma y con soluciones.", "Ordena tu ruta, cuida tu energía y disfruta el camino: terreno es también conocer gente.", "Un cliente contento recomienda en voz baja; uno molesto, en voz alta. Cuida cada detalle.", "Aprende algo nuevo de cada producto: quien sabe explicar, vende con confianza.", "Los buenos resultados se construyen entre ventas, bodega, reparto y administración. Gracias por ser parte del equipo.", "Hoy es buen día para retomar a ese cliente que hace tiempo no compra. Un saludo sincero abre puertas.", "La paciencia también es una estrategia de ventas: la confianza se gana visita a visita.", "Pequeñas mejoras diarias: una pregunta más, una oferta mejor pensada, una despedida más amable.", "Cuida tu energía: descansar bien es parte del trabajo y se nota en cada conversación.", "No compares tu día con el de otro: compárate con tu ayer y mejora un poco.", "Una promesa cumplida al cliente vale más que cualquier descuento.", "El mejor momento para ofrecer es cuando ya entendiste qué necesita el cliente.", "Detrás de cada pedido hay una tienda de barrio con ilusiones. Trátala con respeto y cariño.", "Si algo salió mal, aprende, ajusta y sigue. Los grandes meses se arman con días corregidos.", "Las mascotas notan cuando se les cuida bien, y los clientes notan cuando se les trata bien.", "Una buena actitud al entrar al local cambia el resultado de la visita completa.", "Mide tu avance, celebra lo logrado y pon el foco en lo que sigue. Vas bien encaminado.", "Un reclamo bien atendido es una oportunidad de dejar al cliente más contento que antes.", "La disciplina de hoy es el resultado de mañana: ordena tu agenda y cumple tus visitas.", "Gracias por el esfuerzo de cada día: cada visita suma al mes de todo el equipo.", "Sé el vendedor que a ti te gustaría que te atendiera: claro, amable y puntual."];
-  const fechaCL = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (x) { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); } };
-  function mensaje(f) { const p = f.split("-").map(Number), n = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(p[0], 0, 0)) / 864e5), b = n % 2 === 1, i = Math.floor((n - 1) / 2) + (p[0] % 7) * 5;
-    return b ? { b: true, t: BIB[i % BIB.length][0], r: BIB[i % BIB.length][1] } : { b: false, t: MOT[i % MOT.length], r: "" }; }
-  const clave = f => "hwf-md-" + f, oculto = f => { try { return localStorage.getItem(clave(f)) === "1"; } catch (x) { return false; } };
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  function pintar() { const ini = document.getElementById("crmInicio"); if (!ini) return; let c = document.getElementById("mdCard"); const f = fechaCL();
-    if (oculto(f)) { if (c) c.remove(); return; }
-    const m = mensaje(f), cls = m.b ? "md-b" : "md-m";
-    if (c && c.dataset.f === f) return;
-    if (!c) { c = document.createElement("div"); c.id = "mdCard"; }
-    c.dataset.f = f; c.className = cls; c.dataset.tipo = m.b ? "biblico" : "motivador";
-    c.innerHTML = `<div class="md-t"><span class="md-i" aria-hidden="true">${m.b ? "📖" : "💪"}</span>Mensaje del día</div><blockquote>${m.b ? "«" + esc(m.t) + "»" : esc(m.t)}${m.r ? '<br><span class="md-r">' + esc(m.r) + "</span>" : ""}</blockquote><div class="md-a"><button type="button" class="md-s">Compartir</button></div><button type="button" class="md-x" aria-label="Ocultar el mensaje de hoy">×</button>`;
-    c.querySelector(".md-x").onclick = () => { try { localStorage.setItem(clave(f), "1"); } catch (x) {} c.remove(); };
-    c.querySelector(".md-s").onclick = () => { const tx = (m.b ? "«" + m.t + "» — " + m.r : m.t) + "\n— Mensaje del día · HWF"; try { window.open("https://wa.me/?text=" + encodeURIComponent(tx), "_blank", "noopener"); } catch (x) {} };
-    const h = ini.querySelector(".in-hero"); if (h) h.after(c); else ini.prepend(c); }
-  function iniciar() { pintar(); const ini = document.getElementById("crmInicio"); if (ini) new MutationObserver(() => { if (!document.getElementById("mdCard")) pintar(); }).observe(ini, { childList: true }); setInterval(pintar, 60000); document.addEventListener("visibilitychange", pintar); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
-})();
-</script>
 <style>/* patch_monitorweb */
 #mwBand{position:sticky;top:0;z-index:9500;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#B42318;color:#fff;padding:8px 12px;font-size:.88rem;font-weight:700;line-height:1.3;box-shadow:0 2px 8px rgba(0,0,0,.25);box-sizing:border-box;max-width:100%}
 #mwBand .hmw-t{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
@@ -12491,13 +12413,7 @@ body.ini-u.it-av #mdCard{display:none!important}
 })();
 </script>
 <style>/* patch_usabilidad */
-#ufDock{display:none}
 @media (max-width:760px){
-html.uf-dk #ufDock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--dp-fb,12px) * 2 + 56px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid rgba(11,49,70,.12);box-shadow:0 -4px 14px rgba(11,49,70,.07);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:translate .22s ease,opacity .22s ease}
-html.uf-dk #snBtn.mf-fl,html.uf-dk #snBtnLog.mf-fl{left:12px!important;right:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + env(safe-area-inset-bottom))!important}   /* 29-11-2026: posición arrastrada guardada (mf-fl/ia-fl) dejaba los botones sobre el texto y la franja vacía */
-html.uf-dk #iaBtn.ia-fl{right:12px!important;left:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + 3px + env(safe-area-inset-bottom))!important}
-html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html.uf-md #snBtn,html.uf-md #iaBtn,html.uf-md #snBtnLog,html.uf-md #ufDock{translate:0 calc(100% + 96px);opacity:0;pointer-events:none}
 .top-in{gap:6px!important}
 @media (max-width:480px){.top-in>.t{display:none}.top-in #btnSinc{margin-left:auto}.top-in #btnBus{margin-left:0}}   /* el título no cabía («P… Ve…»); la fecha de los datos está en Inicio */
 .top-in #selMes{flex:0 0 auto!important;min-width:max-content!important;height:40px}
@@ -12509,29 +12425,13 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
 :where(main) :where(.lk){min-height:40px;display:inline-flex;align-items:center}
 #snPanel button.uf-toc,#ifTabs button.uf-toc,.mg-tabs button.uf-toc,#urHoy button.uf-toc,#ifMas button.uf-toc,nav.bottom button.uf-toc{background:rgba(38,166,154,.18)!important;transition:none}
 }
-@media (max-width:760px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
-@media (max-width:760px){:root[data-theme="dark"] #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
-@media (prefers-reduced-motion:reduce){#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:none}}
 </style>
-<script>/* patch_usabilidad: botones flotantes sin tapar texto, foco a la vista y señal al tocar */
+<script>/* patch_usabilidad: foco a la vista, señal al tocar y desplegables sin opciones ocultas */
 (function () {
   if (window.__ufOk) return; window.__ufOk = 1;
-  const de = document.documentElement, BT = () => ["snBtn", "iaBtn", "snBtnLog"].map(i => document.getElementById(i)).filter(Boolean);
   const tel = () => matchMedia("(max-width:760px)").matches;
-  let dock = null;
-  function franja() { const hay = tel() && BT().some(b => b.id !== "iaBtn" && b.getClientRects().length && getComputedStyle(b).position === "fixed" && getComputedStyle(b).display !== "none");
-    if (hay && !dock) { dock = document.createElement("div"); dock.id = "ufDock"; dock.setAttribute("aria-hidden", "true"); document.body.appendChild(dock); }
-    de.classList.toggle("uf-dk", hay); }
-  /* esconder al bajar, mostrar al subir / arriba / al final */
-  let y0 = scrollY, oc = false, tecl = false;
-  const poner = v => { v = v || tecl; if (v === oc) return; oc = v; de.classList.toggle("uf-oc", v); };
-  window.ufMostrar = () => { tecl = false; poner(false); };
-  addEventListener("scroll", () => { const y = scrollY, dy = y - y0; if (Math.abs(dy) < 8) return; y0 = y;
-    const fin = y + innerHeight >= de.scrollHeight - 12; poner(!(y < 60 || fin || dy < 0)); }, { passive: true });
-  /* teclado: esconder botones y llevar el campo a la vista */
+  /* teclado: llevar el campo con el foco a la vista (esconder los flotantes lo hace patch_flotantes) */
   const esCampo = e => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(e.type)) || e.isContentEditable);
-  document.addEventListener("focusin", e => { if (!tel() || !esCampo(e.target)) return; tecl = true; poner(true); });
-  document.addEventListener("focusout", () => setTimeout(() => { if (!esCampo(document.activeElement)) { tecl = false; poner(false); } }, 120));
   const vv = window.visualViewport;
   if (vv) vv.addEventListener("resize", () => { const a = document.activeElement; if (!tel() || !esCampo(a)) return; const r = a.getBoundingClientRect();
     if (r.bottom > vv.height - 8 || r.top < 0) a.scrollIntoView({ block: "center" }); });
@@ -12548,13 +12448,8 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ms-btn"); if (b) { msG = b.nextElementSibling; setTimeout(msLimpiar, 0); } }, true);
   function msCuenta() { document.querySelectorAll(".ms-btn").forEach(b => { const g = b.nextElementSibling, n = b.querySelector(".ms-n"); if (!g || !n || !g.classList.contains("ms-oc")) return;
     const k = bsDe(g).filter(x => !ocultoCss(x)).length, t = k + " opciones"; if (n.textContent !== t && /opciones$/.test(n.textContent)) n.textContent = t; }); }
-  /* ventana a pantalla completa abierta (ficha, Verificar carteras, Detalle…): los flotantes se esconden, la ventana tiene su cierre */
-  function modal() { let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2), m = false;
-    for (; e && e !== document.body; e = e.parentElement) { if (e.id === "ufDock" || e.id === "snPanel") break; const cs = getComputedStyle(e);
-      if (cs.position === "fixed" && !e.closest("header,.top") && e.getBoundingClientRect().height > innerHeight * .7) { m = true; break; } }
-    de.classList.toggle("uf-md", m && tel()); }
-  document.addEventListener("click", () => { setTimeout(modal, 350); setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
-  franja(); modal(); msCuenta(); setInterval(() => { franja(); modal(); msCuenta(); }, 1500); addEventListener("resize", franja);
+  document.addEventListener("click", () => { setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
+  msCuenta(); setInterval(msCuenta, 1500);
 })();
 </script>
 <style>/* patch_notasflujo */
@@ -12778,6 +12673,171 @@ const CDX = (function () {
     setInterval(() => { if (document.visibilityState === "visible" && Date.now() - ult > 30 * 60000) cargar(); }, 60000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ult > 10 * 60000) cargar(); }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+</script>
+<style>/* patch_iaflotante */
+#iaBtn{background:#0B3146!important;border:2px solid #80C6C9!important;box-shadow:0 4px 14px rgba(11,49,70,.35)!important;width:50px!important;height:50px!important;
+  touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;opacity:.92}
+#iaBtn svg{width:27px!important;height:27px!important}#iaBtn svg *{fill:#fff}
+#iaBtn.ia-fl{right:auto!important;bottom:auto!important}
+#iaBtn.ia-mov{transition:none;transform:scale(1.08);opacity:1;box-shadow:0 10px 26px rgba(11,49,70,.45)!important}
+#iaBtn.ia-sc{transform:scale(.78);opacity:.38}
+#iaBtn:hover{opacity:1}
+.ia-h{background:#0B3146!important;border-bottom:3px solid #80C6C9}
+.ia-u{background:#0B3146!important}.ia-f button{background:#0B3146!important}.ia-f button:hover{background:#164560!important}
+.ia-s button{border-color:#80C6C9!important}
+</style>
+<script>/* patch_iaflotante: retirado el 01-12-2026 (arrastre y ocultar al desplazar pasan a patch_flotantes) */</script>
+<style>/* patch_motivacion */
+#mdCard{order:1;position:relative;display:grid;gap:6px;background:var(--surface,var(--card,#fff));border:1px solid var(--line,#DAE1E7);border-left:4px solid #1C7A4E;border-radius:14px;padding:11px 38px 10px 12px;min-width:0}
+#mdCard.md-b{border-left-color:#E07B24}
+#mdCard .md-t{display:flex;align-items:center;gap:6px;font-size:.74rem;font-weight:800;letter-spacing:.02em;color:var(--muted,#5B6874);text-transform:uppercase}
+#mdCard .md-i{font-size:1.05rem;line-height:1}
+#mdCard blockquote{margin:0;font-style:italic;font-size:.95rem;line-height:1.4;color:var(--ink,#13222D);overflow-wrap:anywhere}
+#mdCard .md-r{font-size:.8rem;color:var(--muted,#5B6874);font-style:normal}
+#mdCard .md-c{margin:0;font-size:.8rem;line-height:1.4;color:var(--muted,#5B6874);overflow-wrap:anywhere}
+#mdCard .md-c b{color:var(--ink,#13222D)}
+#mdCard .md-a{display:flex;justify-content:flex-end}
+#mdCard .md-s{border:1px solid var(--line,#C9D3DB);background:transparent;color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
+#mdCard .md-x{position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--muted,#5B6874);font:700 18px/1 system-ui,sans-serif;cursor:pointer}
+body.ini-u.it-av #mdCard{display:none!important}
+</style>
+<script>/* patch_motivacion: «Mensaje del día» en Inicio (bíblico RV1909 / motivador alternados, hora de Chile) */
+(function () {
+  const BIB = [["Todo lo puedo en Cristo que me fortalece.", "Filipenses 4:13", "Pablo escribe desde la cárcel y cuenta que aprendió a vivir contento con poco o con mucho: todo lo puede por la fuerza que Cristo le da."], ["Y todo lo que hagáis, hacedlo de ánimo, como al Señor, y no á los hombres…", "Colosenses 3:23", "Pablo da instrucciones para la vida diaria y el trabajo: hacerlo todo de buen ánimo, como para el Señor y no solo para agradar a las personas."], ["Encomienda á Jehová tus obras, y tus pensamientos serán afirmados.", "Proverbios 16:3", "Proverbio de sabiduría atribuido a Salomón: poner en manos de Dios lo que uno emprende para que los planes se afirmen."], ["Mira que te mando que te esfuerces y seas valiente: no temas ni desmayes, porque Jehová tu Dios será contigo en donde quiera que fueres.", "Josué 1:9", "Dios habla a Josué cuando debe guiar a Israel a la tierra prometida después de la muerte de Moisés: le pide valentía porque no estará solo."], ["No nos cansemos, pues, de hacer bien; que á su tiempo segaremos, si no hubiéremos desmayado.", "Gálatas 6:9", "Pablo anima a los gálatas a seguir haciendo el bien sin rendirse: a su tiempo llega la cosecha."], ["Este es el día que hizo Jehová: nos gozaremos y alegraremos en él.", "Salmo 118:24", "Salmo de gratitud que celebra la bondad y el rescate de Dios; este versículo invita a alegrarse en el día que Él ha hecho."], ["Mas los que esperan á Jehová tendrán nuevas fuerzas; levantarán las alas como águilas; correrán, y no se cansarán; caminarán, y no se fatigarán.", "Isaías 40:31", "Isaías consuela a un pueblo cansado y desanimado: quienes confían en Jehová recobran fuerzas."], ["Fíate de Jehová de todo tu corazón, y no estribes en tu prudencia. Reconócelo en todos tus caminos, y él enderezará tus veredas.", "Proverbios 3:5-6", "Consejo de un padre sabio a su hijo: confiar en Dios más que en el propio entendimiento y tenerlo presente en cada decisión."], ["Todo lo que te viniere á la mano para hacer, hazlo según tus fuerzas…", "Eclesiastés 9:10", "El Predicador reflexiona sobre lo breve de la vida y aconseja trabajar con todas las fuerzas en lo que uno tiene a su alcance."], ["En el cuidado no perezosos; ardientes en espíritu; sirviendo al Señor…", "Romanos 12:11", "Pablo describe cómo vivir la fe en el día a día: servir con entusiasmo y sin pereza."], ["Porque no nos ha dado Dios el espíritu de temor, sino el de fortaleza, y de amor, y de templanza.", "2 Timoteo 1:7", "Pablo, ya mayor y preso, anima a su joven colaborador Timoteo a no acobardarse: Dios da fortaleza, amor y dominio propio."], ["Encomienda á Jehová tu camino, y espera en él; y él hará.", "Salmo 37:5", "Salmo de David que aconseja no inquietarse por la prosperidad de otros, sino confiar en Dios y hacer el bien."], ["¿Has visto hombre solícito en su obra? delante de los reyes estará; no estará delante de los de baja suerte.", "Proverbios 22:29", "Proverbio sobre el trabajo bien hecho: quien es diligente en su oficio llega a destacar."], ["La mano negligente hace pobre: mas la mano de los diligentes enriquece.", "Proverbios 10:4", "Proverbio que contrasta la pereza con la diligencia: el trabajo constante trae prosperidad."], ["La mano de los diligentes se enseñoreará: mas la negligencia será tributaria.", "Proverbios 12:24", "Proverbio que contrasta a los diligentes con los negligentes: la constancia en el trabajo lleva a tener responsabilidad."], ["En toda labor hay fruto: mas la palabra de los labios solamente empobrece.", "Proverbios 14:23", "Proverbio sobre el trabajo: todo esfuerzo da fruto, mientras que solo hablar sin actuar lleva a la escasez."], ["La blanda respuesta quita la ira: mas la palabra áspera hace subir el furor.", "Proverbios 15:1", "Consejo sobre el trato con los demás: una respuesta amable calma el enojo y una palabra dura lo aumenta, útil frente a un reclamo."], ["El corazón del hombre piensa su camino: mas Jehová endereza sus pasos.", "Proverbios 16:9", "Proverbio de sabiduría: cada uno planea su camino, pero es Dios quien dirige sus pasos."], ["Hierro con hierro se aguza; y el hombre aguza el rostro de su amigo.", "Proverbios 27:17", "Proverbio sobre la amistad y el compañerismo: las personas se mejoran unas a otras al tratarse."], ["El alma liberal será engordada: y el que saciare, él también será saciado.", "Proverbios 11:25", "Proverbio sobre la generosidad: quien da con liberalidad también recibe."], ["Mejores son dos que uno; porque tienen mejor paga de su trabajo.", "Eclesiastés 4:9", "El Predicador muestra el valor de trabajar acompañado: dos obtienen mejor fruto y se ayudan si uno cae."], ["Así que, hermanos míos amados, estad firmes y constantes, creciendo en la obra del Señor siempre, sabiendo que vuestro trabajo en el Señor no es vano.", "1 Corintios 15:58", "Cierre del capítulo donde Pablo explica la resurrección: anima a mantenerse firmes, porque el trabajo hecho para el Señor no es en vano."], ["Todas vuestras cosas sean hechas con caridad.", "1 Corintios 16:14", "Pablo termina su carta a los corintios con consejos breves: que todo lo que hagan sea hecho con amor."], ["Estad siempre gozosos.", "1 Tesalonicenses 5:16", "Parte de los consejos finales de Pablo a los tesalonicenses: vivir con alegría constante."], ["Dad gracias en todo; porque esta es la voluntad de Dios para con vosotros en Cristo Jesús.", "1 Tesalonicenses 5:18", "Parte de los mismos consejos finales de Pablo: dar gracias en toda circunstancia."], ["Por lo cual, consolaos los unos á los otros, y edificaos los unos á los otros, así como lo hacéis.", "1 Tesalonicenses 5:11", "Pablo habla de la esperanza de los creyentes y les pide animarse y fortalecerse unos a otros."], ["Pedid, y se os dará; buscad, y hallaréis; llamad, y se os abrirá.", "Mateo 7:7", "Jesús enseña en el Sermón del Monte y habla de la oración: pedir, buscar y llamar con confianza a Dios."], ["No temas, que yo soy contigo; no desmayes, que yo soy tu Dios que te esfuerzo: siempre te ayudaré, siempre te sustentaré con la diestra de mi justicia.", "Isaías 41:10", "Dios habla a su pueblo Israel, atemorizado, y le promete su presencia y su ayuda."], ["Los que sembraron con lágrimas, con regocijo segarán.", "Salmo 126:5", "Salmo cantado por quienes regresaban del exilio en Babilonia: el llanto se transforma en gozo."], ["Cada uno dé como propuso en su corazón: no con tristeza, ó por necesidad; porque Dios ama el dador alegre.", "2 Corintios 9:7", "Pablo explica cómo dar en una colecta para ayudar a los creyentes necesitados de Jerusalén: de buena voluntad, no a la fuerza."], ["Servid á Jehová con alegría: venid ante su acatamiento con regocijo.", "Salmo 100:2", "Salmo de acción de gracias que invita a todos a servir y adorar a Dios con alegría."], ["Sobre toda cosa guardada guarda tu corazón; porque de él mana la vida.", "Proverbios 4:23", "Un padre aconseja a su hijo cuidar su corazón, es decir sus pensamientos y deseos, porque de ahí nace la manera de vivir."], ["Desea, y nada alcanza el alma del perezoso: mas el alma de los diligentes será engordada.", "Proverbios 13:4", "Proverbio que contrasta a quien solo desea con quien trabaja: el diligente prospera."], ["Panal de miel son los dichos suaves: suavidad al alma y medicina á los huesos.", "Proverbios 16:24", "Proverbio sobre las palabras: los dichos amables hacen bien a quien los escucha."], ["El corazón alegre produce buena disposición: mas el espíritu triste seca los huesos.", "Proverbios 17:22", "Proverbio sobre el ánimo: un corazón alegre hace bien, mientras que la tristeza desgasta."], ["Echa sobre Jehová tu carga, y él te sustentará; no dejará para siempre caído al justo.", "Salmo 55:22", "David, en un momento de angustia y traición, aconseja dejar las cargas en manos de Dios."], ["Por Jehová son ordenados los pasos del hombre, y aprueba su camino.", "Salmo 37:23", "Salmo de David que asegura que Dios guía y sostiene a quien confía en Él."], ["Cada uno según el don que ha recibido, adminístrelo á los otros, como buenos dispensadores de las diferentes gracias de Dios.", "1 Pedro 4:10", "Pedro anima a los creyentes a servirse unos a otros con los dones que cada uno ha recibido."]], MOT = ["Cada visita es una siembra: hoy conversas, mañana cosechas. Sigue tocando puertas con buena actitud.", "Un cliente bien atendido vuelve, y trae a otro. Tu trato vale tanto como tu producto.", "Un «no» hoy solo es un «todavía no». Anota, aprende y vuelve con una mejor propuesta.", "Las mascotas dependen de que haya buen alimento en la tienda. Tu trabajo llega hasta el plato de cada una.", "Constancia vence al talento que se rinde: pequeños pasos todos los días arman un mes excelente.", "Escuchar primero y ofrecer después: así se vende bien, sin presionar.", "Nadie llega solo a la meta. Pide ayuda, comparte lo que te funciona y celebra el logro del equipo.", "Llegar puntual y cumplir lo prometido es la mejor publicidad de la distribuidora.", "Cuando el día pesa, piensa en la tienda que hoy podrías ayudar a crecer. Eso da fuerzas para la siguiente visita.", "Un pedido bien tomado ahorra reclamos. Revisa dos veces, sonríe una vez más.", "No vendas solo un saco: ofrece soluciones para que el cliente y su mascota estén mejor.", "La meta del mes se arma con las visitas de hoy. Parte por la primera y deja que la rutina trabaje.", "Conocer a tus clientes por su nombre y por lo que necesitan marca la diferencia.", "Un problema bien resuelto fideliza más que un día sin problemas. Responde con calma y con soluciones.", "Ordena tu ruta, cuida tu energía y disfruta el camino: terreno es también conocer gente.", "Un cliente contento recomienda en voz baja; uno molesto, en voz alta. Cuida cada detalle.", "Aprende algo nuevo de cada producto: quien sabe explicar, vende con confianza.", "Los buenos resultados se construyen entre ventas, bodega, reparto y administración. Gracias por ser parte del equipo.", "Hoy es buen día para retomar a ese cliente que hace tiempo no compra. Un saludo sincero abre puertas.", "La paciencia también es una estrategia de ventas: la confianza se gana visita a visita.", "Pequeñas mejoras diarias: una pregunta más, una oferta mejor pensada, una despedida más amable.", "Cuida tu energía: descansar bien es parte del trabajo y se nota en cada conversación.", "No compares tu día con el de otro: compárate con tu ayer y mejora un poco.", "Una promesa cumplida al cliente vale más que cualquier descuento.", "El mejor momento para ofrecer es cuando ya entendiste qué necesita el cliente.", "Detrás de cada pedido hay una tienda de barrio con ilusiones. Trátala con respeto y cariño.", "Si algo salió mal, aprende, ajusta y sigue. Los grandes meses se arman con días corregidos.", "Las mascotas notan cuando se les cuida bien, y los clientes notan cuando se les trata bien.", "Una buena actitud al entrar al local cambia el resultado de la visita completa.", "Mide tu avance, celebra lo logrado y pon el foco en lo que sigue. Vas bien encaminado.", "Un reclamo bien atendido es una oportunidad de dejar al cliente más contento que antes.", "La disciplina de hoy es el resultado de mañana: ordena tu agenda y cumple tus visitas.", "Gracias por el esfuerzo de cada día: cada visita suma al mes de todo el equipo.", "Sé el vendedor que a ti te gustaría que te atendiera: claro, amable y puntual."];
+  const fechaCL = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (x) { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); } };
+  function mensaje(f) { const p = f.split("-").map(Number), n = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(p[0], 0, 0)) / 864e5), b = n % 2 === 1, i = Math.floor((n - 1) / 2) + (p[0] % 7) * 5;
+    return b ? { b: true, t: BIB[i % BIB.length][0], r: BIB[i % BIB.length][1], c: BIB[i % BIB.length][2] } : { b: false, t: MOT[i % MOT.length], r: "", c: "" }; }
+  const clave = f => "hwf-md-" + f, oculto = f => { try { return localStorage.getItem(clave(f)) === "1"; } catch (x) { return false; } };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function pintar() { const ini = document.getElementById("crmInicio"); if (!ini) return; let c = document.getElementById("mdCard"); const f = fechaCL();
+    if (oculto(f)) { if (c) c.remove(); return; }
+    const m = mensaje(f), cls = m.b ? "md-b" : "md-m";
+    if (c && c.dataset.f === f) return;
+    if (!c) { c = document.createElement("div"); c.id = "mdCard"; }
+    c.dataset.f = f; c.className = cls; c.dataset.tipo = m.b ? "biblico" : "motivador";
+    c.innerHTML = `<div class="md-t"><span class="md-i" aria-hidden="true">${m.b ? "📖" : "💪"}</span>Mensaje del día</div><blockquote>${m.b ? "«" + esc(m.t) + "»" : esc(m.t)}${m.r ? '<br><span class="md-r">' + esc(m.r) + "</span>" : ""}</blockquote>${m.c ? '<p class="md-c"><b>Contexto:</b> ' + esc(m.c) + "</p>" : ""}<div class="md-a"><button type="button" class="md-s">Compartir</button></div><button type="button" class="md-x" aria-label="Ocultar el mensaje de hoy">×</button>`;
+    c.querySelector(".md-x").onclick = () => { try { localStorage.setItem(clave(f), "1"); } catch (x) {} c.remove(); };
+    c.querySelector(".md-s").onclick = () => { const tx = (m.b ? "«" + m.t + "» — " + m.r + (m.c ? "\nContexto: " + m.c : "") : m.t) + "\n— Mensaje del día · HWF"; try { window.open("https://wa.me/?text=" + encodeURIComponent(tx), "_blank", "noopener"); } catch (x) {} };
+    const h = ini.querySelector(".in-hero"); if (h) h.after(c); else ini.prepend(c); }
+  function iniciar() { pintar(); const ini = document.getElementById("crmInicio"); if (ini) new MutationObserver(() => { if (!document.getElementById("mdCard")) pintar(); }).observe(ini, { childList: true }); setInterval(pintar, 60000); document.addEventListener("visibilitychange", pintar); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+</script>
+<style>/* patch_flotantes */
+#snBtn#snBtn,#snBtnLog#snBtnLog,#iaBtn#iaBtn{position:fixed!important;top:auto!important;width:52px!important;height:52px!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#0B3146!important;border:2px solid #80C6C9!important;color:#fff!important;box-shadow:0 6px 18px rgba(11,49,70,.34),0 1px 3px rgba(11,49,70,.25)!important;opacity:.9;z-index:950!important;bottom:calc(var(--fl-b,12px) + env(safe-area-inset-bottom))!important;transform:none!important;translate:0 0;scale:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:translate .25s ease,scale .25s ease,opacity .25s ease,visibility 0s}
+#snBtn#snBtn,#snBtnLog#snBtnLog{left:12px!important;right:auto!important;font-size:22px!important;line-height:1!important;align-content:center;justify-items:center;row-gap:1px}
+#snBtn#snBtn.fl-der,#snBtnLog#snBtnLog.fl-der{left:auto!important;right:12px!important}
+#iaBtn#iaBtn{right:12px!important;left:auto!important}
+#iaBtn#iaBtn.fl-izq{right:auto!important;left:12px!important}
+#snBtn#snBtn small,#snBtnLog#snBtnLog small{position:static!important;transform:none!important;display:block;font-size:10px!important;font-weight:800!important;line-height:1!important;color:#fff!important;background:none!important;padding:0!important;margin:0!important;letter-spacing:.01em;white-space:nowrap}
+#iaBtn#iaBtn svg{width:27px!important;height:27px!important}
+#snBtn#snBtn:hover,#snBtnLog#snBtnLog:hover,#iaBtn#iaBtn:hover,#snBtn#snBtn:focus-visible,#snBtnLog#snBtnLog:focus-visible,#iaBtn#iaBtn:focus-visible{opacity:1}
+#snBtn#snBtn.fl-mov,#snBtnLog#snBtnLog.fl-mov,#iaBtn#iaBtn.fl-mov{transition:none!important;opacity:1;scale:1.08;box-shadow:0 12px 28px rgba(11,49,70,.45)!important}
+html.fl-rp #snBtn#snBtn:not(.fl-der):not(.fl-mov),html.fl-rp #snBtnLog#snBtnLog:not(.fl-der):not(.fl-mov),html.fl-rp #iaBtn#iaBtn.fl-izq:not(.fl-mov){translate:calc(-60% - 12px) 0;scale:.82;opacity:.45;pointer-events:none}
+html.fl-rp #snBtn#snBtn.fl-der:not(.fl-mov),html.fl-rp #snBtnLog#snBtnLog.fl-der:not(.fl-mov),html.fl-rp #iaBtn#iaBtn:not(.fl-izq):not(.fl-mov){translate:calc(60% + 12px) 0;scale:.82;opacity:.45;pointer-events:none}
+html.fl-tk #snBtn#snBtn,html.fl-tk #snBtnLog#snBtnLog,html.fl-tk #iaBtn#iaBtn,html.fl-md #snBtn#snBtn,html.fl-md #snBtnLog#snBtnLog,html.fl-md #iaBtn#iaBtn{opacity:0!important;pointer-events:none!important;visibility:hidden;scale:.6;transition:opacity .2s ease,scale .2s ease,visibility 0s .2s}
+html body .bar{bottom:0!important}
+.toast{z-index:1300}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #snBtn#snBtn,:root:not([data-theme="light"]) #snBtnLog#snBtnLog,:root:not([data-theme="light"]) #iaBtn#iaBtn{background:#123F59!important;border-color:#80C6C9!important;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(128,198,201,.25)!important}}
+:root[data-theme="dark"] #snBtn#snBtn,:root[data-theme="dark"] #snBtnLog#snBtnLog,:root[data-theme="dark"] #iaBtn#iaBtn{background:#123F59!important;border-color:#80C6C9!important;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(128,198,201,.25)!important}
+@media (prefers-reduced-motion:reduce){#snBtn#snBtn,#snBtnLog#snBtnLog,#iaBtn#iaBtn{transition:none!important}}
+</style>
+<script>/* patch_flotantes: Menú y 🐾 flotantes (círculos sobre el contenido, sin franja), arrastre, repliegue al desplazar */
+(function () {
+  if (window.__flOk) return; window.__flOk = 1;
+  const de = document.documentElement, APP = location.pathname.split("/").filter(Boolean).slice(-1)[0] || "app";
+  const MG = 12, S = 52, SEP = 8, IDS = ["snBtn", "snBtnLog", "iaBtn"];
+  const bts = () => IDS.map(i => document.getElementById(i)).filter(b => b && b.getClientRects().length);
+  const K = b => "hwf-flot:" + APP + ":" + b.id;
+  const lsG = k => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v.y === "number" ? v : null; } catch (e) { return null; } };
+  const lsS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  /* posiciones viejas (29-11: fracción de la pantalla; dejaban los botones a media pantalla): se ignoran y se borran */
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (/^hwf-(menu|ia)-pos(:|$)/.test(k || "")) localStorage.removeItem(k); } } catch (e) {}
+  const esIa = b => b.id === "iaBtn";
+  let sa = -1;
+  function seguro() { if (sa >= 0) return sa; const d = document.createElement("div"); d.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none";
+    document.body.appendChild(d); sa = d.offsetHeight || 0; d.remove(); return sa; }
+  const nuestro = e => IDS.includes(e.id) || e === de || e === document.body;
+  /* barra superior: lo fijo / pegado arriba */
+  function arriba() { let t = 0; for (const e0 of document.elementsFromPoint(innerWidth / 2, 3)) { for (let e = e0; e && e !== document.body && e !== de; e = e.parentElement) { const cs = getComputedStyle(e);
+      if (cs.position === "fixed" || cs.position === "sticky") { const r = e.getBoundingClientRect(); if (r.top <= 2 && r.bottom < innerHeight / 3) t = Math.max(t, r.bottom); break; } } } return t; }
+  /* pie fijo bajo la columna del botón (barra Enviar/PDF, barras inferiores) */
+  function pie(der) { const x = der ? innerWidth - MG - S / 2 : MG + S / 2; let h = 0;
+    for (const e0 of document.elementsFromPoint(x, innerHeight - 2)) { if (nuestro(e0)) continue;
+      for (let e = e0; e && e !== document.body && e !== de; e = e.parentElement) { if (IDS.includes(e.id)) break; const cs = getComputedStyle(e);
+        if (cs.position === "fixed") { const r = e.getBoundingClientRect(); if (r.bottom >= innerHeight - 3 && r.top > innerHeight * .4 && r.width > innerWidth * .3) h = Math.max(h, innerHeight - r.top); break; } } }
+    return Math.max(0, Math.round(h - seguro())); }
+  let arr = null;   /* botón que se está arrastrando */
+  function colocar() { const H = innerHeight, ymax = Math.max(MG, Math.round(H - arriba() - S - SEP - seguro())); de.style.setProperty("--fl-ymax", ymax + "px");
+    const L = bts().map(b => { const g = lsG(K(b)), der = g ? !!g.der : esIa(b); let y = Math.max(g ? g.y : MG, pie(der) + MG); y = Math.min(Math.max(y, MG), ymax); return { b, der, y, t: g ? g.t || 1 : 0 }; })
+      .sort((a, c) => c.t - a.t);
+    L.forEach((c, i) => { for (let j = 0; j < i; j++) { const a = L[j]; if (a.der === c.der && Math.abs(a.y - c.y) < S + SEP) { const s = a.y + S + SEP; c.y = s <= ymax ? s : Math.max(MG, a.y - S - SEP); } } });
+    L.forEach(({ b, der, y }) => { if (b === arr) return; b.classList.toggle("fl-der", der); b.classList.toggle("fl-izq", !der); const v = Math.round(y) + "px"; if (b.style.getPropertyValue("--fl-b") !== v) b.style.setProperty("--fl-b", v); }); }
+  window.hwfFlotRestablecer = () => { IDS.forEach(i => lsS("hwf-flot:" + APP + ":" + i, null)); colocar(); };
+  /* arrastre (dedo o mouse): se pega al borde más cercano; soltar en su esquina restablece */
+  function arrastre(b) { if (b.dataset.fl2) return; b.dataset.fl2 = "1"; let o = null, mov = false;
+    b.addEventListener("pointerdown", e => { if (e.button > 0) return; const r = b.getBoundingClientRect(); o = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; mov = false; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+    b.addEventListener("pointermove", e => { if (!o) return; if (!mov && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 8) return;
+      if (!mov) { mov = true; arr = b; b.classList.add("fl-mov"); }
+      const x = Math.min(Math.max(MG, e.clientX - o.dx), innerWidth - S - MG), ymax = parseFloat(getComputedStyle(de).getPropertyValue("--fl-ymax")) || innerHeight;
+      const y = Math.min(Math.max(MG, innerHeight - seguro() - (e.clientY - o.dy) - S), ymax);
+      b.style.setProperty("left", x + "px", "important"); b.style.setProperty("right", "auto", "important"); b.style.setProperty("--fl-b", Math.round(y) + "px"); });
+    const soltar = () => { if (!o) return; o = null; if (!mov) return; const r = b.getBoundingClientRect(), der = r.left + r.width / 2 > innerWidth / 2, y = Math.round(innerHeight - seguro() - r.bottom);
+      b.style.removeProperty("left"); b.style.removeProperty("right"); b.classList.remove("fl-mov"); arr = null;
+      if (der === esIa(b) && y < MG + S * .75) lsS(K(b), null); else lsS(K(b), { der, y: Math.max(MG, y), t: Date.now() });
+      colocar(); setTimeout(() => { mov = false; }, 0); };
+    b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar);
+    b.addEventListener("click", e => { if (mov) { e.stopImmediatePropagation(); e.preventDefault(); mov = false; } }, true); }
+  /* al bajar se repliegan hacia su borde; vuelven al detenerse, al subir, arriba o al final */
+  let y0 = scrollY, rp = false, rf = 0, tm = 0;
+  const replegar = v => { if (v === rp) return; rp = v; de.classList.toggle("fl-rp", v); };
+  addEventListener("scroll", () => { if (rf) return; rf = requestAnimationFrame(() => { rf = 0; const y = scrollY, dy = y - y0; if (Math.abs(dy) < 3) return; y0 = y;
+    const fin = y + innerHeight >= de.scrollHeight - 4; replegar(dy > 0 && y > 60 && !fin);
+    clearTimeout(tm); if (rp) tm = setTimeout(() => replegar(false), 900); }); }, { passive: true });
+  /* teclado abierto: se esconden */
+  const tel = () => matchMedia("(max-width:760px), (pointer:coarse)").matches;
+  const esCampo = e => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|color|file|reset|image)$/i.test(e.type)) || e.isContentEditable);
+  document.addEventListener("focusin", e => { if (tel() && esCampo(e.target)) de.classList.add("fl-tk"); });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!esCampo(document.activeElement)) de.classList.remove("fl-tk"); }, 120));
+  /* ventana a pantalla completa (ficha, Verificar carteras, asistente…): se esconden; la ventana tiene su cierre */
+  function modal() { let m = false; const e0 = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    for (let e = e0; e && e !== document.body && e !== de; e = e.parentElement) { if (e.id === "snPanel" || e.id === "snPanLog" || IDS.includes(e.id)) break; const cs = getComputedStyle(e);
+      if (cs.position === "fixed" && !e.closest("header,.top") && e.getBoundingClientRect().height > innerHeight * .7) { m = true; break; } }
+    if (de.classList.contains("fl-md") !== m) de.classList.toggle("fl-md", m); }
+  function paso() { if (document.hidden) return; bts().forEach(arrastre); colocar(); modal(); }
+  function iniciar() { paso(); setInterval(paso, 1000); addEventListener("resize", () => { if (!arr) colocar(); });
+    addEventListener("orientationchange", () => setTimeout(colocar, 250));
+    document.addEventListener("click", () => { setTimeout(paso, 60); setTimeout(paso, 400); }, true); }
+  const libre = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
+  if (document.readyState === "complete") libre(iniciar); else addEventListener("load", () => libre(iniciar), { once: true });
+})();
+</script>
+<script>/* patch_mesnuevo: mes nuevo sin ventas → proyección «sin datos» */
+(function () {
+  const datos = () => { try { return typeof DB !== "undefined" && DB && DB.d ? DB.d : null; } catch (e) { return null; } };
+  let cK = "", cV = 0;
+  function mesSin() { const B = datos(); if (!B || !Array.isArray(B.rows)) return 0; const [y, m] = String(B.corte || "").split("-").map(Number); if (!y || !m) return 0;
+    const k = y * 100 + m, f = k + "|" + B.rows.length + "|" + (B.rows[B.rows.length - 1] || []).join(","); if (f === cK) return cV;
+    cK = f; cV = B.rows.some(r => ((r[8] || B.anio) * 100 + r[2]) === k) ? 0 : k; return cV; }
+  const CERO = /^[−-]?\$\s?0(,0+)?(\s?(MM|mil))?(\s*·\s*0\s?%)?$|^0\s?%$/, FRASE = /(proyecci[oó]n[^$]{0,40})\$\s?0(,0+)?(\s?(MM|mil))?(?![\d.,])(\s*\(0\s?%\))?/gi;
+  const esP = t => /^(venta del mes \()?proyecci[oó]n/i.test(t);
+  function arreglar() { const k = mesSin(); if (!k) return; const vista = 0 || k;
+    document.querySelectorAll("span,div,th,button,small").forEach(el => {
+      const t = ((el.firstChild && el.firstChild.nodeType === 3) ? el.firstChild.textContent : el.children.length ? "" : el.textContent).trim(); if (!esP(t)) return;
+      if (vista !== k && !el.closest(".av2")) return;
+      if (el.tagName === "TH") { const i = el.cellIndex, tb = el.closest("table"); if (tb && i >= 0) tb.querySelectorAll("tbody tr").forEach(tr => { const c = tr.cells[i]; if (c && CERO.test(c.textContent.trim())) c.textContent = "sin datos"; }); return; }
+      const n = el.nextElementSibling, b = el.querySelector(":scope > b") || (n && n.tagName === "B" ? n : null); if (!b || !CERO.test(b.textContent.trim())) return;
+      b.textContent = "sin datos"; const s = b.nextElementSibling; if (s && s.tagName === "SMALL") s.textContent = "aún no hay ventas del mes"; });
+    const B = datos(), cv = String((B && B.corteV) || "").split("-");
+    document.querySelectorAll(".av2-fe").forEach(e => { const t = e.firstChild; if (t && t.nodeType === 3 && /^datos al \d+ ·/.test(t.textContent)) t.textContent = t.textContent.replace(/^datos al \d+/, "sin ventas del mes aún" + (cv.length === 3 ? " · últimas al " + cv[2] + "-" + cv[1] : "")); });
+    if (vista !== k) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), L = []; let x; while ((x = w.nextNode())) { FRASE.lastIndex = 0; if (FRASE.test(x.textContent)) L.push(x); }
+    L.forEach(t => { t.textContent = t.textContent.replace(FRASE, "$1sin datos (aún no hay ventas del mes)"); }); }
+  let pend = false; const pedir = () => { if (pend) return; pend = true; setTimeout(() => { pend = false; try { if (mesSin()) { ob.disconnect(); arreglar(); ob.observe(document.body, { childList: true, subtree: true }); } } catch (e) {} }, 0); };
+  const ob = new MutationObserver(pedir); const ini = () => { try { ob.observe(document.body, { childList: true, subtree: true }); pedir(); } catch (e) {} };
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
+  window.hwfMesSinVentas = mesSin;
 })();
 </script>
 </body>

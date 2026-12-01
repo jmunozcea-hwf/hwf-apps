@@ -2372,7 +2372,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201112547";
+const HWF_VER = "20261201133429";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -3008,38 +3008,6 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   window.hwfAsistente = { contexto };   /* para pruebas */
 })();
 </script>
-<style>/* patch_iaflotante */
-#iaBtn{background:#0B3146!important;border:2px solid #80C6C9!important;box-shadow:0 4px 14px rgba(11,49,70,.35)!important;width:50px!important;height:50px!important;
-  touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;opacity:.92}
-#iaBtn svg{width:27px!important;height:27px!important}#iaBtn svg *{fill:#fff}
-#iaBtn.ia-fl{right:auto!important;bottom:auto!important}
-#iaBtn.ia-mov{transition:none;transform:scale(1.08);opacity:1;box-shadow:0 10px 26px rgba(11,49,70,.45)!important}
-#iaBtn.ia-sc{transform:scale(.78);opacity:.38}
-#iaBtn:hover{opacity:1}
-.ia-h{background:#0B3146!important;border-bottom:3px solid #80C6C9}
-.ia-u{background:#0B3146!important}.ia-f button{background:#0B3146!important}.ia-f button:hover{background:#164560!important}
-.ia-s button{border-color:#80C6C9!important}
-</style>
-<script>/* patch_iaflotante: arrastrar y ocultar al desplazar */
-(function ini(n) {
-  const b = document.getElementById("iaBtn"); if (!b) { if ((n || 0) < 40) setTimeout(() => ini((n || 0) + 1), 250); return; } if (b.dataset.fl) return; b.dataset.fl = "1";
-  const K = "hwf-ia-pos:" + location.pathname.split("/").filter(Boolean).slice(-1)[0];
-  const M = 10, tam = () => b.offsetWidth || 50, alto = () => window.innerHeight, ancho = () => document.documentElement.clientWidth;
-  const poner = (x, y) => { const s = tam(); x = Math.min(Math.max(M, x), ancho() - s - M); y = Math.min(Math.max(70, y), alto() - s - 80);
-    b.classList.add("ia-fl"); b.style.left = x + "px"; b.style.top = y + "px"; };
-  const pegar = () => { const s = tam(), x = parseFloat(b.style.left) || 0, der = x + s / 2 > ancho() / 2; poner(der ? ancho() - s - M : M, parseFloat(b.style.top) || 0); return der; };
-  try { const p = JSON.parse(localStorage.getItem(K) || "null"); if (p) { poner(p.der ? ancho() : 0, p.y * alto()); pegar(); } } catch (e) {}
-  let ini = null, movido = false;
-  b.addEventListener("pointerdown", e => { const r = b.getBoundingClientRect(); ini = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; movido = false; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-  b.addEventListener("pointermove", e => { if (!ini) return; if (!movido && Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 7) return; movido = true; b.classList.add("ia-mov"); poner(e.clientX - ini.dx, e.clientY - ini.dy); });
-  const soltar = () => { if (!ini) return; ini = null; b.classList.remove("ia-mov"); if (!movido) return;
-    const der = pegar(); try { localStorage.setItem(K, JSON.stringify({ der, y: (parseFloat(b.style.top) || 0) / alto() })); } catch (e) {} };
-  b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar);
-  b.addEventListener("click", e => { if (movido) { e.stopImmediatePropagation(); e.preventDefault(); movido = false; } }, true);
-  addEventListener("resize", () => { if (b.classList.contains("ia-fl")) pegar(); });
-  let t = 0; addEventListener("scroll", () => { b.classList.add("ia-sc"); clearTimeout(t); t = setTimeout(() => b.classList.remove("ia-sc"), 450); }, { passive: true });
-})();
-</script>
 <script>/* patch_congruencia_cat: TIENDA (tabla de stock) */
 { const _ps = pintarStock; pintarStock = function () { const r = _ps.apply(this, arguments);
     try { document.querySelectorAll("#sStock .t-stock tbody tr").forEach(tr => { const c = tr.querySelector(".st-c"); if (!c || tr.querySelector(".hpx-x")) return;
@@ -3183,27 +3151,7 @@ window.hwfContCambio = function () { try { const b = document.getElementById("sS
 #snBtn.mf-mov,#snBtnLog.mf-mov{transition:none;transform:scale(1.08);box-shadow:0 10px 26px rgba(11,49,70,.45)}
 #snBtn.mf-sc,#snBtnLog.mf-sc{transform:scale(.78);opacity:.38}
 </style>
-<script>/* patch_menuflotante: arrastrar el botón Menú y ocultarlo al desplazar */
-(function ini(n) {
-  const b = document.getElementById("snBtn") || document.getElementById("snBtnLog");
-  if (!b) { if ((n || 0) < 40) setTimeout(() => ini((n || 0) + 1), 250); return; } if (b.dataset.mf) return; b.dataset.mf = "1";
-  const K = "hwf-menu-pos:" + location.pathname.split("/").filter(Boolean).slice(-1)[0];
-  const MG = 10, tam = () => b.offsetWidth || 56, alto = () => window.innerHeight, ancho = () => document.documentElement.clientWidth;
-  const poner = (x, y) => { const s = tam(); x = Math.min(Math.max(MG, x), ancho() - s - MG); y = Math.min(Math.max(70, y), alto() - s - 40);
-    b.classList.add("mf-fl"); b.style.left = x + "px"; b.style.top = y + "px"; };
-  const pegar = () => { const s = tam(), x = parseFloat(b.style.left) || 0, der = x + s / 2 > ancho() / 2; poner(der ? ancho() - s - MG : MG, parseFloat(b.style.top) || 0); return der; };
-  try { const p = JSON.parse(localStorage.getItem(K) || "null"); if (p) { poner(p.der ? ancho() : 0, p.y * alto()); pegar(); } } catch (e) {}
-  let o = null, movido = false;
-  b.addEventListener("pointerdown", e => { const r = b.getBoundingClientRect(); o = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; movido = false; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
-  b.addEventListener("pointermove", e => { if (!o) return; if (!movido && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 7) return; movido = true; b.classList.add("mf-mov"); poner(e.clientX - o.dx, e.clientY - o.dy); });
-  const soltar = () => { if (!o) return; o = null; b.classList.remove("mf-mov"); if (!movido) return;
-    const der = pegar(); try { localStorage.setItem(K, JSON.stringify({ der, y: (parseFloat(b.style.top) || 0) / alto() })); } catch (e) {} };
-  b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar);
-  b.addEventListener("click", e => { if (movido) { e.stopImmediatePropagation(); e.preventDefault(); movido = false; } }, true);
-  addEventListener("resize", () => { if (b.classList.contains("mf-fl")) pegar(); });
-  let t = 0; addEventListener("scroll", () => { b.classList.add("mf-sc"); clearTimeout(t); t = setTimeout(() => b.classList.remove("mf-sc"), 450); }, { passive: true });
-})();
-</script>
+<script>/* patch_menuflotante: retirado el 01-12-2026 (arrastre y ocultar al desplazar pasan a patch_flotantes) */</script>
 <style>/* patch_graficospc2 */
 @media(min-width:900px){
   .bi-svg,.db-svg,.ad-svg,.roi-svg,.vm-svg,.mg-svg{max-height:300px!important;width:100%!important;height:auto;margin-left:auto;margin-right:auto}
@@ -4082,13 +4030,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
 })();
 </script>
 <style>/* patch_usabilidad */
-#ufDock{display:none}
 @media (max-width:760px){
-html.uf-dk #ufDock{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--dp-fb,12px) * 2 + 56px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid rgba(11,49,70,.12);box-shadow:0 -4px 14px rgba(11,49,70,.07);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:translate .22s ease,opacity .22s ease}
-html.uf-dk #snBtn.mf-fl,html.uf-dk #snBtnLog.mf-fl{left:12px!important;right:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + env(safe-area-inset-bottom))!important}   /* 29-11-2026: posición arrastrada guardada (mf-fl/ia-fl) dejaba los botones sobre el texto y la franja vacía */
-html.uf-dk #iaBtn.ia-fl{right:12px!important;left:auto!important;top:auto!important;bottom:calc(var(--dp-fb,12px) + 3px + env(safe-area-inset-bottom))!important}
-html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html.uf-md #snBtn,html.uf-md #iaBtn,html.uf-md #snBtnLog,html.uf-md #ufDock{translate:0 calc(100% + 96px);opacity:0;pointer-events:none}
 .top-in{gap:6px!important}
 @media (max-width:480px){.top-in>.t{display:none}.top-in #btnSinc{margin-left:auto}.top-in #btnBus{margin-left:0}}   /* el título no cabía («P… Ve…»); la fecha de los datos está en Inicio */
 .top-in #selMes{flex:0 0 auto!important;min-width:max-content!important;height:40px}
@@ -4100,29 +4042,13 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
 :where(main) :where(.lk){min-height:40px;display:inline-flex;align-items:center}
 #snPanel button.uf-toc,#ifTabs button.uf-toc,.mg-tabs button.uf-toc,#urHoy button.uf-toc,#ifMas button.uf-toc,nav.bottom button.uf-toc{background:rgba(38,166,154,.18)!important;transition:none}
 }
-@media (max-width:760px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
-@media (max-width:760px){:root[data-theme="dark"] #ufDock{background:rgba(19,34,45,.94);border-top-color:rgba(255,255,255,.1)}}
-@media (prefers-reduced-motion:reduce){#snBtn,#iaBtn,#snBtnLog,#ufDock{transition:none}}
 </style>
-<script>/* patch_usabilidad: botones flotantes sin tapar texto, foco a la vista y señal al tocar */
+<script>/* patch_usabilidad: foco a la vista, señal al tocar y desplegables sin opciones ocultas */
 (function () {
   if (window.__ufOk) return; window.__ufOk = 1;
-  const de = document.documentElement, BT = () => ["snBtn", "iaBtn", "snBtnLog"].map(i => document.getElementById(i)).filter(Boolean);
   const tel = () => matchMedia("(max-width:760px)").matches;
-  let dock = null;
-  function franja() { const hay = tel() && BT().some(b => b.id !== "iaBtn" && b.getClientRects().length && getComputedStyle(b).position === "fixed" && getComputedStyle(b).display !== "none");
-    if (hay && !dock) { dock = document.createElement("div"); dock.id = "ufDock"; dock.setAttribute("aria-hidden", "true"); document.body.appendChild(dock); }
-    de.classList.toggle("uf-dk", hay); }
-  /* esconder al bajar, mostrar al subir / arriba / al final */
-  let y0 = scrollY, oc = false, tecl = false;
-  const poner = v => { v = v || tecl; if (v === oc) return; oc = v; de.classList.toggle("uf-oc", v); };
-  window.ufMostrar = () => { tecl = false; poner(false); };
-  addEventListener("scroll", () => { const y = scrollY, dy = y - y0; if (Math.abs(dy) < 8) return; y0 = y;
-    const fin = y + innerHeight >= de.scrollHeight - 12; poner(!(y < 60 || fin || dy < 0)); }, { passive: true });
-  /* teclado: esconder botones y llevar el campo a la vista */
+  /* teclado: llevar el campo con el foco a la vista (esconder los flotantes lo hace patch_flotantes) */
   const esCampo = e => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(e.type)) || e.isContentEditable);
-  document.addEventListener("focusin", e => { if (!tel() || !esCampo(e.target)) return; tecl = true; poner(true); });
-  document.addEventListener("focusout", () => setTimeout(() => { if (!esCampo(document.activeElement)) { tecl = false; poner(false); } }, 120));
   const vv = window.visualViewport;
   if (vv) vv.addEventListener("resize", () => { const a = document.activeElement; if (!tel() || !esCampo(a)) return; const r = a.getBoundingClientRect();
     if (r.bottom > vv.height - 8 || r.top < 0) a.scrollIntoView({ block: "center" }); });
@@ -4139,13 +4065,137 @@ html.uf-oc #snBtn,html.uf-oc #iaBtn,html.uf-oc #snBtnLog,html.uf-oc #ufDock,html
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ms-btn"); if (b) { msG = b.nextElementSibling; setTimeout(msLimpiar, 0); } }, true);
   function msCuenta() { document.querySelectorAll(".ms-btn").forEach(b => { const g = b.nextElementSibling, n = b.querySelector(".ms-n"); if (!g || !n || !g.classList.contains("ms-oc")) return;
     const k = bsDe(g).filter(x => !ocultoCss(x)).length, t = k + " opciones"; if (n.textContent !== t && /opciones$/.test(n.textContent)) n.textContent = t; }); }
-  /* ventana a pantalla completa abierta (ficha, Verificar carteras, Detalle…): los flotantes se esconden, la ventana tiene su cierre */
-  function modal() { let e = document.elementFromPoint(innerWidth / 2, innerHeight / 2), m = false;
-    for (; e && e !== document.body; e = e.parentElement) { if (e.id === "ufDock" || e.id === "snPanel") break; const cs = getComputedStyle(e);
+  document.addEventListener("click", () => { setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
+  msCuenta(); setInterval(msCuenta, 1500);
+})();
+</script>
+<style>/* patch_iaflotante */
+#iaBtn{background:#0B3146!important;border:2px solid #80C6C9!important;box-shadow:0 4px 14px rgba(11,49,70,.35)!important;width:50px!important;height:50px!important;
+  touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;opacity:.92}
+#iaBtn svg{width:27px!important;height:27px!important}#iaBtn svg *{fill:#fff}
+#iaBtn.ia-fl{right:auto!important;bottom:auto!important}
+#iaBtn.ia-mov{transition:none;transform:scale(1.08);opacity:1;box-shadow:0 10px 26px rgba(11,49,70,.45)!important}
+#iaBtn.ia-sc{transform:scale(.78);opacity:.38}
+#iaBtn:hover{opacity:1}
+.ia-h{background:#0B3146!important;border-bottom:3px solid #80C6C9}
+.ia-u{background:#0B3146!important}.ia-f button{background:#0B3146!important}.ia-f button:hover{background:#164560!important}
+.ia-s button{border-color:#80C6C9!important}
+</style>
+<script>/* patch_iaflotante: retirado el 01-12-2026 (arrastre y ocultar al desplazar pasan a patch_flotantes) */</script>
+<style>/* patch_flotantes */
+#snBtn#snBtn,#snBtnLog#snBtnLog,#iaBtn#iaBtn{position:fixed!important;top:auto!important;width:52px!important;height:52px!important;min-height:0!important;padding:0!important;border-radius:50%!important;background:#0B3146!important;border:2px solid #80C6C9!important;color:#fff!important;box-shadow:0 6px 18px rgba(11,49,70,.34),0 1px 3px rgba(11,49,70,.25)!important;opacity:.9;z-index:950!important;bottom:calc(var(--fl-b,12px) + env(safe-area-inset-bottom))!important;transform:none!important;translate:0 0;scale:1;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:translate .25s ease,scale .25s ease,opacity .25s ease,visibility 0s}
+#snBtn#snBtn,#snBtnLog#snBtnLog{left:12px!important;right:auto!important;font-size:22px!important;line-height:1!important;align-content:center;justify-items:center;row-gap:1px}
+#snBtn#snBtn.fl-der,#snBtnLog#snBtnLog.fl-der{left:auto!important;right:12px!important}
+#iaBtn#iaBtn{right:12px!important;left:auto!important}
+#iaBtn#iaBtn.fl-izq{right:auto!important;left:12px!important}
+#snBtn#snBtn small,#snBtnLog#snBtnLog small{position:static!important;transform:none!important;display:block;font-size:10px!important;font-weight:800!important;line-height:1!important;color:#fff!important;background:none!important;padding:0!important;margin:0!important;letter-spacing:.01em;white-space:nowrap}
+#iaBtn#iaBtn svg{width:27px!important;height:27px!important}
+#snBtn#snBtn:hover,#snBtnLog#snBtnLog:hover,#iaBtn#iaBtn:hover,#snBtn#snBtn:focus-visible,#snBtnLog#snBtnLog:focus-visible,#iaBtn#iaBtn:focus-visible{opacity:1}
+#snBtn#snBtn.fl-mov,#snBtnLog#snBtnLog.fl-mov,#iaBtn#iaBtn.fl-mov{transition:none!important;opacity:1;scale:1.08;box-shadow:0 12px 28px rgba(11,49,70,.45)!important}
+html.fl-rp #snBtn#snBtn:not(.fl-der):not(.fl-mov),html.fl-rp #snBtnLog#snBtnLog:not(.fl-der):not(.fl-mov),html.fl-rp #iaBtn#iaBtn.fl-izq:not(.fl-mov){translate:calc(-60% - 12px) 0;scale:.82;opacity:.45;pointer-events:none}
+html.fl-rp #snBtn#snBtn.fl-der:not(.fl-mov),html.fl-rp #snBtnLog#snBtnLog.fl-der:not(.fl-mov),html.fl-rp #iaBtn#iaBtn:not(.fl-izq):not(.fl-mov){translate:calc(60% + 12px) 0;scale:.82;opacity:.45;pointer-events:none}
+html.fl-tk #snBtn#snBtn,html.fl-tk #snBtnLog#snBtnLog,html.fl-tk #iaBtn#iaBtn,html.fl-md #snBtn#snBtn,html.fl-md #snBtnLog#snBtnLog,html.fl-md #iaBtn#iaBtn{opacity:0!important;pointer-events:none!important;visibility:hidden;scale:.6;transition:opacity .2s ease,scale .2s ease,visibility 0s .2s}
+html body .bar{bottom:0!important}
+.toast{z-index:1300}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #snBtn#snBtn,:root:not([data-theme="light"]) #snBtnLog#snBtnLog,:root:not([data-theme="light"]) #iaBtn#iaBtn{background:#123F59!important;border-color:#80C6C9!important;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(128,198,201,.25)!important}}
+:root[data-theme="dark"] #snBtn#snBtn,:root[data-theme="dark"] #snBtnLog#snBtnLog,:root[data-theme="dark"] #iaBtn#iaBtn{background:#123F59!important;border-color:#80C6C9!important;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 1px rgba(128,198,201,.25)!important}
+@media (prefers-reduced-motion:reduce){#snBtn#snBtn,#snBtnLog#snBtnLog,#iaBtn#iaBtn{transition:none!important}}
+</style>
+<script>/* patch_flotantes: Menú y 🐾 flotantes (círculos sobre el contenido, sin franja), arrastre, repliegue al desplazar */
+(function () {
+  if (window.__flOk) return; window.__flOk = 1;
+  const de = document.documentElement, APP = location.pathname.split("/").filter(Boolean).slice(-1)[0] || "app";
+  const MG = 12, S = 52, SEP = 8, IDS = ["snBtn", "snBtnLog", "iaBtn"];
+  const bts = () => IDS.map(i => document.getElementById(i)).filter(b => b && b.getClientRects().length);
+  const K = b => "hwf-flot:" + APP + ":" + b.id;
+  const lsG = k => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v.y === "number" ? v : null; } catch (e) { return null; } };
+  const lsS = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  /* posiciones viejas (29-11: fracción de la pantalla; dejaban los botones a media pantalla): se ignoran y se borran */
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (/^hwf-(menu|ia)-pos(:|$)/.test(k || "")) localStorage.removeItem(k); } } catch (e) {}
+  const esIa = b => b.id === "iaBtn";
+  let sa = -1;
+  function seguro() { if (sa >= 0) return sa; const d = document.createElement("div"); d.style.cssText = "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none";
+    document.body.appendChild(d); sa = d.offsetHeight || 0; d.remove(); return sa; }
+  const nuestro = e => IDS.includes(e.id) || e === de || e === document.body;
+  /* barra superior: lo fijo / pegado arriba */
+  function arriba() { let t = 0; for (const e0 of document.elementsFromPoint(innerWidth / 2, 3)) { for (let e = e0; e && e !== document.body && e !== de; e = e.parentElement) { const cs = getComputedStyle(e);
+      if (cs.position === "fixed" || cs.position === "sticky") { const r = e.getBoundingClientRect(); if (r.top <= 2 && r.bottom < innerHeight / 3) t = Math.max(t, r.bottom); break; } } } return t; }
+  /* pie fijo bajo la columna del botón (barra Enviar/PDF, barras inferiores) */
+  function pie(der) { const x = der ? innerWidth - MG - S / 2 : MG + S / 2; let h = 0;
+    for (const e0 of document.elementsFromPoint(x, innerHeight - 2)) { if (nuestro(e0)) continue;
+      for (let e = e0; e && e !== document.body && e !== de; e = e.parentElement) { if (IDS.includes(e.id)) break; const cs = getComputedStyle(e);
+        if (cs.position === "fixed") { const r = e.getBoundingClientRect(); if (r.bottom >= innerHeight - 3 && r.top > innerHeight * .4 && r.width > innerWidth * .3) h = Math.max(h, innerHeight - r.top); break; } } }
+    return Math.max(0, Math.round(h - seguro())); }
+  let arr = null;   /* botón que se está arrastrando */
+  function colocar() { const H = innerHeight, ymax = Math.max(MG, Math.round(H - arriba() - S - SEP - seguro())); de.style.setProperty("--fl-ymax", ymax + "px");
+    const L = bts().map(b => { const g = lsG(K(b)), der = g ? !!g.der : esIa(b); let y = Math.max(g ? g.y : MG, pie(der) + MG); y = Math.min(Math.max(y, MG), ymax); return { b, der, y, t: g ? g.t || 1 : 0 }; })
+      .sort((a, c) => c.t - a.t);
+    L.forEach((c, i) => { for (let j = 0; j < i; j++) { const a = L[j]; if (a.der === c.der && Math.abs(a.y - c.y) < S + SEP) { const s = a.y + S + SEP; c.y = s <= ymax ? s : Math.max(MG, a.y - S - SEP); } } });
+    L.forEach(({ b, der, y }) => { if (b === arr) return; b.classList.toggle("fl-der", der); b.classList.toggle("fl-izq", !der); const v = Math.round(y) + "px"; if (b.style.getPropertyValue("--fl-b") !== v) b.style.setProperty("--fl-b", v); }); }
+  window.hwfFlotRestablecer = () => { IDS.forEach(i => lsS("hwf-flot:" + APP + ":" + i, null)); colocar(); };
+  /* arrastre (dedo o mouse): se pega al borde más cercano; soltar en su esquina restablece */
+  function arrastre(b) { if (b.dataset.fl2) return; b.dataset.fl2 = "1"; let o = null, mov = false;
+    b.addEventListener("pointerdown", e => { if (e.button > 0) return; const r = b.getBoundingClientRect(); o = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; mov = false; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
+    b.addEventListener("pointermove", e => { if (!o) return; if (!mov && Math.hypot(e.clientX - o.x, e.clientY - o.y) < 8) return;
+      if (!mov) { mov = true; arr = b; b.classList.add("fl-mov"); }
+      const x = Math.min(Math.max(MG, e.clientX - o.dx), innerWidth - S - MG), ymax = parseFloat(getComputedStyle(de).getPropertyValue("--fl-ymax")) || innerHeight;
+      const y = Math.min(Math.max(MG, innerHeight - seguro() - (e.clientY - o.dy) - S), ymax);
+      b.style.setProperty("left", x + "px", "important"); b.style.setProperty("right", "auto", "important"); b.style.setProperty("--fl-b", Math.round(y) + "px"); });
+    const soltar = () => { if (!o) return; o = null; if (!mov) return; const r = b.getBoundingClientRect(), der = r.left + r.width / 2 > innerWidth / 2, y = Math.round(innerHeight - seguro() - r.bottom);
+      b.style.removeProperty("left"); b.style.removeProperty("right"); b.classList.remove("fl-mov"); arr = null;
+      if (der === esIa(b) && y < MG + S * .75) lsS(K(b), null); else lsS(K(b), { der, y: Math.max(MG, y), t: Date.now() });
+      colocar(); setTimeout(() => { mov = false; }, 0); };
+    b.addEventListener("pointerup", soltar); b.addEventListener("pointercancel", soltar);
+    b.addEventListener("click", e => { if (mov) { e.stopImmediatePropagation(); e.preventDefault(); mov = false; } }, true); }
+  /* al bajar se repliegan hacia su borde; vuelven al detenerse, al subir, arriba o al final */
+  let y0 = scrollY, rp = false, rf = 0, tm = 0;
+  const replegar = v => { if (v === rp) return; rp = v; de.classList.toggle("fl-rp", v); };
+  addEventListener("scroll", () => { if (rf) return; rf = requestAnimationFrame(() => { rf = 0; const y = scrollY, dy = y - y0; if (Math.abs(dy) < 3) return; y0 = y;
+    const fin = y + innerHeight >= de.scrollHeight - 4; replegar(dy > 0 && y > 60 && !fin);
+    clearTimeout(tm); if (rp) tm = setTimeout(() => replegar(false), 900); }); }, { passive: true });
+  /* teclado abierto: se esconden */
+  const tel = () => matchMedia("(max-width:760px), (pointer:coarse)").matches;
+  const esCampo = e => e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|color|file|reset|image)$/i.test(e.type)) || e.isContentEditable);
+  document.addEventListener("focusin", e => { if (tel() && esCampo(e.target)) de.classList.add("fl-tk"); });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!esCampo(document.activeElement)) de.classList.remove("fl-tk"); }, 120));
+  /* ventana a pantalla completa (ficha, Verificar carteras, asistente…): se esconden; la ventana tiene su cierre */
+  function modal() { let m = false; const e0 = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    for (let e = e0; e && e !== document.body && e !== de; e = e.parentElement) { if (e.id === "snPanel" || e.id === "snPanLog" || IDS.includes(e.id)) break; const cs = getComputedStyle(e);
       if (cs.position === "fixed" && !e.closest("header,.top") && e.getBoundingClientRect().height > innerHeight * .7) { m = true; break; } }
-    de.classList.toggle("uf-md", m && tel()); }
-  document.addEventListener("click", () => { setTimeout(modal, 350); setTimeout(msCuenta, 60); setTimeout(msCuenta, 800); }, true);
-  franja(); modal(); msCuenta(); setInterval(() => { franja(); modal(); msCuenta(); }, 1500); addEventListener("resize", franja);
+    if (de.classList.contains("fl-md") !== m) de.classList.toggle("fl-md", m); }
+  function paso() { if (document.hidden) return; bts().forEach(arrastre); colocar(); modal(); }
+  function iniciar() { paso(); setInterval(paso, 1000); addEventListener("resize", () => { if (!arr) colocar(); });
+    addEventListener("orientationchange", () => setTimeout(colocar, 250));
+    document.addEventListener("click", () => { setTimeout(paso, 60); setTimeout(paso, 400); }, true); }
+  const libre = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
+  if (document.readyState === "complete") libre(iniciar); else addEventListener("load", () => libre(iniciar), { once: true });
+})();
+</script>
+<script>/* patch_mesnuevo: mes nuevo sin ventas → proyección «sin datos» */
+(function () {
+  const datos = () => { try { return typeof DATA === "function" ? DATA() : null; } catch (e) { return null; } };
+  let cK = "", cV = 0;
+  function mesSin() { const B = datos(); if (!B || !Array.isArray(B.rows)) return 0; const [y, m] = String(B.corte || "").split("-").map(Number); if (!y || !m) return 0;
+    const k = y * 100 + m, f = k + "|" + B.rows.length + "|" + (B.rows[B.rows.length - 1] || []).join(","); if (f === cK) return cV;
+    cK = f; cV = B.rows.some(r => (r[6] * 100 + r[1]) === k) ? 0 : k; return cV; }
+  const CERO = /^[−-]?\$\s?0(,0+)?(\s?(MM|mil))?(\s*·\s*0\s?%)?$|^0\s?%$/, FRASE = /(proyecci[oó]n[^$]{0,40})\$\s?0(,0+)?(\s?(MM|mil))?(?![\d.,])(\s*\(0\s?%\))?/gi;
+  const esP = t => /^(venta del mes \()?proyecci[oó]n/i.test(t);
+  function arreglar() { const k = mesSin(); if (!k) return; const vista = 0 || k;
+    document.querySelectorAll("span,div,th,button,small").forEach(el => {
+      const t = ((el.firstChild && el.firstChild.nodeType === 3) ? el.firstChild.textContent : el.children.length ? "" : el.textContent).trim(); if (!esP(t)) return;
+      if (vista !== k && !el.closest(".av2")) return;
+      if (el.tagName === "TH") { const i = el.cellIndex, tb = el.closest("table"); if (tb && i >= 0) tb.querySelectorAll("tbody tr").forEach(tr => { const c = tr.cells[i]; if (c && CERO.test(c.textContent.trim())) c.textContent = "sin datos"; }); return; }
+      const n = el.nextElementSibling, b = el.querySelector(":scope > b") || (n && n.tagName === "B" ? n : null); if (!b || !CERO.test(b.textContent.trim())) return;
+      b.textContent = "sin datos"; const s = b.nextElementSibling; if (s && s.tagName === "SMALL") s.textContent = "aún no hay ventas del mes"; });
+    const B = datos(), cv = String((B && B.corteV) || "").split("-");
+    document.querySelectorAll(".av2-fe").forEach(e => { const t = e.firstChild; if (t && t.nodeType === 3 && /^datos al \d+ ·/.test(t.textContent)) t.textContent = t.textContent.replace(/^datos al \d+/, "sin ventas del mes aún" + (cv.length === 3 ? " · últimas al " + cv[2] + "-" + cv[1] : "")); });
+    if (vista !== k) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), L = []; let x; while ((x = w.nextNode())) { FRASE.lastIndex = 0; if (FRASE.test(x.textContent)) L.push(x); }
+    L.forEach(t => { t.textContent = t.textContent.replace(FRASE, "$1sin datos (aún no hay ventas del mes)"); }); }
+  let pend = false; const pedir = () => { if (pend) return; pend = true; setTimeout(() => { pend = false; try { if (mesSin()) { ob.disconnect(); arreglar(); ob.observe(document.body, { childList: true, subtree: true }); } } catch (e) {} }, 0); };
+  const ob = new MutationObserver(pedir); const ini = () => { try { ob.observe(document.body, { childList: true, subtree: true }); pedir(); } catch (e) {} };
+  if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
+  window.hwfMesSinVentas = mesSin;
 })();
 </script>
 </body></html>
