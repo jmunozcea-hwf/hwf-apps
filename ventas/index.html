@@ -7266,7 +7266,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201133429";
+const HWF_VER = "20261201145009";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -7868,7 +7868,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     if (D.bi && D.bi.rows) D.bi.rows.forEach(r => { const q = Number(r[3]) || 0; rows.push([0, idx(String(r[0])), r[1] % 100, 0, q, Number(r[4]) || 0, q ? (Number(r[5]) || 0) / q : 0, r[2] ? 1 : 0, Math.floor(r[1] / 100)]); });
     else (D.dem || []).forEach(x => { (D.meses || []).forEach((ym, j) => { [[x[1], x[4], 0], [x[2], x[5], 1]].forEach(([qs, vs, t]) => { const q = Number((qs || [])[j]) || 0, v = Number((vs || [])[j]) || 0; if (q || v) rows.push([0, idx(String(x[0])), ym % 100, 0, q, v, Number(x[3]) || 0, t, Math.floor(ym / 100)]); }); }); });
     const stock = {}, stockT = {}; let hayT = false; Object.keys(D.bodegas || {}).forEach(b => { const esT = /TIENDA|HELLY/i.test(b), esD = /DISTRIBU/i.test(b); if (!esT && !esD) return; if (esT) hayT = true; (D.bodegas[b] || []).forEach(([c, , st]) => { const m = esT ? stockT : stock; m[c] = (m[c] || 0) + (Number(st) || 0); }); });
-    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
+    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, provAlias: D.provAlias || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
     LOGC = { f: firma, B }; return B; };
   /* VENTAS (12-11-2026): la Inteligencia de negocio es un apartado propio del menú, aparte del Panel */
   function montarVentas(f) { if (document.getElementById("mBi") || !document.getElementById("mDash")) return;
@@ -7911,11 +7911,15 @@ rutaElegirPr = function () { return rutaSoloPr(); };
   /* categoría Defontana → [proveedor, marca] */
   /* proveedores inactivos (01-12-2026): la lista viene en los datos (BASE.provInact / LOG.provInact, HWF_PROV_INACTIVOS del script);
      PINA es solo el respaldo mientras los datos no la traen. Se muestran como «Otros / proveedor inactivo» (la venta sigue sumando) */
-  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
-  let PIN = PINA; const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); };
+  const PINA = ["NADAL"], PROV_OTRO = "Otros / proveedor inactivo";
+  /* alias de proveedor (01-12-2026): Pura Natura sigue activa, solo cambió el nombre de su proveedor. Nombre a mostrar según el sufijo
+     de la categoría; viene en los datos (BASE.provAlias / LOG.provAlias, HWF_PROV_ALIAS del script); PALI es solo el respaldo */
+  const PALI = { "COMERCIAL PET-FOOD": "PURA NATURA" };
+  const aliDe = B => { const a = B && B.provAlias && typeof B.provAlias === "object" ? B.provAlias : PALI, o = {}; Object.keys(a).forEach(k => { o[String(k).toUpperCase()] = String(a[k] || k); }); return o; };
+  let PIN = PINA, PAL = aliDe(null); const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); PAL = aliDe(B); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
     if (PIN.some(s => c === s || c.endsWith(" " + s))) { const s = PIN.find(s => c === s || c.endsWith(" " + s)); return [PROV_OTRO, tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; }
-    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(s), tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; return [tc(c), tc(c)]; };
+    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(PAL[s] || s), tc(c.slice(0, c.length - s.length).trim()) || tc(PAL[s] || s)]; return [tc(c), tc(c)]; };
   /* formato (tamaño del envase) desde el nombre: «Agility Adulto 20 Kg» → «20 Kg» */
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
     const u = m[2].toLowerCase(), U = /^k/.test(u) ? "Kg" : /^g/.test(u) ? "g" : /^(ml|cc)/.test(u) ? "ml" : /^l/.test(u) ? "L" : /^c/.test(u) ? "caps" : "un"; return m[1].replace(".", ",") + " " + U; };
@@ -12504,177 +12508,6 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
     return r; };
 })();
 </script>
-<style>/* patch_caldespacho */
-.cd{--cd-sf:var(--surface,#fff);--cd-sk:var(--sunk,#EEF2F5);--cd-ln:var(--line,#DAE1E7);--cd-tx:var(--ink,#0F1E29);--cd-mu:var(--muted,#5B6874);--cd-nv:var(--navy,#0B3146);--cd-hoy:#FFF4D6;--cd-hoyb:#E5B94A;--cd-fer:#FDECEA;--cd-ferx:#B42318;--cd-chip:#E6EEF3;--cd-chipx:#0B3146;color:var(--cd-tx);max-width:100%;box-sizing:border-box}
-.cd *{box-sizing:border-box}
-.cd h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.cd h2 small{font-size:.78rem;color:var(--cd-mu);font-weight:600}
-.cd-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0 8px}
-.cd-nav button,.cd-acc button,.cd-bt{font:inherit;font-weight:800;font-size:.86rem;min-height:44px;min-width:44px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer}
-.cd-nav button:disabled{opacity:.4;cursor:default}
-.cd-sem{text-align:center;min-width:0}.cd-sem b{display:block;font-size:.98rem}.cd-sem small{display:block;color:var(--cd-mu);font-size:.76rem;font-weight:600}
-.cd-est{margin:0 0 8px;font-size:.82rem;color:var(--cd-mu);font-weight:600;overflow-wrap:anywhere}.cd-est.mal{color:var(--cd-ferx)}.cd-est.suc{color:#8A5300}.cd-est.ok{color:var(--verde,#1C7A4E)}
-.cd-dias{display:grid;gap:8px}
-.cd-dia{border:1px solid var(--cd-ln);border-radius:14px;padding:10px;background:var(--cd-sf);min-width:0}
-.cd-dia.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}
-.cd-dia.fer{background:var(--cd-fer)}
-.cd-dh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}.cd-dh b{font-size:.95rem}.cd-dh .cd-f{color:var(--cd-mu);font-weight:700;font-size:.84rem}
-.cd-tag{font-style:normal;font-size:.7rem;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--cd-nv);color:#fff}.cd-tag.fer{background:var(--cd-ferx)}
-.cd-dh .cd-n{margin-left:auto;font-size:.76rem;color:var(--cd-mu);font-weight:700}
-.cd-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.cd-chip{font:inherit;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:6px 10px;border-radius:999px;border:0;background:var(--cd-chip);color:var(--cd-chipx);overflow-wrap:anywhere;text-align:left}
-button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:1;opacity:.75}
-.cd-add{font:inherit;font-weight:800;font-size:.86rem;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px dashed var(--cd-ln);background:transparent;color:var(--cd-tx);cursor:pointer}
-.cd-vac{font-size:.84rem;color:var(--cd-mu);margin:2px 0}
-.cd-nota{display:block;width:100%;margin:8px 0 0;font:inherit;font-size:.88rem;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
-.cd-ntx{margin:6px 0 0;font-size:.84rem;color:var(--cd-mu);overflow-wrap:anywhere}
-.cd-acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
-.cd-acc .cd-pri,.cd-bt.cd-pri{background:var(--cd-nv);border-color:var(--cd-nv);color:#fff}
-.cd-acc .cd-hoyb{grid-column:1/-1}
-.cd button:focus-visible,.cd input:focus-visible,#cdPick button:focus-visible,#cdPick input:focus-visible,#cdMod button:focus-visible{outline:3px solid var(--oro,#F0A818);outline-offset:2px}
-.cd-ini{border:1px solid var(--cd-ln);border-radius:16px;padding:10px 12px;margin:0 0 10px;background:var(--cd-sf)}
-.cd-ini .cd-ih{display:flex;align-items:center;gap:8px;margin:0 0 4px}.cd-ini .cd-ih b{font-size:.95rem}.cd-ini .cd-ih button{margin-left:auto;min-height:40px;font-size:.8rem;padding:4px 10px}
-.cd-ini ul{list-style:none;margin:0;padding:0}.cd-ini li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--cd-ln);font-size:.86rem;min-width:0}.cd-ini li:first-child{border-top:0}
-.cd-ini li .cd-dn{flex:0 0 74px;font-weight:800;color:var(--cd-mu)}.cd-ini li.hoy .cd-dn{color:var(--cd-tx)}.cd-ini li span:last-child{min-width:0;overflow-wrap:anywhere}
-.cd-ini li.hoy{font-weight:700}.cd-ini .cd-est{margin:6px 0 0}
-.cd-cli{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;overflow-wrap:anywhere}
-#cdPick,#cdMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
-#cdPick .cd-pk,#cdMod .cd-mb{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.3)}
-#cdMod .cd-mb{overflow-y:auto}
-.cd-pt{display:flex;align-items:center;gap:8px;margin:0 0 8px}.cd-pt h3{margin:0;font-size:1rem;flex:1;min-width:0}
-.cd-x{font:inherit;font-size:1.2rem;min-width:44px;min-height:44px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
-#cdQ{width:100%;font:inherit;font-size:1rem;min-height:46px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
-.cd-lst{overflow-y:auto;margin:8px 0;display:grid;gap:4px;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
-.cd-op{font:inherit;font-size:.95rem;text-align:left;display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer;overflow-wrap:anywhere}
-.cd-op[aria-pressed="true"]{background:var(--cd-chip);border-color:var(--cd-nv);font-weight:800}.cd-op .cd-ck{margin-left:auto;font-weight:800}
-.cd-op.cd-nueva{border-style:dashed;font-weight:800}
-.cd-op small{color:var(--cd-mu);font-weight:600}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd,:root:not([data-theme="light"]) #cdPick,:root:not([data-theme="light"]) #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}}
-:root[data-theme="dark"] .cd,:root[data-theme="dark"] #cdPick,:root[data-theme="dark"] #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}
-#cdPick .cd-pk,#cdMod .cd-mb{background:var(--cd-sf);color:var(--cd-tx)}
-@media(max-width:480px){.cd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-.cd-ped{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
-#cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
-body.it-av #cdIni{display:none!important}
-@media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
-</style>
-<script>/* patch_caldespacho: Ventas → Despachos de la semana (Inicio, menú ☰ y ficha del cliente) */
-(function () {
-
-/* calendario:puro — semana ISO, días lunes–sábado, feriados (web/feriados.py), nombres de comuna; lo prueba pruebas/caldespacho_apps.js */
-const CD_FER = ["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"];
-const cdZ = n => String(n).padStart(2, "0");
-const cdISO = d => d.getFullYear() + "-" + cdZ(d.getMonth() + 1) + "-" + cdZ(d.getDate());
-const cdLunes = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
-const cdMas = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
-const cdSem = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); const y = t.getUTCFullYear();
-  return y + "-W" + cdZ(Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)); };
-const CD_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-const cdDias = l => CD_DIAS.map((n, i) => { const d = cdMas(l, i), f = cdISO(d); return { i: i + 1, n, c: n.slice(0, 3), f, dd: cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1), fer: CD_FER.indexOf(f) >= 0, hoy: f === cdISO(new Date()) }; });
-const cdNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
-const cdBonito = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s\-(])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|El) /g, m => m.toLowerCase());
-const cdEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const cdRango = l => { const s = cdMas(l, 5); return cdZ(l.getDate()) + "-" + cdZ(l.getMonth() + 1) + " al " + cdZ(s.getDate()) + "-" + cdZ(s.getMonth() + 1); };
-const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1) + " " + cdZ(d.getHours()) + ":" + cdZ(d.getMinutes()); };
-/* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
-const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
-const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
-/* /calendario:puro */
-const CDX = (function () {
-  const K = "hwf-cd";
-  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
-  async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
-      try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
-    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
-  const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
-  const ls = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const cache = () => { const o = lg(K, null); return o && typeof o === "object" && o.sems ? o : { sems: {} }; };
-  const guardaCache = (sems, leido) => { const C = cache(); Object.keys(sems || {}).forEach(s => { C.sems[s] = sems[s] || null; }); if (leido) C.leido = leido;
-    Object.keys(C.sems).sort().slice(0, -12).forEach(s => delete C.sems[s]); ls(K, C); return C; };
-  const desconocida = r => r && r.ok === false && /desconocid/i.test(String(r.error || ""));
-  /* lee semanas: { ok, sems, red, sinAccion, error } (si falla, devuelve lo guardado en el equipo) */
-  async function leer(sems) { const r = await llamar({ accion: "calLeer", sems });
-    if (r && r.ok && r.semanas) { guardaCache(r.semanas, new Date().toISOString()); return { ok: true, sems: r.semanas }; }
-    const C = cache(), o = {}; sems.forEach(s => { o[s] = C.sems[s] || null; });
-    return { ok: false, sems: o, red: !!(r && (r.red || r.sinConexion)), sinAccion: desconocida(r), error: (r && r.error) || "", leido: C.leido || "" }; }
-  const MSG_SIN = "El calendario de despacho aún no está activo en el script de Google; aparecerá apenas se actualice.";
-  return { llamar, leer, cache, guardaCache, lg, ls, desconocida, MSG_SIN };
-})();
-
-  /* vista de solo lectura de una semana */
-  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cal && cal.dias && Object.keys(cal.dias).some(i => (cal.dias[i] || []).length);
-    const fil = D.filter(d => !op.desdeHoy || d.f >= cdISO(new Date()));
-    if (!tiene) return `<p class="cd-vac">${cal === undefined ? "Aún no se ha leído la programación de esta semana." : "Logística aún no programa los despachos de esta semana."}</p>`;
-    return `<div class="cd-dias">${fil.map(d => { const L = cal.dias[d.i] || [], n = cal.notas && cal.notas[d.i];
-      return `<div class="cd-dia${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}"><div class="cd-dh"><b>${d.n}</b><span class="cd-f">${d.dd}</span>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}</div>
-        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`}${n ? `<p class="cd-ntx">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
-  function pie(cal, r) { const p = [];
-    if (r && !r.ok) p.push(r.sinAccion ? CDX.MSG_SIN : (r.red || r.error) ? "Sin conexión: se muestra la última programación guardada en este equipo" + (r.leido ? " (leída " + cdHora(r.leido) + ")" : "") + "." : "");
-    if (cal && cal.en) p.push("Actualizado " + cdHora(cal.en) + (cal.por ? " por " + cal.por : "") + ".");
-    return p.filter(Boolean).map(t => `<p class="cd-est${/Sin conexión|aún no está/.test(t) ? " mal" : ""}">${cdEsc(t)}</p>`).join(""); }
-
-  const $c = id => document.getElementById(id), hoyL = () => cdLunes(new Date());
-  let R = null, cargando = false, ult = 0, modSem = 0;
-  const cal = d => { const C = CDX.cache().sems, s = cdSem(cdMas(hoyL(), 7 * (d || 0))); return s in C ? C[s] : undefined; };
-  async function cargar() { if (cargando) return; cargando = true; ult = Date.now(); R = await CDX.leer([cdSem(hoyL()), cdSem(cdMas(hoyL(), 7))]); cargando = false; pintarIni(); pintarMod(); pintarCli(); pintarPed(); }
-  /* tarjeta compacta en Inicio › Mi día: desde hoy hasta el sábado */
-  function pintarIni() { const ini = $c("crmInicio"); if (!ini) return; let c = $c("cdIni");
-    if (!c) { c = document.createElement("div"); c.id = "cdIni"; c.className = "cd cd-ini"; c.setAttribute("aria-label", "Despachos de la semana"); }
-    const rd = $c("rdIn"); if (rd && rd.parentNode === ini) { if (rd.nextSibling !== c) rd.after(c); } else if (c.parentNode !== ini) ini.appendChild(c);
-    const dom = new Date().getDay() === 0, k = cal(dom ? 1 : 0), D = cdDias(cdMas(hoyL(), dom ? 7 : 0)).filter(d => dom || d.f >= cdISO(new Date())), tiene = k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length);
-    const html = `<div class="cd-ih"><b>🚚 Despachos${dom ? " · próxima semana" : ""}</b><button type="button" class="cd-bt" data-cdv="sem">Ver semana</button></div>` +
-      (!tiene ? `<p class="cd-vac">${k === undefined ? "Leyendo la programación…" : "Logística aún no programa los despachos de esta semana."}</p>` :
-      `<ul>${D.map(d => { const L = k.dias[d.i] || []; return `<li class="${d.hoy ? "hoy" : ""}"><span class="cd-dn">${d.hoy ? "Hoy" : d.c + " " + d.dd.slice(0, 2)}</span><span>${d.fer ? "Feriado" : L.length ? cdEsc(L.join(" · ")) : "—"}</span></li>`; }).join("")}</ul>`) +
-      (R && !R.ok ? pie(null, R) : "");
-    if (c.innerHTML !== html) c.innerHTML = html; }
-  /* vista de la semana (hoja) desde el menú o la tarjeta */
-  function pintarMod() { const m = $c("cdMod"); if (!m) return; const l = cdMas(hoyL(), 7 * modSem), k = cal(modSem);
-    m.querySelector(".cd-mb").innerHTML = `<div class="cd-pt"><h3 id="cdMt">Despachos de la semana</h3><button type="button" class="cd-x" data-cdv="x" aria-label="Cerrar">✕</button></div>
-      <div class="cd-nav"><button type="button" data-cdv="ant" ${modSem <= 0 ? "disabled" : ""} aria-label="Esta semana">◀</button><div class="cd-sem"><b>${cdRango(l)}</b><small>${modSem ? "Próxima semana" : "Esta semana"}</small></div><button type="button" data-cdv="sig" ${modSem >= 1 ? "disabled" : ""} aria-label="Próxima semana">▶</button></div>
-      ${semHtml(l, k)}${pie(k, R)}<p class="cd-vac">Programa: Logística. Consulta con Logística si necesitas un despacho fuera de estos días.</p>`; }
-  function abrirMod() { let m = $c("cdMod"); if (!m) { m = document.createElement("div"); m.id = "cdMod"; m.className = "cd"; m.innerHTML = '<div class="cd-mb" role="dialog" aria-modal="true" aria-labelledby="cdMt"></div>'; document.body.appendChild(m);
-      m.addEventListener("click", e => { if (e.target === m || e.target.closest('[data-cdv="x"]')) return cerrarMod(); const b = e.target.closest("[data-cdv]"); if (!b) return; modSem = b.dataset.cdv === "sig" ? 1 : 0; pintarMod(); });
- }
-    modSem = 0; pintarMod(); const x = m.querySelector(".cd-x"); if (x) x.focus(); if (Date.now() - ult > 60000) cargar(); }
-  function cerrarMod() { const m = $c("cdMod"); if (m) m.remove(); }
-  /* ficha del cliente: «🚚 Despacho a <comuna>: martes y jueves» */
-  function pintarCli() { const box = $c("crmFicha"); if (!box || box.hidden) return; const c = window.__cdCli; if (!c || !c.comuna) return; const k = cal(0); if (!k || !k.dias) return;
-    const tiene = Object.keys(k.dias).some(i => (k.dias[i] || []).length); if (!tiene) return; const L = cdDiasDe(k, c.comuna).map(i => CD_DIAS[i - 1].toLowerCase());
-    const t = L.length ? "🚚 Despacho a " + cdBonito(c.comuna) + " esta semana: " + cdLista(L) : "🚚 " + cdBonito(c.comuna) + ": sin despacho programado esta semana";
-    let p = box.querySelector(".cd-cli"); if (!p) { const h = box.querySelector(".f-head"); if (!h) return; p = document.createElement("p"); p.className = "cd cd-cli"; h.appendChild(p); } if (p.textContent !== t) p.textContent = t; }
-  try { if (typeof pintarFicha === "function" && typeof cliente === "function") { const _pf = pintarFicha; pintarFicha = function (cod) { const r = _pf.apply(this, arguments); try { window.__cdCli = cliente(cod); pintarCli(); } catch (e) {} return r; }; } } catch (e) {}
-  /* aviso al armar el pedido (bajo el cliente elegido): días de despacho a su comuna, esta semana (desde hoy) o, si ya no quedan, la próxima.
-     Usa lo que ya está guardado en el equipo (sin llamadas nuevas) y no toca el pedido: solo lee S.cli.comuna */
-  const tieneCal = k => !!(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length));
-  function avisoPedido(comuna) { const k0 = cal(0), k1 = cal(1); if (!comuna || !tieneCal(k0)) return ""; const nom = cdBonito(comuna), hoy = cdISO(new Date());
-    const D0 = cdDias(hoyL()), pend = cdDiasDe(k0, comuna).filter(i => { const d = D0[i - 1]; return d.f >= hoy && !d.fer; });
-    if (pend.length) return "🚚 Despacho a " + nom + " esta semana: " + cdLista(pend.map(i => D0[i - 1].hoy ? "hoy" : CD_DIAS[i - 1].toLowerCase()));
-    if (!cdDiasDe(k0, comuna).length) return "🚚 Sin despacho programado a " + nom + " esta semana";
-    if (tieneCal(k1)) { const D1 = cdDias(cdMas(hoyL(), 7)), prox = cdDiasDe(k1, comuna).filter(i => !D1[i - 1].fer);
-      return prox.length ? "🚚 Despacho a " + nom + " la próxima semana: " + cdLista(prox.map(i => CD_DIAS[i - 1].toLowerCase())) : "🚚 Sin despacho programado a " + nom + " la próxima semana"; }
-    return "🚚 Ya no quedan despachos a " + nom + " esta semana"; }
-  function pintarPed() { const sel = $c("csSel"); if (!sel) return; let p = $c("cdPed"); let t = "";
-    try { if (typeof S !== "undefined" && S && S.cli && (S.cli.razon || "").trim() && !sel.hidden) t = avisoPedido(S.cli.comuna); } catch (e) {}
-    if (!t) { if (p) p.remove(); return; }
-    if (!p) { p = document.createElement("p"); p.id = "cdPed"; p.className = "cd cd-ped"; p.setAttribute("role", "status"); }
-    if (p.previousElementSibling !== sel) sel.after(p); if (p.textContent !== t) p.textContent = t; }
-  try { if (typeof pintarClienteSel === "function") { const _pc = pintarClienteSel; pintarClienteSel = function () { const r = _pc.apply(this, arguments); setTimeout(pintarPed, 0); return r; }; } } catch (e) {}
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('#cdIni [data-cdv="sem"]'); if (b) abrirMod(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && $c("cdMod")) cerrarMod(); });
-  /* ítem en el menú lateral (se vuelve a dibujar cada vez que se abre): después de «Ruta», si no al final */
-  const ponerMenu = () => { const p = $c("snPanel"); if (!p || p.querySelector("#cdItem") || !p.querySelector(".sn-i")) return;
-    const b = document.createElement("button"); b.type = "button"; b.id = "cdItem"; b.className = "sn-i"; b.innerHTML = '<span class="sn-e">🚚</span>Despachos de la semana';
-    b.onclick = e => { e.stopPropagation(); const v = $c("snVelo"); if (v) v.click(); p.classList.toggle("on", false); abrirMod(); };
-    const ref = p.querySelector('.sn-i[data-sm="ruta"]'); if (ref) ref.after(b); else p.appendChild(b); };
-  const iv = setInterval(() => { const p = $c("snPanel"); if (!p) return; clearInterval(iv); new MutationObserver(ponerMenu).observe(p, { childList: true }); ponerMenu(); }, 400);
-  window.hwfCal = { cargar, abrirMod, cal };
-  /* después del primer dibujo: lo guardado al tiro, la red con calma; luego cada 30 min si la app está a la vista */
-  function iniciar() { setInterval(pintarIni, 2000); pintarIni(); setTimeout(cargar, 2500);
-    setInterval(() => { if (document.visibilityState === "visible" && Date.now() - ult > 30 * 60000) cargar(); }, 60000);
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ult > 10 * 60000) cargar(); }); }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
-})();
-</script>
 <style>/* patch_iaflotante */
 #iaBtn{background:#0B3146!important;border:2px solid #80C6C9!important;box-shadow:0 4px 14px rgba(11,49,70,.35)!important;width:50px!important;height:50px!important;
   touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s ease,opacity .2s ease,box-shadow .2s ease;opacity:.92}
@@ -12838,6 +12671,229 @@ html body .bar{bottom:0!important}
   const ob = new MutationObserver(pedir); const ini = () => { try { ob.observe(document.body, { childList: true, subtree: true }); pedir(); } catch (e) {} };
   if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
   window.hwfMesSinVentas = mesSin;
+})();
+</script>
+<style>/* patch_caldespacho */
+.cd{--cd-sf:var(--surface,#fff);--cd-sk:var(--sunk,#EEF2F5);--cd-ln:var(--line,#DAE1E7);--cd-tx:var(--ink,#0F1E29);--cd-mu:var(--muted,#5B6874);--cd-nv:var(--navy,#0B3146);--cd-hoy:#FFF4D6;--cd-hoyb:#E5B94A;--cd-fer:#FDECEA;--cd-ferx:#B42318;--cd-chip:#E6EEF3;--cd-chipx:#0B3146;color:var(--cd-tx);max-width:100%;box-sizing:border-box}
+.cd *{box-sizing:border-box}
+.cd h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.cd h2 small{font-size:.78rem;color:var(--cd-mu);font-weight:600}
+.cd-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0 8px}
+.cd-nav button,.cd-acc button,.cd-bt{font:inherit;font-weight:800;font-size:.86rem;min-height:44px;min-width:44px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer}
+.cd-nav button:disabled{opacity:.4;cursor:default}
+.cd-sem{text-align:center;min-width:0}.cd-sem b{display:block;font-size:.98rem}.cd-sem small{display:block;color:var(--cd-mu);font-size:.76rem;font-weight:600}
+.cd-est{margin:0 0 8px;font-size:.82rem;color:var(--cd-mu);font-weight:600;overflow-wrap:anywhere}.cd-est.mal{color:var(--cd-ferx)}.cd-est.suc{color:#8A5300}.cd-est.ok{color:var(--verde,#1C7A4E)}
+.cd-dias{display:grid;gap:8px}
+.cd-dia{border:1px solid var(--cd-ln);border-radius:14px;padding:10px;background:var(--cd-sf);min-width:0}
+.cd-dia.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}
+.cd-dia.fer{background:var(--cd-fer)}
+.cd-dh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}.cd-dh b{font-size:.95rem}.cd-dh .cd-f{color:var(--cd-mu);font-weight:700;font-size:.84rem}
+.cd-tag{font-style:normal;font-size:.7rem;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--cd-nv);color:#fff}.cd-tag.fer{background:var(--cd-ferx)}
+.cd-dh .cd-n{margin-left:auto;font-size:.76rem;color:var(--cd-mu);font-weight:700}
+.cd-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cd-chip{font:inherit;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:6px 10px;border-radius:999px;border:0;background:var(--cd-chip);color:var(--cd-chipx);overflow-wrap:anywhere;text-align:left}
+button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:1;opacity:.75}
+.cd-add{font:inherit;font-weight:800;font-size:.86rem;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px dashed var(--cd-ln);background:transparent;color:var(--cd-tx);cursor:pointer}
+.cd-vac{font-size:.84rem;color:var(--cd-mu);margin:2px 0}
+.cd-nota{display:block;width:100%;margin:8px 0 0;font:inherit;font-size:.88rem;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-ntx{margin:6px 0 0;font-size:.84rem;color:var(--cd-mu);overflow-wrap:anywhere}
+.cd-acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.cd-acc .cd-pri,.cd-bt.cd-pri{background:var(--cd-nv);border-color:var(--cd-nv);color:#fff}
+.cd-acc .cd-hoyb{grid-column:1/-1}
+.cd button:focus-visible,.cd input:focus-visible,#cdPick button:focus-visible,#cdPick input:focus-visible,#cdMod button:focus-visible{outline:3px solid var(--oro,#F0A818);outline-offset:2px}
+.cd-ini{border:1px solid var(--cd-ln);border-radius:16px;padding:10px 12px;margin:0 0 10px;background:var(--cd-sf)}
+.cd-ini .cd-ih{display:flex;align-items:center;gap:8px;margin:0 0 4px}.cd-ini .cd-ih b{font-size:.95rem}.cd-ini .cd-ih button{margin-left:auto;min-height:40px;font-size:.8rem;padding:4px 10px}
+.cd-ini ul{list-style:none;margin:0;padding:0}.cd-ini li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--cd-ln);font-size:.86rem;min-width:0}.cd-ini li:first-child{border-top:0}
+.cd-ini li .cd-dn{flex:0 0 74px;font-weight:800;color:var(--cd-mu)}.cd-ini li.hoy .cd-dn{color:var(--cd-tx)}.cd-ini li span:last-child{min-width:0;overflow-wrap:anywhere}
+.cd-ini li.hoy{font-weight:700}.cd-ini .cd-est{margin:6px 0 0}
+.cd-cli{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;overflow-wrap:anywhere}
+#cdPick,#cdMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
+#cdPick .cd-pk,#cdMod .cd-mb{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+#cdMod .cd-mb{overflow-y:auto}
+.cd-pt{display:flex;align-items:center;gap:8px;margin:0 0 8px}.cd-pt h3{margin:0;font-size:1rem;flex:1;min-width:0}
+.cd-x{font:inherit;font-size:1.2rem;min-width:44px;min-height:44px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+#cdQ{width:100%;font:inherit;font-size:1rem;min-height:46px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-lst{overflow-y:auto;margin:8px 0;display:grid;gap:4px;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
+.cd-op{font:inherit;font-size:.95rem;text-align:left;display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer;overflow-wrap:anywhere}
+.cd-op[aria-pressed="true"]{background:var(--cd-chip);border-color:var(--cd-nv);font-weight:800}.cd-op .cd-ck{margin-left:auto;font-weight:800}
+.cd-op.cd-nueva{border-style:dashed;font-weight:800}
+.cd-op small{color:var(--cd-mu);font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd,:root:not([data-theme="light"]) #cdPick,:root:not([data-theme="light"]) #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}}
+:root[data-theme="dark"] .cd,:root[data-theme="dark"] #cdPick,:root[data-theme="dark"] #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}
+#cdPick .cd-pk,#cdMod .cd-mb{background:var(--cd-sf);color:var(--cd-tx)}
+@media(max-width:480px){.cd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.cd-mes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:4px 0 10px}
+.cd-mh{text-align:center;font-size:.72rem;font-weight:800;color:var(--cd-mu);padding:2px 0}
+.cd-c{font:inherit;min-width:0;min-height:64px;padding:3px 2px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left;cursor:pointer;overflow:hidden;position:relative}
+.cd-c b{font-size:.82rem;line-height:1.1}.cd-c.fuera{opacity:.45}
+.cd-cc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:.6rem;font-weight:700;line-height:1.2;overflow:hidden;overflow-wrap:normal;word-break:normal;background:var(--cd-chip);color:var(--cd-chipx);border-radius:4px;padding:1px;letter-spacing:-.02em}
+.cd-mas{font-size:.66rem;font-weight:800;color:var(--cd-mu)}.cd-cf{font-style:normal;font-size:.58rem;font-weight:800;color:var(--cd-ferx)}.cd-cn{position:absolute;top:3px;right:3px;font-style:normal;font-size:.6rem}
+.cd-c.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}.cd-c.fer{background:var(--cd-fer)}
+.cd-c.sel{box-shadow:inset 0 0 0 2px var(--cd-nv);border-color:var(--cd-nv)}
+.cd-herr{display:grid;gap:8px;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--cd-ln)}.cd-ht{margin:0;font-size:.78rem;font-weight:800;color:var(--cd-mu)}
+.cd-herr .cd-bt{width:100%;text-align:center}.cd-cop label{display:block;font-size:.8rem;font-weight:700;color:var(--cd-mu);margin:0 0 4px}
+.cd-cop2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.cd-cop2 select{min-width:0;font:inherit;font-size:.86rem;min-height:44px;padding:6px 8px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-cop2 .cd-bt{width:auto}
+.cd-ped{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
+#cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
+body.it-av #cdIni{display:none!important}
+@media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
+</style>
+<script>/* patch_caldespacho: Ventas → Despachos de la semana (Inicio, menú ☰ y ficha del cliente) */
+(function () {
+
+/* calendario:puro — semana ISO, días lunes–sábado, feriados (web/feriados.py), nombres de comuna; lo prueba pruebas/caldespacho_apps.js */
+const CD_FER = ["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"];
+const cdZ = n => String(n).padStart(2, "0");
+const cdISO = d => d.getFullYear() + "-" + cdZ(d.getMonth() + 1) + "-" + cdZ(d.getDate());
+const cdLunes = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const cdMas = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
+const cdSem = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); const y = t.getUTCFullYear();
+  return y + "-W" + cdZ(Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)); };
+const CD_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const cdDias = l => CD_DIAS.map((n, i) => { const d = cdMas(l, i), f = cdISO(d); return { i: i + 1, n, c: n.slice(0, 3), f, dd: cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1), fer: CD_FER.indexOf(f) >= 0, hoy: f === cdISO(new Date()) }; });
+const cdNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
+const cdBonito = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s\-(])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|El) /g, m => m.toLowerCase());
+const cdEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cdRango = l => { const s = cdMas(l, 5); return cdZ(l.getDate()) + "-" + cdZ(l.getMonth() + 1) + " al " + cdZ(s.getDate()) + "-" + cdZ(s.getMonth() + 1); };
+const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1) + " " + cdZ(d.getHours()) + ":" + cdZ(d.getMinutes()); };
+/* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
+const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
+const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
+/* /calendario:puro */
+const CDX = (function () {
+  const K = "hwf-cd";
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
+      try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+  const ls = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const cache = () => { const o = lg(K, null); return o && typeof o === "object" && o.sems ? o : { sems: {} }; };
+  const guardaCache = (sems, leido) => { const C = cache(); Object.keys(sems || {}).forEach(s => { C.sems[s] = sems[s] || null; }); if (leido) C.leido = leido;
+    Object.keys(C.sems).filter(s => !(s in (sems || {}))).sort().slice(0, -12).forEach(s => delete C.sems[s]); ls(K, C); return C; };   /* lo recién leído nunca se descarta */
+  const desconocida = r => r && r.ok === false && /desconocid/i.test(String(r.error || ""));
+  /* lee semanas: { ok, sems, red, sinAccion, error } (si falla, devuelve lo guardado en el equipo) */
+  async function leer(sems) { const r = await llamar({ accion: "calLeer", sems });
+    if (r && r.ok && r.semanas) { guardaCache(r.semanas, new Date().toISOString()); return { ok: true, sems: r.semanas }; }
+    const C = cache(), o = {}; sems.forEach(s => { o[s] = C.sems[s] || null; });
+    return { ok: false, sems: o, red: !!(r && (r.red || r.sinConexion)), sinAccion: desconocida(r), error: (r && r.error) || "", leido: C.leido || "" }; }
+  const MSG_SIN = "El calendario de despacho aún no está activo en el script de Google; aparecerá apenas se actualice.";
+  return { llamar, leer, cache, guardaCache, lg, ls, desconocida, MSG_SIN };
+})();
+
+  /* vista de solo lectura de una semana */
+  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cal && cal.dias && Object.keys(cal.dias).some(i => (cal.dias[i] || []).length);
+    const fil = D.filter(d => !op.desdeHoy || d.f >= cdISO(new Date()));
+    if (!tiene) return `<p class="cd-vac">${cal === undefined ? "Aún no se ha leído la programación de esta semana." : "Logística aún no programa los despachos de esta semana."}</p>`;
+    return `<div class="cd-dias">${fil.map(d => { const L = cal.dias[d.i] || [], n = cal.notas && cal.notas[d.i];
+      return `<div class="cd-dia${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}"><div class="cd-dh"><b>${d.n}</b><span class="cd-f">${d.dd}</span>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}</div>
+        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`}${n ? `<p class="cd-ntx">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
+  function pie(cal, r) { const p = [];
+    if (r && !r.ok) p.push(r.sinAccion ? CDX.MSG_SIN : (r.red || r.error) ? "Sin conexión: se muestra la última programación guardada en este equipo" + (r.leido ? " (leída " + cdHora(r.leido) + ")" : "") + "." : "");
+    if (cal && cal.en) p.push("Actualizado " + cdHora(cal.en) + (cal.por ? " por " + cal.por : "") + ".");
+    return p.filter(Boolean).map(t => `<p class="cd-est${/Sin conexión|aún no está/.test(t) ? " mal" : ""}">${cdEsc(t)}</p>`).join(""); }
+
+  /* Ventas ve SOLO la semana en curso (lunes a sábado que incluye hoy; el domingo, la que empieza al día siguiente) */
+  const $c = id => document.getElementById(id), hoyL = () => { const d = new Date(); return cdLunes(d.getDay() === 0 ? cdMas(d, 1) : d); };
+  let R = null, cargando = false, ult = 0;
+  const cal = () => { const C = CDX.cache().sems, s = cdSem(hoyL()); return s in C ? C[s] : undefined; };
+  async function cargar() { if (cargando) return; cargando = true; ult = Date.now(); R = await CDX.leer([cdSem(hoyL())]); cargando = false; pintarIni(); pintarMod(); pintarCli(); pintarPed(); }
+  /* tarjeta compacta en Inicio › Mi día: desde hoy hasta el sábado */
+  function pintarIni() { const ini = $c("crmInicio"); if (!ini) return; let c = $c("cdIni");
+    if (!c) { c = document.createElement("div"); c.id = "cdIni"; c.className = "cd cd-ini"; c.setAttribute("aria-label", "Despachos de la semana"); }
+    const rd = $c("rdIn"); if (rd && rd.parentNode === ini) { if (rd.nextSibling !== c) rd.after(c); } else if (c.parentNode !== ini) ini.appendChild(c);
+    const k = cal(), D = cdDias(hoyL()).filter(d => d.f >= cdISO(new Date())), tiene = k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length);
+    const html = `<div class="cd-ih"><b>🚚 Despachos</b><button type="button" class="cd-bt" data-cdv="sem">Ver semana</button></div>` +
+      (!tiene ? `<p class="cd-vac">${k === undefined ? "Leyendo la programación…" : "Logística aún no programa los despachos de esta semana."}</p>` :
+      `<ul>${D.map(d => { const L = k.dias[d.i] || []; return `<li class="${d.hoy ? "hoy" : ""}"><span class="cd-dn">${d.hoy ? "Hoy" : d.c + " " + d.dd.slice(0, 2)}</span><span>${d.fer ? "Feriado" : L.length ? cdEsc(L.join(" · ")) : "—"}</span></li>`; }).join("")}</ul>`) +
+      (R && !R.ok ? pie(null, R) : "");
+    if (c.innerHTML !== html) c.innerHTML = html; }
+  /* vista de la semana (hoja) desde el menú o la tarjeta */
+  function pintarMod() { const m = $c("cdMod"); if (!m) return; const l = hoyL(), k = cal();
+    m.querySelector(".cd-mb").innerHTML = `<div class="cd-pt"><h3 id="cdMt">Despachos de la semana</h3><button type="button" class="cd-x" data-cdv="x" aria-label="Cerrar">✕</button></div>
+      <div class="cd-sem cd-semv"><b>${cdRango(l)}</b><small>Semana en curso</small></div>
+      ${semHtml(l, k)}${pie(k, R)}<p class="cd-vac">Programa: Logística. Consulta con Logística si necesitas un despacho fuera de estos días.</p>`; }
+  function abrirMod() { let m = $c("cdMod"); if (!m) { m = document.createElement("div"); m.id = "cdMod"; m.className = "cd"; m.innerHTML = '<div class="cd-mb" role="dialog" aria-modal="true" aria-labelledby="cdMt"></div>'; document.body.appendChild(m);
+      m.addEventListener("click", e => { if (e.target === m || e.target.closest('[data-cdv="x"]')) return cerrarMod(); });
+ }
+    pintarMod(); const x = m.querySelector(".cd-x"); if (x) x.focus(); if (Date.now() - ult > 60000) cargar(); }
+  function cerrarMod() { const m = $c("cdMod"); if (m) m.remove(); }
+  /* ficha del cliente: «🚚 Despacho a <comuna>: martes y jueves» */
+  function pintarCli() { const box = $c("crmFicha"); if (!box || box.hidden) return; const c = window.__cdCli; if (!c || !c.comuna) return; const k = cal(); if (!k || !k.dias) return;
+    const tiene = Object.keys(k.dias).some(i => (k.dias[i] || []).length); if (!tiene) return; const L = cdDiasDe(k, c.comuna).map(i => CD_DIAS[i - 1].toLowerCase());
+    const t = L.length ? "🚚 Despacho a " + cdBonito(c.comuna) + " esta semana: " + cdLista(L) : "🚚 " + cdBonito(c.comuna) + ": sin despacho programado esta semana";
+    let p = box.querySelector(".cd-cli"); if (!p) { const h = box.querySelector(".f-head"); if (!h) return; p = document.createElement("p"); p.className = "cd cd-cli"; h.appendChild(p); } if (p.textContent !== t) p.textContent = t; }
+  try { if (typeof pintarFicha === "function" && typeof cliente === "function") { const _pf = pintarFicha; pintarFicha = function (cod) { const r = _pf.apply(this, arguments); try { window.__cdCli = cliente(cod); pintarCli(); } catch (e) {} return r; }; } } catch (e) {}
+  /* aviso al armar el pedido (bajo el cliente elegido): días de despacho a su comuna en la semana en curso (desde hoy).
+     Usa lo que ya está guardado en el equipo (sin llamadas nuevas) y no toca el pedido: solo lee S.cli.comuna */
+  const tieneCal = k => !!(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length));
+  /* estado de despacho de una comuna en la semana en curso: { d: [días desde hoy] } · { sin: 1 } (no tiene) · { ya: 1 } (ya no quedan) · null */
+  function despInfo(comuna) { const k0 = cal(); if (!comuna || !tieneCal(k0)) return null; const hoy = cdISO(new Date());
+    const D0 = cdDias(hoyL()), pend = cdDiasDe(k0, comuna).filter(i => { const d = D0[i - 1]; return d.f >= hoy && !d.fer; });
+    if (pend.length) return { d: pend.map(i => D0[i - 1].hoy ? "hoy" : CD_DIAS[i - 1].toLowerCase()) };
+    return cdDiasDe(k0, comuna).length ? { ya: 1 } : { sin: 1 }; }
+  /* texto de siempre (una sola comuna) */
+  function avisoPedido(comuna) { const x = despInfo(comuna); if (!x) return ""; const nom = cdBonito(comuna);
+    if (x.d) return "🚚 Despacho a " + nom + " esta semana: " + cdLista(x.d);
+    if (x.sin) return "🚚 Sin despacho programado a " + nom + " esta semana";
+    return "🚚 Sin más despachos programados a " + nom + " esta semana"; }
+  /* con etiqueta, cuando facturación y entrega van a comunas distintas: «🚚 Entrega · Machalí: esta semana martes» */
+  function lineaEt(et, comuna) { const x = despInfo(comuna); if (!x) return ""; const nom = "🚚 " + et + " · " + cdBonito(comuna) + ": ";
+    if (x.d) return nom + "esta semana " + cdLista(x.d);
+    if (x.sin) return nom + "sin despacho programado esta semana";
+    return nom + "sin más despachos programados esta semana"; }
+  /* comuna de la «Nueva dirección de entrega» (texto libre): se busca en el texto, como palabras completas, cada comuna conocida
+     (las de los clientes de la app y las de la programación). Gana la más larga; si quedan varias distintas, solo se acepta la del
+     último tramo tras una coma (así se escriben las direcciones en Chile); las precedidas por «Av./Calle/Pasaje…» son nombres de calle.
+     Si no queda una sola, no se adivina: "" */
+  let comIdx = null, comT = 0;
+  function comunasConocidas() { if (comIdx && Date.now() - comT < 60000) return comIdx; const m = {};
+    const add = c => { const k = cdNorm(c); if (k && k.length >= 3 && !/^\d+$/.test(k) && !m[k]) m[k] = String(c).trim(); };
+    try { if (typeof clientesLocal === "function") clientesLocal().forEach(c => add(c && c.comuna)); } catch (e) {}
+    try { const C = CDX.cache().sems; Object.keys(C).forEach(s => { const k = C[s]; if (k && k.dias) Object.keys(k.dias).forEach(i => (k.dias[i] || []).forEach(add)); }); } catch (e) {}
+    comIdx = Object.keys(m).sort((a, b) => b.length - a.length).map(k => [k, m[k]]); comT = Date.now(); return comIdx; }
+  const CALLE = /(^| )(av|avda|avenida|calle|pasaje|pje|psje|camino|cno|ruta|diagonal|villa|poblacion|pobl)$/;
+  function comunaDe(txt, L) { const t = " " + cdNorm(txt) + " "; if (t.trim().length < 3) return ""; L = L || comunasConocidas();
+    const usado = new Array(t.length).fill(0), hall = [];
+    L.forEach(([k, nom]) => { let i = -1; while ((i = t.indexOf(" " + k + " ", i + 1)) >= 0) { const a = i + 1, z = a + k.length;
+      if (usado.slice(a, z).some(Boolean)) continue; if (CALLE.test(t.slice(0, i).trim())) continue;
+      for (let j = a; j < z; j++) usado[j] = 1; hall.push({ k, nom, a }); } });
+    const dist = [...new Set(hall.map(h => h.k))]; if (dist.length === 1) return hall[0].nom; if (!dist.length) return "";
+    const tr = String(txt).split(",").pop(), enU = dist.filter(k => (" " + cdNorm(tr) + " ").indexOf(" " + k + " ") >= 0);
+    return enU.length === 1 ? hall.find(h => h.k === enU[0]).nom : ""; }
+  window.hwfCalComuna = comunaDe;   /* para las pruebas */
+  function textoPed() { if (!S || !S.cli || !(S.cli.razon || "").trim()) return [];
+    const fac = S.cli.comuna || "", ent = S.cli.tipo !== "Retiro en bodega" && S.cli.dirModo === "nueva" ? comunaDe(S.cli.dirdesp || "") : "";
+    if (!ent || cdNorm(ent) === cdNorm(fac)) { const t = avisoPedido(fac); return t ? [t] : []; }
+    if (!(fac || "").trim()) { const t = lineaEt("Entrega", ent); return t ? [t] : []; }
+    return [lineaEt("Facturación", fac), lineaEt("Entrega", ent)].filter(Boolean); }
+  function pintarPed() { const sel = $c("csSel"); if (!sel) return; let p = $c("cdPed"); let L = [];
+    try { if (typeof S !== "undefined" && !sel.hidden) L = textoPed(); } catch (e) {}
+    if (!L.length) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement("p"); p.id = "cdPed"; p.className = "cd cd-ped"; p.setAttribute("role", "status"); }
+    if (p.previousElementSibling !== sel) sel.after(p);
+    const html = L.length === 1 ? cdEsc(L[0]) : L.map((t, i) => `<span class="cd-pl" style="display:block${i ? ";margin-top:4px" : ""}">${cdEsc(t)}</span>`).join("");
+    if (p.innerHTML !== html) p.innerHTML = html; }
+  let tPed = 0; const pedLuego = ms => { clearTimeout(tPed); tPed = setTimeout(pintarPed, ms || 0); };
+  try { if (typeof pintarDireccion === "function") { const _pd = pintarDireccion; pintarDireccion = function () { const r = _pd.apply(this, arguments); pedLuego(0); return r; }; } } catch (e) {}
+  document.addEventListener("input", e => { if (e.target && e.target.id === "c_dirdesp") pedLuego(350); }, true);
+  document.addEventListener("change", e => { const id = e.target && e.target.id; if (id === "c_tipo" || id === "dmFact" || id === "dmNueva") pedLuego(0); }, true);
+  try { if (typeof pintarClienteSel === "function") { const _pc = pintarClienteSel; pintarClienteSel = function () { const r = _pc.apply(this, arguments); setTimeout(pintarPed, 0); return r; }; } } catch (e) {}
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('#cdIni [data-cdv="sem"]'); if (b) abrirMod(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $c("cdMod")) cerrarMod(); });
+  /* ítem en el menú lateral (se vuelve a dibujar cada vez que se abre): después de «Ruta», si no al final */
+  const ponerMenu = () => { const p = $c("snPanel"); if (!p || p.querySelector("#cdItem") || !p.querySelector(".sn-i")) return;
+    const b = document.createElement("button"); b.type = "button"; b.id = "cdItem"; b.className = "sn-i"; b.innerHTML = '<span class="sn-e">🚚</span>Despachos de la semana';
+    b.onclick = e => { e.stopPropagation(); const v = $c("snVelo"); if (v) v.click(); p.classList.toggle("on", false); abrirMod(); };
+    const ref = p.querySelector('.sn-i[data-sm="ruta"]'); if (ref) ref.after(b); else p.appendChild(b); };
+  const iv = setInterval(() => { const p = $c("snPanel"); if (!p) return; clearInterval(iv); new MutationObserver(ponerMenu).observe(p, { childList: true }); ponerMenu(); }, 400);
+  window.hwfCal = { cargar, abrirMod, cal };
+  /* después del primer dibujo: lo guardado al tiro, la red con calma; luego cada 30 min si la app está a la vista */
+  function iniciar() { setInterval(pintarIni, 2000); pintarIni(); setTimeout(cargar, 2500);
+    setInterval(() => { if (document.visibilityState === "visible" && Date.now() - ult > 30 * 60000) cargar(); }, 60000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ult > 10 * 60000) cargar(); }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
 </script>
 </body>

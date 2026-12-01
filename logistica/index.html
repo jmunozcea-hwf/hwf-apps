@@ -530,7 +530,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201133429";
+const HWF_VER = "20261201145009";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -777,7 +777,7 @@ const HWF_VER = "20261201133429";
     if (D.bi && D.bi.rows) D.bi.rows.forEach(r => { const q = Number(r[3]) || 0; rows.push([0, idx(String(r[0])), r[1] % 100, 0, q, Number(r[4]) || 0, q ? (Number(r[5]) || 0) / q : 0, r[2] ? 1 : 0, Math.floor(r[1] / 100)]); });
     else (D.dem || []).forEach(x => { (D.meses || []).forEach((ym, j) => { [[x[1], x[4], 0], [x[2], x[5], 1]].forEach(([qs, vs, t]) => { const q = Number((qs || [])[j]) || 0, v = Number((vs || [])[j]) || 0; if (q || v) rows.push([0, idx(String(x[0])), ym % 100, 0, q, v, Number(x[3]) || 0, t, Math.floor(ym / 100)]); }); }); });
     const stock = {}, stockT = {}; let hayT = false; Object.keys(D.bodegas || {}).forEach(b => { const esT = /TIENDA|HELLY/i.test(b), esD = /DISTRIBU/i.test(b); if (!esT && !esD) return; if (esT) hayT = true; (D.bodegas[b] || []).forEach(([c, , st]) => { const m = esT ? stockT : stock; m[c] = (m[c] || 0) + (Number(st) || 0); }); });
-    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
+    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, provAlias: D.provAlias || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
     LOGC = { f: firma, B }; return B; };
   /* VENTAS (12-11-2026): la Inteligencia de negocio es un apartado propio del menú, aparte del Panel */
   function montarVentas(f) { if (document.getElementById("mBi") || !document.getElementById("mDash")) return;
@@ -820,11 +820,15 @@ const HWF_VER = "20261201133429";
   /* categoría Defontana → [proveedor, marca] */
   /* proveedores inactivos (01-12-2026): la lista viene en los datos (BASE.provInact / LOG.provInact, HWF_PROV_INACTIVOS del script);
      PINA es solo el respaldo mientras los datos no la traen. Se muestran como «Otros / proveedor inactivo» (la venta sigue sumando) */
-  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
-  let PIN = PINA; const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); };
+  const PINA = ["NADAL"], PROV_OTRO = "Otros / proveedor inactivo";
+  /* alias de proveedor (01-12-2026): Pura Natura sigue activa, solo cambió el nombre de su proveedor. Nombre a mostrar según el sufijo
+     de la categoría; viene en los datos (BASE.provAlias / LOG.provAlias, HWF_PROV_ALIAS del script); PALI es solo el respaldo */
+  const PALI = { "COMERCIAL PET-FOOD": "PURA NATURA" };
+  const aliDe = B => { const a = B && B.provAlias && typeof B.provAlias === "object" ? B.provAlias : PALI, o = {}; Object.keys(a).forEach(k => { o[String(k).toUpperCase()] = String(a[k] || k); }); return o; };
+  let PIN = PINA, PAL = aliDe(null); const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); PAL = aliDe(B); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
     if (PIN.some(s => c === s || c.endsWith(" " + s))) { const s = PIN.find(s => c === s || c.endsWith(" " + s)); return [PROV_OTRO, tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; }
-    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(s), tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; return [tc(c), tc(c)]; };
+    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(PAL[s] || s), tc(c.slice(0, c.length - s.length).trim()) || tc(PAL[s] || s)]; return [tc(c), tc(c)]; };
   /* formato (tamaño del envase) desde el nombre: «Agility Adulto 20 Kg» → «20 Kg» */
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
     const u = m[2].toLowerCase(), U = /^k/.test(u) ? "Kg" : /^g/.test(u) ? "g" : /^(ml|cc)/.test(u) ? "ml" : /^l/.test(u) ? "L" : /^c/.test(u) ? "caps" : "un"; return m[1].replace(".", ",") + " " + U; };
@@ -4143,190 +4147,6 @@ function roAplicar(RT, ST, def) {
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nf-det small{color:inherit}}
 :root[data-theme="dark"] .nf-det small{color:inherit}
 </style>
-<style>/* patch_caldespacho */
-.cd{--cd-sf:var(--surface,#fff);--cd-sk:var(--sunk,#EEF2F5);--cd-ln:var(--line,#DAE1E7);--cd-tx:var(--ink,#0F1E29);--cd-mu:var(--muted,#5B6874);--cd-nv:var(--navy,#0B3146);--cd-hoy:#FFF4D6;--cd-hoyb:#E5B94A;--cd-fer:#FDECEA;--cd-ferx:#B42318;--cd-chip:#E6EEF3;--cd-chipx:#0B3146;color:var(--cd-tx);max-width:100%;box-sizing:border-box}
-.cd *{box-sizing:border-box}
-.cd h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.cd h2 small{font-size:.78rem;color:var(--cd-mu);font-weight:600}
-.cd-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0 8px}
-.cd-nav button,.cd-acc button,.cd-bt{font:inherit;font-weight:800;font-size:.86rem;min-height:44px;min-width:44px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer}
-.cd-nav button:disabled{opacity:.4;cursor:default}
-.cd-sem{text-align:center;min-width:0}.cd-sem b{display:block;font-size:.98rem}.cd-sem small{display:block;color:var(--cd-mu);font-size:.76rem;font-weight:600}
-.cd-est{margin:0 0 8px;font-size:.82rem;color:var(--cd-mu);font-weight:600;overflow-wrap:anywhere}.cd-est.mal{color:var(--cd-ferx)}.cd-est.suc{color:#8A5300}.cd-est.ok{color:var(--verde,#1C7A4E)}
-.cd-dias{display:grid;gap:8px}
-.cd-dia{border:1px solid var(--cd-ln);border-radius:14px;padding:10px;background:var(--cd-sf);min-width:0}
-.cd-dia.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}
-.cd-dia.fer{background:var(--cd-fer)}
-.cd-dh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}.cd-dh b{font-size:.95rem}.cd-dh .cd-f{color:var(--cd-mu);font-weight:700;font-size:.84rem}
-.cd-tag{font-style:normal;font-size:.7rem;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--cd-nv);color:#fff}.cd-tag.fer{background:var(--cd-ferx)}
-.cd-dh .cd-n{margin-left:auto;font-size:.76rem;color:var(--cd-mu);font-weight:700}
-.cd-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.cd-chip{font:inherit;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:6px 10px;border-radius:999px;border:0;background:var(--cd-chip);color:var(--cd-chipx);overflow-wrap:anywhere;text-align:left}
-button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:1;opacity:.75}
-.cd-add{font:inherit;font-weight:800;font-size:.86rem;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px dashed var(--cd-ln);background:transparent;color:var(--cd-tx);cursor:pointer}
-.cd-vac{font-size:.84rem;color:var(--cd-mu);margin:2px 0}
-.cd-nota{display:block;width:100%;margin:8px 0 0;font:inherit;font-size:.88rem;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
-.cd-ntx{margin:6px 0 0;font-size:.84rem;color:var(--cd-mu);overflow-wrap:anywhere}
-.cd-acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
-.cd-acc .cd-pri,.cd-bt.cd-pri{background:var(--cd-nv);border-color:var(--cd-nv);color:#fff}
-.cd-acc .cd-hoyb{grid-column:1/-1}
-.cd button:focus-visible,.cd input:focus-visible,#cdPick button:focus-visible,#cdPick input:focus-visible,#cdMod button:focus-visible{outline:3px solid var(--oro,#F0A818);outline-offset:2px}
-.cd-ini{border:1px solid var(--cd-ln);border-radius:16px;padding:10px 12px;margin:0 0 10px;background:var(--cd-sf)}
-.cd-ini .cd-ih{display:flex;align-items:center;gap:8px;margin:0 0 4px}.cd-ini .cd-ih b{font-size:.95rem}.cd-ini .cd-ih button{margin-left:auto;min-height:40px;font-size:.8rem;padding:4px 10px}
-.cd-ini ul{list-style:none;margin:0;padding:0}.cd-ini li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--cd-ln);font-size:.86rem;min-width:0}.cd-ini li:first-child{border-top:0}
-.cd-ini li .cd-dn{flex:0 0 74px;font-weight:800;color:var(--cd-mu)}.cd-ini li.hoy .cd-dn{color:var(--cd-tx)}.cd-ini li span:last-child{min-width:0;overflow-wrap:anywhere}
-.cd-ini li.hoy{font-weight:700}.cd-ini .cd-est{margin:6px 0 0}
-.cd-cli{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;overflow-wrap:anywhere}
-#cdPick,#cdMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
-#cdPick .cd-pk,#cdMod .cd-mb{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.3)}
-#cdMod .cd-mb{overflow-y:auto}
-.cd-pt{display:flex;align-items:center;gap:8px;margin:0 0 8px}.cd-pt h3{margin:0;font-size:1rem;flex:1;min-width:0}
-.cd-x{font:inherit;font-size:1.2rem;min-width:44px;min-height:44px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
-#cdQ{width:100%;font:inherit;font-size:1rem;min-height:46px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
-.cd-lst{overflow-y:auto;margin:8px 0;display:grid;gap:4px;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
-.cd-op{font:inherit;font-size:.95rem;text-align:left;display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer;overflow-wrap:anywhere}
-.cd-op[aria-pressed="true"]{background:var(--cd-chip);border-color:var(--cd-nv);font-weight:800}.cd-op .cd-ck{margin-left:auto;font-weight:800}
-.cd-op.cd-nueva{border-style:dashed;font-weight:800}
-.cd-op small{color:var(--cd-mu);font-weight:600}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd,:root:not([data-theme="light"]) #cdPick,:root:not([data-theme="light"]) #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}}
-:root[data-theme="dark"] .cd,:root[data-theme="dark"] #cdPick,:root[data-theme="dark"] #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}
-#cdPick .cd-pk,#cdMod .cd-mb{background:var(--cd-sf);color:var(--cd-tx)}
-@media(max-width:480px){.cd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
-.cd-ped{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
-#cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
-body.it-av #cdIni{display:none!important}
-@media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
-</style>
-<script>/* patch_caldespacho: Logística → Calendario de despacho (comunas por día de la semana) */
-(function () {
-
-/* calendario:puro — semana ISO, días lunes–sábado, feriados (web/feriados.py), nombres de comuna; lo prueba pruebas/caldespacho_apps.js */
-const CD_FER = ["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"];
-const cdZ = n => String(n).padStart(2, "0");
-const cdISO = d => d.getFullYear() + "-" + cdZ(d.getMonth() + 1) + "-" + cdZ(d.getDate());
-const cdLunes = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
-const cdMas = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
-const cdSem = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); const y = t.getUTCFullYear();
-  return y + "-W" + cdZ(Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)); };
-const CD_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-const cdDias = l => CD_DIAS.map((n, i) => { const d = cdMas(l, i), f = cdISO(d); return { i: i + 1, n, c: n.slice(0, 3), f, dd: cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1), fer: CD_FER.indexOf(f) >= 0, hoy: f === cdISO(new Date()) }; });
-const cdNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
-const cdBonito = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s\-(])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|El) /g, m => m.toLowerCase());
-const cdEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const cdRango = l => { const s = cdMas(l, 5); return cdZ(l.getDate()) + "-" + cdZ(l.getMonth() + 1) + " al " + cdZ(s.getDate()) + "-" + cdZ(s.getMonth() + 1); };
-const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1) + " " + cdZ(d.getHours()) + ":" + cdZ(d.getMinutes()); };
-/* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
-const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
-const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
-/* /calendario:puro */
-const CDX = (function () {
-  const K = "hwf-cd";
-  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
-  async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
-      try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
-    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
-  const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
-  const ls = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const cache = () => { const o = lg(K, null); return o && typeof o === "object" && o.sems ? o : { sems: {} }; };
-  const guardaCache = (sems, leido) => { const C = cache(); Object.keys(sems || {}).forEach(s => { C.sems[s] = sems[s] || null; }); if (leido) C.leido = leido;
-    Object.keys(C.sems).sort().slice(0, -12).forEach(s => delete C.sems[s]); ls(K, C); return C; };
-  const desconocida = r => r && r.ok === false && /desconocid/i.test(String(r.error || ""));
-  /* lee semanas: { ok, sems, red, sinAccion, error } (si falla, devuelve lo guardado en el equipo) */
-  async function leer(sems) { const r = await llamar({ accion: "calLeer", sems });
-    if (r && r.ok && r.semanas) { guardaCache(r.semanas, new Date().toISOString()); return { ok: true, sems: r.semanas }; }
-    const C = cache(), o = {}; sems.forEach(s => { o[s] = C.sems[s] || null; });
-    return { ok: false, sems: o, red: !!(r && (r.red || r.sinConexion)), sinAccion: desconocida(r), error: (r && r.error) || "", leido: C.leido || "" }; }
-  const MSG_SIN = "El calendario de despacho aún no está activo en el script de Google; aparecerá apenas se actualice.";
-  return { llamar, leer, cache, guardaCache, lg, ls, desconocida, MSG_SIN };
-})();
-
-  if (typeof ir !== "function" || typeof pintar !== "function" || !document.getElementById("s-cal")) return;
-  const $c = id => document.getElementById(id), BK = "hwf-cd-borr:";
-  const ST = { lunes: cdLunes(new Date()), est: "", estC: "", cargando: false, pick: null };
-  const sem = () => cdSem(ST.lunes), estaSem = () => cdSem(new Date()) === sem();
-  const vacio = () => ({ dias: {}, notas: {} });
-  /* lo que se edita: el borrador del equipo, o lo guardado */
-  const borr = s => CDX.lg(BK + s, null);
-  const actual = () => { const b = borr(sem()); if (b) return b; const c = CDX.cache().sems[sem()]; return c ? { dias: JSON.parse(JSON.stringify(c.dias || {})), notas: Object.assign({}, c.notas || {}) } : vacio(); };
-  const ponBorr = o => { o.sucio = 1; CDX.ls(BK + sem(), o); };
-  /* comunas conocidas: clientes y pedidos de la app + las ya usadas en el calendario */
-  function comunas() { const M = {}, pon = (c, n) => { const k = cdNorm(c); if (!k || k === "sin comuna") return; const o = M[k] = M[k] || { n: cdBonito(c), cli: 0, cal: 0 }; o.cli += n.cli || 0; o.cal += n.cal || 0; };
-    try { const D = typeof DATA === "function" ? DATA() : null; ((D && D.clientes) || []).forEach(c => pon(c[1], { cli: 1 })); } catch (e) {}
-    try { if (typeof paradasBase === "function") paradasBase().forEach(p => pon(p.comuna, { cli: 1 })); } catch (e) {}
-    try { const C = CDX.cache().sems; Object.keys(C).forEach(s => { const d = (C[s] && C[s].dias) || {}; Object.keys(d).forEach(i => (d[i] || []).forEach(c => pon(c, { cal: 1 }))); }); } catch (e) {}
-    try { const o = actual(); Object.keys(o.dias).forEach(i => (o.dias[i] || []).forEach(c => pon(c, { cal: 1 }))); } catch (e) {}
-    return Object.values(M).sort((a, b) => a.n.localeCompare(b.n, "es")); }
-  function estado() { const b = borr(sem()), c = CDX.cache().sems[sem()];
-    if (ST.est) return [ST.est, ST.estC];
-    if (b && b.sucio) return ["Cambios sin guardar en este equipo: toca «Guardar» para que Ventas y Gerencia los vean.", "suc"];
-    if (c && c.en) return ["Guardado " + cdHora(c.en) + (c.por ? " · " + c.por : "") + ". Ventas y Gerencia ya lo ven.", "ok"];
-    return [ST.cargando ? "Leyendo la programación…" : "Sin programación para esta semana: agrega las comunas de cada día y toca «Guardar».", ""]; }
-  function pintarCal() { const box = $c("s-cal"); if (!box) return; const o = actual(), D = cdDias(ST.lunes), [et, ec] = estado(), y = window.scrollY;
-    box.innerHTML = `<div class="card cd"><h2>Calendario de despacho <small>comunas por día</small></h2>
-      <div class="cd-nav"><button type="button" data-cd="ant" aria-label="Semana anterior">◀<span class="cd-sr"> Anterior</span></button>
-        <div class="cd-sem"><b>${cdRango(ST.lunes)}</b><small>Semana ${+sem().slice(6)}${estaSem() ? " · esta semana" : cdSem(cdMas(new Date(), 7)) === sem() ? " · próxima semana" : ""}</small></div>
-        <button type="button" data-cd="sig" aria-label="Semana siguiente"><span class="cd-sr">Siguiente </span>▶</button></div>
-      <p class="cd-est ${ec}" role="status">${cdEsc(et)}</p>
-      <div class="cd-dias">${D.map(d => { const L = o.dias[d.i] || [];
-        return `<div class="cd-dia${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}" data-dia="${d.i}"><div class="cd-dh"><b>${d.n}</b><span class="cd-f">${d.dd}</span>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}<span class="cd-n">${L.length ? L.length + (L.length === 1 ? " comuna" : " comunas") : ""}</span></div>
-          <div class="cd-chips">${L.map(c => `<button type="button" class="cd-chip" data-quitar="${cdEsc(c)}" aria-label="Quitar ${cdEsc(c)} del ${d.n.toLowerCase()}">${cdEsc(c)}<span aria-hidden="true">×</span></button>`).join("")}<button type="button" class="cd-add" data-cd="add" aria-label="Agregar comuna al ${d.n.toLowerCase()} ${d.dd}">+ Comuna</button></div>
-          <input class="cd-nota" type="text" maxlength="140" data-nota="${d.i}" value="${cdEsc(o.notas[d.i] || "")}" placeholder="Nota del ${d.n.toLowerCase()} (opcional)" aria-label="Nota del ${d.n.toLowerCase()} ${d.dd}"></div>`; }).join("")}</div>
-      <div class="cd-acc"><button type="button" class="cd-pri" data-cd="guardar">Guardar</button><button type="button" data-cd="copiar">Copiar semana anterior</button>${estaSem() ? "" : '<button type="button" class="cd-hoyb" data-cd="hoy">Volver a esta semana</button>'}</div></div>`;
-    window.scrollTo(0, y); }
-  const pintarEst = () => { const p = $c("s-cal") && $c("s-cal").querySelector(".cd-est"); if (!p) return; const [t, c] = estado(); p.className = "cd-est " + c; p.textContent = t; };
-  async function cargar(conPrev) { ST.cargando = true; pintarEst(); const s = sem(), prev = cdSem(cdMas(ST.lunes, -7)), r = await CDX.leer(conPrev ? [s, prev] : [s]); ST.cargando = false;
-    if (s !== sem()) return r;
-    if (!r.ok) { ST.est = r.sinAccion ? CDX.MSG_SIN : r.red || r.error ? "Sin conexión con el script: se muestra lo último guardado en este equipo" + (r.leido ? " (leído " + cdHora(r.leido) + ")" : "") + "." : ""; ST.estC = r.sinAccion || r.red ? "mal" : ""; }
-    else ST.est = "";
-    if (SEC === "cal") pintarCal(); return r; }
-  function irSem(d) { ST.lunes = d === 0 ? cdLunes(new Date()) : cdMas(ST.lunes, 7 * d); ST.est = ""; pintarCal(); cargar(false); }
-  async function guardar(b) { const o = actual(), s = sem(), dias = {}, notas = {};
-    for (let i = 1; i <= 6; i++) { dias[i] = (o.dias[i] || []).slice(); const t = String(o.notas[i] || "").trim(); if (t) notas[i] = t; }
-    b.disabled = true; b.textContent = "Guardando…"; const r = await CDX.llamar({ accion: "calGuardar", app: "logistica", sem: s, dias, notas }); b.disabled = false; b.textContent = "Guardar";
-    if (r && r.ok && r.cal) { CDX.guardaCache({ [s]: r.cal }); CDX.ls(BK + s, null); ST.est = ""; pintarCal(); toast("Calendario guardado: Ventas y Gerencia ya lo ven."); return; }
-    ponBorr(o); ST.estC = "mal";
-    ST.est = CDX.desconocida(r) ? CDX.MSG_SIN + " Tus cambios quedan en este equipo." : r && r.permiso === false ? "No se pudo guardar: " + (r.error || "sin permiso") + "." : r && (r.red || r.sinConexion) ? "No se pudo guardar (" + r.error.replace(/\.$/, "").toLowerCase() + "). Tus cambios quedan en este equipo: vuelve a tocar «Guardar» con conexión." : "No se pudo guardar: " + ((r && r.error) || "error") + ". Tus cambios quedan en este equipo.";
-    pintarEst(); toast(ST.est); }
-  async function copiar() { const prev = cdSem(cdMas(ST.lunes, -7)); let p = CDX.cache().sems[prev];
-    if (p === undefined) { const r = await CDX.leer([prev]); p = r.sems[prev]; }
-    const tiene = p && p.dias && Object.keys(p.dias).some(i => (p.dias[i] || []).length);
-    if (!tiene) { toast("La semana anterior (" + cdRango(cdMas(ST.lunes, -7)) + ") no tiene programación."); return; }
-    const o = actual(), hay = Object.keys(o.dias).some(i => (o.dias[i] || []).length);
-    if (hay && !confirm("Esta semana ya tiene comunas. ¿Reemplazarlas por las de la semana anterior?")) return;
-    ponBorr({ dias: JSON.parse(JSON.stringify(p.dias)), notas: Object.assign({}, p.notas || {}) }); ST.est = ""; pintarCal(); toast("Semana anterior copiada: revisa y toca «Guardar»."); }
-  function quitar(i, c) { const o = actual(); o.dias[i] = (o.dias[i] || []).filter(x => cdNorm(x) !== cdNorm(c)); ponBorr(o); ST.est = ""; pintarCal();
-    const d = $c("s-cal").querySelector(`.cd-dia[data-dia="${i}"] .cd-add`); if (d) d.focus(); }
-  function poner(i, c, on) { const o = actual(), L = o.dias[i] = o.dias[i] || [], k = cdNorm(c), j = L.findIndex(x => cdNorm(x) === k);
-    if (on && j < 0) L.push(String(c).trim().slice(0, 40)); else if (!on && j >= 0) L.splice(j, 1); ponBorr(o); ST.est = ""; }
-  /* selector de comunas (hoja inferior con buscador) */
-  function abrirPick(i) { cerrarPick(); const d = cdDias(ST.lunes)[i - 1], v = document.createElement("div"); v.id = "cdPick"; v.className = "cd";
-    v.innerHTML = `<div class="cd-pk" role="dialog" aria-modal="true" aria-labelledby="cdPt"><div class="cd-pt"><h3 id="cdPt">Comunas del ${d.n.toLowerCase()} ${d.dd}</h3><button type="button" class="cd-x" data-pk="x" aria-label="Cerrar">✕</button></div>
-      <input id="cdQ" type="search" placeholder="Buscar o escribir una comuna" autocomplete="off" aria-label="Buscar o escribir una comuna"><div class="cd-lst" id="cdL" role="list"></div>
-      <button type="button" class="cd-bt cd-pri" data-pk="x">Listo</button></div>`;
-    document.body.appendChild(v); ST.pick = i;
-    const lista = () => { const q = cdNorm($c("cdQ").value), sel = (actual().dias[i] || []).map(cdNorm), C = comunas(), F = C.filter(c => !q || cdNorm(c.n).indexOf(q) >= 0);
-      const exacta = C.some(c => cdNorm(c.n) === q);
-      $c("cdL").innerHTML = (q && !exacta ? `<button type="button" class="cd-op cd-nueva" data-op="${cdEsc(cdBonito($c("cdQ").value))}" aria-pressed="false">+ Agregar «${cdEsc(cdBonito($c("cdQ").value))}»</button>` : "")
-        + F.map(c => { const on = sel.indexOf(cdNorm(c.n)) >= 0; return `<button type="button" class="cd-op" data-op="${cdEsc(c.n)}" aria-pressed="${on}">${cdEsc(c.n)}${c.cli ? ` <small>${c.cli} ${c.cli === 1 ? "cliente/pedido" : "clientes/pedidos"}</small>` : ""}<span class="cd-ck" aria-hidden="true">${on ? "✓" : ""}</span></button>`; }).join("")
-        + (!F.length && !q ? '<p class="cd-vac">Aún no hay comunas en los datos de la app: escribe una arriba.</p>' : ""); };
-    lista(); $c("cdQ").addEventListener("input", lista);
-    $c("cdQ").addEventListener("keydown", e => { if (e.key === "Enter") { const t = $c("cdQ").value.trim(); if (!t) return; const C = comunas(), m = C.find(c => cdNorm(c.n) === cdNorm(t)); poner(i, m ? m.n : cdBonito(t), true); $c("cdQ").value = ""; lista(); } });
-    v.addEventListener("click", e => { if (e.target === v || e.target.closest('[data-pk="x"]')) { cerrarPick(); return; } const b = e.target.closest("[data-op]"); if (!b) return;
-      const on = b.getAttribute("aria-pressed") !== "true"; poner(i, b.dataset.op, on); if (b.classList.contains("cd-nueva")) $c("cdQ").value = ""; lista(); });
-    setTimeout(() => { try { $c("cdQ").focus({ preventScroll: true }); } catch (e) {} }, 30); }
-  function cerrarPick() { const v = $c("cdPick"); if (!v) return; const i = ST.pick; v.remove(); ST.pick = null; if (SEC === "cal") { pintarCal(); const a = $c("s-cal").querySelector(`.cd-dia[data-dia="${i}"] .cd-add`); if (a) a.focus({ preventScroll: true }); } }
-  document.addEventListener("click", e => { const box = $c("s-cal"); if (!box || !box.contains(e.target)) return; const q = e.target.closest("[data-quitar]");
-    if (q) { quitar(+q.closest("[data-dia]").dataset.dia, q.dataset.quitar); return; }
-    const b = e.target.closest("[data-cd]"); if (!b) return; const a = b.dataset.cd;
-    if (a === "ant") irSem(-1); else if (a === "sig") irSem(1); else if (a === "hoy") irSem(0);
-    else if (a === "add") abrirPick(+b.closest("[data-dia]").dataset.dia); else if (a === "guardar") guardar(b); else if (a === "copiar") copiar(); });
-  document.addEventListener("input", e => { const n = e.target.closest && e.target.closest("[data-nota]"); if (!n || !$c("s-cal").contains(n)) return; const o = actual(); o.notas[n.dataset.nota] = n.value.slice(0, 140); ponBorr(o); ST.est = ""; pintarEst(); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && $c("cdPick")) cerrarPick(); });
-  const _p = pintar; pintar = function (s) { if (s === "cal") { try { pintarCal(); cargar(true); } catch (e) { console.error(e); } return; } return _p.apply(this, arguments); };
-  window.hwfCal = { pintar: pintarCal, cargar, comunas, ST, irSem };
-  if (typeof SEC !== "undefined" && SEC === "cal") ir("cal");
-})();
-</script>
 <style>/* patch_fueraruta */
 .fr-r{border:1px solid var(--line,#DAE1E7);border-radius:14px;padding:10px;margin:8px 0 0;min-width:0}
 .fr-h{display:flex;gap:8px;align-items:center;min-width:0}.fr-h .sw{width:12px;height:12px;border-radius:4px;flex:0 0 12px}.fr-h div{min-width:0}
@@ -4346,6 +4166,14 @@ const CDX = (function () {
 @media (prefers-color-scheme:dark){.fr-pill{background:#33245A;color:#E4D9FF}.fr-a{border-color:#B79BE8}.fr-q{color:#FFB4A9;border-color:#2B3C48}
   #frMod .fr-mb{background:#13222D;color:#EEF3F6}#frMod input,#frMod select{background:#1B2D3A;color:#EEF3F6;border-color:#2B3C48}#frMod button{background:#1B2D3A;color:#EEF3F6;border-color:#2B3C48}
   #frMod label,.fr-n{color:#A9B7C2}#frMod .fr-pri{background:#F0A818;border-color:#F0A818;color:#0B3146}.fr-e{color:#FFB4A9}}
+.db{margin:0 0 8px;min-width:0}.db[hidden]{display:none}
+.db-m{margin:0;font-size:.86rem;color:var(--muted,#5B6874);overflow-wrap:anywhere}
+.db-c{border:1.5px solid #2E7D4F;border-radius:12px;padding:10px;display:grid;gap:4px;font-size:.88rem;line-height:1.35;overflow-wrap:anywhere;min-width:0;background:rgba(46,125,79,.07)}
+.db-c.db-no{border-color:#B7791F;background:rgba(183,121,31,.09)}.db-c p{margin:0}.db-c ul{margin:0;padding-left:18px}
+.db-h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;justify-content:space-between;min-width:0}.db-ok{font-size:.75rem;font-weight:800;color:#2E7D4F}
+.db-s{font-size:.76rem;color:var(--muted,#5B6874)}
+.db-c .db-def{min-height:44px;border-radius:10px;border:1.5px solid #B7791F;background:transparent;color:inherit;font:inherit;font-weight:800;cursor:pointer;width:100%;margin-top:4px}
+@media (prefers-color-scheme:dark){.db-ok{color:#7FD3A0}.db-c{border-color:#4FA873}}
 </style>
 <script>/* patch_fueraruta: Logística → agregar/quitar paradas en una ruta YA guardada (Seguimiento y Rutas, 30-11-2026) */
 (function () {
@@ -4367,20 +4195,50 @@ const CDX = (function () {
         ${fr.map(p => `<div class="fr-p"><div><span class="fr-pill">fuera de ruta</span> <b>${esc(p.cli)}</b><small>${esc([p.doc, p.comuna, p.kg ? nf(p.kg) + " kg" : "", p.monto ? mm(p.monto) : "", p.nota].filter(Boolean).join(" · "))}</small></div>${E.some(e => e.parada === p.id) ? '<span class="pill p-ok">entregada</span>' : `<button type="button" class="fr-q" data-frq="${esc(p.id)}" aria-label="Quitar ${esc(p.cli)} de la ruta">✕</button>`}</div>`).join("")}
         <button type="button" class="fr-a" data-fra="${i}">+ Agregar parada a esta ruta</button></div>`; }).join(""));
     box.prepend(w); }
+  /* 01-12-2026 (pedido: «cuando se ingrese el número de factura que llame todos los datos»): al escribir el n.º, docBuscar trae cliente, dirección,
+     comuna, teléfono, monto, productos, kilos, NP y vendedor y los muestra ANTES de confirmar; rellena el formulario (se puede corregir) */
+  function frBusca(o) { let seq = 0, tm = 0;
+    const pesos = n => "$" + Math.round(Number(n) || 0).toLocaleString("es-CL"), fd = s => /^\d{4}-\d{2}-\d{2}/.test(s || "") ? s.slice(8, 10) + "-" + s.slice(5, 7) + "-" + s.slice(0, 4) : String(s || "");
+    const pinta = h => { o.box.innerHTML = h; o.box.hidden = !h; };
+    async function ir() { const n = o.num.value.replace(/\D/g, ""), k = ++seq; clearTimeout(tm); o.doc = null; if (!o.box.isConnected) return;
+      if (n.length < 3) return pinta(""); if (n.length > 9) return pinta('<p class="db-m">El n.º del documento tiene hasta 9 dígitos.</p>');
+      if (!navigator.onLine) return pinta('<p class="db-m">Sin conexión: se completa al enviar.</p>');
+      pinta(`<p class="db-m" role="status">Buscando ${esc(o.tipo.value)} N° ${n}…</p>`);
+      let r; try { r = await o.llamar({ accion: "docBuscar", tipo: o.tipo.value, num: n }); } catch (e) { r = { red: true }; } if (k !== seq || !o.box.isConnected) return;
+      if (!r || r.red) return pinta('<p class="db-m">Sin conexión: se completa al enviar.</p>');
+      if (!r.ok) return pinta(`<p class="db-m">${esc(/desconocid/i.test(r.error || "") ? "El script todavía no busca por n.º: se completa al enviar." : r.error || "No se pudo buscar.")}</p>`);
+      if (!r.encontrado) { pinta(`<div class="db-c db-no"><b>No está en los datos aún</b><p>${esc(r.tipo + " N° " + r.num)} no aparece${r.al ? " (último informe de Defontana: " + esc(r.al) + ")" : ""}. Puedes agregarla igual con el cliente escrito a mano.</p>` +
+          (o.pedirDef ? '<button type="button" class="db-def">Pedir actualización de Defontana</button>' : '<p class="db-s">Para que aparezca antes, pide a Logística o Gerencia «Actualizar datos de Defontana».</p>') + "</div>");
+        const b = o.box.querySelector(".db-def"); if (b) b.onclick = async () => { b.disabled = true; b.textContent = "Pidiendo…"; b.textContent = await o.pedirDef(); }; return; }
+      const it = r.items || [], np = r.tipo === "Nota de pedido";
+      pinta(`<div class="db-c"><div class="db-h"><b>${esc(r.cli || "Cliente sin nombre")}</b><span class="db-ok">✓ ${esc(r.tipo + " N° " + r.num)}</span></div>` +
+        ([r.dir, r.comuna].filter(Boolean).length ? `<p>📍 ${esc([r.dir, r.comuna].filter(Boolean).join(", "))}</p>` : "<p>📍 Sin dirección en la ficha del cliente</p>") + (r.tel ? `<p>📞 ${esc(r.tel)}</p>` : "") +
+        (r.monto ? `<p>Neto ${r.aprox ? "aprox. " : ""}<b>${pesos(r.monto)}</b>${r.aprox ? " (total ÷ 1,19)" : ""}${r.fecha ? " · emitida " + esc(fd(r.fecha)) : ""}</p>` : "") +
+        (r.np || r.vend ? `<p>${[r.np && !np ? "NP " + esc(r.np) : "", r.vend ? "Vendedor: " + esc(r.vend) : ""].filter(Boolean).join(" · ")}</p>` : "") +
+        (it.length ? `<ul>${it.slice(0, 6).map(i => `<li>${esc(String(i[0]))} × ${esc(i[1])}</li>`).join("")}${it.length > 6 ? `<li>y ${it.length - 6} más</li>` : ""}</ul>${r.kg ? `<p>≈ ${Math.round(r.kg).toLocaleString("es-CL")} kg</p>` : ""}` : "<p class=\"db-s\">Productos: se verán cuando llegue el informe de Defontana.</p>") +
+        `<p class="db-s">Fuente: ${esc((r.fte || []).join(" + "))}${r.al ? " · datos al " + esc(r.al) : ""}</p></div>`);
+      o.doc = r; o.llenar(r); }
+    o.num.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(ir, 700); }); o.tipo.addEventListener("change", ir);
+    return o; }
+  const frAuto = (el, v) => { if (el && v != null && v !== "" && (!el.value || el.dataset.auto)) { el.value = v; el.dataset.auto = "1"; } };
+  document.addEventListener("input", e => { const t = e.target; if (t && t.dataset && t.dataset.auto && t.closest && t.closest(".fr-ov, #frMod") && !/^fr[NT]$/.test(t.id)) delete t.dataset.auto; }, true);
   function formulario(f, i, pre) { const L = rutasDe(f) || [], D = DATA() || {}, CLI = D.clientes || [], r0 = L[i] || L[0]; if (!r0) { toast("No hay rutas guardadas para el " + f.slice(8, 10) + "-" + f.slice(5, 7) + ": envíalas primero."); return; }
     if ($f("frMod")) $f("frMod").remove(); const o = document.createElement("div"); o.id = "frMod";
     o.innerHTML = `<div class="fr-mb" role="dialog" aria-modal="true" aria-labelledby="frTit"><h2 id="frTit">Agregar parada a la ruta del ${f.slice(8, 10)}-${f.slice(5, 7)}</h2>
       <label>Ruta<select id="frR">${L.map((r, j) => `<option value="${j}"${r === r0 ? " selected" : ""}>${nomR(r)}${r.chofer ? " · " + esc(r.chofer) : ""}</option>`).join("")}</select></label>
       <label>Cliente<input id="frC" list="frCL" autocomplete="off" placeholder="Escribe para buscar"></label><datalist id="frCL">${CLI.map(c => `<option value="${esc(c[0])}">${esc(c[1])}</option>`).join("")}</datalist>
       <div class="fr-g"><label>Documento<select id="frT"><option value="Factura">Factura</option><option value="Guía">Guía de despacho</option><option value="Nota de pedido">Nota de pedido</option></select></label><label>N.º<input id="frN" inputmode="numeric" autocomplete="off" placeholder="Ej.: 4884"></label></div>
+      <div class="db" id="frD" aria-live="polite" hidden></div>
       <div class="fr-g"><label>Kilos (opcional)<input id="frK" type="number" inputmode="decimal" min="0"></label><label>Monto neto $ (opcional)<input id="frM" type="number" inputmode="numeric" min="0"></label></div>
       <label>Posición<select id="frP"></select></label><label>Nota (opcional)<input id="frO" maxlength="140"></label>
       <p class="fr-e" id="frE" role="alert"></p>
       <div class="fr-g"><button type="button" id="frNo">Cancelar</button><button type="button" class="fr-pri" id="frSi">Agregar</button></div>
-      <p class="fr-n">Las demás paradas y las entregas ya registradas no cambian. Con el n.º de documento el script completa cliente, monto y productos si los tiene. El chofer la ve al actualizar su ruta.</p></div>`;
+      <p class="fr-n">Las demás paradas y las entregas ya registradas no cambian. Escribe el n.º del documento y la app trae cliente, dirección, monto y productos (se pueden corregir). El chofer la ve al actualizar su ruta.</p></div>`;
     document.body.appendChild(o);
     const pos = () => { const r = L[+$f("frR").value]; $f("frP").innerHTML = '<option value="0">Al final</option>' + (r.paradas || []).map((p, k) => `<option value="${k + 1}">Antes de la ${k + 1}: ${esc(p.cli)}</option>`).join(""); };
     const cerrar = () => { o.remove(); document.removeEventListener("keydown", esc_); }, esc_ = e => { if (e.key === "Escape") cerrar(); };
+    const B = frBusca({ tipo: $f("frT"), num: $f("frN"), box: $f("frD"), llamar, llenar: r => { frAuto($f("frC"), r.cli); frAuto($f("frK"), r.kg || ""); frAuto($f("frM"), r.monto || ""); },
+      pedirDef: async () => { const x = await llamar({ accion: "defSolicitar", por: "Logística" }); return !x || !x.ok ? msg(x || {}) : x.repetida ? "Ya hay una solicitud en curso" : "✓ Pedida: los datos llegan solos (~45 min)"; } });
     pos(); $f("frR").onchange = pos; $f("frNo").onclick = cerrar; o.onclick = e => { if (e.target === o) cerrar(); }; document.addEventListener("keydown", esc_);
     $f("frSi").onclick = async () => { const r = L[+$f("frR").value], c = $f("frC").value.trim(), n = $f("frN").value.replace(/\D/g, ""), b = $f("frSi");
       if (!c && !n) { $f("frE").textContent = "Escribe el cliente o el n.º de documento."; return; }
@@ -4391,7 +4249,7 @@ const CDX = (function () {
       b.disabled = false; b.textContent = "Agregar";
       if (!res || !res.ok) { $f("frE").textContent = msg(res || {}); return; }
       cerrar(); toast(`Parada agregada a ${r.vehNombre || r.veh}: ${(res.parada && res.parada.cli) || c}.`); delete MEM[f]; document.dispatchEvent(new CustomEvent("hwf-fr-agregada")); if (SEC === "seg") pintarSeg(); };
-    if (pre) ["frC", "frT", "frN", "frM", "frO"].forEach((id, j) => { const v = [pre.cli, pre.tipo, pre.num, pre.monto, pre.nota][j]; if (v) $f(id).value = v; });   /* documento ya puesto (patch_fse) */
+    if (pre) { ["frC", "frT", "frN", "frM", "frO"].forEach((id, j) => { const v = [pre.cli, pre.tipo, pre.num, pre.monto, pre.nota][j]; if (v) { $f(id).value = v; if (j === 0 || j === 3) $f(id).dataset.auto = "1"; } }); if (pre.num) B.num.dispatchEvent(new Event("input")); }   /* documento ya puesto (patch_fse): se busca solo */
     setTimeout(() => { const x = $f("frC"); if (x) x.focus(); }, 60); }
   async function quitar(f, id) { if (!confirm("¿Quitar esta parada de la ruta? Solo se puede si todavía no se entregó.")) return;
     const r = await llamar({ accion: "rutaQuitar", fecha: f, id }); toast(r.ok ? "Parada quitada de la ruta." : msg(r)); if (r.ok) { delete MEM[f]; if (SEC === "seg") pintarSeg(); } }
@@ -4557,6 +4415,263 @@ html body .bar{bottom:0!important}
     document.addEventListener("click", () => { setTimeout(paso, 60); setTimeout(paso, 400); }, true); }
   const libre = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
   if (document.readyState === "complete") libre(iniciar); else addEventListener("load", () => libre(iniciar), { once: true });
+})();
+</script>
+<style>/* patch_caldespacho */
+.cd{--cd-sf:var(--surface,#fff);--cd-sk:var(--sunk,#EEF2F5);--cd-ln:var(--line,#DAE1E7);--cd-tx:var(--ink,#0F1E29);--cd-mu:var(--muted,#5B6874);--cd-nv:var(--navy,#0B3146);--cd-hoy:#FFF4D6;--cd-hoyb:#E5B94A;--cd-fer:#FDECEA;--cd-ferx:#B42318;--cd-chip:#E6EEF3;--cd-chipx:#0B3146;color:var(--cd-tx);max-width:100%;box-sizing:border-box}
+.cd *{box-sizing:border-box}
+.cd h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}.cd h2 small{font-size:.78rem;color:var(--cd-mu);font-weight:600}
+.cd-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:6px 0 8px}
+.cd-nav button,.cd-acc button,.cd-bt{font:inherit;font-weight:800;font-size:.86rem;min-height:44px;min-width:44px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer}
+.cd-nav button:disabled{opacity:.4;cursor:default}
+.cd-sem{text-align:center;min-width:0}.cd-sem b{display:block;font-size:.98rem}.cd-sem small{display:block;color:var(--cd-mu);font-size:.76rem;font-weight:600}
+.cd-est{margin:0 0 8px;font-size:.82rem;color:var(--cd-mu);font-weight:600;overflow-wrap:anywhere}.cd-est.mal{color:var(--cd-ferx)}.cd-est.suc{color:#8A5300}.cd-est.ok{color:var(--verde,#1C7A4E)}
+.cd-dias{display:grid;gap:8px}
+.cd-dia{border:1px solid var(--cd-ln);border-radius:14px;padding:10px;background:var(--cd-sf);min-width:0}
+.cd-dia.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}
+.cd-dia.fer{background:var(--cd-fer)}
+.cd-dh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px}.cd-dh b{font-size:.95rem}.cd-dh .cd-f{color:var(--cd-mu);font-weight:700;font-size:.84rem}
+.cd-tag{font-style:normal;font-size:.7rem;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--cd-nv);color:#fff}.cd-tag.fer{background:var(--cd-ferx)}
+.cd-dh .cd-n{margin-left:auto;font-size:.76rem;color:var(--cd-mu);font-weight:700}
+.cd-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cd-chip{font:inherit;font-weight:700;font-size:.86rem;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:6px 10px;border-radius:999px;border:0;background:var(--cd-chip);color:var(--cd-chipx);overflow-wrap:anywhere;text-align:left}
+button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:1;opacity:.75}
+.cd-add{font:inherit;font-weight:800;font-size:.86rem;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px dashed var(--cd-ln);background:transparent;color:var(--cd-tx);cursor:pointer}
+.cd-vac{font-size:.84rem;color:var(--cd-mu);margin:2px 0}
+.cd-nota{display:block;width:100%;margin:8px 0 0;font:inherit;font-size:.88rem;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-ntx{margin:6px 0 0;font-size:.84rem;color:var(--cd-mu);overflow-wrap:anywhere}
+.cd-acc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.cd-acc .cd-pri,.cd-bt.cd-pri{background:var(--cd-nv);border-color:var(--cd-nv);color:#fff}
+.cd-acc .cd-hoyb{grid-column:1/-1}
+.cd button:focus-visible,.cd input:focus-visible,#cdPick button:focus-visible,#cdPick input:focus-visible,#cdMod button:focus-visible{outline:3px solid var(--oro,#F0A818);outline-offset:2px}
+.cd-ini{border:1px solid var(--cd-ln);border-radius:16px;padding:10px 12px;margin:0 0 10px;background:var(--cd-sf)}
+.cd-ini .cd-ih{display:flex;align-items:center;gap:8px;margin:0 0 4px}.cd-ini .cd-ih b{font-size:.95rem}.cd-ini .cd-ih button{margin-left:auto;min-height:40px;font-size:.8rem;padding:4px 10px}
+.cd-ini ul{list-style:none;margin:0;padding:0}.cd-ini li{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--cd-ln);font-size:.86rem;min-width:0}.cd-ini li:first-child{border-top:0}
+.cd-ini li .cd-dn{flex:0 0 74px;font-weight:800;color:var(--cd-mu)}.cd-ini li.hoy .cd-dn{color:var(--cd-tx)}.cd-ini li span:last-child{min-width:0;overflow-wrap:anywhere}
+.cd-ini li.hoy{font-weight:700}.cd-ini .cd-est{margin:6px 0 0}
+.cd-cli{margin:6px 0 0;padding:6px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;overflow-wrap:anywhere}
+#cdPick,#cdMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
+#cdPick .cd-pk,#cdMod .cd-mb{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+#cdMod .cd-mb{overflow-y:auto}
+.cd-pt{display:flex;align-items:center;gap:8px;margin:0 0 8px}.cd-pt h3{margin:0;font-size:1rem;flex:1;min-width:0}
+.cd-x{font:inherit;font-size:1.2rem;min-width:44px;min-height:44px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+#cdQ{width:100%;font:inherit;font-size:1rem;min-height:46px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-lst{overflow-y:auto;margin:8px 0;display:grid;gap:4px;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}
+.cd-op{font:inherit;font-size:.95rem;text-align:left;display:flex;align-items:center;gap:8px;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);cursor:pointer;overflow-wrap:anywhere}
+.cd-op[aria-pressed="true"]{background:var(--cd-chip);border-color:var(--cd-nv);font-weight:800}.cd-op .cd-ck{margin-left:auto;font-weight:800}
+.cd-op.cd-nueva{border-style:dashed;font-weight:800}
+.cd-op small{color:var(--cd-mu);font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cd,:root:not([data-theme="light"]) #cdPick,:root:not([data-theme="light"]) #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}}
+:root[data-theme="dark"] .cd,:root[data-theme="dark"] #cdPick,:root[data-theme="dark"] #cdMod{--cd-sf:#13222D;--cd-sk:#1B2D3A;--cd-ln:#2B3C48;--cd-tx:#EEF3F6;--cd-mu:#A9B7C2;--cd-nv:#2C6E91;--cd-hoy:#3A2C0C;--cd-hoyb:#8A6A1F;--cd-fer:#3B1A1A;--cd-ferx:#FF8A80;--cd-chip:#1F3A4D;--cd-chipx:#E6F1F8}
+#cdPick .cd-pk,#cdMod .cd-mb{background:var(--cd-sf);color:var(--cd-tx)}
+@media(max-width:480px){.cd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.cd-mes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:4px 0 10px}
+.cd-mh{text-align:center;font-size:.72rem;font-weight:800;color:var(--cd-mu);padding:2px 0}
+.cd-c{font:inherit;min-width:0;min-height:64px;padding:3px 2px;border-radius:10px;border:1px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx);display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left;cursor:pointer;overflow:hidden;position:relative}
+.cd-c b{font-size:.82rem;line-height:1.1}.cd-c.fuera{opacity:.45}
+.cd-cc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:.6rem;font-weight:700;line-height:1.2;overflow:hidden;overflow-wrap:normal;word-break:normal;background:var(--cd-chip);color:var(--cd-chipx);border-radius:4px;padding:1px;letter-spacing:-.02em}
+.cd-mas{font-size:.66rem;font-weight:800;color:var(--cd-mu)}.cd-cf{font-style:normal;font-size:.58rem;font-weight:800;color:var(--cd-ferx)}.cd-cn{position:absolute;top:3px;right:3px;font-style:normal;font-size:.6rem}
+.cd-c.hoy{border:2px solid var(--cd-hoyb);background:var(--cd-hoy)}.cd-c.fer{background:var(--cd-fer)}
+.cd-c.sel{box-shadow:inset 0 0 0 2px var(--cd-nv);border-color:var(--cd-nv)}
+.cd-herr{display:grid;gap:8px;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--cd-ln)}.cd-ht{margin:0;font-size:.78rem;font-weight:800;color:var(--cd-mu)}
+.cd-herr .cd-bt{width:100%;text-align:center}.cd-cop label{display:block;font-size:.8rem;font-weight:700;color:var(--cd-mu);margin:0 0 4px}
+.cd-cop2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.cd-cop2 select{min-width:0;font:inherit;font-size:.86rem;min-height:44px;padding:6px 8px;border-radius:12px;border:1.5px solid var(--cd-ln);background:var(--cd-sf);color:var(--cd-tx)}
+.cd-cop2 .cd-bt{width:auto}
+.cd-ped{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
+#cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
+body.it-av #cdIni{display:none!important}
+@media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
+</style>
+<script>/* patch_caldespacho: Logística → Calendario de despacho mensual (comunas por día; se guarda por semana ISO) */
+(function () {
+
+/* calendario:puro — semana ISO, días lunes–sábado, feriados (web/feriados.py), nombres de comuna; lo prueba pruebas/caldespacho_apps.js */
+const CD_FER = ["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"];
+const cdZ = n => String(n).padStart(2, "0");
+const cdISO = d => d.getFullYear() + "-" + cdZ(d.getMonth() + 1) + "-" + cdZ(d.getDate());
+const cdLunes = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const cdMas = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
+const cdSem = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); const y = t.getUTCFullYear();
+  return y + "-W" + cdZ(Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7)); };
+const CD_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const cdDias = l => CD_DIAS.map((n, i) => { const d = cdMas(l, i), f = cdISO(d); return { i: i + 1, n, c: n.slice(0, 3), f, dd: cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1), fer: CD_FER.indexOf(f) >= 0, hoy: f === cdISO(new Date()) }; });
+const cdNorm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ").trim();
+const cdBonito = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim().toLowerCase().replace(/(^|[\s\-(])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|El) /g, m => m.toLowerCase());
+const cdEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const cdRango = l => { const s = cdMas(l, 5); return cdZ(l.getDate()) + "-" + cdZ(l.getMonth() + 1) + " al " + cdZ(s.getDate()) + "-" + cdZ(s.getMonth() + 1); };
+const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.getDate()) + "-" + cdZ(d.getMonth() + 1) + " " + cdZ(d.getHours()) + ":" + cdZ(d.getMinutes()); };
+/* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
+const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
+const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
+/* /calendario:puro */
+const CDX = (function () {
+  const K = "hwf-cd";
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
+      try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
+  const ls = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const cache = () => { const o = lg(K, null); return o && typeof o === "object" && o.sems ? o : { sems: {} }; };
+  const guardaCache = (sems, leido) => { const C = cache(); Object.keys(sems || {}).forEach(s => { C.sems[s] = sems[s] || null; }); if (leido) C.leido = leido;
+    Object.keys(C.sems).filter(s => !(s in (sems || {}))).sort().slice(0, -12).forEach(s => delete C.sems[s]); ls(K, C); return C; };   /* lo recién leído nunca se descarta */
+  const desconocida = r => r && r.ok === false && /desconocid/i.test(String(r.error || ""));
+  /* lee semanas: { ok, sems, red, sinAccion, error } (si falla, devuelve lo guardado en el equipo) */
+  async function leer(sems) { const r = await llamar({ accion: "calLeer", sems });
+    if (r && r.ok && r.semanas) { guardaCache(r.semanas, new Date().toISOString()); return { ok: true, sems: r.semanas }; }
+    const C = cache(), o = {}; sems.forEach(s => { o[s] = C.sems[s] || null; });
+    return { ok: false, sems: o, red: !!(r && (r.red || r.sinConexion)), sinAccion: desconocida(r), error: (r && r.error) || "", leido: C.leido || "" }; }
+  const MSG_SIN = "El calendario de despacho aún no está activo en el script de Google; aparecerá apenas se actualice.";
+  return { llamar, leer, cache, guardaCache, lg, ls, desconocida, MSG_SIN };
+})();
+
+/* calendario:mes — cuadrícula mensual de lunes a sábado (el domingo no se despacha); cada día ↔ semana ISO + día 1–6 */
+const CD_MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const cdFD = f => { const [y, m, d] = String(f).split("-").map(Number); return new Date(y, m - 1, d); };
+const cdMesIni = d => new Date(d.getFullYear(), d.getMonth(), 1);
+/* lunes de las semanas con algún día (lunes–sábado) en el mes: 4 a 6 */
+const cdMesSems = m => { const fin = new Date(m.getFullYear(), m.getMonth() + 1, 0), L = []; let l = cdLunes(m); if (m.getDay() === 0) l = cdMas(l, 7);
+  while (l <= fin) { L.push(l); l = cdMas(l, 7); } return L; };
+const cdDiaDe = f => { const d = cdFD(f), l = cdLunes(d), i = (d.getDay() + 6) % 7 + 1; return { s: cdSem(l), i, d: cdDias(l)[i - 1] }; };
+function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date());
+  return `<div class="cd-mes" role="group" aria-label="${CD_MESES[M]} ${m.getFullYear()}">${CD_DIAS.map(n => `<span class="cd-mh" aria-hidden="true">${n.slice(0, 2)}</span>`).join("")}${cdMesSems(m).map(l => { const k = get(cdSem(l));
+    return cdDias(l).map(d => { const dt = cdFD(d.f), fuera = dt.getMonth() !== M, L = (k && k.dias && k.dias[d.i]) || [], nota = k && k.notas && k.notas[d.i], vis = L.slice(0, 2), mas = L.length - vis.length;
+      const al = d.n + " " + dt.getDate() + " de " + CD_MESES[dt.getMonth()].toLowerCase() + (d.f === hoy ? ", hoy" : "") + (d.fer ? ", feriado" : "") + ": " + (L.length ? L.join(", ") : "sin comunas") + (nota ? ". Nota: " + nota : "");
+      return `<button type="button" class="cd-c${fuera ? " fuera" : ""}${d.f === hoy ? " hoy" : ""}${d.fer ? " fer" : ""}${d.f === sel ? " sel" : ""}" data-f="${d.f}" aria-pressed="${d.f === sel}" aria-label="${cdEsc(al)}"><b>${dt.getDate()}</b>${d.fer ? '<i class="cd-cf">Feriado</i>' : ""}${vis.map(c => `<span class="cd-cc">${cdEsc(c)}</span>`).join("")}${mas > 0 ? `<span class="cd-mas">+${mas}</span>` : ""}${nota ? '<i class="cd-cn" aria-hidden="true">📝</i>' : ""}</button>`; }).join(""); }).join("")}</div>`; }
+/* /calendario:mes */
+
+  if (typeof ir !== "function" || typeof pintar !== "function" || !document.getElementById("s-cal")) return;
+  const $c = id => document.getElementById(id), BK = "hwf-cd-borr:";
+  const hoyF = () => { const d = new Date(); return cdISO(d.getDay() === 0 ? cdMas(d, 1) : d); };   /* el domingo no se despacha: el lunes */
+  const ST = { mes: cdMesIni(cdFD(hoyF())), sel: hoyF(), est: "", estC: "", cargando: false, pick: null, guardando: false };
+  const vacio = () => ({ dias: {}, notas: {} });
+  /* lo que se edita: el borrador del equipo, o lo guardado (por semana ISO) */
+  const borr = s => CDX.lg(BK + s, null);
+  const actual = s => { const b = borr(s); if (b) return b; const c = CDX.cache().sems[s]; return c ? { dias: JSON.parse(JSON.stringify(c.dias || {})), notas: Object.assign({}, c.notas || {}) } : vacio(); };
+  const ver = s => { const b = borr(s); return b || CDX.cache().sems[s]; };
+  const ponBorr = (s, o) => { o.sucio = 1; CDX.ls(BK + s, o); };
+  const lunesMes = () => cdMesSems(ST.mes), semsMes = () => lunesMes().map(cdSem);
+  const enMes = f => { const d = cdFD(f); return d.getMonth() === ST.mes.getMonth() && d.getFullYear() === ST.mes.getFullYear(); };
+  const esteMes = () => cdMesIni(cdFD(hoyF())).getTime() === ST.mes.getTime();
+  const sucias = () => semsMes().filter(s => (borr(s) || {}).sucio);
+  const PL = { lunes: "lunes", martes: "martes", "miércoles": "miércoles", jueves: "jueves", viernes: "viernes", "sábado": "sábados" };
+  /* comunas conocidas: clientes y pedidos de la app + las ya usadas en el calendario */
+  function comunas() { const M = {}, pon = (c, n) => { const k = cdNorm(c); if (!k || k === "sin comuna") return; const o = M[k] = M[k] || { n: cdBonito(c), cli: 0, cal: 0 }; o.cli += n.cli || 0; o.cal += n.cal || 0; };
+    try { const D = typeof DATA === "function" ? DATA() : null; ((D && D.clientes) || []).forEach(c => pon(c[1], { cli: 1 })); } catch (e) {}
+    try { if (typeof paradasBase === "function") paradasBase().forEach(p => pon(p.comuna, { cli: 1 })); } catch (e) {}
+    try { const C = CDX.cache().sems; Object.keys(C).forEach(s => { const d = (C[s] && C[s].dias) || {}; Object.keys(d).forEach(i => (d[i] || []).forEach(c => pon(c, { cal: 1 }))); }); } catch (e) {}
+    try { semsMes().forEach(s => { const o = actual(s); Object.keys(o.dias).forEach(i => (o.dias[i] || []).forEach(c => pon(c, { cal: 1 }))); }); } catch (e) {}
+    return Object.values(M).sort((a, b) => a.n.localeCompare(b.n, "es")); }
+  function estado() { if (ST.est) return [ST.est, ST.estC]; const su = sucias().length;
+    if (su) return ["Cambios sin guardar en " + su + (su === 1 ? " semana" : " semanas") + " de este mes (quedan en este equipo): toca «Guardar» para que Ventas y Gerencia los vean.", "suc"];
+    const en = semsMes().map(s => CDX.cache().sems[s]).filter(c => c && c.en).sort((a, b) => a.en.localeCompare(b.en)).pop();
+    if (en) return ["Guardado " + cdHora(en.en) + (en.por ? " · " + en.por : "") + ". Ventas y Gerencia ya lo ven.", "ok"];
+    return [ST.cargando ? "Leyendo la programación…" : "Sin programación para este mes: toca un día para agregar comunas y luego «Guardar».", ""]; }
+  function panel() { if (!ST.sel) return '<p class="cd-vac">Toca un día para ver o cambiar sus comunas.</p>'; const x = cdDiaDe(ST.sel), o = actual(x.s), L = o.dias[x.i] || [], d = x.d, dt = cdFD(ST.sel), dn = d.n.toLowerCase();
+    const otras = lunesMes().filter(l => cdSem(l) !== x.s);
+    return `<div class="cd-dia cd-ed${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}" data-sem="${x.s}" data-dia="${x.i}" data-f="${ST.sel}"><div class="cd-dh"><b>${d.n} ${dt.getDate()} de ${CD_MESES[dt.getMonth()].toLowerCase()}</b>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}<span class="cd-n">${L.length ? L.length + (L.length === 1 ? " comuna" : " comunas") : ""}</span></div>
+      <div class="cd-chips">${L.map(c => `<button type="button" class="cd-chip" data-quitar="${cdEsc(c)}" aria-label="Quitar ${cdEsc(c)} del ${dn}">${cdEsc(c)}<span aria-hidden="true">×</span></button>`).join("")}<button type="button" class="cd-add" data-cd="add" aria-label="Agregar comuna al ${dn} ${d.dd}">+ Comuna</button></div>
+      <input class="cd-nota" type="text" maxlength="140" data-nota="${x.i}" value="${cdEsc(o.notas[x.i] || "")}" placeholder="Nota del ${dn} (opcional)" aria-label="Nota del ${dn} ${d.dd}">
+      <div class="cd-herr"><p class="cd-ht">Armar el mes rápido</p>
+        <button type="button" class="cd-bt" data-cd="rep">Repetir los ${PL[dn] || dn} en todo el mes</button>
+        ${otras.length ? `<div class="cd-cop"><label for="cdDest">Copiar la semana del ${cdRango(cdLunes(dt))} a</label><div class="cd-cop2"><select id="cdDest">${otras.map(l => `<option value="${cdSem(l)}">${cdRango(l)}</option>`).join("")}${otras.length > 1 ? '<option value="*">todas las demás</option>' : ""}</select><button type="button" class="cd-bt" data-cd="copsem">Copiar semana</button></div></div>` : ""}
+        <button type="button" class="cd-bt" data-cd="copiar">Copiar semana anterior a esta</button></div></div>`; }
+  function pintarCal() { const box = $c("s-cal"); if (!box) return; const [et, ec] = estado(), y = window.scrollY, M = ST.mes;
+    box.innerHTML = `<div class="card cd"><h2>Calendario de despacho <small>comunas por día</small></h2>
+      <div class="cd-nav"><button type="button" data-cd="ant" aria-label="Mes anterior">◀<span class="cd-sr"> Anterior</span></button>
+        <div class="cd-sem"><b>${CD_MESES[M.getMonth()]} ${M.getFullYear()}</b><small>${esteMes() ? "este mes" : M > cdMesIni(cdFD(hoyF())) ? "mes siguiente" : "mes pasado"} · lunes a sábado</small></div>
+        <button type="button" data-cd="sig" aria-label="Mes siguiente"><span class="cd-sr">Siguiente </span>▶</button></div>
+      <p class="cd-est ${ec}" role="status">${cdEsc(et)}</p>
+      ${cdMesHtml(M, ver, ST.sel)}
+      ${panel()}
+      <div class="cd-acc"><button type="button" class="cd-pri" data-cd="guardar"${ST.guardando ? " disabled" : ""}>${ST.guardando ? "Guardando…" : "Guardar"}</button><button type="button" data-cd="hoy">Hoy</button></div></div>`;
+    window.scrollTo(0, y); }
+  const pintarEst = () => { const p = $c("s-cal") && $c("s-cal").querySelector(".cd-est"); if (!p) return; const [t, c] = estado(); p.className = "cd-est " + c; p.textContent = t; };
+  /* lee las semanas del mes (hasta 6 por llamada; si el script aún corta en 4, pide el resto) */
+  async function cargar() { ST.cargando = true; pintarEst(); const k = ST.mes.getTime(), S0 = semsMes(); let r = await CDX.leer(S0);
+    if (r.ok) { const f = S0.filter(s => !(s in (r.sems || {}))); if (f.length) { const r2 = await CDX.leer(f); if (!r2.ok) r = r2; } }
+    ST.cargando = false; if (k !== ST.mes.getTime()) return r;
+    if (!r.ok) { ST.est = r.sinAccion ? CDX.MSG_SIN : r.red || r.error ? "Sin conexión con el script: se muestra lo último guardado en este equipo" + (r.leido ? " (leído " + cdHora(r.leido) + ")" : "") + "." : ""; ST.estC = r.sinAccion || r.red ? "mal" : ""; }
+    else ST.est = "";
+    if (SEC === "cal") pintarCal(); return r; }
+  function irMes(d) { if (d === 0) { ST.mes = cdMesIni(cdFD(hoyF())); ST.sel = hoyF(); }
+    else { ST.mes = new Date(ST.mes.getFullYear(), ST.mes.getMonth() + d, 1); const f = cdDias(lunesMes()[0]).map(x => x.f).find(enMes); ST.sel = f; }
+    ST.est = ""; pintarCal(); cargar(); }
+  function elegir(f) { ST.sel = f; ST.est = ""; pintarCal(); const p = $c("s-cal").querySelector(".cd-ed"); if (p && p.scrollIntoView) p.scrollIntoView({ block: "nearest" }); }
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  /* Guardar: las semanas del mes con cambios, una por una (con un reintento si falla la red) */
+  async function guardar() { const L = sucias(); if (!L.length) { toast("No hay cambios por guardar en este mes."); return; } if (ST.guardando) return;
+    ST.guardando = true; ST.estC = "suc"; let n = 0, r = null;
+    for (const s of L) { ST.est = (n ? "Guardado " + n + " de " + L.length + " semanas… " : "") + "Guardando " + (n + 1) + " de " + L.length + (L.length === 1 ? " semana…" : " semanas…"); pintarEst();
+      const o = actual(s), dias = {}, notas = {};
+      for (let i = 1; i <= 6; i++) { dias[i] = (o.dias[i] || []).slice(); const t = String(o.notas[i] || "").trim(); if (t) notas[i] = t; }
+      for (let t = 0; t < 2; t++) { r = await CDX.llamar({ accion: "calGuardar", app: "logistica", sem: s, dias, notas }); if ((r && r.ok && r.cal) || !(r && r.red)) break; await espera(1500); }
+      if (!(r && r.ok && r.cal)) break;
+      CDX.guardaCache({ [s]: r.cal }); CDX.ls(BK + s, null); n++; ST.est = "Guardado " + n + " de " + L.length + (L.length === 1 ? " semana…" : " semanas…"); pintarEst(); }
+    ST.guardando = false;
+    if (n === L.length) { ST.est = ""; pintarCal(); toast(n === 1 ? "Calendario guardado: Ventas y Gerencia ya lo ven." : "Calendario guardado (" + n + " semanas): Ventas y Gerencia ya lo ven."); return; }
+    ST.estC = "mal"; const pre = n ? "Se guardaron " + n + " de " + L.length + " semanas. " : "";
+    ST.est = pre + (CDX.desconocida(r) ? CDX.MSG_SIN + " Tus cambios quedan en este equipo." : r && r.permiso === false ? "No se pudo guardar: " + (r.error || "sin permiso") + "." : r && (r.red || r.sinConexion) ? "No se pudo guardar (" + String(r.error || "sin conexión").replace(/\.$/, "").toLowerCase() + "). Los cambios quedan en este equipo: vuelve a tocar «Guardar» con conexión." : "No se pudo guardar: " + ((r && r.error) || "error") + ". Los cambios quedan en este equipo.");
+    pintarCal(); toast(ST.est); }
+  const hay = o => Object.keys(o.dias).some(i => (o.dias[i] || []).length);
+  async function copiar() { const x = cdDiaDe(ST.sel), l = cdLunes(cdFD(ST.sel)), prev = cdSem(cdMas(l, -7)); let p = ver(prev);
+    if (p === undefined) { const r = await CDX.leer([prev]); p = r.sems[prev]; }
+    if (!(p && p.dias && hay(p))) { toast("La semana anterior (" + cdRango(cdMas(l, -7)) + ") no tiene programación."); return; }
+    if (hay(actual(x.s)) && !confirm("La semana del " + cdRango(l) + " ya tiene comunas. ¿Reemplazarlas por las de la semana anterior?")) return;
+    ponBorr(x.s, { dias: JSON.parse(JSON.stringify(p.dias)), notas: Object.assign({}, p.notas || {}) }); ST.est = ""; pintarCal(); toast("Semana anterior copiada: revisa y toca «Guardar»."); }
+  /* repetir las comunas del día elegido en el mismo día de la semana de todo el mes (salvo feriados) */
+  function repetir() { const x = cdDiaDe(ST.sel), src = (actual(x.s).dias[x.i] || []).slice(), dn = x.d.n.toLowerCase();
+    if (!src.length) { toast("Este día no tiene comunas para repetir."); return; }
+    const T = lunesMes().map(l => cdDias(l)[x.i - 1]).filter(d => enMes(d.f) && !d.fer && d.f !== ST.sel);
+    if (!T.length) { toast("No hay otros " + (PL[dn] || dn) + " en este mes."); return; }
+    const k = src.map(cdNorm).join("|"), dif = T.filter(d => { const L = actual(cdDiaDe(d.f).s).dias[x.i] || []; return L.length && L.map(cdNorm).join("|") !== k; });
+    if (dif.length && !confirm(dif.length + (dif.length === 1 ? " " + dn + " ya tiene" : " " + (PL[dn] || dn) + " ya tienen") + " otras comunas. ¿Reemplazarlas?")) return;
+    T.forEach(d => { const s = cdDiaDe(d.f).s, o = actual(s); o.dias[x.i] = src.slice(); ponBorr(s, o); });
+    ST.est = ""; pintarCal(); toast("Comunas repetidas en " + T.length + " " + (T.length === 1 ? dn : PL[dn] || dn) + " del mes: revisa y toca «Guardar»."); }
+  /* copiar las comunas de la semana del día elegido a otra semana del mes (o a todas); en feriados no se copian */
+  function copSem() { const x = cdDiaDe(ST.sel), sel = $c("cdDest"); if (!sel) return; const v = sel.value, src = actual(x.s);
+    if (!hay(src)) { toast("La semana del " + cdRango(cdLunes(cdFD(ST.sel))) + " no tiene comunas para copiar."); return; }
+    const D = lunesMes().filter(l => cdSem(l) !== x.s && (v === "*" || cdSem(l) === v));
+    const ocup = D.filter(l => hay(actual(cdSem(l))));
+    if (ocup.length && !confirm((ocup.length === 1 ? "La semana del " + cdRango(ocup[0]) + " ya tiene" : ocup.length + " semanas ya tienen") + " comunas. ¿Reemplazarlas?")) return;
+    D.forEach(l => { const s = cdSem(l), o = actual(s); cdDias(l).forEach(d => { if (!d.fer) o.dias[d.i] = (src.dias[d.i] || []).slice(); }); ponBorr(s, o); });
+    ST.est = ""; pintarCal(); toast((D.length === 1 ? "Semana copiada" : "Semana copiada a " + D.length + " semanas") + ": revisa y toca «Guardar»."); }
+  function quitar(s, i, c) { const o = actual(s); o.dias[i] = (o.dias[i] || []).filter(x => cdNorm(x) !== cdNorm(c)); ponBorr(s, o); ST.est = ""; pintarCal();
+    const d = $c("s-cal").querySelector(".cd-ed .cd-add"); if (d) d.focus({ preventScroll: true }); }
+  function poner(s, i, c, on) { const o = actual(s), L = o.dias[i] = o.dias[i] || [], k = cdNorm(c), j = L.findIndex(x => cdNorm(x) === k);
+    if (on && j < 0) L.push(String(c).trim().slice(0, 40)); else if (!on && j >= 0) L.splice(j, 1); ponBorr(s, o); ST.est = ""; }
+  /* selector de comunas (hoja inferior con buscador) */
+  function abrirPick(s, i, f) { cerrarPick(); const d = cdDias(cdLunes(cdFD(f)))[i - 1], v = document.createElement("div"); v.id = "cdPick"; v.className = "cd";
+    v.innerHTML = `<div class="cd-pk" role="dialog" aria-modal="true" aria-labelledby="cdPt"><div class="cd-pt"><h3 id="cdPt">Comunas del ${d.n.toLowerCase()} ${d.dd}</h3><button type="button" class="cd-x" data-pk="x" aria-label="Cerrar">✕</button></div>
+      <input id="cdQ" type="search" placeholder="Buscar o escribir una comuna" autocomplete="off" aria-label="Buscar o escribir una comuna"><div class="cd-lst" id="cdL" role="list"></div>
+      <button type="button" class="cd-bt cd-pri" data-pk="x">Listo</button></div>`;
+    document.body.appendChild(v); ST.pick = i;
+    const lista = () => { const q = cdNorm($c("cdQ").value), sel = (actual(s).dias[i] || []).map(cdNorm), C = comunas(), F = C.filter(c => !q || cdNorm(c.n).indexOf(q) >= 0);
+      const exacta = C.some(c => cdNorm(c.n) === q);
+      $c("cdL").innerHTML = (q && !exacta ? `<button type="button" class="cd-op cd-nueva" data-op="${cdEsc(cdBonito($c("cdQ").value))}" aria-pressed="false">+ Agregar «${cdEsc(cdBonito($c("cdQ").value))}»</button>` : "")
+        + F.map(c => { const on = sel.indexOf(cdNorm(c.n)) >= 0; return `<button type="button" class="cd-op" data-op="${cdEsc(c.n)}" aria-pressed="${on}">${cdEsc(c.n)}${c.cli ? ` <small>${c.cli} ${c.cli === 1 ? "cliente/pedido" : "clientes/pedidos"}</small>` : ""}<span class="cd-ck" aria-hidden="true">${on ? "✓" : ""}</span></button>`; }).join("")
+        + (!F.length && !q ? '<p class="cd-vac">Aún no hay comunas en los datos de la app: escribe una arriba.</p>' : ""); };
+    lista(); $c("cdQ").addEventListener("input", lista);
+    $c("cdQ").addEventListener("keydown", e => { if (e.key === "Enter") { const t = $c("cdQ").value.trim(); if (!t) return; const C = comunas(), m = C.find(c => cdNorm(c.n) === cdNorm(t)); poner(s, i, m ? m.n : cdBonito(t), true); $c("cdQ").value = ""; lista(); } });
+    v.addEventListener("click", e => { if (e.target === v || e.target.closest('[data-pk="x"]')) { cerrarPick(); return; } const b = e.target.closest("[data-op]"); if (!b) return;
+      const on = b.getAttribute("aria-pressed") !== "true"; poner(s, i, b.dataset.op, on); if (b.classList.contains("cd-nueva")) $c("cdQ").value = ""; lista(); });
+    setTimeout(() => { try { $c("cdQ").focus({ preventScroll: true }); } catch (e) {} }, 30); }
+  function cerrarPick() { const v = $c("cdPick"); if (!v) return; v.remove(); ST.pick = null; if (SEC === "cal") { pintarCal(); const a = $c("s-cal").querySelector(".cd-ed .cd-add"); if (a) a.focus({ preventScroll: true }); } }
+  document.addEventListener("click", e => { const box = $c("s-cal"); if (!box || !box.contains(e.target)) return; const q = e.target.closest("[data-quitar]");
+    if (q) { const d = q.closest("[data-dia]"); quitar(d.dataset.sem, +d.dataset.dia, q.dataset.quitar); return; }
+    const c = e.target.closest(".cd-mes [data-f]"); if (c) { elegir(c.dataset.f); return; }
+    const b = e.target.closest("[data-cd]"); if (!b) return; const a = b.dataset.cd;
+    if (a === "ant") irMes(-1); else if (a === "sig") irMes(1); else if (a === "hoy") irMes(0);
+    else if (a === "add") { const d = b.closest("[data-dia]"); abrirPick(d.dataset.sem, +d.dataset.dia, d.dataset.f); }
+    else if (a === "guardar") guardar(); else if (a === "copiar") copiar(); else if (a === "rep") repetir(); else if (a === "copsem") copSem(); });
+  document.addEventListener("input", e => { const n = e.target.closest && e.target.closest("[data-nota]"); if (!n || !$c("s-cal").contains(n)) return; const d = n.closest("[data-sem]"), o = actual(d.dataset.sem);
+    o.notas[n.dataset.nota] = n.value.slice(0, 140); ponBorr(d.dataset.sem, o); ST.est = ""; pintarEst();
+    const c = $c("s-cal").querySelector(`.cd-mes [data-f="${d.dataset.f}"]`); if (c && !c.querySelector(".cd-cn") && n.value.trim()) c.insertAdjacentHTML("beforeend", '<i class="cd-cn" aria-hidden="true">📝</i>'); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $c("cdPick")) cerrarPick(); });
+  const _p = pintar; pintar = function (s) { if (s === "cal") { try { pintarCal(); cargar(); } catch (e) { console.error(e); } return; } return _p.apply(this, arguments); };
+  window.hwfCal = { pintar: pintarCal, cargar, comunas, ST, irMes, elegir };
+  if (typeof SEC !== "undefined" && SEC === "cal") ir("cal");
 })();
 </script>
 </body></html>

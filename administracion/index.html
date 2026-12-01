@@ -5534,7 +5534,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     if (D.bi && D.bi.rows) D.bi.rows.forEach(r => { const q = Number(r[3]) || 0; rows.push([0, idx(String(r[0])), r[1] % 100, 0, q, Number(r[4]) || 0, q ? (Number(r[5]) || 0) / q : 0, r[2] ? 1 : 0, Math.floor(r[1] / 100)]); });
     else (D.dem || []).forEach(x => { (D.meses || []).forEach((ym, j) => { [[x[1], x[4], 0], [x[2], x[5], 1]].forEach(([qs, vs, t]) => { const q = Number((qs || [])[j]) || 0, v = Number((vs || [])[j]) || 0; if (q || v) rows.push([0, idx(String(x[0])), ym % 100, 0, q, v, Number(x[3]) || 0, t, Math.floor(ym / 100)]); }); }); });
     const stock = {}, stockT = {}; let hayT = false; Object.keys(D.bodegas || {}).forEach(b => { const esT = /TIENDA|HELLY/i.test(b), esD = /DISTRIBU/i.test(b); if (!esT && !esD) return; if (esT) hayT = true; (D.bodegas[b] || []).forEach(([c, , st]) => { const m = esT ? stockT : stock; m[c] = (m[c] || 0) + (Number(st) || 0); }); });
-    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
+    const B = { corte: D.corte, anio: cy, vend: ["Distribuidora", "Tienda Hellywoof"], productos, cats, rows, compras: D.compras || null, fc: D.fc || null, desc: D.desc || [], provInact: D.provInact || null, provAlias: D.provAlias || null, stock, stockT: hayT ? stockT : null, parcial: !(D.bi && D.bi.rows) };
     LOGC = { f: firma, B }; return B; };
   /* VENTAS (12-11-2026): la Inteligencia de negocio es un apartado propio del menú, aparte del Panel */
   function montarVentas(f) { if (document.getElementById("mBi") || !document.getElementById("mDash")) return;
@@ -5575,11 +5575,15 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
   /* categoría Defontana → [proveedor, marca] */
   /* proveedores inactivos (01-12-2026): la lista viene en los datos (BASE.provInact / LOG.provInact, HWF_PROV_INACTIVOS del script);
      PINA es solo el respaldo mientras los datos no la traen. Se muestran como «Otros / proveedor inactivo» (la venta sigue sumando) */
-  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
-  let PIN = PINA; const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); };
+  const PINA = ["NADAL"], PROV_OTRO = "Otros / proveedor inactivo";
+  /* alias de proveedor (01-12-2026): Pura Natura sigue activa, solo cambió el nombre de su proveedor. Nombre a mostrar según el sufijo
+     de la categoría; viene en los datos (BASE.provAlias / LOG.provAlias, HWF_PROV_ALIAS del script); PALI es solo el respaldo */
+  const PALI = { "COMERCIAL PET-FOOD": "PURA NATURA" };
+  const aliDe = B => { const a = B && B.provAlias && typeof B.provAlias === "object" ? B.provAlias : PALI, o = {}; Object.keys(a).forEach(k => { o[String(k).toUpperCase()] = String(a[k] || k); }); return o; };
+  let PIN = PINA, PAL = aliDe(null); const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); PAL = aliDe(B); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
     if (PIN.some(s => c === s || c.endsWith(" " + s))) { const s = PIN.find(s => c === s || c.endsWith(" " + s)); return [PROV_OTRO, tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; }
-    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(s), tc(c.slice(0, c.length - s.length).trim()) || tc(s)]; return [tc(c), tc(c)]; };
+    for (const s of SUF) if (c === s || c.endsWith(" " + s)) return [tc(PAL[s] || s), tc(c.slice(0, c.length - s.length).trim()) || tc(PAL[s] || s)]; return [tc(c), tc(c)]; };
   /* formato (tamaño del envase) desde el nombre: «Agility Adulto 20 Kg» → «20 Kg» */
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
     const u = m[2].toLowerCase(), U = /^k/.test(u) ? "Kg" : /^g/.test(u) ? "g" : /^(ml|cc)/.test(u) ? "ml" : /^l/.test(u) ? "L" : /^c/.test(u) ? "caps" : "un"; return m[1].replace(".", ",") + " " + U; };
@@ -7039,10 +7043,13 @@ function npVer(n) {
   /* marca y formato: igual que el BI (categoría Defontana → proveedor/marca; formato desde el nombre) */
   const SUF = ["PLANET PET", "MONTARAZ", "COMERCIAL PET-FOOD", "NADAL", "COMECAN", "MY PET CHILE", "HALLMARK SA", "SABORES ALTO PERFIL SPA"];
   /* proveedores inactivos (01-12-2026): lista de los datos (D.provInact, HWF_PROV_INACTIVOS del script); PINA es solo el respaldo */
-  const PINA = ["NADAL", "COMERCIAL PET-FOOD"], PROV_OTRO = "Otros / proveedor inactivo";
+  const PINA = ["NADAL"], PROV_OTRO = "Otros / proveedor inactivo";
   const pin = () => (typeof D !== "undefined" && D && Array.isArray(D.provInact) ? D.provInact : PINA).map(x => String(x).toUpperCase());
+  /* alias de proveedor (01-12-2026, Pura Natura sigue activa; solo cambió el nombre de su proveedor): D.provAlias (HWF_PROV_ALIAS); PALI es el respaldo */
+  const PALI = { "COMERCIAL PET-FOOD": "PURA NATURA" };
+  const pal = () => { const a = typeof D !== "undefined" && D && D.provAlias && typeof D.provAlias === "object" ? D.provAlias : PALI, o = {}; Object.keys(a).forEach(k => { o[String(k).toUpperCase()] = String(a[k] || k); }); return o; };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
-    const PI = pin(); for (const s of SUF.concat(PI)) if (c === s || c.endsWith(" " + s)) return [PI.indexOf(s) >= 0 ? PROV_OTRO : tc2(s), tc2(c.slice(0, c.length - s.length).trim()) || tc2(s)]; return [tc2(c), tc2(c)]; };
+    const PI = pin(), PA = pal(); for (const s of SUF.concat(PI)) if (c === s || c.endsWith(" " + s)) return [PI.indexOf(s) >= 0 ? PROV_OTRO : tc2(PA[s] || s), tc2(c.slice(0, c.length - s.length).trim()) || tc2(PA[s] || s)]; return [tc2(c), tc2(c)]; };
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
     const u = m[2].toLowerCase(), U = /^k/.test(u) ? "Kg" : /^g/.test(u) ? "g" : /^(ml|cc)/.test(u) ? "ml" : /^l/.test(u) ? "L" : /^c/.test(u) ? "caps" : "un"; return m[1].replace(".", ",") + " " + U; };
   const fmtOrd = f => { const m = /^([\d,]+)\s*(.*)$/.exec(f); return m ? [m[2], parseFloat(m[1].replace(",", "."))] : ["zz", 0]; };
@@ -8892,7 +8899,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201133429";
+const HWF_VER = "20261201145009";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
