@@ -1407,6 +1407,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="pedidos" aria-pressed="false">Pedidos</button>
       <button type="button" data-m="traza" aria-pressed="false">Trazabilidad</button>
       <button type="button" data-m="caldesp" aria-pressed="false">Despachos del mes</button>
+      <button type="button" data-m="servicio" aria-pressed="false">Nivel de servicio</button>
       <button type="button" data-m="napp" aria-pressed="false">NP App</button>
       <button type="button" data-m="clientes" aria-pressed="false">Clientes por vendedor</button>
       <button type="button" data-m="cobranza" aria-pressed="false">Cobranza</button>
@@ -5233,7 +5234,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201180057";
+const HWF_VER = "20261201181943";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11283,7 +11284,7 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:caldesp", "m:servicio", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:cubo", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -14749,6 +14750,167 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const iv = setInterval(() => { const p = $c("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
   const _pm = pintarMas; pintarMas = function () { if (activa()) { mes = cdMesIni(cdFD(hoyF())); sel = hoyF(); pintarV(); cargar(); return; } return _pm.apply(this, arguments); };
   window.hwfCal = { cargar, pintar: pintarV };
+})();
+</script>
+<style>/* patch_servicio */
+.ns-w{min-width:0}.ns-w h2 small{font-weight:400;color:var(--muted);font-size:.78rem}
+.ns-nav{display:flex;align-items:center;gap:8px;margin:8px 0}.ns-nav b{flex:1;text-align:center}.ns-nav small{display:block;font-weight:400;color:var(--muted);font-size:.74rem}
+.ns-nav button,.ns-b{border:1.5px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:7px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:40px;min-width:40px}
+.ns-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.ns-c{border:1px solid var(--line);border-left:5px solid var(--nsc,#9AA7B2);border-radius:12px;padding:9px 10px;background:var(--surface);min-width:0}
+.ns-c.v{--nsc:var(--ok)}.ns-c.a{--nsc:#E0A030}.ns-c.r{--nsc:var(--bad)}.ns-c.g{--nsc:#9AA7B2}
+.ns-c h3{margin:0;font-size:.76rem;font-weight:800;color:var(--muted);line-height:1.2}.ns-c .ns-v{font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums;margin:2px 0;overflow-wrap:anywhere}
+.ns-c p{margin:0;font-size:.74rem;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}.ns-c .ns-m{font-weight:700}
+.ns-t{width:100%;border-collapse:collapse;font-size:.78rem;margin:6px 0}.ns-t th,.ns-t td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.ns-t th:first-child,.ns-t td:first-child{text-align:left}.ns-t th{color:var(--muted);font-weight:700}
+.ns-tw{overflow-x:auto;max-width:100%}
+.ns-w .ns-t{width:100%!important;min-width:0!important;table-layout:fixed!important;display:table!important}.ns-w .ns-t th:first-child{width:36%!important}.ns-w .ns-t th,.ns-w .ns-t td{white-space:normal;letter-spacing:0;text-transform:none;font-size:.74rem;padding:5px 3px;min-width:0;overflow-wrap:anywhere}
+.ns-l{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}.ns-l li{font-size:.8rem;border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:var(--surface);overflow-wrap:anywhere}
+.ns-l li b{font-weight:800}.ns-l li small{color:var(--muted)}.ns-l li .ns-at{color:var(--bad);font-weight:800}
+.ns-av{font-size:.8rem;border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--warn-s,#FFF1DC);color:var(--warn,#8A5300)}
+.ns-sub{margin:12px 0 4px;font-size:.9rem}.ns-nota{font-size:.74rem;color:var(--muted);margin:6px 0}
+.ns-b:focus-visible,.ns-nav button:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+</style>
+<script>/* patch_servicio: Gerencia → Más › Nivel de servicio (7 indicadores aprobados el 01-12-2026) */
+(function () {
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg") || /\/administracion\//.test(location.pathname)) return;
+  const FER = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]), $c = id => document.getElementById(id), K = "hwf-ns";
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const META = { ciclo: 85, med: 1, atr: 0, otd: 95, disp: 97, nc: 2, conf: 97 }, MIN_N = 10, CERCA = { "CURICO": 1 };
+  /* ---------- fechas (hora de Chile) y días hábiles ---------- */
+  const fCL = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
+  const dia = x => { if (!x) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(String(x))) return String(x); const d = new Date(x); return isNaN(d) ? "" : fCL.format(d); };
+  const dD = s => new Date(s + "T12:00:00Z"), iso = d => d.toISOString().slice(0, 10), mas1 = s => { const d = dD(s); d.setUTCDate(d.getUTCDate() + 1); return iso(d); };
+  const habil = s => { const w = dD(s).getUTCDay(); return w > 0 && w < 6 && !FER.has(s); };
+  const hab = (a, b) => { let n = 0, d = a, g = 0; if (!a || !b || b <= a) return 0; while (d < b && g++ < 400) { d = mas1(d); if (habil(d)) n++; } return n; };
+  const habMas = (a, n) => { let d = a, k = 0, g = 0; while (k < n && g++ < 60) { d = mas1(d); if (habil(d)) k++; } return d; };
+  const hoy = () => fCL.format(new Date()), ym = s => +s.slice(0, 4) * 100 + +s.slice(5, 7);
+  const ymTxt = k => MESES[k % 100 - 1] + " " + Math.floor(k / 100), ymMas = (k, n) => { let a = Math.floor(k / 100), m = k % 100 - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a * 100 + m + 1; };
+  const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 : null, med = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const p90 = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)]; };
+  const num = x => x == null ? "—" : String(x).replace(".", ","), mm = n => "$" + (Math.round(n / 1e5) / 10).toLocaleString("es-CL") + " MM";
+  /* ---------- datos ---------- */
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave, app: "admin" }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = () => { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { return null; } };
+  const ls = v => { try { localStorage.setItem(K, JSON.stringify(v)); } catch (e) {} };
+  const B = () => { try { return BASE; } catch (e) { return null; } };
+  let D = lg() || { ped: null, srv: null, t: 0 }, ST = { mes: 0, cargando: false, err: "", srvErr: "" };
+  const activa = () => { try { return vistaMas === "servicio"; } catch (e) { return false; } };
+  async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; ST.srvErr = ""; pintar();
+    const [a, b] = await Promise.all([llamar({ accion: "trazaVer", dias: 400 }), llamar({ accion: "servicioVer", dias: 400 })]);
+    if (a && a.ok) D.ped = a.pedidos || []; else ST.err = (a && a.error) || "No se pudo leer la trazabilidad.";
+    if (b && b.ok) D.srv = { fotos: b.fotos || {}, entregas: b.entregas || [] }; else ST.srvErr = b && /desconocid/i.test(String(b.error || "")) ? "El script de Google aún no tiene la lectura de stock y entregas (se actualiza solo dentro de la hora)." : (b && b.error) || "No se pudo leer stock y entregas.";
+    if ((a && a.ok) || (b && b.ok)) { D.t = Date.now(); ls(D); } ST.cargando = false; pintar(); }
+  /* ---------- cálculos ---------- */
+  function base() { const b = B(); if (!b || !b.rows) return null; const T = (b.vend || []).findIndex(v => /tienda/i.test(v)), cods = (b.productos || []).map(p => String(p[2])), desc = new Set((b.desc || []).map(String));
+    const rows = b.rows.map(r => ({ cli: r[0], cod: cods[r[1]], k: (r[8] || b.anio) * 100 + r[2], cant: r[4], neto: r[5], v: r[7] })).filter(r => r.v !== T);
+    const com = {}; (b.clientes || []).forEach(c => { com[norm(c[0])] = norm(c[1]); });
+    const nom = {}; (b.productos || []).forEach(p => { nom[String(p[2])] = p[0]; });
+    return { b, rows, desc, com, nom }; }
+  const realEnt = p => { const e = (p.eventos || []).filter(x => x.estado === "entregado").pop(); return e && !/sistema|auto/i.test(String(e.origen || "")) ? e : null; };
+  const emision = p => { const m = String(p.num || "").match(/(20\d\d)(\d\d)(\d\d)/); return m ? m[1] + "-" + m[2] + "-" + m[3] : ""; };
+  function ciclo(P, k) { const L = (P || []).filter(p => p.recibido && p.despachado && p.estado !== "anulado" && ym(dia(p.despachado)) === k), d = L.map(p => hab(dia(p.recibido), dia(p.despachado)));
+    const tarde = L.filter(p => { const e = emision(p); return e && hab(e, dia(p.recibido)) >= 2; }).length;
+    return { n: d.length, med: med(d), p90: p90(d), le2: pct(d.filter(x => x <= 2).length, d.length), le1: pct(d.filter(x => x <= 1).length, d.length), tarde }; }
+  function atrasados(P, X) { const h = hoy(), L = [], ya = new Set();
+    (P || []).forEach(p => { if (["despachado", "en_ruta", "entregado", "anulado"].indexOf(p.estado) >= 0 || !p.recibido) return;   /* una NP que Defontana aún tiene pendiente cuenta aunque la ruta la diera por despachada */
+      const npn = String(p.np || (String(p.num).match(/^NP\s*(\d+)/) || [])[1] || ""); if (npn) ya.add(npn); L.push({ cli: p.cliente, num: p.num, d: hab(dia(p.recibido), h), de: /^NP/.test(String(p.num)) ? "Ruta" : "App" }); });
+    const docs = {}; ((X && X.b.cots) || []).forEach(c => { const k = String(c[0]); if (ya.has(k)) return; const m = String(c[1] || "").match(/(\d\d)\/(\d\d)\/(\d{4})/); if (!m) return;
+      const o = docs[k] = docs[k] || { cli: c[2], num: "NP " + k, f: m[3] + "-" + m[2] + "-" + m[1], monto: 0, de: "Defontana", items: [] }; o.monto += Number(c[7]) || 0; o.items.push(String(c[6] || "")); });
+    Object.values(docs).forEach(o => { o.d = hab(o.f, h); L.push(o); });
+    L.sort((a, b) => b.d - a.d); const t = { a: L.filter(x => x.d <= 2).length, b: L.filter(x => x.d > 2 && x.d <= 5).length, c: L.filter(x => x.d > 5).length };
+    return { L, t, atr: L.filter(x => x.d > 2), docs: Object.values(docs) }; }
+  function aTiempo(P, k, X) { const L = []; (P || []).forEach(p => { const e = realEnt(p); if (!e) return; const fe = dia(e.fecha || p.entregado); if (ym(fe) !== k) return;
+      let comp = /^\d{4}-\d{2}-\d{2}$/.test(String(p.compromiso || "")) ? p.compromiso : "";
+      if (!comp && p.despachado) { const cm = X && X.com[norm(p.cliente)]; comp = habMas(dia(p.despachado), cm && CERCA[cm] ? 1 : 2); }
+      if (comp) L.push({ cli: p.cliente, num: p.num, fe, comp, ok: fe <= comp }); });
+    return { n: L.length, ok: L.filter(x => x.ok).length, pct: pct(L.filter(x => x.ok).length, L.length), tarde: L.filter(x => !x.ok) }; }
+  function activos(X, k) { const ks = [ymMas(k, -2), ymMas(k, -1), k], A = {}; X.rows.forEach(r => { if (ks.indexOf(r.k) >= 0 && r.neto > 0 && !X.desc.has(r.cod)) A[r.cod] = (A[r.cod] || 0) + r.neto; }); return A; }
+  function dispo(X, k, S) { if (!X || !S || !S.fotos) return null; const A = activos(X, k), tot = Object.values(A).reduce((s, x) => s + x, 0), n = Object.keys(A).length;
+    const F = Object.keys(S.fotos).filter(d => ym(d) === k).sort(); if (!F.length || !n) return { fotos: 0, n };
+    let sv = 0, sp = 0; const dias0 = {}; F.forEach(d => { const z = new Set((S.fotos[d].d0 || []).map(String)), q = Object.keys(A).filter(c => z.has(c)); q.forEach(c => dias0[c] = (dias0[c] || 0) + 1);
+      sv += 1 - q.length / n; sp += 1 - q.reduce((s, c) => s + A[c], 0) / tot; });
+    const peor = Object.keys(dias0).sort((a, b) => dias0[b] - dias0[a] || A[b] - A[a]).slice(0, 8).map(c => ({ cod: c, nom: X.nom[c] || c, dias: dias0[c] }));
+    return { fotos: F.length, n, simple: Math.round(1000 * sv / F.length) / 10, pond: Math.round(1000 * sp / F.length) / 10, peor, desde: F[0], hasta: F[F.length - 1] }; }
+  function quiebresHoy(X, at) { if (!X) return []; const k = ym(hoy()), A = activos(X, k), st = X.b.stock || {};
+    return Object.keys(A).filter(c => !((Number(st[c]) || 0) > 0)).sort((a, b) => A[b] - A[a]).map(c => { const nn = norm(X.nom[c] || "");
+      const esp = nn ? at.docs.filter(o => o.items.some(i => norm(i) === nn)) : []; return { cod: c, nom: X.nom[c] || c, esp: esp.length, monto: esp.reduce((s, o) => s + o.monto, 0) }; }); }
+  function nc(X, k) { if (!X) return null; const L = X.rows.filter(r => r.k === k); if (!L.length) return null; const n = -L.filter(r => r.neto < 0).reduce((s, r) => s + r.neto, 0), v = L.reduce((s, r) => s + r.neto, 0);
+    const cl = {}; L.filter(r => r.neto < 0).forEach(r => { cl[r.cli] = (cl[r.cli] || 0) - r.neto; });
+    const top = Object.keys(cl).sort((a, b) => cl[b] - cl[a]).slice(0, 5).map(i => ({ cli: ((X.b.clientes || [])[i] || [i])[0], m: cl[i] }));
+    return { nc: n, bruto: v + n, pct: pct(n, v + n), lin: L.filter(r => r.neto < 0).length, top }; }
+  function conforme(S, k) { if (!S || !S.entregas) return null; const L = S.entregas.filter(e => ym(e[0]) === k); return { n: L.length, ok: L.filter(e => /conforme/i.test(e[1])).length, pct: pct(L.filter(e => /conforme/i.test(e[1])).length, L.length), mal: L.filter(e => !/conforme/i.test(e[1])) }; }
+  function todo(k) { const X = base(), P = D.ped, S = D.srv; return { k, X, ci: P ? ciclo(P, k) : null, ot: P ? aTiempo(P, k, X) : null, di: dispo(X, k, S), nc: nc(X, k), co: conforme(S, k) }; }
+  /* ---------- semáforo ---------- */
+  const sem = (v, meta, menor, n) => v == null || (n != null && n < MIN_N) ? "g" : (menor ? v <= meta : v >= meta) ? "v" : (menor ? v <= meta + 5 : v >= meta - 5) ? "a" : "r";
+  const tarj = (t, v, clase, meta, det) => `<div class="ns-c ${clase}"><h3>${t}</h3><div class="ns-v">${v}</div><p class="ns-m">Meta ${meta}</p>${det ? `<p>${det}</p>` : ""}</div>`;
+  const pocos = n => n != null && n < MIN_N ? ` · pocos datos (${n})` : "";
+  /* ---------- pantalla ---------- */
+  function pintar() { const box = $c("masBody"); if (!box || !activa()) return; const h = hoy(), kH = ym(h);
+    if (!ST.mes) ST.mes = +h.slice(8, 10) <= 7 ? ymMas(kH, -1) : kH;
+    const R = todo(ST.mes), X = R.X, at = atrasados(D.ped, X), Q = quiebresHoy(X, at);
+    const c1 = R.ci ? sem(R.ci.le2, META.ciclo, false, R.ci.n) : "g", c2 = D.ped ? (at.t.c ? "r" : at.t.b ? "a" : "v") : "g";
+    const c3 = R.ot ? sem(R.ot.pct, META.otd, false, R.ot.n) : "g", c5 = R.di && R.di.fotos ? sem(R.di.pond, META.disp, false) : "g";
+    const c6 = R.nc ? sem(R.nc.pct, META.nc, true) : "g", c7 = R.co ? sem(R.co.pct, META.conf, false, R.co.n) : "g";
+    const ed = D.t ? new Date(D.t).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    const cards = [
+      tarj("1 · Pedido a factura", R.ci && R.ci.n ? num(R.ci.le2) + " %<small style=\"font-size:.7rem;font-weight:700\"> en ≤ 2 días</small>" : "—", c1, "≥ 85 % en ≤ 2 días hábiles",
+        R.ci && R.ci.n ? `Mediana ${num(R.ci.med)} · P90 ${num(R.ci.p90)} días hábiles · ${R.ci.n} pedidos${pocos(R.ci.n)}${R.ci.tarde ? ` · ${R.ci.tarde} notas llegaron 2+ días después de emitidas` : ""}` : "Sin pedidos facturados en el mes."),
+      tarj("2 · Pedidos atrasados (hoy)", String(at.t.c), c2, "0 con más de 5 días", `Sin facturar: ${at.t.a} con 0–2 días · ${at.t.b} con 3–5 · ${at.t.c} con más de 5`),
+      tarj("3 · Entrega a tiempo", R.ot && R.ot.n ? num(R.ot.pct) + " %" : "—", c3, "≥ 95 %", R.ot && R.ot.n ? `${R.ot.ok} de ${R.ot.n} entregas reales${pocos(R.ot.n)}` : "Sin entregas registradas por el chofer este mes (el «entregado automático» no cuenta)."),
+      tarj("4 · Pedido completo", "—", "g", "≥ 98 % de unidades", "Aún no se mide: falta comparar las líneas de cada nota con las de su factura."),
+      tarj("5 · Disponibilidad de stock", R.di && R.di.fotos ? num(R.di.pond) + " %" : "—", c5, "≥ 97 % ponderado por venta",
+        R.di && R.di.fotos ? `${num(R.di.simple)} % de ${R.di.n} productos activos · ${R.di.fotos} fotos diarias` : D.srv ? "Sin fotos de stock este mes." : ST.srvErr || "Leyendo fotos de stock…"),
+      tarj("6 · Notas de crédito", R.nc ? num(R.nc.pct) + " %" : "—", c6, "≤ 2 % de lo facturado", R.nc ? `${mm(R.nc.nc)} sobre ${mm(R.nc.bruto)} · ${R.nc.lin} líneas` : "Sin ventas del mes."),
+      tarj("7 · Entrega conforme", R.co && R.co.n ? num(R.co.pct) + " %" : "—", c7, "≥ 97 %", R.co && R.co.n ? `${R.co.ok} de ${R.co.n} paradas registradas${pocos(R.co.n)}` : D.srv ? "Sin entregas registradas este mes." : ST.srvErr || "Leyendo entregas…")];
+    const meses = [0, -1, -2, -3].map(n => ymMas(ST.mes, n)).reverse(), RM = meses.map(todo);
+    const fila = (t, f) => `<tr><td>${t}</td>${RM.map(r => `<td>${f(r)}</td>`).join("")}</tr>`;
+    const tabla = `<div class="ns-tw"><table class="ns-t"><thead><tr><th>Indicador</th>${meses.map(k => `<th>${MESES[k % 100 - 1].slice(0, 3)} ${String(Math.floor(k / 100)).slice(2)}</th>`).join("")}</tr></thead><tbody>
+      ${fila("Pedido a factura ≤ 2 días", r => r.ci && r.ci.n ? num(r.ci.le2) + " %" : "—")}${fila("Mediana (días háb.)", r => r.ci && r.ci.n ? num(r.ci.med) : "—")}
+      ${fila("Entrega a tiempo", r => r.ot && r.ot.n ? num(r.ot.pct) + " %" : "—")}${fila("Disponibilidad pond.", r => r.di && r.di.fotos ? num(r.di.pond) + " %" : "—")}
+      ${fila("Notas de crédito", r => r.nc ? num(r.nc.pct) + " %" : "—")}${fila("Entrega conforme", r => r.co && r.co.n ? num(r.co.pct) + " %" : "—")}</tbody></table></div>`;
+    const li = (L, f, vacio) => L.length ? `<ul class="ns-l">${L.map(f).join("")}</ul>` : `<p class="ns-nota">${vacio}</p>`;
+    const exc = `<h3 class="ns-sub">Pedidos sin facturar con más de 2 días hábiles</h3>${li(at.atr.slice(0, 30), o => `<li><b>${esc(o.cli)}</b> <small>${esc(o.num)} · ${o.de}</small> · <span class="ns-at">${o.d} días hábiles</span>${o.monto ? ` · ${mm(o.monto)}` : ""}</li>`, "Ninguno.")}
+      <h3 class="ns-sub">Productos activos sin stock hoy</h3>${li(Q.slice(0, 20), q => `<li><b>${esc(q.nom)}</b> <small>${esc(q.cod)}</small>${q.esp ? ` · <span class="ns-at">${q.esp} NP pendientes lo piden (${mm(q.monto)})</span>` : ""}</li>`, X && X.b.stock ? "Ninguno." : "Sin datos de stock.")}
+      ${R.di && R.di.peor && R.di.peor.length ? `<h3 class="ns-sub">Más días sin stock en ${ymTxt(ST.mes).toLowerCase()}</h3>${li(R.di.peor, q => `<li><b>${esc(q.nom)}</b> · ${q.dias} de ${R.di.fotos} fotos en 0</li>`, "")}` : ""}
+      ${R.ot && R.ot.tarde.length ? `<h3 class="ns-sub">Entregas fuera de plazo</h3>${li(R.ot.tarde, o => `<li><b>${esc(o.cli)}</b> <small>${esc(o.num)}</small> · entregado ${o.fe.slice(8)}-${o.fe.slice(5, 7)}, comprometido ${o.comp.slice(8)}-${o.comp.slice(5, 7)}</li>`, "")}` : ""}
+      ${R.co && R.co.mal.length ? `<h3 class="ns-sub">Entregas no conformes</h3>${li(R.co.mal, e => `<li><b>${esc(e[1])}</b> <small>${e[0].slice(8)}-${e[0].slice(5, 7)}${e[2] ? " · NP " + esc(e[2]) : ""}${e[3] ? " · fuera de ruta" : ""}</small></li>`, "")}` : ""}
+      ${R.nc && R.nc.top.length ? `<h3 class="ns-sub">Clientes con más notas de crédito</h3>${li(R.nc.top, o => `<li><b>${esc(o.cli)}</b> · ${mm(o.m)}</li>`, "")}` : ""}`;
+    box.innerHTML = `<div class="card ns-w"><h2>Nivel de servicio <small>distribuidora · días hábiles</small></h2>
+      <div class="ns-nav"><button type="button" data-nsg="-1" aria-label="Mes anterior">◀</button><b>${ymTxt(ST.mes)}<small>${ST.mes === kH ? "mes en curso, hasta hoy" : "mes cerrado"}</small></b><button type="button" data-nsg="1" aria-label="Mes siguiente"${ST.mes >= kH ? " disabled" : ""}>▶</button></div>
+      ${ST.cargando ? '<p class="ns-nota">Leyendo trazabilidad, stock y entregas…</p>' : ""}${ST.err ? `<p class="ns-av">${esc(ST.err)}${D.ped ? " Se muestra la última lectura." : ""}</p>` : ""}${ST.srvErr && !ST.err ? `<p class="ns-av">${esc(ST.srvErr)}</p>` : ""}
+      <div class="ns-g">${cards.join("")}</div>
+      <p class="ns-nota">Verde cumple la meta, amarillo a 5 puntos o menos, rojo más lejos, gris sin datos suficientes (menos de ${MIN_N} casos). Los pedidos a factura cubren solo los que pasan por la app, el portal o una ruta.</p>
+      <h3 class="ns-sub">Últimos 4 meses</h3>${tabla}${exc}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" class="ns-b" data-nsx="1">⬇ Excel</button><button type="button" class="ns-b" data-nsr="1">↻ Actualizar</button></div>
+      <p class="ns-nota">${ed ? "Trazabilidad y entregas leídas el " + ed + "." : ""} Ventas, notas de crédito y stock: datos de Drive del paquete de Gerencia.</p></div>`; }
+  function excel() { const meses = [0, -1, -2, -3].map(n => ymMas(ST.mes, n)).reverse(), RM = meses.map(todo), f = [["Nivel de servicio HWF · distribuidora"], [], ["Indicador", "Meta"].concat(meses.map(ymTxt))];
+    const add = (t, m, g) => f.push([t, m].concat(RM.map(g)));
+    add("Pedido a factura: % en ≤ 2 días hábiles", "≥ 85 %", r => r.ci && r.ci.n ? r.ci.le2 : ""); add("Pedido a factura: mediana (días hábiles)", "≤ 1", r => r.ci && r.ci.n ? r.ci.med : "");
+    add("Pedido a factura: P90 (días hábiles)", "", r => r.ci && r.ci.n ? r.ci.p90 : ""); add("Pedido a factura: pedidos", "", r => r.ci ? r.ci.n : "");
+    add("Entrega a tiempo %", "≥ 95 %", r => r.ot && r.ot.n ? r.ot.pct : ""); add("Entregas reales", "", r => r.ot ? r.ot.n : "");
+    add("Disponibilidad ponderada %", "≥ 97 %", r => r.di && r.di.fotos ? r.di.pond : ""); add("Disponibilidad simple %", "", r => r.di && r.di.fotos ? r.di.simple : "");
+    add("Notas de crédito % de lo facturado", "≤ 2 %", r => r.nc ? r.nc.pct : ""); add("Notas de crédito $", "", r => r.nc ? Math.round(r.nc.nc) : "");
+    add("Entrega conforme %", "≥ 97 %", r => r.co && r.co.n ? r.co.pct : ""); add("Paradas registradas", "", r => r.co ? r.co.n : "");
+    const at = atrasados(D.ped, base()); f.push([], ["Pedidos sin facturar con más de 2 días hábiles (hoy)"], ["Cliente", "Pedido", "Origen", "Días hábiles"]); at.atr.forEach(o => f.push([o.cli, o.num, o.de, o.d]));
+    try { const b = window.hwfXlsx(f, "Nivel de servicio"), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = "Nivel_de_servicio_" + ST.mes + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+    catch (e) { alert("No se pudo armar el Excel."); } }
+  document.addEventListener("click", e => { if (!activa() || !e.target.closest) return; const box = $c("masBody"); if (!box || !box.contains(e.target)) return;
+    const g = e.target.closest("[data-nsg]"); if (g) { ST.mes = ymMas(ST.mes, +g.dataset.nsg); if (ST.mes > ym(hoy())) ST.mes = ym(hoy()); pintar(); return; }
+    if (e.target.closest("[data-nsx]")) { excel(); return; } if (e.target.closest("[data-nsr]")) cargar(); });
+  const GLI = '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/><path d="M19 6l-3 3-2-2"/>';
+  const ICO = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-servicio" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5FD3A0"/><stop offset="1" stop-color="#1C7A4E"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-servicio)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + GLI + '</g></svg>';
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.servicio = "Nivel de servicio"; if (typeof NAV_MICO !== "undefined") NAV_MICO.servicio = GLI; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="servicio"]'); if (b && !b.querySelector("svg") && typeof NAV_MICO !== "undefined") b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GLI}</svg><span>Nivel de servicio</span>`; }
+  { const poner = () => { const p = $c("snPanel"); if (!p) return; p.querySelectorAll('[data-m="servicio"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    const iv = setInterval(() => { const p = $c("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  const _pm = pintarMas; pintarMas = function () { if (activa()) { pintar(); if (!ST.cargando && Date.now() - (D.t || 0) > 5 * 60e3) cargar(); return; } return _pm.apply(this, arguments); };
+  window.hwfServicio = { cargar, pintar, calc: k => todo(k), hab, atrasados: () => atrasados(D.ped, base()), set: d => { D = Object.assign({ t: Date.now() }, d); } };
 })();
 </script>
 </body>
