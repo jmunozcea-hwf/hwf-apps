@@ -545,7 +545,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201190357";
+const HWF_VER = "20261201194109";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -5002,6 +5002,119 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     $l("lrAvOk").onclick = () => { const a = $l("lrAviso"); if (a) a.remove(); }; }
   aviso();
   try { if (typeof SEC !== "undefined" && SEC === "rutas" && typeof DATA === "function" && DATA() && $l("rVeh")) pintarRutas(); } catch (e) {}
+})();
+</script>
+<style>/* patch_servicio */
+.ns-w{min-width:0}.ns-w h2 small{font-weight:400;color:var(--muted);font-size:.78rem}
+.ns-nav{display:flex;align-items:center;gap:8px;margin:8px 0}.ns-nav b{flex:1;text-align:center}.ns-nav small{display:block;font-weight:400;color:var(--muted);font-size:.74rem}
+.ns-nav button,.ns-b{border:1.5px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:7px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:40px;min-width:40px}
+.ns-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}
+.ns-c{border:1px solid var(--line);border-left:5px solid var(--nsc,#9AA7B2);border-radius:12px;padding:9px 10px;background:var(--surface);min-width:0}
+.ns-c.v{--nsc:var(--ok,var(--verde))}.ns-c.a{--nsc:#E0A030}.ns-c.r{--nsc:var(--bad,var(--rojo))}.ns-c.g{--nsc:#9AA7B2}
+.ns-c h3{margin:0;font-size:.76rem;font-weight:800;color:var(--muted);line-height:1.2}.ns-c .ns-v{font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums;margin:2px 0;overflow-wrap:anywhere}
+.ns-c p{margin:0;font-size:.74rem;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}.ns-c .ns-m{font-weight:700}
+.ns-t{width:100%;border-collapse:collapse;font-size:.78rem;margin:6px 0}.ns-t th,.ns-t td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.ns-t th:first-child,.ns-t td:first-child{text-align:left}.ns-t th{color:var(--muted);font-weight:700}
+.ns-tw{overflow-x:auto;max-width:100%}
+.ns-w .ns-t{width:100%!important;min-width:0!important;table-layout:fixed!important;display:table!important}.ns-w .ns-t th:first-child{width:36%!important}.ns-w .ns-t th,.ns-w .ns-t td{white-space:normal;letter-spacing:0;text-transform:none;font-size:.74rem;padding:5px 3px;min-width:0;overflow-wrap:anywhere}
+.ns-l{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}.ns-l li{font-size:.8rem;border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:var(--surface);overflow-wrap:anywhere}
+.ns-l li b{font-weight:800}.ns-l li small{color:var(--muted)}.ns-l li .ns-at{color:var(--bad,var(--rojo));font-weight:800}
+.ns-av{font-size:.8rem;border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--warn-s,#FFF1DC);color:var(--warn,#8A5300)}
+.ns-sub{margin:12px 0 4px;font-size:.9rem}.ns-nota{font-size:.74rem;color:var(--muted);margin:6px 0}
+.ns-b:focus-visible,.ns-nav button:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+</style>
+<script>/* patch_servicio: Logística → Panel › «Nivel de servicio» (vista reducida, 01-12-2026) */
+(function () {
+  if (typeof pintarDash !== "function" || !document.getElementById("s-dash")) return;
+  const FER = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+  const META = { ciclo: 85, med: 1, atr: 0, otd: 95, comp: 98, disp: 97, nc: 2, conf: 97 }, MIN_N = 10, CERCA = { "CURICO": 1 };
+  /* ---------- fechas (hora de Chile) y días hábiles ---------- */
+  const fCL = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
+  const dia = x => { if (!x) return ""; if (/^\d{4}-\d{2}-\d{2}$/.test(String(x))) return String(x); const d = new Date(x); return isNaN(d) ? "" : fCL.format(d); };
+  const dD = s => new Date(s + "T12:00:00Z"), iso = d => d.toISOString().slice(0, 10), mas1 = s => { const d = dD(s); d.setUTCDate(d.getUTCDate() + 1); return iso(d); };
+  const habil = s => { const w = dD(s).getUTCDay(); return w > 0 && w < 6 && !FER.has(s); };
+  const hab = (a, b) => { let n = 0, d = a, g = 0; if (!a || !b || b <= a) return 0; while (d < b && g++ < 400) { d = mas1(d); if (habil(d)) n++; } return n; };
+  const habMas = (a, n) => { let d = a, k = 0, g = 0; while (k < n && g++ < 60) { d = mas1(d); if (habil(d)) k++; } return d; };
+  const hoy = () => fCL.format(new Date()), ym = s => +s.slice(0, 4) * 100 + +s.slice(5, 7);
+  const ymTxt = k => MESES[k % 100 - 1] + " " + Math.floor(k / 100), ymMas = (k, n) => { let a = Math.floor(k / 100), m = k % 100 - 1 + n; a += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return a * 100 + m + 1; };
+  const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 : null, med = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  const p90 = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)]; };
+  const num = x => x == null ? "—" : String(x).replace(".", ","), mm = n => "$" + (Math.round(n / 1e5) / 10).toLocaleString("es-CL") + " MM";
+  const realEnt = p => { const e = (p.eventos || []).filter(x => x.estado === "entregado").pop(); return e && !/sistema|auto/i.test(String(e.origen || "")) ? e : null; };
+  const emision = p => { const m = String(p.num || "").match(/(20\d\d)(\d\d)(\d\d)/); return m ? m[1] + "-" + m[2] + "-" + m[3] : ""; };
+  function ciclo(P, k) { const L = (P || []).filter(p => p.recibido && p.despachado && p.estado !== "anulado" && ym(dia(p.despachado)) === k), d = L.map(p => hab(dia(p.recibido), dia(p.despachado)));
+    const tarde = L.filter(p => { const e = emision(p); return e && hab(e, dia(p.recibido)) >= 2; }).length;
+    return { n: d.length, med: med(d), p90: p90(d), le2: pct(d.filter(x => x <= 2).length, d.length), le1: pct(d.filter(x => x <= 1).length, d.length), tarde }; }
+  function atrasados(P, cots) { const h = hoy(), L = [], ya = new Set();
+    (P || []).forEach(p => { if (["despachado", "en_ruta", "entregado", "anulado"].indexOf(p.estado) >= 0 || !p.recibido) return;   /* una NP que Defontana aún tiene pendiente cuenta aunque la ruta la diera por despachada */
+      const npn = String(p.np || (String(p.num).match(/^NP\s*(\d+)/) || [])[1] || ""); if (npn) ya.add(npn); L.push({ cli: p.cliente, num: p.num, d: hab(dia(p.recibido), h), de: /^NP/.test(String(p.num)) ? "Ruta" : "App" }); });
+    const docs = {}; (cots || []).forEach(c => { const k = String(c[0]); if (ya.has(k)) return; const m = String(c[1] || "").match(/(\d\d)\/(\d\d)\/(\d{4})/); if (!m) return;
+      const o = docs[k] = docs[k] || { cli: c[2], num: "NP " + k, f: m[3] + "-" + m[2] + "-" + m[1], monto: 0, de: "Defontana", items: [] }; o.monto += Number(c[7]) || 0; o.items.push(String(c[6] || "")); });
+    Object.values(docs).forEach(o => { o.d = hab(o.f, h); L.push(o); });
+    L.sort((a, b) => b.d - a.d); const t = { a: L.filter(x => x.d <= 2).length, b: L.filter(x => x.d > 2 && x.d <= 5).length, c: L.filter(x => x.d > 5).length };
+    return { L, t, atr: L.filter(x => x.d > 2), docs: Object.values(docs) }; }
+  /* semana ISO «2026-W49» y día 1 (lunes) … 7 (domingo) de una fecha aaaa-mm-dd */
+  const semIso = s => { const d = dD(s), w = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - w); const y = d.getUTCFullYear(), n = Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return y + "-W" + String(n).padStart(2, "0"); };
+  const dow = s => dD(s).getUTCDay() || 7;
+  /* compromiso por calendario: primer día programado para la comuna desde el día hábil siguiente a la factura; "" si la semana no está programada o no aparece en 3 semanas */
+  function compCal(desp, cm, cal) { if (!cm || !cal) return ""; let d = habMas(desp, 1);
+    for (let g = 0; g < 21; g++, d = mas1(d)) { const S = cal[semIso(d)]; if (!S) return ""; const w = dow(d); if (w > 6) continue;
+      if ((S[w] || []).some(c => norm(c) === cm)) return d; }
+    return ""; }
+  function aTiempo(P, k, com, S) { const L = []; (P || []).forEach(p => { const e = realEnt(p); if (!e) return; const fe = dia(e.fecha || p.entregado); if (ym(fe) !== k) return;
+      let comp = /^\d{4}-\d{2}-\d{2}$/.test(String(p.compromiso || "")) ? p.compromiso : "", de = comp ? "pedido" : "";
+      if (!comp && p.despachado) { const cm = com && com[norm(p.cliente)], c = compCal(dia(p.despachado), cm, S && S.cal);
+        if (c) { comp = c; de = "calendario"; } else { comp = habMas(dia(p.despachado), cm && CERCA[cm] ? 1 : 2); de = "regla"; } }
+      if (comp) L.push({ cli: p.cliente, num: p.num, fe, comp, de, ok: fe <= comp }); });
+    return { n: L.length, ok: L.filter(x => x.ok).length, pct: pct(L.filter(x => x.ok).length, L.length), tarde: L.filter(x => !x.ok), cal: L.filter(x => x.de === "calendario").length }; }
+  /* pedido completo: servicio_completo.json del script, por mes de la factura */
+  function completo(S, k, P) { if (!S || !S.completo) return null; const nm = {}; (P || []).forEach(p => { nm[p.pedido] = p; });
+    const L = Object.keys(S.completo).map(id => { const x = S.completo[id]; return { id, f: String(x[0]), lp: +x[1] || 0, lc: +x[2] || 0, up: +x[3] || 0, us: +x[4] || 0 }; }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.f) && ym(x.f) === k && x.up > 0);
+    const up = L.reduce((s, x) => s + x.up, 0), us = L.reduce((s, x) => s + x.us, 0), ok = L.filter(x => x.lc >= x.lp).length;
+    const mal = L.filter(x => x.us < x.up).sort((a, b) => (a.us / a.up) - (b.us / b.up)).map(x => Object.assign(x, { cli: (nm[x.id] || {}).cliente || "", num: (nm[x.id] || {}).num || x.id }));
+    return { n: L.length, up, us, pct: pct(us, up), ped: pct(ok, L.length), ok, mal }; }
+  function conforme(S, k) { if (!S || !S.entregas) return null; const L = S.entregas.filter(e => ym(e[0]) === k); return { n: L.length, ok: L.filter(e => /conforme/i.test(e[1])).length, pct: pct(L.filter(e => /conforme/i.test(e[1])).length, L.length), mal: L.filter(e => !/conforme/i.test(e[1])) }; }
+  /* ---------- semáforo ---------- */
+  const sem = (v, meta, menor, n) => v == null || (n != null && n < MIN_N) ? "g" : (menor ? v <= meta : v >= meta) ? "v" : (menor ? v <= meta + 5 : v >= meta - 5) ? "a" : "r";
+  const tarj = (t, v, clase, meta, det) => `<div class="ns-c ${clase}"><h3>${t}</h3><div class="ns-v">${v}</div><p class="ns-m">Meta ${meta}</p>${det ? `<p>${det}</p>` : ""}</div>`;
+  const pocos = n => n != null && n < MIN_N ? ` · pocos datos (${n})` : "";
+  const $c = id => document.getElementById(id), K = "hwf-ns-log";
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave, app: "logistica" }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = () => { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { return null; } };
+  let D = lg() || { ped: null, srv: null, t: 0 }, ST = { cargando: false, err: "" };
+  const datos = () => { try { return DATA() || {}; } catch (e) { return {}; } };
+  async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; pintar();
+    const [a, b] = await Promise.all([llamar({ accion: "trazaVer", dias: 70 }), llamar({ accion: "servicioVer", dias: 70 })]);
+    if (a && a.ok) D.ped = a.pedidos || []; else ST.err = (a && a.error) || "No se pudo leer la trazabilidad.";
+    if (b && b.ok) D.srv = { entregas: b.entregas || [], completo: b.completo || null, cal: b.cal || {} }; else if (!ST.err) ST.err = b && /desconocid|Solo Gerencia/i.test(String(b.error || "")) ? "El script de Google aún no tiene esta lectura para Logística (se actualiza solo dentro de la hora)." : (b && b.error) || "No se pudo leer entregas.";
+    if ((a && a.ok) || (b && b.ok)) { D.t = Date.now(); try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} } ST.cargando = false; pintar(); }
+  function calc() { const h = hoy(), k = +h.slice(8, 10) <= 7 ? ymMas(ym(h), -1) : ym(h), X = datos(), com = {}; (X.clientes || []).forEach(c => { com[norm(c[0])] = norm(c[1]); });
+    return { k, at: atrasados(D.ped, X.cots), ot: D.ped ? aTiempo(D.ped, k, com, D.srv) : null, cp: completo(D.srv, k, D.ped), co: conforme(D.srv, k) }; }
+  function pintar() { const dash = $c("s-dash"); if (!dash || !dash.children.length) return; const R = calc(), at = R.at;
+    const c2 = D.ped ? (at.t.c ? "r" : at.t.b ? "a" : "v") : "g", c3 = R.ot ? sem(R.ot.pct, META.otd, false, R.ot.n) : "g", c4 = R.cp && R.cp.n ? sem(R.cp.pct, META.comp, false, R.cp.n) : "g", c7 = R.co ? sem(R.co.pct, META.conf, false, R.co.n) : "g";
+    const li = (L, f) => `<ul class="ns-l">${L.map(f).join("")}</ul>`;
+    const html = `<div class="card ns-w" id="nsLog"><h2>Nivel de servicio <small>${ymTxt(R.k)} · días hábiles</small></h2>
+      ${ST.cargando ? '<p class="ns-nota">Leyendo trazabilidad y entregas…</p>' : ""}${ST.err ? `<p class="ns-av">${esc(ST.err)}${D.ped ? " Se muestra la última lectura." : ""}</p>` : ""}
+      <div class="ns-g">
+      ${tarj("Pedidos atrasados (hoy)", D.ped ? String(at.t.c) : "—", c2, "0 con más de 5 días", D.ped ? `Sin facturar: ${at.t.a} con 0–2 días · ${at.t.b} con 3–5 · ${at.t.c} con más de 5` : "Leyendo…")}
+      ${tarj("Entrega a tiempo", R.ot && R.ot.n ? num(R.ot.pct) + " %" : "—", c3, "≥ 95 %", R.ot && R.ot.n ? `${R.ot.ok} de ${R.ot.n} entregas${pocos(R.ot.n)}` : "Sin entregas registradas por el chofer.")}
+      ${tarj("Pedido completo", R.cp && R.cp.n ? num(R.cp.pct) + " %" : "—", c4, "≥ 98 % de unidades", R.cp && R.cp.n ? `${num(R.cp.ped)} % de pedidos con todas sus líneas${pocos(R.cp.n)}` : "Sin pedidos facturados medibles.")}
+      ${tarj("Entrega conforme", R.co && R.co.n ? num(R.co.pct) + " %" : "—", c7, "≥ 97 %", R.co && R.co.n ? `${R.co.ok} de ${R.co.n} paradas${pocos(R.co.n)}` : "Sin entregas registradas.")}</div>
+      ${at.atr.length ? `<h3 class="ns-sub">Sin facturar con más de 2 días hábiles</h3>${li(at.atr.slice(0, 10), o => `<li><b>${esc(o.cli)}</b> <small>${esc(o.num)}</small> · <span class="ns-at">${o.d} días hábiles</span></li>`)}` : ""}
+      ${R.ot && R.ot.tarde.length ? `<h3 class="ns-sub">Entregas fuera de plazo</h3>${li(R.ot.tarde.slice(0, 10), o => `<li><b>${esc(o.cli)}</b> <small>${esc(o.num)}</small> · entregado ${o.fe.slice(8)}-${o.fe.slice(5, 7)}, plazo ${o.comp.slice(8)}-${o.comp.slice(5, 7)}${o.de === "calendario" ? " (calendario)" : ""}</li>`)}` : ""}
+      <p class="ns-nota">Verde cumple la meta, amarillo a 5 puntos o menos, rojo más lejos, gris con menos de ${MIN_N} casos. El detalle completo está en HWF Gerencia › Nivel de servicio.</p>
+      <button type="button" class="ns-b" data-nslr="1">↻ Actualizar</button></div>`;
+    const old = $c("nsLog"); if (old) old.outerHTML = html; else dash.insertAdjacentHTML("beforeend", html); }
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-nslr]")) cargar(); });
+  const _pd = pintarDash; pintarDash = function () { const r = _pd.apply(this, arguments); try { pintar(); if (!ST.cargando && Date.now() - (D.t || 0) > 5 * 60e3) cargar(); } catch (e) { console.error(e); } return r; };
+  try { if ($c("s-dash").children.length) { pintar(); cargar(); } } catch (e) {}
+  window.hwfServicioLog = { cargar, pintar, calc, set: d => { D = Object.assign({ t: Date.now() }, d); } };
 })();
 </script>
 </body></html>

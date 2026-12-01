@@ -8899,7 +8899,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201190357";
+const HWF_VER = "20261201194109";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10052,6 +10052,68 @@ function mnMetaV(v) { try { const B = typeof D !== "undefined" ? D : null, k = Y
   const ob = new MutationObserver(pedir); const ini = () => { try { ob.observe(document.body, { childList: true, subtree: true }); pedir(); } catch (e) {} };
   if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
   window.hwfMesSinVentas = mesSin;
+})();
+</script>
+<style>/* patch_nccausa */
+#ncCaus{min-width:0}#ncCaus h2 small{font-weight:400;color:var(--muted);font-size:.78rem}
+#ncCaus .nk-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#ncCaus .nk-b{border:1.5px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:7px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:40px}
+#ncCaus .nk-b[aria-pressed="true"]{background:var(--navy,#0B3146);color:#fff;border-color:var(--navy,#0B3146)}
+#ncCaus .nk-l{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+#ncCaus .nk-l li{border:1px solid var(--line);border-left:5px solid var(--bad,#B42318);border-radius:12px;padding:8px 10px;background:var(--surface);min-width:0}
+#ncCaus .nk-l li.ok{border-left-color:var(--ok,#1C7A4E)}
+#ncCaus .nk-h{display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;font-size:.84rem}#ncCaus .nk-h b{overflow-wrap:anywhere}
+#ncCaus .nk-s{font-size:.74rem;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
+#ncCaus .nk-f{display:grid;grid-template-columns:1fr;gap:6px}@media(min-width:620px){#ncCaus .nk-f{grid-template-columns:1.2fr 1fr auto}}
+#ncCaus select,#ncCaus input{width:100%;box-sizing:border-box;font:inherit;font-size:.85rem;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:inherit;min-height:40px;min-width:0}
+#ncCaus .nk-msg{font-size:.76rem;margin:4px 0 0}#ncCaus .nk-msg.mal{color:var(--bad,#B42318)}#ncCaus .nk-msg.bien{color:var(--ok,#1C7A4E)}
+#ncCaus .nk-nota{font-size:.74rem;color:var(--muted);margin:6px 0}
+#ncCaus .nk-b:focus-visible,#ncCaus select:focus-visible,#ncCaus input:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+</style>
+<script>/* patch_nccausa: Cobranza → «Notas de crédito · causa» (Gerencia y Administración) */
+(function () {
+  if (typeof pintarCobranza !== "function") return;
+  const K = "hwf-ncc", ADM = /\/administracion\//.test(location.pathname), $c = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pesos = n => "$" + Math.round(+n || 0).toLocaleString("es-CL"), fe = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || "")) ? s.slice(8, 10) + "-" + s.slice(5, 7) + "-" + s.slice(0, 4) : "";
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave, app: "admin" }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = () => { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { return null; } };
+  let D = lg() || { ncs: null, causas: {}, catalogo: [], t: 0 }, ST = { todas: false, cargando: false, err: "", msg: {} };
+  const enCob = () => { try { return vistaMas === "cobranza"; } catch (e) { return false; } };
+  async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; pintar();
+    const r = await llamar({ accion: "ncVer", dias: 90 }); ST.cargando = false;
+    if (r && r.ok) { D = { ncs: r.ncs || [], causas: r.causas || {}, catalogo: r.catalogo || [], al: r.al || "", t: Date.now() }; try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} }
+    else ST.err = r && /desconocid/i.test(String(r.error || "")) ? "El script de Google aún no tiene esta lista (se actualiza solo dentro de la hora)." : (r && r.error) || "No se pudo leer las notas de crédito.";
+    pintar(); }
+  function filas() { const L = (D.ncs || []).map(n => ({ num: String(n[0]), f: n[1], cli: n[2], neto: n[3], fac: n[4], k: D.causas[String(n[0])] || null })); return { L, sin: L.filter(x => !x.k) }; }
+  function pintar() { const mb = $c("masBody"); if (!mb || !enCob()) return; const F = filas(), V = ST.todas ? F.L : F.sin;
+    const op = sel => `<option value="">Elegir causa…</option>` + (D.catalogo || []).map(c => `<option${c === sel ? " selected" : ""}>${esc(c)}</option>`).join("");
+    const it = x => { const m = ST.msg[x.num]; return `<li class="${x.k ? "ok" : ""}" data-nk="${esc(x.num)}"><div class="nk-h"><b>NC ${esc(x.num)} · ${esc(x.cli)}</b><span>${pesos(x.neto)}</span></div>
+      <p class="nk-s">${fe(x.f)}${x.fac ? " · anula " + esc(x.fac) : ""}${x.k ? ` · anotada por ${esc(x.k.por || "")} el ${fe(x.k.en)}` : ""}</p>
+      <div class="nk-f"><select aria-label="Causa de la NC ${esc(x.num)}">${op(x.k && x.k.c)}</select><input type="text" maxlength="200" placeholder="Nota (obligatoria con «Otra»)" aria-label="Nota de la NC ${esc(x.num)}" value="${esc((x.k && x.k.n) || "")}">
+      <button type="button" class="nk-b" data-nkg="1">Guardar</button></div>${m ? `<p class="nk-msg ${m.ok ? "bien" : "mal"}" role="status">${esc(m.t)}</p>` : ""}</li>`; };
+    const html = `<div class="card" id="ncCaus"><h2>Notas de crédito · causa <small>distribuidora · últimos 90 días</small></h2>
+      <p class="nk-nota">Anota por qué se emitió cada nota de crédito. Con esto, Nivel de servicio muestra cuánto se debe a errores nuestros (despacho, precio, facturación, producto dañado) y cuánto a acuerdos con el cliente.</p>
+      ${ST.cargando ? '<p class="nk-nota">Leyendo notas de crédito…</p>' : ""}${ST.err ? `<p class="nk-msg mal">${esc(ST.err)}</p>` : ""}
+      ${D.ncs ? `<div class="nk-top"><b>${F.sin.length} sin causa</b><span class="nk-nota">de ${F.L.length}</span>
+        <button type="button" class="nk-b" data-nkt="1" aria-pressed="${ST.todas}">${ST.todas ? "Ver solo sin causa" : "Ver todas"}</button><button type="button" class="nk-b" data-nkr="1">↻ Actualizar</button></div>
+        ${V.length ? `<ul class="nk-l">${V.slice(0, 60).map(it).join("")}</ul>` : `<p class="nk-nota">${F.L.length ? "Todas tienen causa." : "No hay notas de crédito en los últimos 90 días (o el script aún no las ha leído de Drive)."}</p>`}` : ""}</div>`;
+    const old = $c("ncCaus"); if (old) old.outerHTML = html; else mb.insertAdjacentHTML("beforeend", html); }
+  async function guardar(li) { const num = li.dataset.nk, c = li.querySelector("select").value, n = li.querySelector("input").value.trim();
+    if (c === "Otra" && !n) { ST.msg[num] = { ok: false, t: "Con «Otra», escribe la causa en la nota." }; pintar(); return; }
+    ST.msg[num] = { ok: true, t: "Guardando…" }; pintar();
+    const r = await llamar({ accion: "ncCausa", num, causa: c, nota: n, por: ADM ? "Administración" : "Gerencia" });
+    if (r && r.ok) { if (r.causa) D.causas[num] = r.causa; else delete D.causas[num]; try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} ST.msg[num] = { ok: true, t: c ? "Guardado." : "Causa borrada." }; }
+    else ST.msg[num] = { ok: false, t: (r && r.error) || "No se pudo guardar." };
+    pintar(); }
+  document.addEventListener("click", e => { if (!e.target.closest) return; const box = $c("ncCaus"); if (!box || !box.contains(e.target)) return;
+    if (e.target.closest("[data-nkt]")) { ST.todas = !ST.todas; pintar(); return; } if (e.target.closest("[data-nkr]")) { cargar(); return; }
+    if (e.target.closest("[data-nkg]")) { const li = e.target.closest("[data-nk]"); if (li) guardar(li); } });
+  const _pc = pintarCobranza; pintarCobranza = function () { const r = _pc.apply(this, arguments); try { pintar(); if (!ST.cargando && Date.now() - (D.t || 0) > 5 * 60e3) cargar(); } catch (e) { console.error(e); } return r; };
+  window.hwfNcCausa = { cargar, pintar, filas, set: d => { D = Object.assign({ t: Date.now(), causas: {}, catalogo: [] }, d); } };
 })();
 </script>
 </body>

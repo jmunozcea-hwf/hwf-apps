@@ -5234,7 +5234,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201190357";
+const HWF_VER = "20261201194109";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -14752,6 +14752,68 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   window.hwfCal = { cargar, pintar: pintarV };
 })();
 </script>
+<style>/* patch_nccausa */
+#ncCaus{min-width:0}#ncCaus h2 small{font-weight:400;color:var(--muted);font-size:.78rem}
+#ncCaus .nk-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+#ncCaus .nk-b{border:1.5px solid var(--line);background:var(--surface);color:inherit;border-radius:10px;padding:7px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer;min-height:40px}
+#ncCaus .nk-b[aria-pressed="true"]{background:var(--navy,#0B3146);color:#fff;border-color:var(--navy,#0B3146)}
+#ncCaus .nk-l{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+#ncCaus .nk-l li{border:1px solid var(--line);border-left:5px solid var(--bad,#B42318);border-radius:12px;padding:8px 10px;background:var(--surface);min-width:0}
+#ncCaus .nk-l li.ok{border-left-color:var(--ok,#1C7A4E)}
+#ncCaus .nk-h{display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap;font-size:.84rem}#ncCaus .nk-h b{overflow-wrap:anywhere}
+#ncCaus .nk-s{font-size:.74rem;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
+#ncCaus .nk-f{display:grid;grid-template-columns:1fr;gap:6px}@media(min-width:620px){#ncCaus .nk-f{grid-template-columns:1.2fr 1fr auto}}
+#ncCaus select,#ncCaus input{width:100%;box-sizing:border-box;font:inherit;font-size:.85rem;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--surface);color:inherit;min-height:40px;min-width:0}
+#ncCaus .nk-msg{font-size:.76rem;margin:4px 0 0}#ncCaus .nk-msg.mal{color:var(--bad,#B42318)}#ncCaus .nk-msg.bien{color:var(--ok,#1C7A4E)}
+#ncCaus .nk-nota{font-size:.74rem;color:var(--muted);margin:6px 0}
+#ncCaus .nk-b:focus-visible,#ncCaus select:focus-visible,#ncCaus input:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+</style>
+<script>/* patch_nccausa: Cobranza → «Notas de crédito · causa» (Gerencia y Administración) */
+(function () {
+  if (typeof pintarCobranza !== "function") return;
+  const K = "hwf-ncc", ADM = /\/administracion\//.test(location.pathname), $c = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pesos = n => "$" + Math.round(+n || 0).toLocaleString("es-CL"), fe = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || "")) ? s.slice(8, 10) + "-" + s.slice(5, 7) + "-" + s.slice(0, 4) : "";
+  const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
+  async function llamar(d) { const c = conn(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave, app: "admin" }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
+  const lg = () => { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { return null; } };
+  let D = lg() || { ncs: null, causas: {}, catalogo: [], t: 0 }, ST = { todas: false, cargando: false, err: "", msg: {} };
+  const enCob = () => { try { return vistaMas === "cobranza"; } catch (e) { return false; } };
+  async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; pintar();
+    const r = await llamar({ accion: "ncVer", dias: 90 }); ST.cargando = false;
+    if (r && r.ok) { D = { ncs: r.ncs || [], causas: r.causas || {}, catalogo: r.catalogo || [], al: r.al || "", t: Date.now() }; try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} }
+    else ST.err = r && /desconocid/i.test(String(r.error || "")) ? "El script de Google aún no tiene esta lista (se actualiza solo dentro de la hora)." : (r && r.error) || "No se pudo leer las notas de crédito.";
+    pintar(); }
+  function filas() { const L = (D.ncs || []).map(n => ({ num: String(n[0]), f: n[1], cli: n[2], neto: n[3], fac: n[4], k: D.causas[String(n[0])] || null })); return { L, sin: L.filter(x => !x.k) }; }
+  function pintar() { const mb = $c("masBody"); if (!mb || !enCob()) return; const F = filas(), V = ST.todas ? F.L : F.sin;
+    const op = sel => `<option value="">Elegir causa…</option>` + (D.catalogo || []).map(c => `<option${c === sel ? " selected" : ""}>${esc(c)}</option>`).join("");
+    const it = x => { const m = ST.msg[x.num]; return `<li class="${x.k ? "ok" : ""}" data-nk="${esc(x.num)}"><div class="nk-h"><b>NC ${esc(x.num)} · ${esc(x.cli)}</b><span>${pesos(x.neto)}</span></div>
+      <p class="nk-s">${fe(x.f)}${x.fac ? " · anula " + esc(x.fac) : ""}${x.k ? ` · anotada por ${esc(x.k.por || "")} el ${fe(x.k.en)}` : ""}</p>
+      <div class="nk-f"><select aria-label="Causa de la NC ${esc(x.num)}">${op(x.k && x.k.c)}</select><input type="text" maxlength="200" placeholder="Nota (obligatoria con «Otra»)" aria-label="Nota de la NC ${esc(x.num)}" value="${esc((x.k && x.k.n) || "")}">
+      <button type="button" class="nk-b" data-nkg="1">Guardar</button></div>${m ? `<p class="nk-msg ${m.ok ? "bien" : "mal"}" role="status">${esc(m.t)}</p>` : ""}</li>`; };
+    const html = `<div class="card" id="ncCaus"><h2>Notas de crédito · causa <small>distribuidora · últimos 90 días</small></h2>
+      <p class="nk-nota">Anota por qué se emitió cada nota de crédito. Con esto, Nivel de servicio muestra cuánto se debe a errores nuestros (despacho, precio, facturación, producto dañado) y cuánto a acuerdos con el cliente.</p>
+      ${ST.cargando ? '<p class="nk-nota">Leyendo notas de crédito…</p>' : ""}${ST.err ? `<p class="nk-msg mal">${esc(ST.err)}</p>` : ""}
+      ${D.ncs ? `<div class="nk-top"><b>${F.sin.length} sin causa</b><span class="nk-nota">de ${F.L.length}</span>
+        <button type="button" class="nk-b" data-nkt="1" aria-pressed="${ST.todas}">${ST.todas ? "Ver solo sin causa" : "Ver todas"}</button><button type="button" class="nk-b" data-nkr="1">↻ Actualizar</button></div>
+        ${V.length ? `<ul class="nk-l">${V.slice(0, 60).map(it).join("")}</ul>` : `<p class="nk-nota">${F.L.length ? "Todas tienen causa." : "No hay notas de crédito en los últimos 90 días (o el script aún no las ha leído de Drive)."}</p>`}` : ""}</div>`;
+    const old = $c("ncCaus"); if (old) old.outerHTML = html; else mb.insertAdjacentHTML("beforeend", html); }
+  async function guardar(li) { const num = li.dataset.nk, c = li.querySelector("select").value, n = li.querySelector("input").value.trim();
+    if (c === "Otra" && !n) { ST.msg[num] = { ok: false, t: "Con «Otra», escribe la causa en la nota." }; pintar(); return; }
+    ST.msg[num] = { ok: true, t: "Guardando…" }; pintar();
+    const r = await llamar({ accion: "ncCausa", num, causa: c, nota: n, por: ADM ? "Administración" : "Gerencia" });
+    if (r && r.ok) { if (r.causa) D.causas[num] = r.causa; else delete D.causas[num]; try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} ST.msg[num] = { ok: true, t: c ? "Guardado." : "Causa borrada." }; }
+    else ST.msg[num] = { ok: false, t: (r && r.error) || "No se pudo guardar." };
+    pintar(); }
+  document.addEventListener("click", e => { if (!e.target.closest) return; const box = $c("ncCaus"); if (!box || !box.contains(e.target)) return;
+    if (e.target.closest("[data-nkt]")) { ST.todas = !ST.todas; pintar(); return; } if (e.target.closest("[data-nkr]")) { cargar(); return; }
+    if (e.target.closest("[data-nkg]")) { const li = e.target.closest("[data-nk]"); if (li) guardar(li); } });
+  const _pc = pintarCobranza; pintarCobranza = function () { const r = _pc.apply(this, arguments); try { pintar(); if (!ST.cargando && Date.now() - (D.t || 0) > 5 * 60e3) cargar(); } catch (e) { console.error(e); } return r; };
+  window.hwfNcCausa = { cargar, pintar, filas, set: d => { D = Object.assign({ t: Date.now(), causas: {}, catalogo: [] }, d); } };
+})();
+</script>
 <style>/* patch_servicio */
 .ns-w{min-width:0}.ns-w h2 small{font-weight:400;color:var(--muted);font-size:.78rem}
 .ns-nav{display:flex;align-items:center;gap:8px;margin:8px 0}.ns-nav b{flex:1;text-align:center}.ns-nav small{display:block;font-weight:400;color:var(--muted);font-size:.74rem}
@@ -14774,7 +14836,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
 <script>/* patch_servicio: Gerencia → Más › Nivel de servicio (7 indicadores aprobados el 01-12-2026) */
 (function () {
   if (typeof pintarMas !== "function" || !document.getElementById("masSeg") || /\/administracion\//.test(location.pathname)) return;
-  const FER = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]), $c = id => document.getElementById(id), K = "hwf-ns";
+  const FER = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -14791,6 +14853,45 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 : null, med = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
   const p90 = L => { if (!L.length) return null; const s = L.slice().sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)]; };
   const num = x => x == null ? "—" : String(x).replace(".", ","), mm = n => "$" + (Math.round(n / 1e5) / 10).toLocaleString("es-CL") + " MM";
+  const realEnt = p => { const e = (p.eventos || []).filter(x => x.estado === "entregado").pop(); return e && !/sistema|auto/i.test(String(e.origen || "")) ? e : null; };
+  const emision = p => { const m = String(p.num || "").match(/(20\d\d)(\d\d)(\d\d)/); return m ? m[1] + "-" + m[2] + "-" + m[3] : ""; };
+  function ciclo(P, k) { const L = (P || []).filter(p => p.recibido && p.despachado && p.estado !== "anulado" && ym(dia(p.despachado)) === k), d = L.map(p => hab(dia(p.recibido), dia(p.despachado)));
+    const tarde = L.filter(p => { const e = emision(p); return e && hab(e, dia(p.recibido)) >= 2; }).length;
+    return { n: d.length, med: med(d), p90: p90(d), le2: pct(d.filter(x => x <= 2).length, d.length), le1: pct(d.filter(x => x <= 1).length, d.length), tarde }; }
+  function atrasados(P, cots) { const h = hoy(), L = [], ya = new Set();
+    (P || []).forEach(p => { if (["despachado", "en_ruta", "entregado", "anulado"].indexOf(p.estado) >= 0 || !p.recibido) return;   /* una NP que Defontana aún tiene pendiente cuenta aunque la ruta la diera por despachada */
+      const npn = String(p.np || (String(p.num).match(/^NP\s*(\d+)/) || [])[1] || ""); if (npn) ya.add(npn); L.push({ cli: p.cliente, num: p.num, d: hab(dia(p.recibido), h), de: /^NP/.test(String(p.num)) ? "Ruta" : "App" }); });
+    const docs = {}; (cots || []).forEach(c => { const k = String(c[0]); if (ya.has(k)) return; const m = String(c[1] || "").match(/(\d\d)\/(\d\d)\/(\d{4})/); if (!m) return;
+      const o = docs[k] = docs[k] || { cli: c[2], num: "NP " + k, f: m[3] + "-" + m[2] + "-" + m[1], monto: 0, de: "Defontana", items: [] }; o.monto += Number(c[7]) || 0; o.items.push(String(c[6] || "")); });
+    Object.values(docs).forEach(o => { o.d = hab(o.f, h); L.push(o); });
+    L.sort((a, b) => b.d - a.d); const t = { a: L.filter(x => x.d <= 2).length, b: L.filter(x => x.d > 2 && x.d <= 5).length, c: L.filter(x => x.d > 5).length };
+    return { L, t, atr: L.filter(x => x.d > 2), docs: Object.values(docs) }; }
+  /* semana ISO «2026-W49» y día 1 (lunes) … 7 (domingo) de una fecha aaaa-mm-dd */
+  const semIso = s => { const d = dD(s), w = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - w); const y = d.getUTCFullYear(), n = Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return y + "-W" + String(n).padStart(2, "0"); };
+  const dow = s => dD(s).getUTCDay() || 7;
+  /* compromiso por calendario: primer día programado para la comuna desde el día hábil siguiente a la factura; "" si la semana no está programada o no aparece en 3 semanas */
+  function compCal(desp, cm, cal) { if (!cm || !cal) return ""; let d = habMas(desp, 1);
+    for (let g = 0; g < 21; g++, d = mas1(d)) { const S = cal[semIso(d)]; if (!S) return ""; const w = dow(d); if (w > 6) continue;
+      if ((S[w] || []).some(c => norm(c) === cm)) return d; }
+    return ""; }
+  function aTiempo(P, k, com, S) { const L = []; (P || []).forEach(p => { const e = realEnt(p); if (!e) return; const fe = dia(e.fecha || p.entregado); if (ym(fe) !== k) return;
+      let comp = /^\d{4}-\d{2}-\d{2}$/.test(String(p.compromiso || "")) ? p.compromiso : "", de = comp ? "pedido" : "";
+      if (!comp && p.despachado) { const cm = com && com[norm(p.cliente)], c = compCal(dia(p.despachado), cm, S && S.cal);
+        if (c) { comp = c; de = "calendario"; } else { comp = habMas(dia(p.despachado), cm && CERCA[cm] ? 1 : 2); de = "regla"; } }
+      if (comp) L.push({ cli: p.cliente, num: p.num, fe, comp, de, ok: fe <= comp }); });
+    return { n: L.length, ok: L.filter(x => x.ok).length, pct: pct(L.filter(x => x.ok).length, L.length), tarde: L.filter(x => !x.ok), cal: L.filter(x => x.de === "calendario").length }; }
+  /* pedido completo: servicio_completo.json del script, por mes de la factura */
+  function completo(S, k, P) { if (!S || !S.completo) return null; const nm = {}; (P || []).forEach(p => { nm[p.pedido] = p; });
+    const L = Object.keys(S.completo).map(id => { const x = S.completo[id]; return { id, f: String(x[0]), lp: +x[1] || 0, lc: +x[2] || 0, up: +x[3] || 0, us: +x[4] || 0 }; }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.f) && ym(x.f) === k && x.up > 0);
+    const up = L.reduce((s, x) => s + x.up, 0), us = L.reduce((s, x) => s + x.us, 0), ok = L.filter(x => x.lc >= x.lp).length;
+    const mal = L.filter(x => x.us < x.up).sort((a, b) => (a.us / a.up) - (b.us / b.up)).map(x => Object.assign(x, { cli: (nm[x.id] || {}).cliente || "", num: (nm[x.id] || {}).num || x.id }));
+    return { n: L.length, up, us, pct: pct(us, up), ped: pct(ok, L.length), ok, mal }; }
+  function conforme(S, k) { if (!S || !S.entregas) return null; const L = S.entregas.filter(e => ym(e[0]) === k); return { n: L.length, ok: L.filter(e => /conforme/i.test(e[1])).length, pct: pct(L.filter(e => /conforme/i.test(e[1])).length, L.length), mal: L.filter(e => !/conforme/i.test(e[1])) }; }
+  /* ---------- semáforo ---------- */
+  const sem = (v, meta, menor, n) => v == null || (n != null && n < MIN_N) ? "g" : (menor ? v <= meta : v >= meta) ? "v" : (menor ? v <= meta + 5 : v >= meta - 5) ? "a" : "r";
+  const tarj = (t, v, clase, meta, det) => `<div class="ns-c ${clase}"><h3>${t}</h3><div class="ns-v">${v}</div><p class="ns-m">Meta ${meta}</p>${det ? `<p>${det}</p>` : ""}</div>`;
+  const pocos = n => n != null && n < MIN_N ? ` · pocos datos (${n})` : "";
+  const $c = id => document.getElementById(id), K = "hwf-ns";
   /* ---------- datos ---------- */
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conn(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
@@ -14804,7 +14905,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; ST.srvErr = ""; pintar();
     const [a, b] = await Promise.all([llamar({ accion: "trazaVer", dias: 400 }), llamar({ accion: "servicioVer", dias: 400 })]);
     if (a && a.ok) D.ped = a.pedidos || []; else ST.err = (a && a.error) || "No se pudo leer la trazabilidad.";
-    if (b && b.ok) D.srv = { fotos: b.fotos || {}, entregas: b.entregas || [], completo: b.completo || null, cal: b.cal || {} }; else ST.srvErr = b && /desconocid/i.test(String(b.error || "")) ? "El script de Google aún no tiene la lectura de stock y entregas (se actualiza solo dentro de la hora)." : (b && b.error) || "No se pudo leer stock y entregas.";
+    if (b && b.ok) D.srv = { fotos: b.fotos || {}, entregas: b.entregas || [], completo: b.completo || null, cal: b.cal || {}, ncCausas: b.ncCausas || null }; else ST.srvErr = b && /desconocid/i.test(String(b.error || "")) ? "El script de Google aún no tiene la lectura de stock y entregas (se actualiza solo dentro de la hora)." : (b && b.error) || "No se pudo leer stock y entregas.";
     if ((a && a.ok) || (b && b.ok)) { D.t = Date.now(); ls(D); } ST.cargando = false; pintar(); }
   /* ---------- cálculos ---------- */
   function base() { const b = B(); if (!b || !b.rows) return null; const T = (b.vend || []).findIndex(v => /tienda/i.test(v)), cods = (b.productos || []).map(p => String(p[2])), desc = new Set((b.desc || []).map(String));
@@ -14812,39 +14913,6 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const com = {}; (b.clientes || []).forEach(c => { com[norm(c[0])] = norm(c[1]); });
     const nom = {}; (b.productos || []).forEach(p => { nom[String(p[2])] = p[0]; });
     return { b, rows, desc, com, nom }; }
-  const realEnt = p => { const e = (p.eventos || []).filter(x => x.estado === "entregado").pop(); return e && !/sistema|auto/i.test(String(e.origen || "")) ? e : null; };
-  const emision = p => { const m = String(p.num || "").match(/(20\d\d)(\d\d)(\d\d)/); return m ? m[1] + "-" + m[2] + "-" + m[3] : ""; };
-  function ciclo(P, k) { const L = (P || []).filter(p => p.recibido && p.despachado && p.estado !== "anulado" && ym(dia(p.despachado)) === k), d = L.map(p => hab(dia(p.recibido), dia(p.despachado)));
-    const tarde = L.filter(p => { const e = emision(p); return e && hab(e, dia(p.recibido)) >= 2; }).length;
-    return { n: d.length, med: med(d), p90: p90(d), le2: pct(d.filter(x => x <= 2).length, d.length), le1: pct(d.filter(x => x <= 1).length, d.length), tarde }; }
-  function atrasados(P, X) { const h = hoy(), L = [], ya = new Set();
-    (P || []).forEach(p => { if (["despachado", "en_ruta", "entregado", "anulado"].indexOf(p.estado) >= 0 || !p.recibido) return;   /* una NP que Defontana aún tiene pendiente cuenta aunque la ruta la diera por despachada */
-      const npn = String(p.np || (String(p.num).match(/^NP\s*(\d+)/) || [])[1] || ""); if (npn) ya.add(npn); L.push({ cli: p.cliente, num: p.num, d: hab(dia(p.recibido), h), de: /^NP/.test(String(p.num)) ? "Ruta" : "App" }); });
-    const docs = {}; ((X && X.b.cots) || []).forEach(c => { const k = String(c[0]); if (ya.has(k)) return; const m = String(c[1] || "").match(/(\d\d)\/(\d\d)\/(\d{4})/); if (!m) return;
-      const o = docs[k] = docs[k] || { cli: c[2], num: "NP " + k, f: m[3] + "-" + m[2] + "-" + m[1], monto: 0, de: "Defontana", items: [] }; o.monto += Number(c[7]) || 0; o.items.push(String(c[6] || "")); });
-    Object.values(docs).forEach(o => { o.d = hab(o.f, h); L.push(o); });
-    L.sort((a, b) => b.d - a.d); const t = { a: L.filter(x => x.d <= 2).length, b: L.filter(x => x.d > 2 && x.d <= 5).length, c: L.filter(x => x.d > 5).length };
-    return { L, t, atr: L.filter(x => x.d > 2), docs: Object.values(docs) }; }
-  /* semana ISO «2026-W49» y día 1 (lunes) … 7 (domingo) de una fecha aaaa-mm-dd */
-  const semIso = s => { const d = dD(s), w = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - w); const y = d.getUTCFullYear(), n = Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return y + "-W" + String(n).padStart(2, "0"); };
-  const dow = s => dD(s).getUTCDay() || 7;
-  /* compromiso por calendario: primer día programado para la comuna desde el día hábil siguiente a la factura; "" si la semana no está programada o no aparece en 3 semanas */
-  function compCal(desp, cm, cal) { if (!cm || !cal) return ""; let d = habMas(desp, 1);
-    for (let g = 0; g < 21; g++, d = mas1(d)) { const S = cal[semIso(d)]; if (!S) return ""; const w = dow(d); if (w > 6) continue;
-      if ((S[w] || []).some(c => norm(c) === cm)) return d; }
-    return ""; }
-  function aTiempo(P, k, X, S) { const L = []; (P || []).forEach(p => { const e = realEnt(p); if (!e) return; const fe = dia(e.fecha || p.entregado); if (ym(fe) !== k) return;
-      let comp = /^\d{4}-\d{2}-\d{2}$/.test(String(p.compromiso || "")) ? p.compromiso : "", de = comp ? "pedido" : "";
-      if (!comp && p.despachado) { const cm = X && X.com[norm(p.cliente)], c = compCal(dia(p.despachado), cm, S && S.cal);
-        if (c) { comp = c; de = "calendario"; } else { comp = habMas(dia(p.despachado), cm && CERCA[cm] ? 1 : 2); de = "regla"; } }
-      if (comp) L.push({ cli: p.cliente, num: p.num, fe, comp, de, ok: fe <= comp }); });
-    return { n: L.length, ok: L.filter(x => x.ok).length, pct: pct(L.filter(x => x.ok).length, L.length), tarde: L.filter(x => !x.ok), cal: L.filter(x => x.de === "calendario").length }; }
-  /* pedido completo: servicio_completo.json del script, por mes de la factura */
-  function completo(S, k, P) { if (!S || !S.completo) return null; const nm = {}; (P || []).forEach(p => { nm[p.pedido] = p; });
-    const L = Object.keys(S.completo).map(id => { const x = S.completo[id]; return { id, f: String(x[0]), lp: +x[1] || 0, lc: +x[2] || 0, up: +x[3] || 0, us: +x[4] || 0 }; }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.f) && ym(x.f) === k && x.up > 0);
-    const up = L.reduce((s, x) => s + x.up, 0), us = L.reduce((s, x) => s + x.us, 0), ok = L.filter(x => x.lc >= x.lp).length;
-    const mal = L.filter(x => x.us < x.up).sort((a, b) => (a.us / a.up) - (b.us / b.up)).map(x => Object.assign(x, { cli: (nm[x.id] || {}).cliente || "", num: (nm[x.id] || {}).num || x.id }));
-    return { n: L.length, up, us, pct: pct(us, up), ped: pct(ok, L.length), ok, mal }; }
   function activos(X, k) { const ks = [ymMas(k, -2), ymMas(k, -1), k], A = {}; X.rows.forEach(r => { if (ks.indexOf(r.k) >= 0 && r.neto > 0 && !X.desc.has(r.cod)) A[r.cod] = (A[r.cod] || 0) + r.neto; }); return A; }
   function dispo(X, k, S) { if (!X || !S || !S.fotos) return null; const A = activos(X, k), tot = Object.values(A).reduce((s, x) => s + x, 0), n = Object.keys(A).length;
     const F = Object.keys(S.fotos).filter(d => ym(d) === k).sort(); if (!F.length || !n) return { fotos: 0, n };
@@ -14859,16 +14927,18 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const cl = {}; L.filter(r => r.neto < 0).forEach(r => { cl[r.cli] = (cl[r.cli] || 0) - r.neto; });
     const top = Object.keys(cl).sort((a, b) => cl[b] - cl[a]).slice(0, 5).map(i => ({ cli: ((X.b.clientes || [])[i] || [i])[0], m: cl[i] }));
     return { nc: n, bruto: v + n, pct: pct(n, v + n), lin: L.filter(r => r.neto < 0).length, top }; }
-  function conforme(S, k) { if (!S || !S.entregas) return null; const L = S.entregas.filter(e => ym(e[0]) === k); return { n: L.length, ok: L.filter(e => /conforme/i.test(e[1])).length, pct: pct(L.filter(e => /conforme/i.test(e[1])).length, L.length), mal: L.filter(e => !/conforme/i.test(e[1])) }; }
-  function todo(k) { const X = base(), P = D.ped, S = D.srv; return { k, X, ci: P ? ciclo(P, k) : null, ot: P ? aTiempo(P, k, X, S) : null, cp: completo(S, k, P), di: dispo(X, k, S), nc: nc(X, k), co: conforme(S, k) }; }
-  /* ---------- semáforo ---------- */
-  const sem = (v, meta, menor, n) => v == null || (n != null && n < MIN_N) ? "g" : (menor ? v <= meta : v >= meta) ? "v" : (menor ? v <= meta + 5 : v >= meta - 5) ? "a" : "r";
-  const tarj = (t, v, clase, meta, det) => `<div class="ns-c ${clase}"><h3>${t}</h3><div class="ns-v">${v}</div><p class="ns-m">Meta ${meta}</p>${det ? `<p>${det}</p>` : ""}</div>`;
-  const pocos = n => n != null && n < MIN_N ? ` · pocos datos (${n})` : "";
+  /* causas de NC (patch_nccausa → nc_causas.json): monto neto por causa en el mes; «nuestras» = errores propios */
+  const NUESTRAS = /da.ado|despacho|precio|facturaci/i;
+  function ncCausas(S, k) { if (!S || !S.ncCausas) return null; const L = S.ncCausas.filter(n => ym(String(n[0])) === k); if (!L.length) return { n: 0 };
+    const tot = L.reduce((s, n) => s + (+n[2] || 0), 0), por = {}; L.forEach(n => { const c = n[1] || "Sin causa"; por[c] = (por[c] || 0) + (+n[2] || 0); });
+    const con = L.filter(n => n[1]), nu = con.filter(n => NUESTRAS.test(n[1])).reduce((s, n) => s + (+n[2] || 0), 0);
+    return { n: L.length, sin: L.length - con.length, tot, pctCon: pct(con.reduce((s, n) => s + (+n[2] || 0), 0), tot), pctNuestras: pct(nu, tot),
+      por: Object.keys(por).sort((a, b) => por[b] - por[a]).map(c => ({ c, m: por[c], p: pct(por[c], tot) })) }; }
+  function todo(k) { const X = base(), P = D.ped, S = D.srv; return { k, X, ci: P ? ciclo(P, k) : null, ot: P ? aTiempo(P, k, X && X.com, S) : null, cp: completo(S, k, P), di: dispo(X, k, S), nc: nc(X, k), nk: ncCausas(S, k), co: conforme(S, k) }; }
   /* ---------- pantalla ---------- */
   function pintar() { const box = $c("masBody"); if (!box || !activa()) return; const h = hoy(), kH = ym(h);
     if (!ST.mes) ST.mes = +h.slice(8, 10) <= 7 ? ymMas(kH, -1) : kH;
-    const R = todo(ST.mes), X = R.X, at = atrasados(D.ped, X), Q = quiebresHoy(X, at);
+    const R = todo(ST.mes), X = R.X, at = atrasados(D.ped, X && X.b.cots), Q = quiebresHoy(X, at);
     const c1 = R.ci ? sem(R.ci.le2, META.ciclo, false, R.ci.n) : "g", c2 = D.ped ? (at.t.c ? "r" : at.t.b ? "a" : "v") : "g";
     const c3 = R.ot ? sem(R.ot.pct, META.otd, false, R.ot.n) : "g", c5 = R.di && R.di.fotos ? sem(R.di.pond, META.disp, false) : "g";
     const c4 = R.cp && R.cp.n ? sem(R.cp.pct, META.comp, false, R.cp.n) : "g";
@@ -14883,7 +14953,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
         R.cp && R.cp.n ? `${num(R.cp.ped)} % de pedidos con todas sus líneas (${R.cp.ok} de ${R.cp.n})${pocos(R.cp.n)}` : D.srv && D.srv.completo ? "Sin pedidos facturados medibles este mes." : D.srv ? "El script aún no calcula este indicador (se actualiza solo; los datos llegan con la próxima lectura de Drive)." : ST.srvErr || "Leyendo…"),
       tarj("5 · Disponibilidad de stock", R.di && R.di.fotos ? num(R.di.pond) + " %" : "—", c5, "≥ 97 % ponderado por venta",
         R.di && R.di.fotos ? `${num(R.di.simple)} % de ${R.di.n} productos activos · ${R.di.fotos} fotos diarias` : D.srv ? "Sin fotos de stock este mes." : ST.srvErr || "Leyendo fotos de stock…"),
-      tarj("6 · Notas de crédito", R.nc ? num(R.nc.pct) + " %" : "—", c6, "≤ 2 % de lo facturado", R.nc ? `${mm(R.nc.nc)} sobre ${mm(R.nc.bruto)} · ${R.nc.lin} líneas` : "Sin ventas del mes."),
+      tarj("6 · Notas de crédito", R.nc ? num(R.nc.pct) + " %" : "—", c6, "≤ 2 % de lo facturado", R.nc ? `${mm(R.nc.nc)} sobre ${mm(R.nc.bruto)} · ${R.nc.lin} líneas${R.nk && R.nk.n ? ` · ${R.nk.sin ? R.nk.sin + " de " + R.nk.n + " sin causa" : "todas con causa"}${R.nk.n > R.nk.sin ? ` · errores propios ${num(R.nk.pctNuestras)} % del monto` : ""}` : ""}` : "Sin ventas del mes."),
       tarj("7 · Entrega conforme", R.co && R.co.n ? num(R.co.pct) + " %" : "—", c7, "≥ 97 %", R.co && R.co.n ? `${R.co.ok} de ${R.co.n} paradas registradas${pocos(R.co.n)}` : D.srv ? "Sin entregas registradas este mes." : ST.srvErr || "Leyendo entregas…")];
     const meses = [0, -1, -2, -3].map(n => ymMas(ST.mes, n)).reverse(), RM = meses.map(todo);
     const fila = (t, f) => `<tr><td>${t}</td>${RM.map(r => `<td>${f(r)}</td>`).join("")}</tr>`;
@@ -14898,6 +14968,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       ${R.ot && R.ot.tarde.length ? `<h3 class="ns-sub">Entregas fuera de plazo</h3>${li(R.ot.tarde, o => `<li><b>${esc(o.cli)}</b> <small>${esc(o.num)}</small> · entregado ${o.fe.slice(8)}-${o.fe.slice(5, 7)}, comprometido ${o.comp.slice(8)}-${o.comp.slice(5, 7)}</li>`, "")}` : ""}
       ${R.cp && R.cp.mal.length ? `<h3 class="ns-sub">Pedidos facturados incompletos</h3>${li(R.cp.mal.slice(0, 30), o => `<li><b>${esc(o.cli || "Pedido")}</b> <small>${esc(o.num)} · factura ${o.f.slice(8)}-${o.f.slice(5, 7)}</small> · <span class="ns-at">${num(Math.round(10 * o.us) / 10)} de ${num(Math.round(10 * o.up) / 10)} unidades</span> · ${o.lc} de ${o.lp} líneas completas</li>`, "")}` : ""}
       ${R.co && R.co.mal.length ? `<h3 class="ns-sub">Entregas no conformes</h3>${li(R.co.mal, e => `<li><b>${esc(e[1])}</b> <small>${e[0].slice(8)}-${e[0].slice(5, 7)}${e[2] ? " · NP " + esc(e[2]) : ""}${e[3] ? " · fuera de ruta" : ""}</small></li>`, "")}` : ""}
+      ${R.nk && R.nk.n ? `<h3 class="ns-sub">Notas de crédito por causa</h3>${li(R.nk.por, o => `<li><b>${esc(o.c)}</b> · ${mm(o.m)} · ${num(o.p)} %</li>`, "")}<p class="ns-nota">La causa se anota en Más › Cobranza (Administración: Cobranzas).</p>` : ""}
       ${R.nc && R.nc.top.length ? `<h3 class="ns-sub">Clientes con más notas de crédito</h3>${li(R.nc.top, o => `<li><b>${esc(o.cli)}</b> · ${mm(o.m)}</li>`, "")}` : ""}`;
     box.innerHTML = `<div class="card ns-w"><h2>Nivel de servicio <small>distribuidora · días hábiles</small></h2>
       <div class="ns-nav"><button type="button" data-nsg="-1" aria-label="Mes anterior">◀</button><b>${ymTxt(ST.mes)}<small>${ST.mes === kH ? "mes en curso, hasta hoy" : "mes cerrado"}</small></b><button type="button" data-nsg="1" aria-label="Mes siguiente"${ST.mes >= kH ? " disabled" : ""}>▶</button></div>
@@ -14914,9 +14985,9 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     add("Entrega a tiempo %", "≥ 95 %", r => r.ot && r.ot.n ? r.ot.pct : ""); add("Entregas reales", "", r => r.ot ? r.ot.n : "");
     add("Pedido completo: % de unidades", "≥ 98 %", r => r.cp && r.cp.n ? r.cp.pct : ""); add("Pedido completo: % de pedidos con todas sus líneas", "", r => r.cp && r.cp.n ? r.cp.ped : ""); add("Pedidos facturados medidos", "", r => r.cp ? r.cp.n : "");
     add("Disponibilidad ponderada %", "≥ 97 %", r => r.di && r.di.fotos ? r.di.pond : ""); add("Disponibilidad simple %", "", r => r.di && r.di.fotos ? r.di.simple : "");
-    add("Notas de crédito % de lo facturado", "≤ 2 %", r => r.nc ? r.nc.pct : ""); add("Notas de crédito $", "", r => r.nc ? Math.round(r.nc.nc) : "");
+    add("Notas de crédito % de lo facturado", "≤ 2 %", r => r.nc ? r.nc.pct : ""); add("Notas de crédito $", "", r => r.nc ? Math.round(r.nc.nc) : ""); add("NC: % del monto con causa anotada", "100 %", r => r.nk && r.nk.n ? r.nk.pctCon : ""); add("NC: % del monto por errores propios", "", r => r.nk && r.nk.n ? r.nk.pctNuestras : "");
     add("Entrega conforme %", "≥ 97 %", r => r.co && r.co.n ? r.co.pct : ""); add("Paradas registradas", "", r => r.co ? r.co.n : "");
-    const at = atrasados(D.ped, base()); f.push([], ["Pedidos sin facturar con más de 2 días hábiles (hoy)"], ["Cliente", "Pedido", "Origen", "Días hábiles"]); at.atr.forEach(o => f.push([o.cli, o.num, o.de, o.d]));
+    const at = atrasados(D.ped, (base() || { b: {} }).b.cots); f.push([], ["Pedidos sin facturar con más de 2 días hábiles (hoy)"], ["Cliente", "Pedido", "Origen", "Días hábiles"]); at.atr.forEach(o => f.push([o.cli, o.num, o.de, o.d]));
     const cp = completo(D.srv, ST.mes, D.ped); if (cp && cp.mal.length) { f.push([], ["Pedidos facturados incompletos · " + ymTxt(ST.mes)], ["Cliente", "Pedido", "Fecha factura", "Unidades pedidas", "Unidades servidas", "Líneas", "Líneas completas"]); cp.mal.forEach(o => f.push([o.cli, o.num, o.f, o.up, o.us, o.lp, o.lc])); }
     try { const b = window.hwfXlsx(f, "Nivel de servicio"), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = "Nivel_de_servicio_" + ST.mes + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
     catch (e) { alert("No se pudo armar el Excel."); } }
@@ -14930,7 +15001,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   { const poner = () => { const p = $c("snPanel"); if (!p) return; p.querySelectorAll('[data-m="servicio"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
     const iv = setInterval(() => { const p = $c("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
   const _pm = pintarMas; pintarMas = function () { if (activa()) { pintar(); if (!ST.cargando && Date.now() - (D.t || 0) > 5 * 60e3) cargar(); return; } return _pm.apply(this, arguments); };
-  window.hwfServicio = { cargar, pintar, calc: k => todo(k), hab, compCal: (d, c, cal) => compCal(d, norm(c), cal), semIso, atrasados: () => atrasados(D.ped, base()), set: d => { D = Object.assign({ t: Date.now() }, d); } };
+  window.hwfServicio = { cargar, pintar, calc: k => todo(k), hab, compCal: (d, c, cal) => compCal(d, norm(c), cal), semIso, atrasados: () => atrasados(D.ped, (base() || { b: {} }).b.cots), set: d => { D = Object.assign({ t: Date.now() }, d); } };
 })();
 </script>
 </body>
