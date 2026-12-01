@@ -5233,7 +5233,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201173135";
+const HWF_VER = "20261201180057";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11119,7 +11119,7 @@ body.m-b2b #crmMeta{display:none!important}
     catch (e) { return { ok: false, red: true, error: "Sin conexión a internet." }; } }
   const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  const CK = "hwf-tda-avances", TAGRE = /\s*\(Tienda\)\s*$/;
+  const CK = "hwf-tda-avances", TAGRE = /\s*\(Tienda\)\s*$/, GENRE = /^\s*gen[eé]rico\b/i;   /* filas antiguas «Genérico (Tienda)»: no son una persona, se ignoran */
   const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const num = n => Math.round(Number(n) || 0).toLocaleString("es-CL");
   const ST = { F: null, V: [], vista: "mes", cargando: false, err: "", t: 0 };
@@ -11134,7 +11134,7 @@ body.m-b2b #crmMeta{display:none!important}
   /* mejor registro por persona y día (la hoja guarda el mejor puntaje del día) */
   function calc() {
     const [a, b] = rango(ST.vista), M = {};
-    (ST.F || []).forEach(x => { if (!x || !TAGRE.test(x.v || "") || !(x.f >= a && x.f <= b)) return; const k = x.v + "|" + x.f; if (!M[k] || x.pts > M[k].pts) M[k] = x; });
+    (ST.F || []).forEach(x => { if (!x || !TAGRE.test(x.v || "") || GENRE.test(x.v || "") || !(x.f >= a && x.f <= b)) return; const k = x.v + "|" + x.f; if (!M[k] || x.pts > M[k].pts) M[k] = x; });
     const L = Object.values(M).sort((x, y) => y.f.localeCompare(x.f) || x.v.localeCompare(y.v)), quien = x => String(x.v).replace(TAGRE, "");
     const nombres = [...new Set(ST.V.concat(L.map(quien)))].filter(Boolean);
     const T = nombres.map(u => { const l = L.filter(x => quien(x) === u), vs = l.map(venta);
@@ -11148,9 +11148,9 @@ body.m-b2b #crmMeta{display:none!important}
     const d = new Date(), desde = iso(new Date(d.getFullYear(), d.getMonth() - 1, 1));
     const [r, v] = await Promise.all([llamar({ accion: "ranking", desde }), llamar({ accion: "tiendaVendedores" })]);
     ST.cargando = false; ST.t = Date.now();
-    if (r && r.ok && Array.isArray(r.filas)) ST.F = r.filas.map(x => ({ f: String(x[0] || ""), v: String(x[1] || ""), pts: +x[2] || 0, max: +x[3] || 0, ok: +x[4] || 0, n: +x[5] || 0, det: String(x[6] || "") })).filter(x => TAGRE.test(x.v));
+    if (r && r.ok && Array.isArray(r.filas)) ST.F = r.filas.map(x => ({ f: String(x[0] || ""), v: String(x[1] || ""), pts: +x[2] || 0, max: +x[3] || 0, ok: +x[4] || 0, n: +x[5] || 0, det: String(x[6] || "") })).filter(x => TAGRE.test(x.v) && !GENRE.test(x.v));
     else ST.err = (r && r.error) || "No se pudieron leer los avances de la tienda.";
-    if (v && v.ok && Array.isArray(v.vendedores)) ST.V = v.vendedores.map(x => String(x || "").trim()).filter(Boolean);
+    if (v && v.ok && Array.isArray(v.vendedores)) ST.V = v.vendedores.map(x => String(x || "").trim()).filter(x => x && !GENRE.test(x));
     if (ST.F) lsS(CK, { F: ST.F, V: ST.V, t: ST.t });
     pintar();
   }

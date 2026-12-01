@@ -1662,7 +1662,8 @@ async function bajarVendedores() {
 }
 
 /* ================= jornada (un solo computador) ================= */
-const turno = () => { const t = lsGet(TURK, null); return t && t.f === hoyISO() ? t.v : null; };
+const esGen = v => /^\s*gen[eé]rico\b/i.test(String(v == null ? "" : v));   /* «Genérico» ya no existe en la Tienda: nunca es un turno válido */
+const turno = () => { const t = lsGet(TURK, null); return t && t.f === hoyISO() && t.v && !esGen(t.v) ? t.v : null; };   /* un turno «Genérico» guardado en el equipo se ignora: se pide elegir quién atiende */
 let SES = null; const refrescarSES = () => { const v = turno(); SES = v ? { vendedor: { nombre: v + TAG, usuario: v } } : null; };
 function pedirTurno() {   /* patch_tiendaingreso: como el ingreso de Ventas (lista + «Ingresar»); sin «Genérico» ni administración */
   { const v = $("tOv"); if (v) v.remove(); }
@@ -1865,7 +1866,7 @@ function guardarPuntos() { if (!turno()) return; const c = puntosHoy(), R = lsGe
   clearTimeout(envT); envT = setTimeout(enviarPuntos, 30000); }
 async function enviarPuntos() {
   const c = syCfg(); if (!c) return; const R = lsGet(RKK + "-loc", {}), E = lsGet(ENVK, {});
-  for (const k of Object.keys(R).sort().slice(-14)) { const x = R[k]; if (E[k] === x.pts + "|" + x.det) continue;
+  for (const k of Object.keys(R).sort().slice(-14)) { const x = R[k]; if (!x || esGen(x.v) || E[k] === x.pts + "|" + x.det) continue;   /* nunca «Genérico (Tienda)» */
     let r = await syLlamar(c, { accion: "puntaje", puntaje: { vendedor: x.v, fecha: x.f, puntos: x.pts, max: x.max, cumplidas: x.ok, misiones: x.n, detalle: x.det } });
     if (r && !r.ok && /desconocida/i.test(r.error || "")) {   /* script antiguo: registro de cambios, código PUNTAJE */
       const o = { pt: 1, f: x.f, v: x.v, pts: x.pts, max: x.max, ok: x.ok, n: x.n, det: x.det };
@@ -1895,8 +1896,8 @@ function pintarInicio() {
    Día → persona: la jornada registrada en este computador; si no hay, la jornada informada al script (hoja «Puntajes»); si tampoco, sin asignar. */
 const FERCL = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]);
 const finSemana = f => { const d = new Date(f + "T12:00:00"), w = d.getDay(); return w === 0 || w === 6 || FERCL.has(f); };
-const quienDia = f => (lsGet("turnos", {})[f]) || quienScript(f);   /* patch_tiendaingreso: sin reparto fijo con nombres */
-function quienScript(f) { let m = null; lsGet(RKK, []).forEach(x => { if (x && x.f === f && /\(Tienda\)\s*$/.test(x.v || "") && (!m || x.pts > m.pts)) m = x; }); return m ? String(m.v).replace(/\s*\(Tienda\)\s*$/, "") : turnoDe(f); }
+const quienDia = f => { const q = lsGet("turnos", {})[f]; return (q && !esGen(q) ? q : "") || quienScript(f); };   /* patch_tiendaingreso: sin reparto fijo con nombres */
+function quienScript(f) { let m = null; lsGet(RKK, []).forEach(x => { if (x && x.f === f && /\(Tienda\)\s*$/.test(x.v || "") && !esGen(x.v) && (!m || x.pts > m.pts)) m = x; }); return m ? String(m.v).replace(/\s*\(Tienda\)\s*$/, "") : turnoDe(f); }
 function turnoDe(f) { return (finSemana(f) ? TURNOS.finde : TURNOS.semana) || ""; }   /* regla de turnos desde «Personal» (28-11-2026) */
 const kgDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*K(?:G|ILOS?)\b/i.exec(String(n || "")); return m ? Number(m[1].replace(",", ".")) : 0; };
 let puntCache = null, puntClave = "";
@@ -2372,7 +2373,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201173135";
+const HWF_VER = "20261201180057";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
