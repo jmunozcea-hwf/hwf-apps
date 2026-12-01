@@ -98,6 +98,21 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   try { localStorage.setItem(window.nfPedClave(), b.dataset.nfp); } catch (x) {}
   const w = b.closest(".pd-w"), o = w && w.querySelector('[data-pdo][aria-pressed="true"]'); if (o) o.click(); });
 </script>
+<script>/* patch_logrutas:reinicio (antes de que la app lea su estado) */
+var LR_RESET = "2026-12-01";
+var LR_BORRA = ["manuales", "excl", "sel", "fecha", "rtFiltro", "rtProg", "ordenDef", "ultimaRuta", "rcEnv", "segFecha", "fse", "fseDias", "vehDia"];
+var LR_PREF = ["rtAsig:", "rtOrd:", "lrAsig:"];
+function lrBorrar(cal) { var ls = window.localStorage, n = 0, c = 0, K = []; for (var i = 0; i < ls.length; i++) K.push(ls.key(i));
+  K.forEach(function (k) { if (k == null) return;
+    if (k.indexOf("hwf-cd-borr:") === 0) { if (cal) { ls.removeItem(k); n++; } else c++; return; }
+    if (k.indexOf("hwf-log:") !== 0) return; var r = k.slice(8);
+    if (LR_BORRA.indexOf(r) >= 0 || LR_PREF.some(function (p) { return r.indexOf(p) === 0; })) { ls.removeItem(k); n++; } });
+  return { n: n, cal: c }; }
+(function () { try { var ls = window.localStorage, K = "hwf-log:lrReset"; if (!ls || ls.getItem(K) === JSON.stringify(LR_RESET)) return;
+  var usado = !!ls.getItem("hwf-log:cfg"), r = lrBorrar(false), d = new Date(), z = function (x) { return (x < 10 ? "0" : "") + x; };
+  if (usado) ls.setItem("hwf-log:vehDia", JSON.stringify({ fecha: d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()), est: {}, desde: z(d.getHours()) + ":" + z(d.getMinutes()) }));
+  ls.setItem(K, JSON.stringify(LR_RESET)); if (usado) window.LR_REINICIO = r; } catch (e) {} })();
+</script>
 </head><body>
 <div class="top"><div><h1>🚚 LOGÍSTICA HWF</h1><small id="tAct">Datos de Drive: —</small></div><button type="button" id="tRef">⟳ Actualizar</button></div>
 <main><section id="s-dash"></section><section id="s-inv" hidden></section><section id="s-abast" hidden></section><section id="s-rutas" hidden></section><section id="s-seg" hidden></section><section id="s-flota" hidden></section><section id="s-cal" hidden></section></main>
@@ -238,7 +253,7 @@ const qMes = (dm, cod, b) => { const x = dm[cod]; if (!x) return 0;
 let SEC = lsGet("sec", "dash");
 function ir(s) { SEC = s; lsSet("sec", s); document.querySelectorAll("main > section").forEach(x => x.hidden = x.id !== "s-" + s); document.querySelectorAll("#nav [data-s]").forEach(b => b.setAttribute("aria-current", b.dataset.s === s)); pintar(s); window.scrollTo({ top: 0 }); }
 $("nav").onclick = e => { const b = e.target.closest("[data-s]"); if (b) ir(b.dataset.s); };
-function pintar(s) { try { ({ dash: pintarDash, inv: pintarInv, abast: pintarAbast, rutas: pintarRutas, seg: pintarSeg, flota: pintarFlota })[s](); } catch (e) { console.error(e); $("s-" + s).innerHTML = `<div class="card"><p class="bad">Error al mostrar: ${esc(e.message)}</p></div>`; } }
+function pintar(s) { try { (({ dash: pintarDash, inv: pintarInv, abast: pintarAbast, rutas: pintarRutas, seg: pintarSeg, flota: pintarFlota })[s] || (() => {}))(); } catch (e) { console.error(e); $("s-" + s).innerHTML = `<div class="card"><p class="bad">Error al mostrar: ${esc(e.message)}</p></div>`; } }
 
 /* ===== inventario ===== */
 function invFilas(b) { const D = DATA(), dm = demanda(D), P = PI(), L = [];
@@ -530,7 +545,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201145009";
+const HWF_VER = "20261201173135";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -823,7 +838,7 @@ const HWF_VER = "20261201145009";
   const PINA = ["NADAL"], PROV_OTRO = "Otros / proveedor inactivo";
   /* alias de proveedor (01-12-2026): Pura Natura sigue activa, solo cambió el nombre de su proveedor. Nombre a mostrar según el sufijo
      de la categoría; viene en los datos (BASE.provAlias / LOG.provAlias, HWF_PROV_ALIAS del script); PALI es solo el respaldo */
-  const PALI = { "COMERCIAL PET-FOOD": "PURA NATURA" };
+  const PALI = { "COMERCIAL PET-FOOD": "PET FOOD ALIMENTOS LTDA" };
   const aliDe = B => { const a = B && B.provAlias && typeof B.provAlias === "object" ? B.provAlias : PALI, o = {}; Object.keys(a).forEach(k => { o[String(k).toUpperCase()] = String(a[k] || k); }); return o; };
   let PIN = PINA, PAL = aliDe(null); const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); PAL = aliDe(B); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
@@ -2176,31 +2191,82 @@ body.ia-izq #iaBtn{right:auto;left:14px}
 @media(min-width:1500px){.bi-svg,.db-svg,.ad-svg,.roi-svg,.vm-svg,.mg-svg{max-height:280px!important}}
 </style>
 <style>/* patch_logvehdisp */
-#rVeh .vd-b{display:inline-grid;grid-template-columns:auto 1fr;gap:0 6px;text-align:left;align-items:center}#rVeh .vd-b small{grid-column:2;font-size:.7rem;font-weight:600;opacity:.85}
+#rVeh .vd-b{display:inline-grid;grid-template-columns:auto 1fr;gap:0 6px;text-align:left;align-items:center;min-height:44px}#rVeh .vd-b small{grid-column:2;font-size:.7rem;font-weight:600;opacity:.85}
 #rVeh .vd-b[data-est="taller"]{background:#FDECEA;color:#8A1C14;border-color:#F3B7B1}#rVeh .vd-b[data-est="ruta"]{background:#FFF4DB;color:#8A5A00;border-color:#F0D48A}
+#rVeh .vd-b[aria-pressed="true"] small{color:#fff;opacity:.92}
 .vd-ley{font-size:.74rem;color:var(--muted,#5B6874);margin-top:4px}
+#vdMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center;padding:0}
+#vdMod .vd-mb{background:var(--surface,#fff);color:var(--ink,#0B1B26);width:100%;max-width:460px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 22px;display:grid;gap:10px;box-sizing:border-box}
+@media(min-width:700px){#vdMod{align-items:center}#vdMod .vd-mb{border-radius:18px}}
+#vdMod h2{margin:0;font-size:1.05rem}#vdMod p{margin:0;font-size:.86rem;overflow-wrap:anywhere}#vdMod .vd-j{font-size:.82rem;color:var(--muted,#5B6874)}
+#vdMod button{font:inherit;font-weight:700;min-height:46px;border-radius:12px;border:1.5px solid var(--line,#C9D3DB);background:var(--surface,#fff);color:var(--ink,#0B1B26);cursor:pointer;padding:8px 12px;text-align:left}
+#vdMod button[aria-pressed="true"]{border-color:var(--navy,#0B3146);box-shadow:inset 0 0 0 2px var(--navy,#0B3146)}
+#vdMod .vd-fz{border-color:#E0A33A;background:#FFF4DB;color:#6B4500}#vdMod .vd-pri{background:var(--navy,#0B3146);border-color:var(--navy,#0B3146);color:#fff;text-align:center}
+#vdMod .vd-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#vdMod .vd-g button{text-align:center}#vdMod .vd-e{color:var(--rojo,#B3261E);font-weight:700}
 </style>
 <script>/* patch_logvehdisp: choferes de la app Chofer y vehículos por disponibilidad y eficiencia */
 const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con «+ Otro chofer…» */
 (function () {
   if (typeof flota !== "function" || typeof pintarRutas !== "function") return;
   const efic = (v, P) => (costoKm(v, P) * 100 + v.fijo) / Math.max(1, v.kg);   /* $ por kg a plena carga en 100 km */
-  let ENRUTA = new Set(), consultado = "";
+  /* «En ruta» = jornada de HOY sin término en la hoja «Conducción» (logEstado). Se vuelve a consultar cada 3 min (antes: una vez al día, y quedaba pegado
+     aunque el chofer ya hubiera terminado). Estado del día por vehículo (01-12-2026): hwf-log:vehDia = { fecha, est: { id: "ok" | "ruta" }, desde: "HH:MM" }
+     · est: marcado a mano en el menú del vehículo (solo vale ese día)  · desde: el reinicio de Logística ignora las jornadas abiertas antes de esa hora */
+  const hoyF = () => fLocal(new Date()), hm = () => new Date().toTimeString().slice(0, 5);
+  let JOR = { fecha: "", L: [] }, consultado = 0;
   const taller = () => lsGet("vehTaller", {});
+  const dia = () => { const o = lsGet("vehDia", null); return o && o.fecha === hoyF() ? Object.assign({ est: {}, desde: "" }, o) : { fecha: hoyF(), est: {}, desde: "" }; };
+  const nomId = () => { const o = {}; _fl().forEach(v => { o[norm(v.nombre)] = v.id; o[v.id] = v.id; }); return o; };
+  const abiertas = id => { if (JOR.fecha !== hoyF()) return []; const D = dia(), N = nomId(); return JOR.L.filter(j => !j.fin && (N[j.veh] || N[norm(j.veh || "")]) === id && (!D.desde || String(j.inicio || "") >= D.desde)); };
+  const estDe = (id, T, D) => (T || taller())[id] ? "taller" : (D = D || dia()).est[id] === "ruta" ? "ruta" : D.est[id] === "ok" ? "ok" : abiertas(id).length ? "ruta" : "ok";
   const _fl = flota;
-  flota = function () { const T = taller(); return _fl().map(v => Object.assign(v, { taller: !!T[v.id], enRuta: ENRUTA.has(v.id), on: v.on !== false && !T[v.id] && !ENRUTA.has(v.id) })); };
-  async function revisarEnRuta() { const hoy = fLocal(new Date()); if (consultado === hoy) return; consultado = hoy;
+  flota = function () { const T = taller(), D = dia(); return _fl().map(v => { const e = estDe(v.id, T, D); return Object.assign(v, { taller: e === "taller", enRuta: e === "ruta", on: v.on !== false && e === "ok" }); }); };
+  function repintar() { if (document.getElementById("rVeh")) pintarRutas(); }   /* pintarRutas conserva las rutas ya armadas (RT) */
+  async function revisarEnRuta(forzar) { const hoy = hoyF(); if (!forzar && JOR.fecha === hoy && Date.now() - consultado < 180000) return; consultado = Date.now();
     try { const c = typeof cfg === "function" ? cfg() : null; if (!c || typeof syLlamar !== "function") return; const E = await syLlamar(c, { accion: "logEstado", fecha: hoy }); if (!E || !E.ok) return;
-      const nombres = {}; _fl().forEach(v => { nombres[norm(v.nombre)] = v.id; nombres[v.id] = v.id; });
-      const s = new Set((E.jornadas || []).filter(j => !j.fin).map(j => nombres[j.veh] || nombres[norm(j.veh || "")]).filter(Boolean));
-      if ([...s].join() !== [...ENRUTA].join()) { ENRUTA = s; RT = null; pintarRutas(); if (s.size) toast(s.size + (s.size === 1 ? " vehículo está" : " vehículos están") + " en ruta ahora: no se usan para armar rutas nuevas."); } } catch (e) {} }
+      const antes = flota().filter(v => v.enRuta).map(v => v.id).join(); JOR = { fecha: hoy, L: E.jornadas || [] };
+      const ahora = flota().filter(v => v.enRuta).map(v => v.id); if (ahora.join() !== antes) { repintar(); if (ahora.length && !forzar) toast(ahora.length + (ahora.length === 1 ? " vehículo está" : " vehículos están") + " en ruta ahora: no se usan para armar rutas nuevas."); } } catch (e) {} }
   function chips() { const box = document.getElementById("rVeh"); if (!box) return; const P = par(), F = flota().slice().sort((a, b) => efic(a, P) - efic(b, P));
     box.innerHTML = F.map((v, i) => { const est = v.enRuta ? "ruta" : v.taller ? "taller" : "ok";
-      return `<button type="button" class="vd-b" data-veh="${v.id}" data-est="${est}" aria-pressed="${est === "ok"}" title="${esc(v.nota)}"><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[v.id]}"></span>${esc(v.nombre)}${i === 0 ? " 🏆" : ""}<small>${est === "ruta" ? "En ruta ahora" : est === "taller" ? "En taller · toca para habilitar" : "Disponible"} · ${fmt(efic(v, P))}/kg · ${nf(v.kg)} kg</small></button>`; }).join("");
-    if (!box.nextElementSibling || !box.nextElementSibling.classList.contains("vd-ley")) box.insertAdjacentHTML("afterend", '<p class="vd-ley">Ordenados del más eficiente (🏆) al menos eficiente: costo por kg a plena carga en 100 km. Toca un vehículo para marcarlo «En taller» o volver a habilitarlo. «En ruta» se marca solo con la app Chofer. Al armar las rutas se usan los disponibles y se elige la combinación de menor costo.</p>');
-    box.onclick = e => { const b = e.target.closest("[data-veh]"); if (!b) return; const id = b.dataset.veh; if (b.dataset.est === "ruta") { toast("Ese vehículo está en ruta ahora (app Chofer)."); return; }
-      const T = taller(), poner = !T[id]; if (poner && flota().filter(v => v.on).length <= 1) { toast("Debe quedar al menos un vehículo disponible."); return; }
-      if (poner) T[id] = 1; else delete T[id]; lsSet("vehTaller", T); RT = null; pintarRutas(); toast(poner ? "Marcado en taller: no se usa para las rutas." : "Vehículo disponible."); }; }
+      return `<button type="button" class="vd-b" data-veh="${v.id}" data-est="${est}" aria-pressed="${est === "ok"}" aria-haspopup="dialog" title="${esc(v.nota)}"><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${COL[v.id]}"></span>${esc(v.nombre)}${i === 0 ? " 🏆" : ""}<small>${est === "ruta" ? "En ruta ahora · toca para opciones" : est === "taller" ? "En taller · toca para habilitar" : "Disponible"} · ${fmt(efic(v, P))}/kg · ${nf(v.kg)} kg</small></button>`; }).join("");
+    if (!box.nextElementSibling || !box.nextElementSibling.classList.contains("vd-ley")) box.insertAdjacentHTML("afterend", '<p class="vd-ley"></p>');
+    box.nextElementSibling.textContent = "Ordenados del más eficiente (🏆) al menos eficiente: costo por kg a plena carga en 100 km. Toca un vehículo para marcarlo Disponible, En taller o En ruta, o para forzar el cierre de una jornada que quedó abierta en la app Chofer. Al armar las rutas se usan los disponibles y se elige la combinación de menor costo.";
+    box.onclick = e => { const b = e.target.closest("[data-veh]"); if (b) menu(b.dataset.veh); }; }
+  /* acción del script directa (sin la alerta roja si aún no la tiene) */
+  async function llamar(d) { const c = cfg(); if (!c || !c.url) return { ok: false, red: true };
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave, app: "logistica" }, d)) }); return JSON.parse(await r.text()); } catch (e) { return { ok: false, red: true }; } }
+  function poner(id, est) { const T = taller(), D = dia(); delete D.est[id];
+    if (est === "taller") T[id] = 1; else delete T[id];
+    if (est === "ruta") D.est[id] = "ruta"; else if (est === "ok" && abiertas(id).length) D.est[id] = "ok";
+    lsSet("vehTaller", T); lsSet("vehDia", D); RT = null; pintarRutas(); }
+  async function cerrarJornadas(v) { const r = await llamar({ accion: "jornadaCerrar", veh: v.id, vehNombre: v.nombre, por: "Logística" });
+    if (r && r.ok) { const D = dia(); delete D.est[v.id]; lsSet("vehDia", D); JOR.L = JOR.L.map(j => (nomId()[j.veh] || nomId()[norm(j.veh || "")]) === v.id && !j.fin ? Object.assign({}, j, { fin: hm() }) : j); RT = null; pintarRutas();
+      toast(r.cerradas ? `${r.cerradas === 1 ? "Jornada cerrada" : r.cerradas + " jornadas cerradas"}: ${v.nombre} queda disponible. Entregas y rutas no cambian.` : `${v.nombre} no tenía jornadas abiertas en la planilla: queda disponible.`); return true; }
+    return r && r.red ? "Sin conexión: no se pudo cerrar en la planilla. Puedes marcarlo «Disponible» solo en este equipo." : /desconocid/i.test((r && r.error) || "") ? "El script de Google todavía no tiene esta función (se activa al actualizarlo). Mientras tanto, márcalo «Disponible»: vale para hoy en este equipo." : ((r && r.error) || "No se pudo cerrar la jornada."); }
+  function menu(id) { const v = _fl().find(x => x.id === id); if (!v) return; const est = estDe(id), J = abiertas(id), D = dia(), $m = x => document.getElementById(x);
+    if (document.getElementById("vdMod")) document.getElementById("vdMod").remove(); const o = document.createElement("div"); o.id = "vdMod";
+    const jtx = J.map(j => `${esc(j.chofer || "chofer sin nombre")} desde las ${esc(j.inicio || "—")}`).join(" · ");
+    o.innerHTML = `<div class="vd-mb" role="dialog" aria-modal="true" aria-labelledby="vdTit"><h2 id="vdTit">${esc(v.nombre)}</h2>
+      <p class="vd-j">${est === "ruta" ? (J.length ? `En ruta ahora: jornada abierta en la app Chofer (${jtx}).` : "Marcado «En ruta» a mano en este equipo.") : est === "taller" ? "En taller (marcado a mano)." : "Disponible."}${D.est[id] === "ok" && J.length ? " Marcado «Disponible» a mano hoy aunque la app Chofer informa una jornada abierta." : ""}</p>
+      <div id="vdOps" style="display:grid;gap:8px">
+      <button type="button" data-vd="ok" aria-pressed="${est === "ok"}">✅ Disponible <small>se usa para armar las rutas</small></button>
+      <button type="button" data-vd="taller" aria-pressed="${est === "taller"}">🔧 En taller <small>queda guardado hasta que lo habilites</small></button>
+      <button type="button" data-vd="ruta" aria-pressed="${est === "ruta" && !J.length}">🚚 En ruta <small>solo por hoy, en este equipo</small></button>
+      ${J.length ? `<button type="button" class="vd-fz" data-vd="fz">⏹ Forzar cierre de jornada <small>cierra en la planilla ${J.length === 1 ? "la jornada abierta" : "las " + J.length + " jornadas abiertas"} de este vehículo</small></button>` : ""}</div>
+      <div id="vdConf" hidden></div><p class="vd-e" id="vdE" role="alert"></p>
+      <button type="button" class="vd-pri" id="vdNo">Cerrar</button></div>`;
+    document.body.appendChild(o); const cerrar = () => { o.remove(); document.removeEventListener("keydown", esc_); }, esc_ = e => { if (e.key === "Escape") cerrar(); };
+    document.addEventListener("keydown", esc_); o.onclick = e => { if (e.target === o) cerrar(); }; $m("vdNo").onclick = cerrar;
+    const confirmar = (html, si, fn) => { $m("vdOps").hidden = true; const c = $m("vdConf"); c.hidden = false; c.innerHTML = html + `<div class="vd-g" style="margin-top:8px"><button type="button" id="vdC0">Volver</button><button type="button" class="vd-pri" id="vdC1">${si}</button></div>`;
+      $m("vdC0").onclick = () => { c.hidden = true; $m("vdOps").hidden = false; $m("vdE").textContent = ""; }; $m("vdC1").onclick = fn; $m("vdC1").focus(); };
+    o.querySelector("#vdOps").onclick = e => { const b = e.target.closest("[data-vd]"); if (!b) return; const a = b.dataset.vd;
+      if (a === "taller" && est !== "taller" && flota().filter(x => x.on && x.id !== id).length < 1) { $m("vdE").textContent = "Debe quedar al menos un vehículo disponible."; return; }
+      if (a === "ok" && J.length) return confirmar(`<p><b>La app Chofer informa una jornada abierta HOY</b> (${jtx}).</p><p>Marcarlo «Disponible» solo cambia este equipo y solo por hoy: la jornada sigue abierta en la planilla. Si el vehículo ya volvió, mejor usa «Forzar cierre de jornada».</p>`, "Sí, marcar disponible", () => { cerrar(); poner(id, "ok"); toast(v.nombre + ": disponible (marcado a mano por hoy)."); });
+      if (a === "fz") return confirmar(`<p><b>¿Forzar el cierre de ${J.length === 1 ? "la jornada" : "las " + J.length + " jornadas"} de ${esc(v.nombre)}?</b></p><ul style="margin:0;padding-left:18px;font-size:.86rem">${J.map(j => `<li>${esc(j.chofer || "chofer sin nombre")} · inició ${esc(j.inicio || "—")}</li>`).join("")}</ul><p>Se cierra con la hora de ahora y la nota «Cerrada por Logística (forzado)»; también las que hayan quedado abiertas de días anteriores. <b>No borra entregas, fotos ni rutas guardadas.</b> El vehículo queda «Disponible».</p>`, "Sí, cerrar jornada", async () => { const b1 = $m("vdC1"); b1.disabled = true; b1.textContent = "Cerrando…"; const r = await cerrarJornadas(v); if (r === true) cerrar(); else { b1.disabled = false; b1.textContent = "Sí, cerrar jornada"; $m("vdE").textContent = r; } });
+      cerrar(); if (a !== est || a === "ruta") { poner(id, a); toast(v.nombre + ": " + ({ ok: "disponible.", taller: "en taller, no se usa para las rutas.", ruta: "en ruta (hoy, en este equipo)." })[a]); } };
+    setTimeout(() => { const b = o.querySelector('[data-vd][aria-pressed="true"]') || o.querySelector("[data-vd]"); if (b) b.focus(); }, 30); }
+  window.hwfVeh = { dia, abiertas, estado: id => estDe(id), menu, revisar: () => revisarEnRuta(true), llamar,
+    reiniciar: () => { lsSet("vehDia", { fecha: hoyF(), est: {}, desde: hm() }); } };
   const _pr = pintarRutas; pintarRutas = function () { const r = _pr.apply(this, arguments); try { chips(); } catch (e) { console.error(e); } revisarEnRuta(); return r; };
 })();
 </script>
@@ -4208,7 +4274,7 @@ function roAplicar(RT, ST, def) {
       if (!r || r.red) return pinta('<p class="db-m">Sin conexión: se completa al enviar.</p>');
       if (!r.ok) return pinta(`<p class="db-m">${esc(/desconocid/i.test(r.error || "") ? "El script todavía no busca por n.º: se completa al enviar." : r.error || "No se pudo buscar.")}</p>`);
       if (!r.encontrado) { pinta(`<div class="db-c db-no"><b>No está en los datos aún</b><p>${esc(r.tipo + " N° " + r.num)} no aparece${r.al ? " (último informe de Defontana: " + esc(r.al) + ")" : ""}. Puedes agregarla igual con el cliente escrito a mano.</p>` +
-          (o.pedirDef ? '<button type="button" class="db-def">Pedir actualización de Defontana</button>' : '<p class="db-s">Para que aparezca antes, pide a Logística o Gerencia «Actualizar datos de Defontana».</p>') + "</div>");
+          (o.pedirDef && navigator.onLine ? '<button type="button" class="db-def">Pedir actualización de Defontana</button>' : '<p class="db-s">Para que aparezca antes, pide a Logística o Gerencia «Actualizar datos de Defontana».</p>') + "</div>");
         const b = o.box.querySelector(".db-def"); if (b) b.onclick = async () => { b.disabled = true; b.textContent = "Pidiendo…"; b.textContent = await o.pedirDef(); }; return; }
       const it = r.items || [], np = r.tipo === "Nota de pedido";
       pinta(`<div class="db-c"><div class="db-h"><b>${esc(r.cli || "Cliente sin nombre")}</b><span class="db-ok">✓ ${esc(r.tipo + " N° " + r.num)}</span></div>` +
@@ -4480,6 +4546,12 @@ button.cd-chip{cursor:pointer}button.cd-chip span{font-size:1.05rem;line-height:
 .cd-ped{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--cd-chip);color:var(--cd-chipx);font-size:.86rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere;max-width:100%}
 #cdIni{order:2}   /* Inicio › Mi día: después del saludo y el mensaje del día, antes de «Tu mes» */
 body.it-av #cdIni{display:none!important}
+/* plantilla semanal (01-12-2026) */
+.cd-pl{margin-top:10px}.cd-pl>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-height:44px;padding:6px 0}.cd-pl>summary::-webkit-details-marker{display:none}
+.cd-pl>summary b{font-size:1.02rem}.cd-pl>summary b::before{content:"▸ ";color:var(--cd-mu)}.cd-pl[open]>summary b::before{content:"▾ "}.cd-pl>summary small{font-size:.78rem;color:var(--cd-mu);font-weight:600}
+.cd-ck2{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;font-size:.88rem;cursor:pointer}.cd-ck2 input{width:22px;height:22px;margin:0;flex:0 0 auto}
+.cd-pl .cd-est{margin:0}
+#s-cal .card.cd{background:var(--cd-sf);color:var(--cd-tx)}   /* Logística no tiene tema oscuro propio: la tarjeta sigue los colores del calendario */
 @media print{#cdPick,#cdMod,.cd-acc,.cd-nav button,.cd-add{display:none!important}}
 </style>
 <script>/* patch_caldespacho: Logística → Calendario de despacho mensual (comunas por día; se guarda por semana ISO) */
@@ -4585,7 +4657,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       <p class="cd-est ${ec}" role="status">${cdEsc(et)}</p>
       ${cdMesHtml(M, ver, ST.sel)}
       ${panel()}
-      <div class="cd-acc"><button type="button" class="cd-pri" data-cd="guardar"${ST.guardando ? " disabled" : ""}>${ST.guardando ? "Guardando…" : "Guardar"}</button><button type="button" data-cd="hoy">Hoy</button></div></div>`;
+      <div class="cd-acc"><button type="button" class="cd-pri" data-cd="guardar"${ST.guardando ? " disabled" : ""}>${ST.guardando ? "Guardando…" : "Guardar"}</button><button type="button" data-cd="hoy">Hoy</button></div></div>${plHtml()}`;
     window.scrollTo(0, y); }
   const pintarEst = () => { const p = $c("s-cal") && $c("s-cal").querySelector(".cd-est"); if (!p) return; const [t, c] = estado(); p.className = "cd-est " + c; p.textContent = t; };
   /* lee las semanas del mes (hasta 6 por llamada; si el script aún corta en 4, pide el resto) */
@@ -4642,22 +4714,23 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   function poner(s, i, c, on) { const o = actual(s), L = o.dias[i] = o.dias[i] || [], k = cdNorm(c), j = L.findIndex(x => cdNorm(x) === k);
     if (on && j < 0) L.push(String(c).trim().slice(0, 40)); else if (!on && j >= 0) L.splice(j, 1); ponBorr(s, o); ST.est = ""; }
   /* selector de comunas (hoja inferior con buscador) */
-  function abrirPick(s, i, f) { cerrarPick(); const d = cdDias(cdLunes(cdFD(f)))[i - 1], v = document.createElement("div"); v.id = "cdPick"; v.className = "cd";
-    v.innerHTML = `<div class="cd-pk" role="dialog" aria-modal="true" aria-labelledby="cdPt"><div class="cd-pt"><h3 id="cdPt">Comunas del ${d.n.toLowerCase()} ${d.dd}</h3><button type="button" class="cd-x" data-pk="x" aria-label="Cerrar">✕</button></div>
+  function abrirPick(s, i, f, A) { cerrarPick(); const d = f ? cdDias(cdLunes(cdFD(f)))[i - 1] : null, v = document.createElement("div"); v.id = "cdPick"; v.className = "cd";
+    A = A || { t: "Comunas del " + d.n.toLowerCase() + " " + d.dd, get: () => actual(s).dias[i] || [], set: (c, on) => poner(s, i, c, on) }; ST.pickFoco = A.foco || null;
+    v.innerHTML = `<div class="cd-pk" role="dialog" aria-modal="true" aria-labelledby="cdPt"><div class="cd-pt"><h3 id="cdPt">${cdEsc(A.t)}</h3><button type="button" class="cd-x" data-pk="x" aria-label="Cerrar">✕</button></div>
       <input id="cdQ" type="search" placeholder="Buscar o escribir una comuna" autocomplete="off" aria-label="Buscar o escribir una comuna"><div class="cd-lst" id="cdL" role="list"></div>
       <button type="button" class="cd-bt cd-pri" data-pk="x">Listo</button></div>`;
     document.body.appendChild(v); ST.pick = i;
-    const lista = () => { const q = cdNorm($c("cdQ").value), sel = (actual(s).dias[i] || []).map(cdNorm), C = comunas(), F = C.filter(c => !q || cdNorm(c.n).indexOf(q) >= 0);
+    const lista = () => { const q = cdNorm($c("cdQ").value), sel = A.get().map(cdNorm), C = comunas(), F = C.filter(c => !q || cdNorm(c.n).indexOf(q) >= 0);
       const exacta = C.some(c => cdNorm(c.n) === q);
       $c("cdL").innerHTML = (q && !exacta ? `<button type="button" class="cd-op cd-nueva" data-op="${cdEsc(cdBonito($c("cdQ").value))}" aria-pressed="false">+ Agregar «${cdEsc(cdBonito($c("cdQ").value))}»</button>` : "")
         + F.map(c => { const on = sel.indexOf(cdNorm(c.n)) >= 0; return `<button type="button" class="cd-op" data-op="${cdEsc(c.n)}" aria-pressed="${on}">${cdEsc(c.n)}${c.cli ? ` <small>${c.cli} ${c.cli === 1 ? "cliente/pedido" : "clientes/pedidos"}</small>` : ""}<span class="cd-ck" aria-hidden="true">${on ? "✓" : ""}</span></button>`; }).join("")
         + (!F.length && !q ? '<p class="cd-vac">Aún no hay comunas en los datos de la app: escribe una arriba.</p>' : ""); };
     lista(); $c("cdQ").addEventListener("input", lista);
-    $c("cdQ").addEventListener("keydown", e => { if (e.key === "Enter") { const t = $c("cdQ").value.trim(); if (!t) return; const C = comunas(), m = C.find(c => cdNorm(c.n) === cdNorm(t)); poner(s, i, m ? m.n : cdBonito(t), true); $c("cdQ").value = ""; lista(); } });
+    $c("cdQ").addEventListener("keydown", e => { if (e.key === "Enter") { const t = $c("cdQ").value.trim(); if (!t) return; const C = comunas(), m = C.find(c => cdNorm(c.n) === cdNorm(t)); A.set(m ? m.n : cdBonito(t), true); $c("cdQ").value = ""; lista(); } });
     v.addEventListener("click", e => { if (e.target === v || e.target.closest('[data-pk="x"]')) { cerrarPick(); return; } const b = e.target.closest("[data-op]"); if (!b) return;
-      const on = b.getAttribute("aria-pressed") !== "true"; poner(s, i, b.dataset.op, on); if (b.classList.contains("cd-nueva")) $c("cdQ").value = ""; lista(); });
+      const on = b.getAttribute("aria-pressed") !== "true"; A.set(b.dataset.op, on); if (b.classList.contains("cd-nueva")) $c("cdQ").value = ""; lista(); });
     setTimeout(() => { try { $c("cdQ").focus({ preventScroll: true }); } catch (e) {} }, 30); }
-  function cerrarPick() { const v = $c("cdPick"); if (!v) return; v.remove(); ST.pick = null; if (SEC === "cal") { pintarCal(); const a = $c("s-cal").querySelector(".cd-ed .cd-add"); if (a) a.focus({ preventScroll: true }); } }
+  function cerrarPick() { const v = $c("cdPick"); if (!v) return; v.remove(); ST.pick = null; if (SEC === "cal") { pintarCal(); const a = $c("s-cal").querySelector(ST.pickFoco || ".cd-ed .cd-add"); if (a) a.focus({ preventScroll: true }); } }
   document.addEventListener("click", e => { const box = $c("s-cal"); if (!box || !box.contains(e.target)) return; const q = e.target.closest("[data-quitar]");
     if (q) { const d = q.closest("[data-dia]"); quitar(d.dataset.sem, +d.dataset.dia, q.dataset.quitar); return; }
     const c = e.target.closest(".cd-mes [data-f]"); if (c) { elegir(c.dataset.f); return; }
@@ -4670,8 +4743,265 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const c = $c("s-cal").querySelector(`.cd-mes [data-f="${d.dataset.f}"]`); if (c && !c.querySelector(".cd-cn") && n.value.trim()) c.insertAdjacentHTML("beforeend", '<i class="cd-cn" aria-hidden="true">📝</i>'); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $c("cdPick")) cerrarPick(); });
   const _p = pintar; pintar = function (s) { if (s === "cal") { try { pintarCal(); cargar(); } catch (e) { console.error(e); } return; } return _p.apply(this, arguments); };
+
+  /* plantilla semanal: comunas habituales por día de la semana, en ESTE equipo; se aplica al mes visible */
+  const PK = "hwf-cd-plant", PKA = "hwf-cd-plant-ab";
+  const plLeer = () => { const o = CDX.lg(PK, null); return o && typeof o === "object" && o.dias && typeof o.dias === "object" ? { dias: o.dias, notas: (o.notas && typeof o.notas === "object") ? o.notas : {} } : { dias: {}, notas: {} }; };
+  const plGuardar = o => CDX.ls(PK, { dias: o.dias, notas: o.notas, en: new Date().toISOString() });
+  const plHay = o => [1, 2, 3, 4, 5, 6].some(i => (o.dias[i] || []).length);
+  const ocupado = (o, i) => (o.dias[i] || []).length > 0 || !!String(o.notas[i] || "").trim();
+  const nDias = (n, a, b) => n + " " + (n === 1 ? a : b);
+  /* qué hará «Aplicar»: días del mes visible con comunas en la plantilla para su día de la semana */
+  function plCalc(remp) { const P = plLeer(), R = { llenar: [], fer: 0, prog: 0 };
+    lunesMes().forEach(l => { const s = cdSem(l), o = actual(s); cdDias(l).forEach(d => { if (!enMes(d.f) || !(P.dias[d.i] || []).length) return;
+      if (d.fer) { R.fer++; return; } if (ocupado(o, d.i)) { R.prog++; if (!remp) return; } R.llenar.push({ s, i: d.i, f: d.f }); }); });
+    return R; }
+  function plResumen() { const P = plLeer(); if (!plHay(P)) return "Agrega al menos una comuna a la plantilla para aplicarla.";
+    const R = plCalc(ST.plRemp), n = R.llenar.length;
+    if (ST.plRemp) return "Se llenarán " + nDias(n, "día", "días") + (R.prog ? " (" + R.prog + " ya programado" + (R.prog === 1 ? " se reemplaza" : "s se reemplazan") + ")" : "") + " y se salta" + (R.fer === 1 ? " " : "n ") + nDias(R.fer, "feriado", "feriados") + ".";
+    return (n ? "Se llenarán " + nDias(n, "día", "días") : "No quedan días por llenar") + ", se salta" + (R.fer === 1 ? " " : "n ") + nDias(R.fer, "feriado", "feriados") + " y " + nDias(R.prog, "día ya programado", "días ya programados") + "."; }
+  function plHtml() { const P = plLeer(), ab = CDX.lg(PKA, 0), mt = esteMes() ? "este mes" : CD_MESES[ST.mes.getMonth()].toLowerCase() + " " + ST.mes.getFullYear();
+    return `<details class="card cd cd-pl" id="cdPl"${ab ? " open" : ""}><summary><b>Plantilla semanal</b><small>comunas habituales por día · ${plHay(P) ? "lista para aplicar" : "vacía"}</small></summary>
+      <p class="cd-vac">Escríbela una vez y aplícala cada mes: llena los días sin programar, salvo feriados. Queda guardada en este equipo.</p>
+      <div class="cd-dias">${CD_DIAS.map((n, k) => { const i = k + 1, L = P.dias[i] || [], dn = n.toLowerCase();
+        return `<div class="cd-dia" data-pd="${i}"><div class="cd-dh"><b>${n}</b><span class="cd-n">${L.length ? nDias(L.length, "comuna", "comunas") : ""}</span></div>
+        <div class="cd-chips">${L.map(c => `<button type="button" class="cd-chip" data-plq="${cdEsc(c)}" aria-label="Quitar ${cdEsc(c)} de la plantilla del ${dn}">${cdEsc(c)}<span aria-hidden="true">×</span></button>`).join("")}<button type="button" class="cd-add" data-cdp="add" aria-label="Agregar comuna a la plantilla del ${dn}">+ Comuna</button></div>
+        <input class="cd-nota" type="text" maxlength="140" data-pln="${i}" value="${cdEsc(P.notas[i] || "")}" placeholder="Nota del ${dn} (opcional)" aria-label="Nota de la plantilla del ${dn}"></div>`; }).join("")}</div>
+      <div class="cd-herr"><label class="cd-ck2"><input type="checkbox" id="cdPlR"${ST.plRemp ? " checked" : ""}>Reemplazar lo que ya hay</label>
+        <p class="cd-est" id="cdPlRes" role="status">${cdEsc(plResumen())}</p>
+        <button type="button" class="cd-bt cd-pri" data-cdp="apl">Aplicar la plantilla a ${mt}</button>
+        <button type="button" class="cd-bt" data-cdp="tomar">Usar la semana del día elegido como plantilla</button></div></details>`; }
+  const plRes = () => { const r = $c("cdPlRes"); if (r) r.textContent = plResumen(); };
+  function plPoner(i, c, on) { const P = plLeer(), L = P.dias[i] = (P.dias[i] || []).slice(), k = cdNorm(c), j = L.findIndex(x => cdNorm(x) === k);
+    if (on && j < 0 && L.length < 30) L.push(String(c).trim().slice(0, 40)); else if (!on && j >= 0) L.splice(j, 1); plGuardar(P); }
+  function plAplicar() { const P = plLeer(), R = plCalc(ST.plRemp), mt = CD_MESES[ST.mes.getMonth()].toLowerCase();
+    if (!plHay(P)) { toast("La plantilla está vacía: agrega comunas a sus días."); return; }
+    if (!R.llenar.length) { toast("No hay días por llenar en " + mt + (R.prog ? ": todos ya están programados (marca «Reemplazar lo que ya hay» para pisarlos)." : ".")); return; }
+    const por = {}; R.llenar.forEach(x => { (por[x.s] = por[x.s] || []).push(x); });
+    Object.keys(por).forEach(s => { const o = actual(s); por[s].forEach(x => { o.dias[x.i] = P.dias[x.i].slice(); const t = String(P.notas[x.i] || "").trim(); if (t) o.notas[x.i] = t.slice(0, 140); else delete o.notas[x.i]; }); ponBorr(s, o); });
+    ST.est = ""; pintarCal(); toast("Plantilla aplicada a " + nDias(R.llenar.length, "día", "días") + " de " + mt + ": revisa y toca «Guardar»."); }
+  function plTomar() { if (!ST.sel) return; const l = cdLunes(cdFD(ST.sel)), o = actual(cdSem(l)), P = plLeer();
+    if (!hay(o)) { toast("La semana del " + cdRango(l) + " no tiene comunas para usar como plantilla."); return; }
+    if (plHay(P) && !confirm("¿Reemplazar la plantilla por las comunas de la semana del " + cdRango(l) + "? (los feriados no cambian la plantilla)")) return;
+    cdDias(l).forEach(d => { if (d.fer) return; P.dias[d.i] = (o.dias[d.i] || []).slice(); const t = String(o.notas[d.i] || "").trim(); if (t) P.notas[d.i] = t; else delete P.notas[d.i]; });
+    plGuardar(P); CDX.ls(PKA, 1); pintarCal(); toast("Plantilla tomada de la semana del " + cdRango(l) + "."); }
+  document.addEventListener("click", e => { const pl = $c("cdPl"); if (!pl || !e.target.closest || !pl.contains(e.target)) return;
+    const q = e.target.closest("[data-plq]"); if (q) { const i = +q.closest("[data-pd]").dataset.pd; plPoner(i, q.dataset.plq, false); pintarCal(); const a = $c("s-cal").querySelector(`#cdPl [data-pd="${i}"] .cd-add`); if (a) a.focus({ preventScroll: true }); return; }
+    const b = e.target.closest("[data-cdp]"); if (!b) return; const a = b.dataset.cdp;
+    if (a === "add") { const i = +b.closest("[data-pd]").dataset.pd; abrirPick(null, i, null, { t: "Plantilla · " + CD_DIAS[i - 1].toLowerCase(), get: () => plLeer().dias[i] || [], set: (c, on) => plPoner(i, c, on), foco: `#cdPl [data-pd="${i}"] .cd-add` }); }
+    else if (a === "apl") plAplicar(); else if (a === "tomar") plTomar(); });
+  document.addEventListener("input", e => { const n = e.target.closest && e.target.closest("[data-pln]"); if (!n) return; const P = plLeer(); const t = n.value.slice(0, 140); if (t.trim()) P.notas[n.dataset.pln] = t; else delete P.notas[n.dataset.pln]; plGuardar(P); });
+  document.addEventListener("change", e => { if (e.target && e.target.id === "cdPlR") { ST.plRemp = !!e.target.checked; plRes(); } });
+  document.addEventListener("toggle", e => { if (e.target && e.target.id === "cdPl") CDX.ls(PKA, e.target.open ? 1 : 0); }, true);
+  window.hwfCalPl = { leer: plLeer, calc: plCalc, resumen: plResumen, aplicar: plAplicar };
   window.hwfCal = { pintar: pintarCal, cargar, comunas, ST, irMes, elegir };
   if (typeof SEC !== "undefined" && SEC === "cal") ir("cal");
+})();
+</script>
+<style>/* patch_logrutas */
+.lr-seg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 6px}.lr-seg>span{font-size:.8rem;font-weight:800;color:var(--ink)}
+.lr-seg button{font:inherit;font-size:.84rem;font-weight:700;min-height:44px;padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.lr-seg button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.lr-seg button:focus-visible,.lr-btn:focus-visible,.lr-vst:focus-visible{outline:3px solid var(--oro,#E0A33A);outline-offset:2px}
+.lr-ay{margin:0 0 6px;font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}
+.lr-vw{display:inline-flex;align-items:stretch;gap:0;max-width:100%}.lr-vw>.vd-b{border-top-right-radius:0!important;border-bottom-right-radius:0!important;max-width:calc(100% - 44px)}
+#rVeh .lr-vw>.vd-b[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+#rVeh .lr-vw>.vd-b[aria-pressed="false"]{background:var(--surface);color:var(--ink)}#rVeh .lr-vw>.vd-b[aria-pressed="false"] small{color:var(--muted);opacity:1}
+.lr-vst{font:inherit;font-weight:800;min-width:44px;min-height:44px;border:1px solid var(--line);border-left:0;border-radius:0 999px 999px 0;background:var(--sunk);color:var(--ink);cursor:pointer}
+.lr-cap{margin:4px 0 0;font-size:.8rem;font-weight:700;overflow-wrap:anywhere}.lr-cap.ok{color:var(--verde)}.lr-cap.mal{color:var(--rojo)}
+.lr-add{display:inline-flex;margin:4px 6px 0 0}
+.lr-btn{font:inherit;font-size:.84rem;font-weight:700;min-height:44px;padding:6px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.lr-btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.lr-bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);color:var(--ink)}
+.lr-bar>b{flex:1 1 100%;font-size:.84rem}
+.lr-av{margin:6px 0 0;font-size:.82rem;font-weight:700;color:var(--rojo);overflow-wrap:anywhere}
+.lr-mvw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 2px}.lr-mvw label{font-size:.76rem;font-weight:700;color:var(--muted)}
+.lr-mv{font:inherit;font-size:.82rem;min-height:40px;max-width:100%;padding:4px 8px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink)}
+.lr-lock{font-size:.76rem;font-weight:700;color:var(--verde)}
+#rRes.lr-elegir .ru-mov{display:none}
+.lr-sin{margin:10px 0 0;padding:10px;border:1px solid #F3B7B1;border-radius:12px;background:#FDF3F1;color:#5B1A14}.lr-sin ul{margin:6px 0 0;padding-left:18px}.lr-sin li{margin:6px 0}
+.lr-aviso{margin:10px 12px 0;padding:12px;border-radius:12px;border:1px solid #B9CFE0;background:#E8F0F7;color:#0B2A3D;font-size:.86rem;display:grid;gap:6px}
+.lr-aviso p{margin:0;overflow-wrap:anywhere}.lr-aviso .lr-btn{justify-self:start}
+#lrMod{position:fixed;inset:0;z-index:9800;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
+#lrMod .lr-mb{background:var(--surface,#fff);color:var(--ink,#0B1B26);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 22px;display:grid;gap:8px;box-sizing:border-box}
+@media(min-width:700px){#lrMod{align-items:center}#lrMod .lr-mb{border-radius:18px}}
+#lrMod h2{margin:0;font-size:1.05rem}#lrMod p,#lrMod li{font-size:.84rem;overflow-wrap:anywhere}#lrMod ul{margin:0;padding-left:18px}#lrMod p{margin:0}
+#lrMod label{display:flex;gap:8px;align-items:flex-start;font-size:.84rem;font-weight:700}#lrMod input[type=checkbox]{width:22px;height:22px;flex:0 0 auto}
+#lrMod .lr-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#lrMod .lr-e{color:var(--rojo,#B3261E);font-weight:700}
+@media(prefers-color-scheme:dark){.lr-sin{background:#3A1E1B;color:#F6D5D1;border-color:#7A3A33}.lr-aviso{background:#14304A;color:#DCEBF7;border-color:#2F5878}}
+:root[data-theme="dark"] .lr-sin{background:#3A1E1B;color:#F6D5D1;border-color:#7A3A33}:root[data-theme="dark"] .lr-aviso{background:#14304A;color:#DCEBF7;border-color:#2F5878}
+@media print{.lr-seg,.lr-ay,.lr-bar,.lr-mvw,.lr-cap,.lr-vst,.lr-rst{display:none!important}}
+</style>
+<script>/* patch_logrutas: reinicio de Logística y modos «Optimizado | Elegir yo» (vehículos y paradas) */
+(function () {
+  if (typeof pintarRutas !== "function" || typeof flota !== "function" || typeof pintarResultado !== "function") return;
+  const $l = id => document.getElementById(id);
+  const vehModo = () => lsGet("lrVehModo", "opt") === "elegir" ? "elegir" : "opt", parModo = () => lsGet("lrParModo", "opt") === "elegir" ? "elegir" : "opt";
+  const vehSel = () => { const s = lsGet("lrVehSel", null); return Array.isArray(s) ? s : null; };
+  const fechaR = () => (typeof rtFecha === "function" ? rtFecha() : lsGet("fecha", fLocal(new Date())));
+  const asigK = () => "lrAsig:" + fechaR(), asigGet = () => { const o = lsGet(asigK(), {}); return o && typeof o === "object" ? o : {}; };
+  const asigSet = o => { lsSet(asigK(), o); try { const lim = "hwf-log:lrAsig:" + fLocal(new Date(Date.now() - 30 * 864e5)); Object.keys(localStorage).filter(k => k.indexOf("hwf-log:lrAsig:") === 0 && k < lim).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+  const seg = (id, lab, act, ay) => `<div class="lr-seg np" id="${id}" role="group" aria-label="${lab}"><span>${lab}:</span><button type="button" data-lrm="opt" aria-pressed="${act === "opt"}">Optimizado</button><button type="button" data-lrm="elegir" aria-pressed="${act === "elegir"}">Elegir yo</button></div><p class="lr-ay np">${ay}</p>`;
+
+  /* ---------- vehículos: Optimizado | Elegir yo ---------- */
+  const _fl = flota;
+  flota = function () { const F = _fl(); if (vehModo() !== "elegir") return F; const S = vehSel() || []; return F.map(v => Object.assign(v, { on: S.indexOf(v.id) >= 0, elegido: S.indexOf(v.id) >= 0 })); };
+  function usarVehModo(m) { if (m === "elegir" && !vehSel()) { lsSet("lrVehModo", "opt"); lsSet("lrVehSel", flota().filter(v => v.on).map(v => v.id)); }
+    lsSet("lrVehModo", m); RT = null; pintarRutas(); toast(m === "elegir" ? "Vehículos: eliges tú cuáles se usan hoy." : "Vehículos: optimizado (los disponibles, combinación de menor costo)."); }
+  function marcarVeh(id) { const S = (vehSel() || []).slice(), i = S.indexOf(id); if (i >= 0) S.splice(i, 1); else S.push(id); lsSet("lrVehSel", S); RT = null; pintarRutas(); }
+  const cargaMarcada = () => { try { const ex = new Set(lsGet("excl", [])), FR = typeof rtFiltro === "function" ? rtFiltro() : null;
+      return paradasBase().filter(p => !ex.has(p.id) && (!FR || typeof rtPasa !== "function" || rtPasa(p, FR))).reduce((t, p) => ({ kg: t.kg + (+p.kg || 0), m3: t.m3 + (+p.m3 || 0), n: t.n + 1 }), { kg: 0, m3: 0, n: 0 }); } catch (e) { return null; } };
+  const sumarHtml = ids => flota().filter(v => !v.on && ids.indexOf(v.id) < 0).map(v => `<button type="button" class="lr-btn lr-add" data-lradd="${v.id}">+ Sumar ${esc(v.nombre)} (${nf(v.kg)} kg)</button>`).join("");
+  function vehiculos() { const box = $l("rVeh"); if (!box) return; const m = vehModo(), cont = box.parentNode;
+    cont.querySelectorAll(":scope > small").forEach(s => { if (/^Toca para quitar o agregar\. /.test(s.textContent)) s.textContent = s.textContent.replace(/^Toca para quitar o agregar\. /, ""); });
+    if (!$l("lrVM")) box.insertAdjacentHTML("beforebegin", seg("lrVM", "Vehículos", m, m === "elegir" ? "Elegir yo: las rutas se arman SOLO con los vehículos marcados (✓), aunque figuren en ruta o en taller. ⋯ = estado del vehículo (taller, en ruta, cerrar jornada)." : "Optimizado: se usan los disponibles y se elige la combinación de menor costo."));
+    if (m !== "elegir") { const c = cont.querySelector(".lr-capw"); if (c) c.remove(); return; }
+    const ley = box.nextElementSibling; if (ley && ley.classList.contains("vd-ley")) ley.textContent = "Ordenados del más eficiente (🏆) al menos eficiente: costo por kg a plena carga en 100 km. Toca un vehículo para marcarlo (✓) o desmarcarlo; ⋯ abre su estado (taller, en ruta, forzar cierre de jornada).";
+    const S = vehSel() || [], F = flota();
+    box.querySelectorAll(".vd-b[data-veh]").forEach(b => { const id = b.dataset.veh, on = S.indexOf(id) >= 0, v = F.find(x => x.id === id) || {};
+      b.setAttribute("aria-pressed", String(on)); b.removeAttribute("aria-haspopup"); b.dataset.lrsel = "1"; b.setAttribute("aria-label", (on ? "Usar hoy (marcado): " : "No usar hoy: ") + (v.nombre || id));
+      const sw = b.querySelector(".sw"), tn = sw && sw.nextSibling; if (tn && tn.nodeType === 3) tn.nodeValue = (on ? "✓ " : "○ ") + tn.nodeValue.replace(/^[✓○] /, "");
+      const sm = b.querySelector("small"); if (sm) sm.textContent = sm.textContent.replace(" · toca para opciones", "").replace(" · toca para habilitar", "");
+      if (!b.parentNode.classList.contains("lr-vw")) { const w = document.createElement("span"); w.className = "lr-vw"; b.replaceWith(w); w.appendChild(b); w.insertAdjacentHTML("beforeend", `<button type="button" class="lr-vst" data-lrst="${id}" aria-label="Estado de ${esc(v.nombre || id)}" title="Estado: taller, en ruta, cerrar jornada">⋯</button>`); } });
+    box.onclick = e => { const st = e.target.closest("[data-lrst]"); if (st) { if (window.hwfVeh) window.hwfVeh.menu(st.dataset.lrst); return; } const b = e.target.closest("[data-veh]"); if (b) marcarVeh(b.dataset.veh); };
+    const sel = F.filter(v => v.on), P = par(), cap = sel.reduce((t, v) => ({ kg: t.kg + v.kg * P.util, m3: t.m3 + v.m3 * P.util }), { kg: 0, m3: 0 }), C = cargaMarcada();
+    let html = !sel.length ? '<p class="lr-cap mal" role="alert">⚠ Marca al menos un vehículo para armar las rutas.</p>' : !C ? "" :
+      (C.kg > cap.kg + 1e-6 || C.m3 > cap.m3 + 1e-6) ? `<p class="lr-cap mal" role="alert">⚠ No alcanza: la carga marcada es ${nf(C.kg)} kg · ${nf(C.m3, 1)} m³ y los vehículos elegidos llevan ${nf(cap.kg)} kg · ${nf(cap.m3, 1)} m³ (uso máximo ${nf(P.util * 100)} %) en una vuelta. Suma otro vehículo o deja paradas fuera:</p><div>${sumarHtml([])}</div>`
+      : `<p class="lr-cap ok">Capacidad elegida ${nf(cap.kg)} kg · ${nf(cap.m3, 1)} m³ · carga marcada ${nf(C.kg)} kg · ${nf(C.m3, 1)} m³ ✓</p>`;
+    let c = cont.querySelector(".lr-capw"); if (!c) { box.nextElementSibling && box.nextElementSibling.classList.contains("vd-ley") ? box.nextElementSibling.insertAdjacentHTML("afterend", '<div class="lr-capw np"></div>') : box.insertAdjacentHTML("afterend", '<div class="lr-capw np"></div>'); c = cont.querySelector(".lr-capw"); }
+    c.innerHTML = html; }
+
+  /* ---------- paradas: Optimizado | Elegir yo ---------- */
+  const ENT = {};   /* entregas confirmadas por fecha (logEstado): esas paradas no se mueven */
+  const _sy = syLlamar; syLlamar = async function (c, d) { const r = await _sy.apply(this, arguments); try { if (d && d.accion === "logEstado" && r && r.ok) ENT[d.fecha] = (r.entregas || []).filter(e => /conforme|parcial/i.test(e.estado || "")); } catch (e) {} return r; };
+  let pidiendo = "";
+  const entregada = s => (ENT[fechaR()] || []).some(e => (e.parada && e.parada === s.id) || (s.num && e.num && String(e.num) === String(s.num)));
+  const DESH = [];
+  const clonRes = R => ({ usos: R.usos.map(u => ({ v: u.v, h: u.h, viajes: u.viajes.map(r => r.slice()) })), sinAsig: R.sinAsig.slice(), sinHor: (R.sinHor || []).map(o => Object.assign({}, o)), total: R.total, score: R.score });
+  const ordK = () => "rtOrd:" + fechaR();
+  function guardarDeshacer(txt) { if (!RT || !RT.res) return; DESH.push({ RT, res: clonRes(RT.res), asig: JSON.stringify(asigGet()), ord: JSON.stringify(lsGet(ordK(), {})), modo: parModo(), txt }); if (DESH.length > 15) DESH.shift(); }
+  function deshacer() { const z = DESH.pop(); if (!z) return; RT = z.RT; RT.res = z.res; RT.res.usos.forEach(u => u.viajes.forEach(r => { r._ro = { sig: "-", opt: [] }; })); asigSet(JSON.parse(z.asig)); lsSet(ordK(), JSON.parse(z.ord)); lsSet("lrParModo", z.modo);
+    pintarRutas(); toast("Deshecho: " + z.txt + "."); }
+  /* mueve x a {veh, vu} (vu = 1, 2…) o a "sin" (sin asignar); sin repintar */
+  function mover(x, dest) { const R = RT.res;
+    R.usos.forEach(u => u.viajes.forEach(r => { const k = r.indexOf(x); if (k >= 0) r.splice(k, 1); })); R.sinAsig = R.sinAsig.filter(y => y !== x); R.sinHor = (R.sinHor || []).filter(o => o.x !== x);
+    if (dest === "sin") R.sinAsig.push(x);
+    else { let u = R.usos.find(q => q.v.id === dest.veh); if (!u) { const v = flota().find(q => q.id === dest.veh); if (!v) { R.sinAsig.push(x); return false; } u = { v, viajes: [], h: 0 }; R.usos.push(u); }
+      while (u.viajes.length < dest.vu) u.viajes.push([]); const r = u.viajes[Math.min(dest.vu, u.viajes.length) - 1];
+      let bk = r.length, bl = Infinity; for (let k = 0; k <= r.length; k++) { const l = RT.len(r.slice(0, k).concat([x], r.slice(k))); if (l < bl - 1e-9) { bl = l; bk = k; } } r.splice(bk, 0, x); }
+    R.usos.forEach(u => { u.viajes = u.viajes.filter(v => v.length); }); R.usos = R.usos.filter(u => u.viajes.length);
+    R.total = R.usos.reduce((t, u) => t + u.v.fijo + u.viajes.reduce((s, v) => s + RT.costo(v, u.v), 0), 0); RT.manual = true; return true; }
+  const destDe = x => { let d = "sin"; RT.res.usos.forEach(u => u.viajes.forEach((r, vi) => { if (r.indexOf(x) >= 0) d = { veh: u.v.id, vu: vi + 1 }; })); return d; };
+  const dVal = d => d === "sin" ? "sin" : d.veh + "|" + d.vu;
+  function opciones(x) { const cur = dVal(destDe(x)), F = flota().filter(v => v.on || RT.res.usos.some(u => u.v.id === v.id)), L = [];
+    F.forEach(v => { const u = RT.res.usos.find(q => q.v.id === v.id), n = u ? u.viajes.length : 0;
+      for (let i = 1; i <= n; i++) L.push([v.id + "|" + i, v.nombre + (n > 1 ? " · vuelta " + i : "")]);
+      L.push([v.id + "|" + (n + 1), v.nombre + (n ? " · nueva vuelta " + (n + 1) : " (sin rutas hoy)")]); });
+    L.push(["sin", "Sin asignar (no sale hoy)"]);
+    return L.map(([k, t]) => `<option value="${k}"${k === cur ? " selected" : ""}>${esc(t)}</option>`).join(""); }
+  const selHtml = x => { const s = RT.S[x]; return entregada(s) ? '<div class="lr-mvw np"><span class="lr-lock">✓ entregada: no se mueve</span></div>'
+      : `<div class="lr-mvw np"><label for="lrmv${x}">Vehículo</label><select class="lr-mv" id="lrmv${x}" data-x="${x}" aria-label="Vehículo de ${esc(s.cli)}">${opciones(x)}</select></div>`; };
+  /* lo elegido a mano se vuelve a aplicar al rearmar las rutas (mismas paradas, otro cálculo) */
+  if (typeof ruArmar === "function") { const _ra = ruArmar;
+    ruArmar = async function () { const T = await _ra.apply(this, arguments); try { if (T && T.res && parModo() === "elegir") { const A = asigGet(), RTp = RT; RT = T; let n = 0, no = 0;
+          T.S.forEach((s, x) => { const d = A[s.id]; if (!d) return; if (d === "sin" || flota().some(v => v.on && v.id === d.veh)) { mover(x, d); n++; } else no++; });
+          RT = RTp; if (n || no) setTimeout(() => toast(`Elegir yo: ${n} ${n === 1 ? "parada quedó" : "paradas quedaron"} donde las elegiste${no ? ` · ${no} no (su vehículo no se usa hoy)` : ""}.`), 50); } } catch (e) { console.error(e); } return T; }; }
+  function decorar() { const box = $l("rRes"); if (!box) return; const m = parModo(); box.classList.toggle("lr-elegir", m === "elegir" && !!(RT && RT.res));
+    box.querySelectorAll(".lr-bar,.lr-mvw,.lr-av,.lr-sin").forEach(e => e.remove()); if (!RT || !RT.res) return;
+    const P = par(), jor = typeof rtHor === "function" && !rtHor() ? null : P.jornada, PL = typeof ruPlan === "function" ? ruPlan() : [], horasV = new Map();
+    PL.forEach(o => horasV.set(o.u, (o.z.fin - RT.sal) / 60));
+    const first = box.querySelector(".card"), kp = first && first.querySelector(".kp");
+    const bar = `<div class="lr-bar np"><b>${m === "elegir" ? "Elegir yo: cambia el vehículo de cada parada; km, horas, kilos y costo se recalculan al instante. El orden se elige en cada ruta." : "Rutas optimizadas (menor costo)."}</b>
+      ${m === "elegir" ? '<button type="button" class="lr-btn pri" data-lra="todo">⚙ Optimizar todo</button>' : ""}${DESH.length ? `<button type="button" class="lr-btn" data-lra="undo">↶ Deshacer (${esc(DESH[DESH.length - 1].txt)})</button>` : ""}</div>`;
+    if (kp) kp.insertAdjacentHTML("afterend", bar); else if (first) first.insertAdjacentHTML("afterbegin", bar);
+    const cards = box.querySelectorAll(".card.rt"); let i = 0;
+    RT.res.usos.forEach(u => u.viajes.forEach((r, vi) => { const c = cards[i++]; if (!c) return; const ol = c.querySelector("ol"), car = RT.carga(r), av = [];
+      if (car.kg > u.v.kg * P.util + 1e-6) av.push(`Se pasa de la capacidad: ${nf(car.kg)} kg de ${nf(u.v.kg)} kg (máximo ${nf(u.v.kg * P.util)} kg con uso ${nf(P.util * 100)} %).`);
+      if (car.m3 > u.v.m3 * P.util + 1e-6) av.push(`Se pasa del volumen: ${nf(car.m3, 1)} m³ de ${nf(u.v.m3, 1)} m³.`);
+      if (jor != null && vi === u.viajes.length - 1 && horasV.get(u) > jor + 1e-9 && !c.querySelector(".ro-av[role=alert]")) av.push(`La jornada de ${u.v.nombre} llega a ${nf(horasV.get(u), 1)} h (máximo ${nf(jor, 1)} h).`);
+      if (av.length) (c.querySelector(".ro-rt") || ol || c).insertAdjacentHTML("beforebegin", av.map(t => `<p class="lr-av" role="alert">⚠ ${esc(t)}</p>`).join(""));
+      if (m !== "elegir" || !ol) return;
+      const h3 = c.querySelector("h3"); if (h3 && r.length > 1) h3.insertAdjacentHTML("afterend", `<div class="lr-mvw np"><button type="button" class="lr-btn" data-lra="ruta" data-k="${esc(u.v.id + "|" + (vi + 1))}">⚙ Optimizar solo esta ruta</button></div>`);
+      ol.querySelectorAll(":scope > li").forEach((li, j) => { if (r[j] != null) li.insertAdjacentHTML("beforeend", selHtml(r[j])); }); }));
+    if (m === "elegir") { const L = RT.res.sinAsig.concat((RT.res.sinHor || []).map(o => o.x)).filter((x, k, a) => a.indexOf(x) === k);
+      if (L.length) { const cap = box.querySelector(".card .bad") || kp; const h = `<div class="lr-sin np"><b>Sin vehículo (${L.length}):</b> elige dónde va cada una o déjala fuera.${vehModo() === "elegir" ? `<div>${sumarHtml([])}</div>` : ""}<ul>${L.map(x => `<li><b>${esc(RT.S[x].cli)}</b> <small>${esc(RT.S[x].comuna || "")} · ${nf(RT.S[x].kg)} kg</small>${selHtml(x)}</li>`).join("")}</ul></div>`;
+        if (cap) cap.insertAdjacentHTML("afterend", h); else box.insertAdjacentHTML("afterbegin", h); } }
+    else if (vehModo() === "elegir" && RT.res.sinAsig.length) { const b = box.querySelector(".card .bad"); if (b) b.insertAdjacentHTML("beforeend", `<p style="margin:6px 0 0">Con los vehículos elegidos no alcanza. Suma otro:</p><div class="np">${sumarHtml([])}</div>`); }
+    if (pidiendo !== fechaR() && m === "elegir" && !ENT[fechaR()] && typeof cfg === "function" && cfg() && navigator.onLine !== false) { pidiendo = fechaR(); const f = pidiendo; syLlamar(cfg(), { accion: "logEstado", fecha: f }).then(() => { if ((ENT[f] || []).length && RT && RT.res && fechaR() === f) pintarResultado(); }).catch(() => {}); } }
+  function optimizarRuta(k) { const [veh, vu] = k.split("|"), u = RT.res.usos.find(q => q.v.id === veh), r = u && u.viajes[+vu - 1]; if (!r) return;
+    guardarDeshacer("optimizar " + u.v.nombre); const km0 = RT.len(r), ST = lsGet(ordK(), {}); ST[k] = Object.assign({}, ST[k], { m: "opt" }); lsSet(ordK(), ST); r._ro = { sig: "-", opt: [] };
+    pintarResultado(); const r2 = (RT.res.usos.find(q => q.v.id === veh) || { viajes: [] }).viajes[+vu - 1] || r, d = RT.len(r2) - km0;
+    toast(`${u.v.nombre}: ruta optimizada${Math.abs(d) >= 0.5 ? " (" + (d < 0 ? "−" : "+") + nf(Math.abs(d), 1) + " km)" : " (ya era la más corta)"}.`); }
+  async function optimizarTodo() { guardarDeshacer("optimizar todo"); const A = asigGet(); lsSet("lrAsig:" + fechaR(), {}); const ST = lsGet(ordK(), {}); Object.keys(ST).forEach(k => { if (ST[k]) delete ST[k].m; }); lsSet(ordK(), ST);
+    lsSet("lrParModo", "opt"); pintarRutas(); const b = $l("rOpt"); if (b) b.click(); toast("Rutas optimizadas de nuevo. «↶ Deshacer» vuelve a lo que habías elegido."); }
+  document.addEventListener("change", e => { const s = e.target.closest && e.target.closest(".lr-mv"); if (!s || !RT || !RT.res) return; const x = +s.dataset.x, v = s.value, S0 = RT.S[x];
+    guardarDeshacer("mover " + S0.cli); const d = v === "sin" ? "sin" : { veh: v.split("|")[0], vu: +v.split("|")[1] }; mover(x, d); const A = asigGet(); A[S0.id] = d; asigSet(A);
+    pintarResultado(); const u = d === "sin" ? null : flota().find(q => q.id === d.veh), f = $l("lrmv" + x); if (f) f.focus();
+    toast(d === "sin" ? `${S0.cli}: sin asignar (no sale hoy).` : `${S0.cli} → ${u ? u.nombre : d.veh}${d.vu > 1 ? " · vuelta " + d.vu : ""}.`); });
+  document.addEventListener("click", e => { const t = e.target; if (!t.closest) return;
+    const pm = t.closest("#lrPM [data-lrm]"); if (pm) { const m = pm.dataset.lrm; if (m === parModo()) return; lsSet("lrParModo", m); pintarRutas(); toast(m === "elegir" ? "Paradas: eliges tú el vehículo de cada una (arma primero una propuesta)." : "Paradas: optimizado. Lo elegido para este día se conserva en «Elegir yo»."); return; }
+    const vm = t.closest("#lrVM [data-lrm]"); if (vm) { if (vm.dataset.lrm !== vehModo()) usarVehModo(vm.dataset.lrm); return; }
+    const ad = t.closest("[data-lradd]"); if (ad) { const S = (vehSel() || []).slice(); if (S.indexOf(ad.dataset.lradd) < 0) S.push(ad.dataset.lradd); lsSet("lrVehSel", S); lsSet("lrVehModo", "elegir"); RT = null; pintarRutas(); toast("Vehículo sumado: vuelve a armar las rutas."); return; }
+    const a = t.closest("[data-lra]"); if (a) { const k = a.dataset.lra; if (k === "undo") deshacer(); else if (k === "todo") optimizarTodo(); else if (k === "ruta") optimizarRuta(a.dataset.k); return; }
+    if (t.closest("[data-lrrst]")) restablecer(); });
+
+  /* «rutaGuardar»: cada ruta lleva el modo con que se armaron sus paradas (campo extra; el script lo descarta) */
+  function armar() { const f = window.rtArmaRutas; if (typeof f !== "function" || f._lr) return;
+    const g = function () { const rs = f.apply(this, arguments); try { const m = parModo() === "elegir" || RT && RT.manual ? "elegir" : "opt"; rs.forEach(o => { o.modo = m; }); } catch (e) {} return rs; }; g._lr = 1; window.rtArmaRutas = g; }
+
+  /* ---------- Restablecer Logística ---------- */
+  function restablecer() { if ($l("lrMod")) $l("lrMod").remove(); let nCal = 0; try { Object.keys(localStorage).forEach(k => { if (k.indexOf("hwf-cd-borr:") === 0) nCal++; }); } catch (e) {}
+    const man = (lsGet("manuales", []) || []).length, o = document.createElement("div"); o.id = "lrMod";
+    o.innerHTML = `<div class="lr-mb" role="dialog" aria-modal="true" aria-labelledby="lrTit"><h2 id="lrTit">↺ Restablecer Logística</h2>
+      <p><b>Borra en este equipo</b> (la planificación):</p><ul><li>paradas agregadas a mano${man ? ` (${man})` : ""}, pedidos desmarcados, filtros y fecha de despacho elegida</li><li>rutas armadas, «última ruta», días programados, orden y vehículos elegidos a mano, choferes asignados por ruta y marcas «Enviada»</li><li>vehículos «En ruta» por jornadas abiertas antes de ahora y estados marcados a mano hoy (quedan «Disponible»)</li><li>la lista guardada de facturas sin entrega (se vuelve a leer)</li></ul>
+      <p><b>Conserva</b>: la conexión (código HWF1), la flota y los parámetros, los vehículos en taller, ubicaciones y horarios de clientes, teléfonos de choferes, los modos «Optimizado / Elegir yo» y todo lo guardado en el servidor (rutas enviadas, paradas fuera de ruta, entregas, fotos, calendario guardado).</p>
+      <label><input type="checkbox" id="lrJor" checked> Cerrar en la planilla las jornadas que quedaron abiertas de días anteriores (no borra entregas ni rutas)</label>
+      ${nCal ? `<label><input type="checkbox" id="lrCal"> También borrar ${nCal === 1 ? "el borrador" : "los " + nCal + " borradores"} del Calendario de despacho sin guardar</label>` : ""}
+      <p class="lr-e" id="lrE" role="alert"></p>
+      <div class="lr-g"><button type="button" class="lr-btn" id="lrNo">Cancelar</button><button type="button" class="lr-btn pri" id="lrSi">Restablecer</button></div></div>`;
+    document.body.appendChild(o); const cerrar = () => { o.remove(); document.removeEventListener("keydown", esc_); }, esc_ = e => { if (e.key === "Escape") cerrar(); };
+    document.addEventListener("keydown", esc_); o.onclick = e => { if (e.target === o) cerrar(); }; $l("lrNo").onclick = cerrar; let calOk = false;
+    $l("lrSi").onclick = async () => { const cal = !!($l("lrCal") && $l("lrCal").checked);
+      if (cal && !calOk) { calOk = true; $l("lrE").textContent = "Se perderán las comunas del calendario que no guardaste. No se puede deshacer."; $l("lrSi").textContent = "Sí, borrar también el borrador"; return; }
+      const jor = !!($l("lrJor") && $l("lrJor").checked), r = lrBorrar(cal); if (window.hwfVeh) window.hwfVeh.reiniciar(); lsSet("lrReset", LR_RESET); RT = null; DESH.length = 0; cerrar();
+      let extra = ""; if (jor && window.hwfVeh) { const z = await window.hwfVeh.llamar({ accion: "jornadaCerrar", antes: true, por: "Restablecer Logística" }); extra = z && z.ok ? (z.cerradas ? ` · ${z.cerradas} ${z.cerradas === 1 ? "jornada antigua cerrada" : "jornadas antiguas cerradas"}` : "") : " · las jornadas antiguas se cerrarán cuando haya conexión y el script esté al día"; }
+      try { pintar(SEC); } catch (e) {} if (window.hwfVeh) window.hwfVeh.revisar();
+      toast(`Logística restablecida: ${r.n} ${r.n === 1 ? "dato borrado" : "datos borrados"}${r.cal && !cal ? ` · borrador del calendario conservado` : ""}${extra}.`); };
+    setTimeout(() => { const b = $l("lrNo"); if (b) b.focus(); }, 30); }
+  if (typeof pintarFlota === "function") { const _pf = pintarFlota; pintarFlota = function () { const r = _pf.apply(this, arguments); try { const s = $l("s-flota"); if (s && !s.querySelector(".lr-rst"))
+      s.insertAdjacentHTML("beforeend", '<div class="card lr-rst np"><h2>Restablecer Logística</h2><p class="nota">Limpia la planificación guardada en este equipo (paradas sueltas, filtros, rutas armadas, vehículos «En ruta» pegados). No toca la conexión, la flota ni lo guardado en el servidor.</p><button type="button" class="lr-btn" data-lrrst="1">↺ Restablecer Logística</button></div>'); } catch (e) {} return r; }; }
+
+  /* ---------- enganches ---------- */
+  const _pr = pintarRutas;
+  pintarRutas = function () { const r = _pr.apply(this, arguments); try {
+      vehiculos();
+      const fila = $l("rOpt") && $l("rOpt").parentNode; if (fila && !$l("lrPM")) fila.insertAdjacentHTML("afterend", seg("lrPM", "Paradas", parModo(), parModo() === "elegir" ? "Elegir yo: arma una propuesta y luego elige el vehículo y la vuelta de cada parada (se recuerda para este día y se vuelve a aplicar al rearmar). El orden se elige en cada ruta." : "Optimizado: «Armar rutas óptimas» asigna paradas a vehículos y vueltas por menor costo, con capacidad, jornada y horarios."));
+      const card = $l("s-rutas") && $l("s-rutas").querySelector(".card"); if (card && !card.querySelector(".lr-rst")) card.insertAdjacentHTML("beforeend", '<p class="nota lr-rst np" style="margin-top:8px"><button type="button" class="lr-btn" data-lrrst="1">↺ Restablecer Logística</button> limpia la planificación de este equipo.</p>');
+    } catch (e) { console.error(e); } return r; };
+  const _ps = pintarResultado; pintarResultado = function () { const r = _ps.apply(this, arguments); try { decorar(); armar(); } catch (e) { console.error(e); } return r; };
+
+  /* ---------- «+ A ruta ya enviada»: posición según el modo ---------- */
+  function posOptima() { const sel = $l("frP"), R = $l("frR"), C = $l("frC"); if (!sel || !R || !window.hwfFR) return; const old = sel.querySelector("[data-lr]"); if (old) old.remove();
+    if (parModo() === "elegir") { sel.value = "0"; return; }
+    const t = /(\d{2})-(\d{2})/.exec(($l("frTit") || {}).textContent || ""), fe = [fechaR(), lsGet("segFecha", fLocal(new Date()))].find(x => t && x.slice(8, 10) === t[1] && x.slice(5, 7) === t[2]), rutas = fe ? window.hwfFR.rutasDe(fe) : null;
+    const r = rutas && rutas[+R.value], c = C.value.trim(); if (!r || !c) return; const D = DATA() || {}, k = (D.clientes || []).find(x => norm(x[0]) === norm(c)), u = typeof ubic === "function" ? ubic(c, k ? k[1] : "") : null; if (!u) return;
+    const P = par(), O = P.origen, pts = (r.paradas || []).map(p => p.lat && p.lng ? p : null); if (pts.some(p => !p)) return;
+    const d = (a, b) => hav(a, b) * P.factor, seq = [O].concat(pts, [O]); let bk = pts.length, bc = Infinity;
+    for (let i = 0; i < seq.length - 1; i++) { const dc = d(seq[i], u) + d(u, seq[i + 1]) - d(seq[i], seq[i + 1]); if (dc < bc - 1e-9) { bc = dc; bk = i; } }
+    const val = bk >= pts.length ? "0" : String(bk + 1), txt = bk >= pts.length ? "al final" : "antes de la " + (bk + 1) + ": " + (pts[bk].cli || "");
+    sel.insertAdjacentHTML("afterbegin", `<option value="${val}" data-lr="1">Óptima (menor recorrido): ${esc(txt)}</option>`); sel.selectedIndex = 0; }
+  new MutationObserver(L => { L.forEach(m => m.addedNodes.forEach(n => { if (n.id === "frMod") { const g = () => setTimeout(posOptima, 0);
+      ["frR", "frC"].forEach(id => { const x = $l(id); if (x) { x.addEventListener("change", g); if (id === "frC") x.addEventListener("input", g); } }); g(); } })); }).observe(document.body, { childList: true });
+
+  /* ---------- aviso del reinicio automático (una vez) ---------- */
+  function aviso() { const z = window.LR_REINICIO; if (!z) return; window.LR_REINICIO = null; const main = document.querySelector("main"); if (!main) return;
+    main.insertAdjacentHTML("afterbegin", `<div class="lr-aviso np" id="lrAviso" role="status"><p><b>🔄 Logística se restableció con esta actualización</b> (una sola vez): se borró la planificación guardada en este equipo (${z.n} ${z.n === 1 ? "dato" : "datos"}: paradas agregadas a mano, selección y filtros, rutas armadas, orden y asignaciones) y los vehículos «En ruta» por jornadas abiertas antes de ahora quedan «Disponible».</p>
+      <p>Se conservan la conexión, la flota y los parámetros, las ubicaciones de clientes y todo lo guardado en el servidor (rutas enviadas, entregas). Desde ahora puedes elegir <b>Optimizado</b> o <b>Elegir yo</b> para los vehículos y las paradas en «Rutas».</p>
+      ${z.cal ? `<p><b>⚠ Hay ${z.cal === 1 ? "un borrador" : z.cal + " borradores"} del Calendario de despacho sin guardar:</b> se ${z.cal === 1 ? "conservó" : "conservaron"}. Ábrelo en «Calendario» y guárdalo.</p>` : ""}
+      <button type="button" class="lr-btn" id="lrAvOk">Entendido</button></div>`);
+    $l("lrAvOk").onclick = () => { const a = $l("lrAviso"); if (a) a.remove(); }; }
+  aviso();
+  try { if (typeof SEC !== "undefined" && SEC === "rutas" && typeof DATA === "function" && DATA() && $l("rVeh")) pintarRutas(); } catch (e) {}
 })();
 </script>
 </body></html>

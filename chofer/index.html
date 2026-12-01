@@ -258,7 +258,7 @@ function arrancar() { const P = perfil(); if (!P || !cfg()) return puerta(); if 
 if (!cfg() || !perfil()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script><script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201145009";
+const HWF_VER = "20261201173135";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -903,7 +903,7 @@ nav.bn{grid-template-columns:repeat(4,1fr)}
       if (!r || r.red) return pinta('<p class="db-m">Sin conexión: se completa al enviar.</p>');
       if (!r.ok) return pinta(`<p class="db-m">${esc(/desconocid/i.test(r.error || "") ? "El script todavía no busca por n.º: se completa al enviar." : r.error || "No se pudo buscar.")}</p>`);
       if (!r.encontrado) { pinta(`<div class="db-c db-no"><b>No está en los datos aún</b><p>${esc(r.tipo + " N° " + r.num)} no aparece${r.al ? " (último informe de Defontana: " + esc(r.al) + ")" : ""}. Puedes agregarla igual con el cliente escrito a mano.</p>` +
-          (o.pedirDef ? '<button type="button" class="db-def">Pedir actualización de Defontana</button>' : '<p class="db-s">Para que aparezca antes, pide a Logística o Gerencia «Actualizar datos de Defontana».</p>') + "</div>");
+          (o.pedirDef && navigator.onLine ? '<button type="button" class="db-def">Pedir actualización de Defontana</button>' : '<p class="db-s">Para que aparezca antes, pide a Logística o Gerencia «Actualizar datos de Defontana».</p>') + "</div>");
         const b = o.box.querySelector(".db-def"); if (b) b.onclick = async () => { b.disabled = true; b.textContent = "Pidiendo…"; b.textContent = await o.pedirDef(); }; return; }
       const it = r.items || [], np = r.tipo === "Nota de pedido";
       pinta(`<div class="db-c"><div class="db-h"><b>${esc(r.cli || "Cliente sin nombre")}</b><span class="db-ok">✓ ${esc(r.tipo + " N° " + r.num)}</span></div>` +
@@ -929,7 +929,10 @@ nav.bn{grid-template-columns:repeat(4,1fr)}
       <div class="g2"><button type="button" class="btn" id="frNo">Cancelar</button><button type="button" class="btn" id="frSolo">Solo agregar</button></div>
       <p class="nota">Escribe el n.º del documento y la app trae el cliente, la dirección, el monto y los productos (puedes corregirlos). Sin señal queda en el teléfono y se completa al enviar.</p></div></div>`;
     document.body.appendChild(o); $("frNo").onclick = () => o.remove();
-    const B = frBusca({ tipo: $("frT"), num: $("frN"), box: $("frD"), llamar: d => api(Object.assign({ app: "chofer" }, d)), llenar: r => frAuto($("frC"), r.cli) });
+    const B = frBusca({ tipo: $("frT"), num: $("frN"), box: $("frD"), llamar: d => api(Object.assign({ app: "chofer" }, d)), llenar: r => frAuto($("frC"), r.cli),
+      /* 01-12-2026: el chofer también pide la actualización (defSolicitarChofer: una vez cada 45 min en total; el script responde el límite) */
+      pedirDef: async () => { let x; try { x = await api({ app: "chofer", accion: "defSolicitarChofer", chofer: P.chofer || "" }); } catch (e) { x = null; }
+        return x && x.ok ? "✓ Pedida: llega en unos minutos" : (x && x.error) || "No se pudo pedir: revisa la señal e intenta de nuevo."; } });
     const agregar = ya => { const tipo = $("frT").value, n = $("frN").value.replace(/\D/g, "").slice(0, 12), c = $("frC").value.trim().slice(0, 120), nota = $("frO").value.trim().slice(0, 140);
       if (!n && !c) { $("frE").textContent = "Escribe el n.º del documento o el nombre del cliente."; return; }
       const D = B.doc && B.doc.num === n && B.doc.tipo === tipo && (!c || nm(c) === nm(B.doc.cli)) ? B.doc : null, k = c ? L.find(x => nm(x.cli) === nm(c)) : null, z = D || k || {};   /* lo traído con el n.º manda; si el chofer cambió el cliente, su lista */

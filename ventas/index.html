@@ -7266,7 +7266,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201145009";
+const HWF_VER = "20261201173135";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -7914,7 +7914,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
   const PINA = ["NADAL"], PROV_OTRO = "Otros / proveedor inactivo";
   /* alias de proveedor (01-12-2026): Pura Natura sigue activa, solo cambió el nombre de su proveedor. Nombre a mostrar según el sufijo
      de la categoría; viene en los datos (BASE.provAlias / LOG.provAlias, HWF_PROV_ALIAS del script); PALI es solo el respaldo */
-  const PALI = { "COMERCIAL PET-FOOD": "PURA NATURA" };
+  const PALI = { "COMERCIAL PET-FOOD": "PET FOOD ALIMENTOS LTDA" };
   const aliDe = B => { const a = B && B.provAlias && typeof B.provAlias === "object" ? B.provAlias : PALI, o = {}; Object.keys(a).forEach(k => { o[String(k).toUpperCase()] = String(a[k] || k); }); return o; };
   let PIN = PINA, PAL = aliDe(null); const pinDe = B => { const l = B && Array.isArray(B.provInact) ? B.provInact : null; PIN = (l || PINA).map(x => String(x).toUpperCase()); PAL = aliDe(B); };
   const provDe = cat => { const c = String(cat || "").trim().toUpperCase(); if (!c || c === "SIN CATEGORÍA" || c === "SIN CATEGORIA") return ["Sin proveedor", ""];
@@ -12835,12 +12835,12 @@ const CDX = (function () {
     return cdDiasDe(k0, comuna).length ? { ya: 1 } : { sin: 1 }; }
   /* texto de siempre (una sola comuna) */
   function avisoPedido(comuna) { const x = despInfo(comuna); if (!x) return ""; const nom = cdBonito(comuna);
-    if (x.d) return "🚚 Despacho a " + nom + " esta semana: " + cdLista(x.d);
+    if (x.d) return "🚚 Despacho a " + nom + (x.d[0] === "hoy" ? ": " : " esta semana: ") + cdLista(x.d);   /* 01-12-2026: si es hoy, sin «esta semana» */
     if (x.sin) return "🚚 Sin despacho programado a " + nom + " esta semana";
     return "🚚 Sin más despachos programados a " + nom + " esta semana"; }
-  /* con etiqueta, cuando facturación y entrega van a comunas distintas: «🚚 Entrega · Machalí: esta semana martes» */
+  /* con etiqueta, cuando facturación y entrega van a comunas distintas: «🚚 Entrega · Machalí: esta semana martes»; hoy: «🚚 Entrega · Rengo: hoy» (01-12-2026) */
   function lineaEt(et, comuna) { const x = despInfo(comuna); if (!x) return ""; const nom = "🚚 " + et + " · " + cdBonito(comuna) + ": ";
-    if (x.d) return nom + "esta semana " + cdLista(x.d);
+    if (x.d) return nom + (x.d[0] === "hoy" ? "" : "esta semana ") + cdLista(x.d);
     if (x.sin) return nom + "sin despacho programado esta semana";
     return nom + "sin más despachos programados esta semana"; }
   /* comuna de la «Nueva dirección de entrega» (texto libre): se busca en el texto, como palabras completas, cada comuna conocida
