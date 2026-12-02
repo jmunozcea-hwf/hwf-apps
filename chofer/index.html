@@ -315,7 +315,7 @@ function pintarPlanilla() { const X = misParadas(), E = estados(), P = perfil(),
   document.body.append(velo, pan, btn);
   const cerrar = () => { pan.classList.remove("on"); velo.classList.remove("on"); };
   function abrir() { jornadaMenu();
-    const items = ["jornada", "ruta", "planilla", "mapa", "resumen"].map(k => document.querySelector('#nav [data-s="' + k + '"]')).filter(Boolean);
+    const items = ["jornada", "ruta", "planilla", "piq", "mapa", "resumen"].map(k => document.querySelector('#nav [data-s="' + k + '"]')).filter(Boolean);
     pan.innerHTML = `<div class="sn-top"><b>CHOFER HWF</b><button type="button" class="sn-x" aria-label="Cerrar">×</button></div>` +
       items.map(b => `<button type="button" class="sn-i" data-sm="${b.dataset.s}" aria-current="${SEC === b.dataset.s}"><span class="sn-e">${b.querySelector(".ic").innerHTML}</span>${esc(b.textContent.trim())}</button>`).join("");
     pan.classList.add("on"); velo.classList.add("on"); }
@@ -388,7 +388,7 @@ function arrancar() { if (!cfg()) return puerta(); let P = perfil();
 if (!cfg()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script><script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202220105";
+const HWF_VER = "20261202225250";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1137,6 +1137,424 @@ body:has(.ov) #snBtn,body:has(.ov) #iaBtn,body:has(.gate) #snBtn,body:has(.gate)
   const _rg = registrar; registrar = function (p) { const r = _rg.apply(this, arguments); try { if (esFR(p)) { const o = [...document.querySelectorAll(".ov")].pop(), h = o && o.querySelector("h2"); if (h && !o.querySelector(".fr-reg")) h.insertAdjacentHTML("afterend", `<p class="fr-reg">${etiqueta(p)}</p>`); } } catch (e) {} return r; };
   try { if (perfil() && cfg() && SEC === "ruta") pintar("ruta"); } catch (e) {}
   frEnviar();
+})();
+</script>
+<script>/* patch_piqueo: fuente de datos del chofer (paradas de hoy como pedidos) */
+(function () {
+  if (typeof misParadas !== "function" || typeof rutaHoy !== "function" || typeof api !== "function" || typeof perfil !== "function") return;
+  let cargando = false;
+  const numOk = s => /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(s);
+  function cruda(id) { const R = rutaHoy(); if (!R || !R.ruta) return null; for (const r of (R.ruta.rutas || [])) for (const q of (r.paradas || [])) if (q && q.id === id) return q; return null; }
+  function lista() { const P = perfil(); if (!P) return []; let X; try { X = misParadas(); } catch (e) { return []; } const f = hoy(), n = (X.paradas || []).length, veh = (typeof vehNom === "function" ? vehNom(P.veh) : "");
+    return (X.paradas || []).map(p => { const q = cruda(p.id) || p, it = Array.isArray(q.items) ? q.items : [], nn = String(p.num == null ? "" : p.num).trim(), num = numOk(nn) ? nn : String(p.id || "").replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 40) || "P" + p.ord;
+      return { id: String(p.id), num, cliente: String(p.cli || ""), comuna: String(p.comuna || ""), dir: String(p.dir || ""), despacho: "", vend: "", obs: "", emision: f, entrega: f, etapa: "", ord: p.ord, rutaTxt: "Parada " + p.ord + " de " + n + (veh ? " · " + veh : ""),
+        items: it.map(x => Array.isArray(x) ? [x[2] == null ? "" : String(x[2]).slice(0, 30), String(x[1] == null ? "" : x[1]), Number(x[0]) || 0, 0] : ["", String(x == null ? "" : x), 0, 0]) }; }); }
+  function vacio() { if (!perfil()) return "Aún no comienzas la jornada: tu ruta aparece aquí apenas la comiences desde el menú «Comenzar jornada».";
+    if (!rutaHoy()) return "Todavía no hay ruta de hoy en este teléfono. Toca ↻ Actualizar."; if (!lista().length) return "Logística no asignó paradas a este vehículo hoy."; return "No hay paradas en este filtro."; }
+  async function cargar() { if (cargando) return; cargando = true; try { await bajarRuta(false); } catch (e) {} cargando = false; try { if (typeof window.hwfPedCb === "function") window.hwfPedCb(); } catch (e) {} }
+  if (typeof bajarRuta === "function") { const _br = bajarRuta; bajarRuta = async function () { const r = await _br.apply(this, arguments); try { if (typeof window.hwfPedCb === "function") window.hwfPedCb(); } catch (e) {} return r; }; }
+  window.hwfPed = { CHO: true, VEN: false, LOG: false, lista, cargar, llamar: d => api(d), cargando: () => cargando, error: () => "", yo: () => (perfil() || {}).chofer || "", LF: 1000, mio: () => true,
+    peso: typeof pesoUnit === "function" ? pesoUnit : null, vacio };
+})();
+</script>
+<style>/* patch_piqueo */
+.pq-w{min-width:0;display:grid;gap:10px;padding:2px 2px 90px}
+.pq-w h2{margin:0;font-size:1.1rem;color:var(--ink,#0F1E29)}.pq-w .pq-sub{margin:0;color:var(--muted,#5B6874);font-size:.82rem}
+.pq-bar{display:flex;gap:6px;flex-wrap:wrap}
+.pq-bar button,.pq-bt button,.pq-acc button{font:inherit;font-weight:800;border-radius:12px;border:1.5px solid var(--line,#C9D3DB);background:var(--surface,#fff);color:var(--ink,#0F1E29);padding:10px 14px;min-height:44px;cursor:pointer}
+.pq-bar button[aria-pressed="true"]{background:#0B3147;border-color:#0B3147;color:#fff}
+.pq-bar button.pq-p,.pq-bt button.pq-p,.pq-acc button.pq-p{background:#0B3147;border-color:#0B3147;color:#fff}
+.pq-bar button:disabled,.pq-acc button:disabled,.pq-bt button:disabled{opacity:.5;cursor:default}
+.pq-q{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--line,#C9D3DB);border-radius:12px;padding:11px;background:var(--surface,#fff);color:inherit}
+.pq-c{background:var(--surface,#fff);border:1px solid var(--line,#E3E9EE);border-left:5px solid #80C6C9;border-radius:14px;padding:10px 12px;display:grid;gap:4px}
+.pq-t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.pq-t b{overflow-wrap:anywhere}
+.pq-c small,.pq-l small{color:var(--muted,#5B6874);font-size:.78rem}
+.pq-b{flex:none;border-radius:999px;padding:3px 10px;font-size:.72rem;font-weight:900;white-space:nowrap;background:#E6EEF3;color:#0B3147}
+.pq-b.en{background:#DCEBFA;color:#0B3F7A}.pq-b.ok{background:#DDF3E6;color:#14753C}.pq-b.dif{background:#FFE9C7;color:#8A4B00}
+.pq-bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.pq-prog{display:grid;gap:6px;background:var(--sunk,#EEF2F5);border-radius:14px;padding:10px 12px}.pq-prog b{font-size:1.05rem}
+.pq-pb{height:12px;border-radius:7px;background:var(--line,#D5DEE5);overflow:hidden}.pq-pb i{display:block;height:100%;background:#1C7A4E;border-radius:7px}
+.pq-l{display:grid;grid-template-columns:60px minmax(0,1fr);gap:10px;align-items:start;background:var(--surface,#fff);border:1px solid var(--line,#E3E9EE);border-radius:14px;padding:10px}
+.pq-l.ok{border-color:#1C7A4E;background:color-mix(in srgb,#1C7A4E 9%,var(--surface,#fff))}.pq-l.dif{border-color:#E07B24;background:color-mix(in srgb,#E07B24 10%,var(--surface,#fff))}
+.pq-okb{width:60px;height:60px;border-radius:14px;border:3px solid #0B3147;background:var(--surface,#fff);color:transparent;font-size:2rem;font-weight:900;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.pq-okb[aria-pressed="true"]{background:#1C7A4E;border-color:#1C7A4E;color:#fff}.pq-l.dif .pq-okb{border-color:#E07B24;color:#E07B24;background:transparent}
+.pq-nm{font-weight:800;overflow-wrap:anywhere}.pq-n{display:inline-block;min-width:1.7em;text-align:center;border-radius:8px;background:#0B3147;color:#fff;font-size:.78rem;font-weight:900;padding:1px 4px;margin-right:4px}
+.pq-rg{display:inline-block;border-radius:999px;background:#80C6C9;color:#0B3147;font-size:.68rem;font-weight:900;padding:1px 8px;margin-left:4px;vertical-align:1px}
+.pq-f{display:grid;gap:6px;margin-top:6px}.pq-f label{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;color:var(--muted,#5B6874)}
+.pq-f input{font:inherit;border:1px solid var(--line,#C9D3DB);border-radius:10px;padding:9px;background:var(--surface,#fff);color:inherit;min-height:42px;min-width:0}
+.pq-f input.pq-cant{width:6.5em;text-align:right;font-weight:800}.pq-f input.pq-mot{width:100%}.pq-df{color:#8A4B00;font-weight:900;font-size:.8rem}
+.pq-fin{display:grid;gap:8px;background:var(--sunk,#EEF2F5);border-radius:14px;padding:10px 12px}.pq-fin .pq-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pq-fin label{display:grid;gap:3px;font-size:.74rem;font-weight:800;color:var(--muted,#5B6874)}.pq-fin input{font:inherit;border:1px solid var(--line,#C9D3DB);border-radius:10px;padding:9px;background:var(--surface,#fff);color:inherit;min-height:42px;min-width:0}
+.pq-acc{display:grid;gap:8px}.pq-acc button{width:100%}.pq-ban{border-radius:12px;padding:10px 12px;font-weight:800;background:#DDF3E6;color:#14753C}.pq-ban.dif{background:#FFE9C7;color:#8A4B00}
+.pq-m{position:fixed;inset:0;z-index:9800;background:rgba(11,49,70,.55);display:grid;place-items:end center;padding:12px}
+.pq-m .c{background:var(--surface,#fff);color:var(--ink,#0F1E29);border-radius:18px;padding:16px;width:100%;max-width:460px;display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.pq-m h3{margin:0;font-size:1.05rem}.pq-m p{margin:0;font-size:.84rem;color:var(--muted,#5B6874)}.pq-m .n{font-weight:800;word-break:break-word}
+.pq-m .b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pq-m .b button{border:1px solid var(--line,#C9D3DB);background:var(--surface,#fff);color:inherit;border-radius:12px;padding:12px 8px;font:inherit;font-weight:800;cursor:pointer;min-height:44px}.pq-m .b button.pri{background:#0B3147;border-color:#0B3147;color:#fff}
+#s-piq{min-width:0}
+.pq-sy{margin:0;font-size:.78rem;font-weight:700;color:var(--muted,#5B6874)}.pq-sy[data-est="pend"]{color:#8A4B00}.pq-sy[data-est="ok"]{color:#14753C}.pq-sy[data-est="ro"]{color:#0B3F7A}
+.pq-okb.ro{cursor:default}.pq-l.ok .pq-okb.ro{background:#1C7A4E;border-color:#1C7A4E;color:#fff}.pq-l.dif .pq-okb.ro{border-color:#E07B24;color:#E07B24}
+@media print{.pq-m{display:none!important}}
+</style>
+<script>/* patch_piqueo */
+(function () {
+  const H = window.hwfPed, K0 = () => window.hwfPdfKit;
+  if (!H || !K0()) return;
+  const VEN = H.VEN, LOG = H.LOG, CHO = !!H.CHO;
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (n, d) => (Number(n) || 0).toLocaleString("es-CL", { maximumFractionDigits: d == null ? 0 : d });
+  const fdia = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
+  const hoyCL = (off) => new Date(Date.now() + (off || 0) * 864e5).toLocaleDateString("sv-SE", { timeZone: "America/Santiago" });
+  const horaCL = () => new Date().toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false });
+  const aviso = m => { try { toast(m); } catch (e) { try { alert(m); } catch (x) {} } };
+  const nomP = s => { try { return typeof nomProp === "function" ? nomProp(s) : String(s || ""); } catch (e) { return String(s || ""); } };
+
+  /* =====================================================================================================================
+     pesoDeProducto(nombre) → kg del producto o del pack (número) o null si el nombre no trae un peso detectable (no se inventa).
+     Reglas (documentadas también en HISTORIAL 02-12-2026):
+       1. Se toma la PRIMERA cantidad con unidad de peso o volumen del nombre: kg / kgs / kilo(s) / kilogramo(s) · g / gr / grs / gramo(s) · l / lt / lts / litro(s) · ml / cc.
+          «1,5 Kg», «15kg», «400 g», «340 GRS», «4 L». Se ignoran mayúsculas y tildes. La unidad no puede ir pegada a una palabra («10 gatos» no es 10 g).
+       2. Decimal con coma o con punto («1,5», «1.5»). En gramos o mililitros, «1.500 g» es 1.500 g (punto de miles); en kg o litros «1.500 kg» se lee como 1,5.
+       3. Gramos y mililitros pasan a kg dividiendo por 1.000. Litros y mililitros se toman como kg (densidad 1; es una estimación).
+       4. Multipack: «10 kg x 2», «400 g x 12», «12 x 400 g», «x12» → peso del pack = peso × cantidad (2 a 99). «2 sacos de 10 kg» NO se multiplica (no hay «x»).
+       5. Un rango «40-60 kg» (peso de la mascota en pipetas, correas, antiparasitarios…) no es el peso del producto → null.
+       6. Si no hay ningún peso, o el valor es 0 o mayor a 1.000, → null (va al final del orden de piqueo).
+     ===================================================================================================================== */
+  function pesoDeProducto(nombre) {
+    const s = String(nombre == null ? "" : nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    if (/\d+\s*-\s*\d+\s*(kg|kilos?)\b/.test(s)) return null;
+    const U = "kilogramos?|kilos?|kgs?|gramos?|grs?|mls?|cc|litros?|lts?|l|g", re = new RegExp("(?<![\\d.,])(\\d{1,3}(?:\\.\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(" + U + ")(?![a-z])", "g");
+    const m = re.exec(s); if (!m) return null;
+    const un = /^(kilo|kg)/.test(m[2]) ? "kg" : /^(gr|gramo|g$)/.test(m[2]) ? "g" : /^(ml|cc)/.test(m[2]) ? "ml" : "l";
+    let t = m[1], v;
+    if (t.indexOf(".") >= 0 && /^\d{1,3}(\.\d{3})+$/.test(t) && (un === "g" || un === "ml")) v = Number(t.replace(/\./g, ""));
+    else v = Number(t.replace(",", "."));
+    if (!isFinite(v)) return null;
+    let kg = un === "g" || un === "ml" ? v / 1000 : v;
+    const antes = s.slice(0, m.index), desp = s.slice(m.index + m[0].length);
+    let mult = 1, a = /(?:^|[^\d.,])(\d{1,2})\s*(?:x|×)\s*$/.exec(antes), b = new RegExp("^\\s*(?:x|\\u00d7)\\s*(\\d{1,2})(?![\\d.,])(?!\\s*(?:" + U + ")(?![a-z]))").exec(desp);
+    if (a) mult = Number(a[1]); else if (b) mult = Number(b[1]);
+    if (mult >= 2 && mult <= 99) kg *= mult;
+    return kg > 0 && kg <= 1000 ? Math.round(kg * 1000) / 1000 : null;
+  }
+
+  /* chofer: el peso sale de pesoUnit (el de misParadas y la planilla de ruta): una sola regla de peso en esta app */
+  const pesoLinea = n => { if (typeof H.peso !== "function") return pesoDeProducto(n); const w = H.peso(n); return w != null && isFinite(w) && w > 0 && w <= 1000 ? Math.round(w * 1000) / 1000 : null; };
+  /* ---------------------------------------------------------------- líneas del pedido en orden de piqueo */
+  const limpioNombre = d => String(d || "").replace(/\s*\(\s*REGALO[^)]*\)/i, "").replace(/\s*[·\-–]\s*GRATIS.*$/i, "").replace(/\s+/g, " ").trim();
+  const esRegalo = (desc, v) => /regalo|gratis|bonific/i.test(String(desc || "")) || false;
+  /* correlativo por factura (1 a LF, el mismo que muestran los Pedidos); la línea de regalo cuenta como línea y conserva el suyo */
+  function lineas(p) {
+    const it = p.items || [], LF = H.LF, L = [];
+    it.forEach((x, i) => { const cod = String(x[0] == null ? "" : x[0]), desc = String(x[1] || ""), q = Number(x[2]) || 0, v = Number(x[3]) || 0;
+      let reg = esRegalo(desc), prev = null;
+      for (let k = L.length - 1; k >= 0; k--) { if (!L[k].reg && (cod !== "" ? L[k].cod === cod : L[k].nombre === limpioNombre(desc))) { prev = L[k]; break; } }
+      if (!reg && !(v > 0) && prev && L.length && L[L.length - 1].cod === cod && L[L.length - 1].v > 0) reg = true;   /* línea a $0 justo después de su producto */
+      if (reg && !prev) { for (let k = L.length - 1; k >= 0; k--) { if (!L[k].reg) { prev = L[k]; break; } } }
+      const nombre = limpioNombre(desc), peso = pesoLinea(nombre);
+      L.push({ i, n: (i % LF) + 1, k: (i + 1) + "|" + cod, cod, nombre, q, v, reg, host: reg && prev ? prev.i : null, peso, tot: peso == null ? null : peso * q }); });
+    return L;
+  }
+  /* mayor peso unitario/pack → menor; empate: cantidad mayor primero; luego nombre; sin peso al final en su orden original; el regalo va pegado a su producto */
+  function ordenPiqueo(p) {
+    const L = lineas(p), mains = L.filter(x => !(x.reg && x.host != null)), ords = mains.slice().sort((a, b) => {
+      const pa = a.peso == null ? -1 : a.peso, pb = b.peso == null ? -1 : b.peso;
+      if (pa !== pb) return pb - pa; if (a.peso == null && b.peso == null) return a.i - b.i;
+      if (a.q !== b.q) return b.q - a.q; const c = a.nombre.localeCompare(b.nombre, "es"); return c || a.i - b.i; });
+    const out = []; ords.forEach(m => { out.push(m); L.filter(x => x.reg && x.host === m.i).forEach(r => out.push(r)); });
+    return out;
+  }
+  function totales(L) { let u = 0, kg = 0, bu = 0, sin = 0; L.forEach(x => { u += x.q; if (x.tot == null) sin++; else { kg += x.tot; if (x.peso >= 1) bu += x.q; } });
+    return { lineas: L.length, unidades: u, kg, bultos: bu, sinPeso: sin }; }
+  const parteDe = p => { const m = /-(\d+)de(\d+)$/.exec(String(p.num || "")); return m ? { i: +m[1], n: +m[2] } : null; };
+  const limpiaObs = o => String(o || "").replace(/\[[^\]]*\]/g, " ").replace(/[·|]?\s*Fecha de entrega por coordinar/gi, " ").replace(/^[\s·|\-–]+/, "").replace(/\s+/g, " ").trim();
+
+  /* ---------------------------------------------------------------- avance guardado en el equipo (por pedido y fecha de emisión) */
+  const BD_KEY = "hwf-piqueo-v1"; let DB = null;
+  const llave = p => String(p.id) + "|" + String(p.emision || "");
+  function bd() { if (DB) return DB; DB = {}; try { const o = JSON.parse(localStorage.getItem(BD_KEY) || "{}"); if (o && typeof o === "object") DB = o; } catch (e) {}
+    const lim = Date.now() - 60 * 864e5; Object.keys(DB).forEach(k => { if (!DB[k] || (DB[k].t || 0) < lim) delete DB[k]; }); return DB; }
+  function guardar() { try { localStorage.setItem(BD_KEY, JSON.stringify(bd())); } catch (e) {} }
+  const reg = p => bd()[llave(p)] || null;
+  function regCrear(p) { const d = bd(), k = llave(p); if (!d[k]) d[k] = { n: p.num || "", id: String(p.id || ""), l: {}, cerr: 0, por: "", rev: "", hora: "", t: Date.now() }; return d[k]; }
+  const sig = x => x.cod + "|" + x.q;
+  /* estado de una línea: ok · dif (cantidad distinta) · "" (sin marcar). «resuelta» = OK o diferencia con motivo */
+  function estLinea(r, x) { const l = r && r.l[x.i]; if (!l || l[0] !== sig(x)) return { s: "", res: false, q: null, m: "" };
+    const q = l[2] == null ? null : Number(l[2]), m = String(l[3] || "");
+    if (q != null && q !== x.q) return { s: "dif", res: m.trim() !== "", q, m };
+    return l[1] ? { s: "ok", res: true, q: x.q, m } : { s: "", res: false, q, m }; }
+  function resumen(p) { const r = reg(p), L = lineas(p); let ok = 0, dif = 0, res = 0, tocadas = 0;
+    L.forEach(x => { const e = estLinea(r, x); if (e.res) res++; if (e.s === "ok") ok++; if (e.s === "dif") dif++; if (e.s) tocadas++; });
+    const cerr = !!(r && r.cerr) && res === L.length && L.length > 0;
+    const est = cerr ? (dif ? "dif" : "ok") : tocadas ? "en" : "pen";
+    return { n: L.length, res, ok, dif, cerr, est, txt: est === "ok" ? "Piqueado" : est === "dif" ? "Con diferencias" : est === "en" ? "En piqueo " + res + "/" + L.length : "Pendiente" }; }
+  /* t de cada edición: creciente en este equipo (el servidor fusiona por línea: gana la de t mayor) */
+  const ahora = () => (ahora.u = Math.max(Date.now(), (ahora.u || 0) + 1));
+  const horaDe = iso => { const d = new Date(iso); return iso && !isNaN(d) ? d.toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }) : ""; };
+  /* una línea desmarcada NO se borra: queda como «lápida» (ok falso, sin cantidad) para que el cambio viaje al otro equipo; la clave k = (posición en el pedido)|código */
+  function cambiar(p, i, f) { const r = regCrear(p), x = lineas(p).find(y => y.i === i); if (!x) return; let l = r.l[i]; if (!l || l[0] !== sig(x)) l = r.l[i] = [sig(x), 0, null, "", 0, x.k];
+    f(l, x); l[4] = ahora(); l[5] = x.k; revisar(p); tocar(p); }
+  function revisar(p) { const r = reg(p); if (!r) return; const L = lineas(p), todas = L.length > 0 && L.every(x => estLinea(r, x).res);
+    if (r.cerr && !todas) { r.cerr = 0; r.ct = ahora(); r.fin = ""; }
+    else if (!r.cerr && todas && !r._ab && !SOLO()) { r.cerr = 1; r.ct = ahora(); r.fin = new Date().toISOString(); r.hora = horaCL(); if (!r.por) r.por = H.yo() || ""; } }
+
+  /* ---------------------------------------------------------------- compartir entre equipos (acciones piqueoGuardar / piqueoLeer del script)
+     Siempre se guarda primero en el equipo y se sincroniza en segundo plano (cola con reintento). El servidor fusiona por línea (gana la de t mayor).
+     Ventas es de solo lectura (su clave no puede escribir): ve el estado y puede imprimir. */
+  let permisoNo = false;
+  const SOLO = () => VEN || permisoNo;
+  const SY = { vuelo: {}, sinSrv: false, err: "", ult: 0, leyendo: false, okT: 0 };
+  const esPermiso = e => /permiso|solo lectura|no autoriz|no tienes|sin acceso|no puede/i.test(String(e || ""));
+  const sinFn = e => /a[uú]n no tiene esta funci|acci[oó]n (desconocida|no v[aá]lida)|no existe/i.test(String(e || ""));
+  const pedidaDe = sg => Number(String(sg).slice(String(sg).lastIndexOf("|") + 1)) || 0;
+  const estTxt = p => { const rs = resumen(p); return rs.cerr ? (rs.dif ? "diferencias" : "piqueado") : rs.est === "en" ? "en_piqueo" : "pendiente"; };
+  const nPend = () => Object.keys(bd()).filter(k => bd()[k].pend).length;
+  const porLlave = k => (H.lista() || []).find(q => llave(q) === k);
+  function tocar(p) { const r = regCrear(p); r.n = p.num || ""; r.id = String(p.id || r.id || ""); r.es = estTxt(p); r.pend = 1; r.t = ahora(); if (!r.ini) r.ini = new Date().toISOString(); guardar(); if (!SOLO()) programar(llave(p)); pintarSync(); }
+  function programar(k) { clearTimeout(SY["t" + k]); SY["t" + k] = setTimeout(() => enviarRec(k), 500); }
+  /* mezcla lo del servidor con lo local: línea con t mayor gana; el encabezado y el estado ganan si el servidor es más nuevo que la última edición local de eso */
+  function fusionar(p, rem) { const r = regCrear(p), L = lineas(p), porK = {}; L.forEach(x => porK[x.k] = x); let ch = false;
+    (rem.lineas || []).forEach(o => { const x = porK[o.k]; if (!x) return; const l = r.l[x.i], t = Number(o.t) || 0; if (l && l[0] === sig(x) && (l[4] || 0) >= t) return;
+      const cant = o.cant == null || o.cant === "" ? null : Number(o.cant); r.l[x.i] = [sig(x), (o.ok || (cant != null && cant === x.q)) ? 1 : 0, cant != null && cant !== x.q ? cant : null, String(o.motivo || "").slice(0, 120), t, x.k]; ch = true; });
+    const act = Number(rem.actualizado) || 0;
+    if (act > (r.ht || 0)) { if (rem.piqueadoPor && rem.piqueadoPor !== r.por) { r.por = String(rem.piqueadoPor).slice(0, 60); ch = true; } if (rem.revisadoPor && rem.revisadoPor !== r.rev) { r.rev = String(rem.revisadoPor).slice(0, 60); ch = true; } }
+    if (rem.horaInicio && !r.ini) r.ini = rem.horaInicio;
+    if (act > (r.ct || 0)) { const c = /^(piqueado|diferencias)$/.test(rem.estado || ""); if (c !== !!r.cerr) { r.cerr = c ? 1 : 0; ch = true; }
+      if (c && rem.horaFin && r.fin !== rem.horaFin) { r.fin = rem.horaFin; if (!r.hora) r.hora = horaDe(rem.horaFin); ch = true; }
+      if (!c && L.length && L.every(x => estLinea(r, x).res)) r._ab = 1; }   /* otro equipo lo reabrió: sigue abierto aunque todas las líneas estén resueltas */
+    r.sv = act; r.n = p.num || r.n; const c0 = !!r.cerr; revisar(p); if (!!r.cerr !== c0) { r.pend = 1; r.t = ahora(); ch = true; if (!SOLO()) programar(llave(p)); } r.es = estTxt(p); return ch; }
+  async function enviarRec(k) {
+    const r = bd()[k]; if (!r || !r.pend || SOLO() || SY.vuelo[k]) return; SY.vuelo[k] = 1; const t0 = r.t;
+    const lineas_ = Object.values(r.l).filter(l => l[5]).slice(0, 100).map(l => ({ k: l[5], ok: !!l[1], cant: l[2] != null ? l[2] : l[1] ? pedidaDe(l[0]) : null, motivo: String(l[3] || "").slice(0, 120), t: l[4] || 0 }));
+    const res = await H.llamar({ accion: "piqueoGuardar", app: "chofer", id: r.id || "", pedido: r.n, estado: r.es || "pendiente", lineas: lineas_, piqueadoPor: String(r.por || "").slice(0, 60), revisadoPor: String(r.rev || "").slice(0, 60), horaInicio: r.ini || "", horaFin: r.cerr ? (r.fin || "") : "", por: H.yo() || "" });
+    SY.vuelo[k] = 0;
+    if (res && res.ocupado) { SY.err = "El servidor está ocupado: se reintenta solo."; setTimeout(() => enviarRec(k), 3000); }   /* ocupado: sigue en la cola y se reintenta */
+    else if (res && res.ok && res.piqueo) { const p = porLlave(k); if (p) fusionar(p, res.piqueo); if (r.t === t0) r.pend = 0; SY.err = ""; SY.sinSrv = false; SY.okT = Date.now(); guardar(); repintarSeguro(); }
+    else { const e = String(res && res.error || "Sin conexión."); if (res && res.permiso === false || esPermiso(e)) { permisoNo = true; SY.err = ""; repintarSeguro(true); } else if (sinFn(e)) SY.sinSrv = true; else SY.err = e; }
+    pintarSync(); }
+  function reintentar() { if (SOLO() || navigator.onLine === false) return; Object.keys(bd()).forEach(k => { if (bd()[k].pend) enviarRec(k); }); }
+  async function leerRemotos(forzar) {
+    const L = candidatos(); if (!L.length || SY.leyendo || (!forzar && Date.now() - SY.ult < 10000)) return; SY.leyendo = true;
+    const res = await H.llamar({ accion: "piqueoLeer", pedidos: L.map(q => q.num).filter(Boolean).slice(0, 200) }); SY.leyendo = false; SY.ult = Date.now();
+    if (res && res.ok) { SY.sinSrv = false; SY.err = ""; SY.okT = Date.now(); let ch = false; (res.piqueos || []).forEach(o => { const q = L.find(x => x.num === o.pedido); if (q && fusionar(q, o)) ch = true; }); guardar(); if (ch) repintarSeguro(); reintentar(); }
+    else if (res) { const e = String(res.error || ""); if (sinFn(e)) SY.sinSrv = true; else if (!esPermiso(e)) SY.err = e; }
+    pintarSync(); }
+  function pintarSync() { const e = host && host.querySelector("#pqSync"); if (!e) return; const n = nPend();
+    const t = VEN ? "Solo lectura: el avance lo marca Logística. Aquí ves el estado y puedes imprimir." : permisoNo ? "Solo lectura: esta clave no permite marcar el piqueo. Pide a Logística que lo marque." : SY.sinSrv ? "Guardado solo en este equipo (el servidor aún no tiene el piqueo compartido)."
+      : n ? "⏳ " + n + (n === 1 ? " pedido pendiente" : " pedidos pendientes") + " de enviar" + (navigator.onLine === false || SY.err ? " (sin señal: se envía solo al volver)" : "") : "✓ Sincronizado";
+    e.textContent = t; e.dataset.est = SOLO() ? "ro" : n ? "pend" : "ok"; }
+  const libre = () => !(document.activeElement && host && host.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName));
+  function repintarSeguro(fuerza) { try { if (host && host.isConnected && host.offsetParent !== null && (fuerza || libre())) pintarPiq(); } catch (e) {} }
+
+  /* ---------------------------------------------------------------- PDF: «Hoja de piqueo HWF» y «Hoja para facturar» (misma plantilla, sin precios ni costos) */
+  const TQ = [128, 198, 201], ROJO = [180, 35, 24], VERDE = [28, 122, 78], AMB = [253, 240, 214];
+  const kgTxt = v => v == null ? "—" : num(v, 2);
+  function hojaPdf(d, p, modo, kPag) {
+    const K = K0(), AZ = K.AZ, GR = K.GR, SU = K.SU, Mg = K.M, W = d.W - 2 * Mg, fac = modo === "fac", r = fac ? reg(p) : null, L = ordenPiqueo(p), T = totales(L), pt = parteDe(p);
+    const titulo = fac ? "Hoja para facturar" : "Hoja de piqueo HWF", nump = String(p.num || ""), cli = nomP(p.cliente) || "Sin cliente";
+    let pg = 1, y = 0; const X = { ok: Mg + 4, n: Mg + 36, cod: Mg + 46, pro: Mg + 100, can: Mg + 338, ku: Mg + 384, kl: Mg + 432, pi: Mg + 442 }, wPro = 188;
+    const encab = primera => { K.cabecera(d, titulo, "N° " + nump, primera ? (p.emision ? "Emisión " + fdia(p.emision) : "") : cli); d.rect(0, 74, d.W, 3, TQ); y = d.y; };
+    const pie = () => { d.linea(Mg, d.H - 44, d.W - Mg, d.H - 44); d.texto(Mg, d.H - 30, K.limpio("Pedido " + nump + " · " + cli).slice(0, 70) + (fac ? " · se factura lo PIQUEADO" : ""), { sz: 8, c: GR });
+      d.texto(d.W - Mg, d.H - 30, "Hoja " + pg + (kPag ? " de " + kPag : ""), { sz: 8, c: GR, al: "r" }); };
+    const nueva = () => { pie(); d.pagina(); pg++; encab(false); };
+    const caja = (x, yy, w, h, c, g) => { d.linea(x, yy, x + w, yy, c || AZ, g || 1.2); d.linea(x + w, yy, x + w, yy + h, c || AZ, g || 1.2); d.linea(x + w, yy + h, x, yy + h, c || AZ, g || 1.2); d.linea(x, yy + h, x, yy, c || AZ, g || 1.2); };
+    const visto = (x, yy, c) => { d.linea(x + 3, yy + 9, x + 7.5, yy + 14, c, 2.6); d.linea(x + 7.5, yy + 14, x + 15.5, yy + 3.5, c, 2.6); };
+    encab(true);
+    /* datos del pedido (sin RUT ni teléfonos) */
+    const despacho = [p.comuna, p.dirdesp || p.dirEnt || p.dir, p.despacho].filter(Boolean).join(" · ") || "—";
+    const campos = [["Cliente", cli], ["Ruta de hoy", p.rutaTxt || "—"], ["Comuna / dirección de despacho", despacho], ["Fecha de entrega", p.entrega ? fdia(p.entrega) : "—"],
+      ["N° de pedido" + (pt ? " (parte " + pt.i + " de " + pt.n + ")" : ""), nump || "—"], ["Fecha de emisión", fdia(p.emision) || "—"]];
+    const cw = (W - 16) / 2; for (let i = 0; i < campos.length; i += 2) { let alto = 1; [0, 1].forEach(k => { const f = campos[i + k], x = Mg + k * (cw + 16); d.texto(x, y, f[0].toUpperCase(), { sz: 7, b: 1, c: GR });
+        const ls = d.partir(f[1], cw, 10, 0).slice(0, 2); ls.forEach((l, j) => d.texto(x, y + 12 + j * 12, d.corta(l, cw, 10), { sz: 10 })); alto = Math.max(alto, ls.length); }); y += 16 + alto * 12; }
+    const ob = limpiaObs(p.obs); if (ob) { const ls = d.partir(ob, W, 9, 0).slice(0, 4); d.texto(Mg, y, "OBSERVACIONES", { sz: 7, b: 1, c: GR }); ls.forEach((l, j) => d.texto(Mg, y + 12 + j * 11, l, { sz: 9 })); y += 16 + ls.length * 11; }
+    if (fac) { d.rect(Mg, y, W, 22, AMB); d.texto(Mg + 8, y + 14.5, "HOJA PARA FACTURAR: se factura lo PIQUEADO (columna «Cant. piqueada»), no lo pedido.", { sz: 8, b: 1, c: [138, 75, 0] }); y += 30; }
+    else y += 4;
+    const enc = () => { d.rect(Mg, y, W, 22, AZ); const o = { sz: 7.5, b: 1, c: [255, 255, 255] }; d.texto(X.ok + 1, y + 14, "OK", o); d.texto(X.n, y + 14, "N°", Object.assign({ al: "c" }, o)); d.texto(X.cod, y + 14, "CÓDIGO", o); d.texto(X.pro, y + 14, "PRODUCTO", o);
+      d.texto(X.can, y + 14, "CANT.", Object.assign({ al: "r" }, o)); d.texto(X.ku, y + 14, "KG UNID.", Object.assign({ al: "r" }, o)); d.texto(X.kl, y + 14, "KG LÍNEA", Object.assign({ al: "r" }, o)); d.texto(X.pi + 2, y + 14, "CANT. PIQUEADA", o); y += 22; };
+    enc();
+    const difs = []; L.forEach((x, k) => { const e = fac ? estLinea(r, x) : { s: "", q: null, m: "" }; if (e.s === "dif") difs.push({ x, e }); });
+    L.forEach((x, k) => { const e = fac ? estLinea(r, x) : { s: "", q: null, m: "" }, ls = d.partir(x.nombre, wPro - (x.reg ? 40 : 0), 9, 0).slice(0, 3), extra = e.s === "dif" ? 1 : 0, h = Math.max(30, 12 + ls.length * 11 + extra * 11);
+      if (y + h > d.H - 60) { nueva(); enc(); }
+      if (e.s === "dif") d.rect(Mg, y, W, h, [253, 236, 234]); else if (k % 2) d.rect(Mg, y, W, h, SU);
+      const bx = X.ok, by = y + (h - 20) / 2; caja(bx, by, 20, 20, e.s === "dif" ? ROJO : AZ, 1.6); if (e.s === "ok") visto(bx + 0.5, by + 0.5, VERDE); else if (e.s === "dif") d.texto(bx + 10, by + 15.5, "!", { sz: 13, b: 1, c: ROJO, al: "c" });
+      d.texto(X.n, y + 14, String(x.n), { sz: 10, b: 1, c: AZ, al: "c" }); d.texto(X.cod, y + 14, d.corta(x.cod, 52, 8.5), { sz: 8.5, c: GR });
+      let ox = X.pro; if (x.reg) { d.rect(X.pro, y + 5.5, 35, 11, TQ); d.texto(X.pro + 17.5, y + 14, "regalo", { sz: 7, b: 1, c: AZ, al: "c" }); ox = X.pro + 39; }
+      ls.forEach((l, j) => d.texto(j ? X.pro : ox, y + 14 + j * 11, l, { sz: 9, b: x.reg ? 0 : 1 }));
+      d.texto(X.can, y + 14, num(x.q, 2) + " u.", { sz: 9.5, b: 1, al: "r" }); d.texto(X.ku, y + 14, kgTxt(x.peso), { sz: 9, al: "r" }); d.texto(X.kl, y + 14, kgTxt(x.tot), { sz: 9, al: "r" });
+      if (fac) { const q = e.s === "ok" ? x.q : e.s === "dif" ? e.q : null; if (q != null) d.texto(X.pi + 32, y + 15, num(q, 2), { sz: 12, b: 1, c: e.s === "dif" ? ROJO : VERDE, al: "c" }); else d.texto(X.pi + 32, y + 15, "sin piquear", { sz: 7.5, b: 1, c: ROJO, al: "c" }); }
+      else caja(X.pi, y + 3, 66, h - 6, [120, 135, 148], 0.9);
+      if (e.s === "dif") { const f = e.q - x.q; d.texto(X.pro, y + h - 6, d.corta("DIFERENCIA: pedido " + num(x.q, 2) + " · piqueado " + num(e.q, 2) + (f < 0 ? " (faltan " + num(-f, 2) + ")" : " (sobran " + num(f, 2) + ")") + (e.m ? " · " + e.m : ""), 330, 7.5, 1), { sz: 7.5, b: 1, c: ROJO }); }
+      d.linea(Mg, y + h, Mg + W, y + h, [214, 222, 229], 0.5); y += h; });
+    d.linea(Mg, y, d.W - Mg, y, AZ, 1);
+    /* cierre: totales, aviso, completo/diferencias, recuadro de diferencias y firmas */
+    const nd = difs.length, lineasDif = fac ? Math.min(nd, 9) : 0, hDif = fac ? Math.max(40, 26 + lineasDif * 11 + (nd > 9 ? 11 : 0)) : 64, need = 150 + hDif;
+    if (y + need > d.H - 56) { nueva(); } else y += 6;
+    d.rect(Mg, y, W, 36, SU); d.texto(Mg + 8, y + 14, "Líneas: " + T.lineas + "   ·   Unidades: " + num(T.unidades, 2) + "   ·   Peso total estimado: " + num(T.kg, 1) + " kg   ·   Bultos (sacos y packs de 1 kg o más): " + num(T.bultos, 2), { sz: 9.5, b: 1 });
+    d.texto(Mg + 8, y + 28, "Peso estimado desde el nombre del producto" + (T.sinPeso ? "; " + T.sinPeso + (T.sinPeso === 1 ? " línea sin peso detectable no suma" : " líneas sin peso detectable no suman") : "") + ".", { sz: 7.5, c: GR }); y += 44;
+    d.texto(Mg, y + 9, "IMPORTANTE: las cantidades facturables son las PIQUEADAS (columna «Cant. piqueada»), no las pedidas.", { sz: 8.5, b: 1, c: ROJO }); y += 20;
+    const compl = fac && nd === 0 && L.every(x => estLinea(r, x).res), conDif = fac && nd > 0;
+    caja(Mg, y, 14, 14, AZ, 1.4); if (compl) visto(Mg - 0.5, y - 0.5, VERDE); d.texto(Mg + 20, y + 11, "Pedido completo", { sz: 9.5, b: 1 });
+    caja(Mg + 150, y, 14, 14, AZ, 1.4); if (conDif) visto(Mg + 149.5, y - 0.5, ROJO); d.texto(Mg + 170, y + 11, "Pedido con diferencias", { sz: 9.5, b: 1 }); y += 24;
+    d.texto(Mg, y + 8, "DIFERENCIAS / FALTANTES", { sz: 7, b: 1, c: GR }); caja(Mg, y + 12, W, hDif - 12, nd ? ROJO : [120, 135, 148], nd ? 1.2 : 0.9);
+    if (fac) { if (!nd) d.texto(Mg + 8, y + 27, "Sin diferencias: todo lo pedido fue piqueado.", { sz: 9, c: VERDE, b: 1 });
+      difs.slice(0, 9).forEach(({ x, e }, j) => { const f = e.q - x.q; d.texto(Mg + 8, y + 26 + j * 11, d.corta("Línea " + x.n + " · " + x.nombre + ": pedido " + num(x.q, 2) + ", piqueado " + num(e.q, 2) + (f < 0 ? " (faltan " + num(-f, 2) + ")" : " (sobran " + num(f, 2) + ")") + (e.m ? " · " + e.m : ""), W - 16, 8.5, 1), { sz: 8.5, b: 1, c: ROJO }); });
+      if (nd > 9) d.texto(Mg + 8, y + 26 + 9 * 11, "… y " + (nd - 9) + " líneas más con diferencia (marcadas en la tabla).", { sz: 8, c: ROJO }); }
+    y += hDif + 10;
+    const fw = (W - 16) / 3, nombres = [["Piqueado por", fac && r ? r.por : ""], ["Revisado por", fac && r ? r.rev : ""], ["Hora", fac && r ? (r.hora || horaDe(r.fin)) : ""]];
+    nombres.forEach(([t, v], k) => { const x = Mg + k * (fw + 8); d.texto(x, y + 8, t.toUpperCase(), { sz: 7, b: 1, c: GR }); caja(x, y + 12, fw, 30, [120, 135, 148], 0.9); if (v) d.texto(x + 6, y + 31, d.corta(v, fw - 12, 10, 1), { sz: 10, b: 1 }); });
+    pie(); return pg;
+  }
+  function armarPdf(lista, modo) {
+    const K = K0(), d = K.Pdf(); let total = 0;
+    lista.forEach((p, i) => { const sc = K.Pdf(), k = hojaPdf(sc, p, modo, 0); if (i) d.pagina(); hojaPdf(d, p, modo, k); total += k; });
+    const p0 = lista[0], uno = lista.length === 1, fac = modo === "fac", nom = fac ? "Hoja para facturar" : "Piqueo", T = totales(ordenPiqueo(p0));
+    return { bytes: d.bytes(), paginas: d.paginas(), nombre: (uno ? nom + " " + K.limpio(p0.num) + " " + K.limpio(nomP(p0.cliente) || "cliente") : nom + " de hoy (" + lista.length + " pedidos) " + hoyCL()).replace(/\s+/g, " ") + ".pdf",
+      msg: uno ? (fac ? "Hoja para facturar" : "Hoja de piqueo") + " " + (p0.num || "") + " · " + (nomP(p0.cliente) || "") + " · " + T.lineas + " líneas · " + num(T.kg, 1) + " kg" : "Hojas de piqueo de hoy: " + lista.length + " pedidos." };
+  }
+  function cuadro(titulo, P) { const v = document.querySelector(".pq-m"); if (v) v.remove(); const m = document.createElement("div"); m.className = "pq-m";
+    m.innerHTML = `<div class="c" role="dialog" aria-label="${es(titulo)}"><h3>${es(titulo)}</h3><div class="n">${es(P.nombre)}</div><p>${P.paginas} ${P.paginas === 1 ? "página" : "páginas"} · ${Math.max(1, Math.round(P.bytes.length / 1024))} KB. «Enviar» abre las apps del teléfono con el PDF adjunto.</p>
+      <div class="b"><button type="button" data-a="x">Cerrar</button><button type="button" data-a="d">Descargar</button><button type="button" data-a="i">Imprimir</button><button type="button" class="pri" data-a="e">Enviar</button></div></div>`;
+    m.onclick = e => { const b = e.target.closest("[data-a]"); if (!b) { if (e.target === m) m.remove(); return; } const a = b.dataset.a, K = K0(); if (a === "x") m.remove(); else if (a === "d") K.bajar(P); else if (a === "i") K.imprimir(P); else K.enviar(P); };
+    document.body.appendChild(m); }
+  const generar = (titulo, lista, modo) => { let P; try { P = armarPdf(lista, modo); } catch (e) { aviso("No se pudo generar el PDF: " + (e && e.message || e)); return null; } cuadro(titulo, P); return P; };
+  const esDeHoy = p => { const g = typeof window.nfGrupoEtapa === "function" ? window.nfGrupoEtapa(p.etapa) : "pen", h = hoyCL(); return (g === "pen" || g === "def") && (p.entrega ? p.entrega.slice(0, 10) === h : String(p.emision || "").slice(0, 10) === h); };
+  function imprimirFactura(p) { const rs = resumen(p); if (!rs.cerr) { aviso("Primero deja todas las líneas con OK (o con diferencia y motivo)."); return null; }
+    let P; try { P = armarPdf([p], "fac"); } catch (e) { aviso("No se pudo generar el PDF: " + (e && e.message || e)); return null; } K0().imprimir(P); return P; }
+
+  /* ---------------------------------------------------------------- pantalla: lista de pedidos y piqueo de uno */
+  const UI = { vista: "lista", id: null, f: "por", q: "" }; let host = null;
+  const grupo = p => typeof window.nfGrupoEtapa === "function" ? window.nfGrupoEtapa(p.etapa) : "pen";
+  function candidatos() { const L = H.lista() || [], desde = hoyCL(-14); return L.filter(p => H.mio(p) && grupo(p) !== "anu" && (String(p.emision || "").slice(0, 10) >= desde || !!reg(p))).sort((a, b) => (a.ord || 0) - (b.ord || 0)); }
+  function pintarLista() {
+    const L = H.lista(), todos = candidatos(), q = UI.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+    const con = todos.map(p => ({ p, r: resumen(p) })), cuenta = { por: 0, ok: 0, todos: con.length };
+    con.forEach(({ p, r }) => { if (r.cerr) cuenta.ok++; else if (grupo(p) !== "fac") cuenta.por++; });
+    const F = con.filter(({ p, r }) => (UI.f === "todos" || (UI.f === "ok" ? r.cerr : !r.cerr && grupo(p) !== "fac")) && (!q || [p.cliente, p.num, p.comuna].join(" ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(q)));
+    const hoy = todos;
+    host.innerHTML = `<div class="pq-w"><h2>Piqueo</h2><p class="pq-sub">Hoja de piqueo por pedido: se pica de mayor a menor peso. Marca cada línea con OK en pantalla o imprime la hoja. Solo las paradas de tu ruta de hoy.</p><p class="pq-sy" id="pqSync" role="status"></p>
+      <div class="pq-bar">${[["por", "Por piquear"], ["ok", "Piqueados"], ["todos", "Todos"]].map(([k, t]) => `<button type="button" data-pqf="${k}" aria-pressed="${UI.f === k}">${t} · ${cuenta[k]}</button>`).join("")}<button type="button" data-pqrec="1">${H.cargando() ? "Cargando…" : "↻ Actualizar"}</button></div>
+      ${LOG || CHO ? `<div class="pq-bar"><button type="button" class="pq-p" id="pqHoy" ${hoy.length ? "" : "disabled"}>📄 PDF de piqueo de toda mi ruta (${hoy.length})</button></div>` : ""}
+      <input class="pq-q" id="pqBus" type="search" placeholder="Buscar cliente, N° o comuna" value="${es(UI.q)}">
+      ${H.error() ? `<p style="color:#B3261E;font-weight:700;margin:0">${es(H.error())}</p>` : ""}
+      ${!L ? `<p class="pq-sub">Cargando pedidos…</p>` : F.length ? F.map(({ p, r }) => { const T = totales(lineas(p)), pt = parteDe(p);
+        return `<div class="pq-c" data-pqid="${es(p.id)}"><div class="pq-t"><b>${es(nomP(p.cliente) || "Sin cliente")}</b><span class="pq-b ${r.est}">${es(r.txt)}</span></div>
+        <small>${p.ord ? "Parada " + p.ord + " · " : ""}N° ${es(p.num)}${pt ? " (parte " + pt.i + " de " + pt.n + ")" : ""}${p.entrega ? " · entrega " + fdia(p.entrega) : ""}${p.comuna ? " · " + es(p.comuna) : ""}${(p.vend || p.cart) && !VEN ? " · " + es(p.vend || p.cart) : ""}</small>
+        <small>${T.lineas} línea${T.lineas === 1 ? "" : "s"} · ${num(T.unidades, 2)} unidades · ${num(T.kg, 1)} kg estimados</small>
+        <div class="pq-bt"><button type="button" class="pq-p" data-pqabrir="${es(p.id)}">${r.cerr || SOLO() ? "Ver piqueo" : "Piquear en pantalla"}</button><button type="button" data-pqpdf="${es(p.id)}">PDF de piqueo</button></div></div>`; }).join("") : `<p class="pq-sub">${es(H.vacio ? H.vacio() : "No hay pedidos en este filtro.")}</p>`}</div>`; pintarSync(); }
+  function pintarDet() {
+    const p = (H.lista() || []).find(x => String(x.id) === String(UI.id)); if (!p) { UI.vista = "lista"; return pintarLista(); }
+    const r = reg(p), L = ordenPiqueo(p), rs = resumen(p), T = totales(L), pt = parteDe(p);
+    const filas = L.map(x => { const e = estLinea(r, x), rr = r && r.l[x.i], qv = e.s === "dif" ? e.q : e.s === "ok" ? x.q : (rr && rr[2] != null ? rr[2] : "");
+      const ro = SOLO(), btn = ro ? `<span class="pq-okb ro" aria-label="${e.s === "ok" ? "OK" : e.s === "dif" ? "Con diferencia" : "Sin marcar"} línea ${x.n}">${e.s === "dif" ? "!" : e.s === "ok" ? "✓" : ""}</span>` : `<button type="button" class="pq-okb" data-pqok="${x.i}" aria-pressed="${e.s === "ok"}" aria-label="OK línea ${x.n}">${e.s === "dif" ? "!" : "✓"}</button>`;
+      return `<div class="pq-l ${e.s}" data-pqi="${x.i}">${btn}
+        <div><div class="pq-nm"><span class="pq-n">${x.n}</span>${es(x.nombre)}${x.reg ? '<span class="pq-rg">regalo</span>' : ""}</div>
+        <small>${x.cod ? "Cód. " + es(x.cod) + " · " : ""}pedido ${num(x.q, 2)} u. · ${x.peso == null ? "sin peso detectable" : kgTxt(x.peso) + " kg c/u" + " · " + kgTxt(x.tot) + " kg"}</small>
+        ${ro ? `<div class="pq-f">${e.s ? `<span class="pq-df" style="color:inherit">Piqueado: ${num(qv, 2)} de ${num(x.q, 2)}</span>` : ""}${e.s === "dif" ? `<span class="pq-df">Con diferencia (${e.q - x.q > 0 ? "+" : "−"}${num(Math.abs(e.q - x.q), 2)})${e.m ? " · " + es(e.m) : ""}</span>` : ""}</div>` : `<div class="pq-f"><label>Piqueado <input class="pq-cant" data-pqq="${x.i}" inputmode="decimal" placeholder="${num(x.q, 2)}" value="${qv === "" ? "" : es(String(qv).replace(".", ","))}" aria-label="Cantidad piqueada línea ${x.n}"></label>
+        ${e.s === "dif" ? `<span class="pq-df">Con diferencia (${e.q - x.q > 0 ? "+" : "−"}${num(Math.abs(e.q - x.q), 2)})${e.res ? "" : " · falta el motivo"}</span><input class="pq-mot" data-pqm="${x.i}" placeholder="Motivo corto (ej. sin stock, dañado)" value="${es(e.m)}" aria-label="Motivo línea ${x.n}">` : ""}</div>`}</div></div>`; }).join("");
+    host.innerHTML = `<div class="pq-w"><div class="pq-bar"><button type="button" data-pqvolver="1">← Pedidos</button></div>
+      <div><h2>${es(nomP(p.cliente) || "Sin cliente")}</h2><p class="pq-sy" id="pqSync" role="status"></p><p class="pq-sub">N° ${es(p.num)}${pt ? " (parte " + pt.i + " de " + pt.n + ", se pica e imprime por separado)" : ""}${p.entrega ? " · entrega " + fdia(p.entrega) : ""}${p.comuna ? " · " + es(p.comuna) : ""} · ${T.lineas} líneas · ${num(T.kg, 1)} kg</p></div>
+      <div class="pq-prog"><b id="pqAv">${rs.res} de ${rs.n} líneas OK${rs.dif ? " · " + rs.dif + " con diferencia" : ""}</b><div class="pq-pb"><i id="pqPb" style="width:${rs.n ? Math.round(rs.res / rs.n * 100) : 0}%"></i></div><span class="pq-b ${rs.est}" id="pqEst" style="justify-self:start">${es(rs.txt)}</span></div>
+      ${filas}
+      <div class="pq-fin"><div class="pq-g"><label>Piqueado por<input data-pqc="por" value="${es(r ? r.por : "")}" autocomplete="off" ${SOLO() ? "readonly" : ""}></label><label>Revisado por<input data-pqc="rev" value="${es(r ? r.rev : "")}" autocomplete="off" ${SOLO() ? "readonly" : ""}></label></div>
+        <label>Hora<input data-pqc="hora" value="${es(r ? r.hora || horaDe(r.fin) : "")}" placeholder="HH:MM" inputmode="numeric" autocomplete="off" ${SOLO() ? "readonly" : ""}></label></div>
+      <div class="pq-acc" id="pqAcc">${accion(p, rs)}</div></div>`; pintarSync(); }
+  function accion(p, rs) { const todas = rs.res === rs.n && rs.n > 0;
+    return (rs.cerr ? `<div class="pq-ban ${rs.dif ? "dif" : ""}">${rs.dif ? "Piqueado con diferencias: se factura lo piqueado." : "Piqueado: todas las líneas con OK."}</div>` : "")
+      + (rs.cerr ? `<button type="button" class="pq-p" data-pqfac="1">🖨 Enviar a imprimir para facturar</button>${SOLO() ? "" : `<button type="button" data-pqreabrir="1">Reabrir piqueo</button>`}` : todas && !SOLO() ? `<button type="button" class="pq-p" data-pqcerrar="1">Cerrar piqueo</button>` : "")
+      + `<button type="button" data-pqblanco="1">PDF de piqueo (hoja en blanco para marcar a mano)</button>`; }
+  function refrescarAv(p) { const rs = resumen(p), a = host.querySelector("#pqAv"); if (!a) return; a.textContent = rs.res + " de " + rs.n + " líneas OK" + (rs.dif ? " · " + rs.dif + " con diferencia" : "");
+    const b = host.querySelector("#pqPb"); if (b) b.style.width = (rs.n ? Math.round(rs.res / rs.n * 100) : 0) + "%"; const e = host.querySelector("#pqEst"); if (e) { e.className = "pq-b " + rs.est; e.textContent = rs.txt; }
+    const ac = host.querySelector("#pqAcc"); if (ac) ac.innerHTML = accion(p, rs); }
+  const pedidoAct = () => (H.lista() || []).find(x => String(x.id) === String(UI.id));
+  const numQ = v => { const t = String(v == null ? "" : v).trim().replace(",", "."); if (t === "") return null; const n = Number(t); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN; };
+  function clic(e) {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.pqf) { UI.f = t.dataset.pqf; return pintarPiq(); }
+    if (t.dataset.pqrec) { H.cargar(); leerRemotos(true); return pintarPiq(); }
+    if (t.id === "pqHoy") { const h = candidatos(); if (h.length) generar("PDF de piqueo de toda la ruta", h, "piq"); return; }
+    if (t.dataset.pqpdf) { const p = (H.lista() || []).find(x => String(x.id) === t.dataset.pqpdf); if (p) generar("PDF de piqueo", [p], "piq"); return; }
+    if (t.dataset.pqabrir) { UI.vista = "det"; UI.id = t.dataset.pqabrir; pintarPiq(); leerRemotos(true); window.scrollTo({ top: 0 }); return; }
+    if (t.dataset.pqvolver) { UI.vista = "lista"; return pintarPiq(); }
+    const p = pedidoAct(); if (!p) return;
+    if (SOLO() && (t.dataset.pqok != null || t.dataset.pqreabrir || t.dataset.pqcerrar)) return;
+    if (t.dataset.pqok != null) { const i = Number(t.dataset.pqok), x = lineas(p).find(y => y.i === i), e = estLinea(reg(p), x);
+      if (e.s === "dif") { aviso("Esta línea tiene diferencia: corrige la cantidad piqueada para marcarla OK."); return; }
+      cambiar(p, i, l => { if (l[1]) { l[1] = 0; l[2] = null; } else { l[1] = 1; l[2] = null; } }); return pintarDet(); }
+    if (t.dataset.pqreabrir) { const r = regCrear(p); r.cerr = 0; r._ab = 1; r.ct = ahora(); r.fin = ""; tocar(p); return pintarDet(); }
+    if (t.dataset.pqcerrar) { const r = regCrear(p); delete r._ab; r.cerr = 0; revisar(p); tocar(p); return pintarDet(); }
+    if (t.dataset.pqblanco) return void generar("PDF de piqueo", [p], "piq");
+    if (t.dataset.pqfac) return void imprimirFactura(p);
+  }
+  function cambio(e) { const t = e.target, p = pedidoAct();
+    if (t.id === "pqBus") return;
+    if (!p || SOLO()) return;
+    if (t.dataset.pqq != null) { const i = Number(t.dataset.pqq), v = numQ(t.value); if (Number.isNaN(v)) { aviso("Escribe un número (0 o más)."); return pintarDet(); }
+      cambiar(p, i, (l, x) => { if (v == null) { l[1] = 0; l[2] = null; } else if (v === x.q) { l[1] = 1; l[2] = null; } else { l[2] = v; l[1] = 0; } }); return pintarDet(); }
+    if (t.dataset.pqm != null) { cambiar(p, Number(t.dataset.pqm), l => { l[3] = t.value.slice(0, 80); }); return pintarDet(); }
+    if (t.dataset.pqc) { const r = regCrear(p); r[t.dataset.pqc] = t.value.slice(0, 60); r.ht = ahora(); tocar(p); }
+  }
+  function entrada(e) { const t = e.target, p = pedidoAct();
+    if (t.id === "pqBus") { UI.q = t.value; clearTimeout(entrada.t); entrada.t = setTimeout(() => { pintarLista(); const j = host.querySelector("#pqBus"); if (j) { j.focus(); j.setSelectionRange(j.value.length, j.value.length); } }, 250); return; }
+    if (!p || SOLO()) return;
+    if (t.dataset.pqm != null) { cambiar(p, Number(t.dataset.pqm), l => { l[3] = t.value.slice(0, 80); }); refrescarAv(p); }
+    if (t.dataset.pqc) { const r = regCrear(p); r[t.dataset.pqc] = t.value.slice(0, 60); r.ht = ahora(); tocar(p); }
+  }
+  function pintarPiq() { if (!host) return; if (UI.vista === "det") pintarDet(); else pintarLista(); }
+  function abrir() { if (!host) return; if (!H.lista() && !H.cargando()) H.cargar(); pintarPiq(); leerRemotos(true); }
+  window.hwfPedCb = () => { try { repintarSeguro(); if (host && host.offsetParent !== null) leerRemotos(false); } catch (e) {} };
+  setInterval(() => { try { reintentar(); if (host && host.offsetParent !== null && !document.hidden) leerRemotos(false); } catch (e) {} }, 20000);
+  window.addEventListener("online", () => { try { reintentar(); } catch (e) {} });
+  function montarCaja(el) { host = el; host.addEventListener("click", clic); host.addEventListener("change", cambio); host.addEventListener("input", entrada); }
+
+  /* ---------------------------------------------------------------- menú de cada app */
+  const ICO = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-mpiq" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC94A"/><stop offset="1" stop-color="#F28C28"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-mpiq)"/><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11l9-4 9 4v10l-9 4-9-4z"/><path d="M7 11l9 4 9-4M16 15v10"/></g></svg>';
+  if (VEN) {
+    if (document.getElementById("mPiq")) return;
+    const tab = document.createElement("button"); tab.type = "button"; tab.setAttribute("role", "tab"); tab.id = "mPiq"; tab.setAttribute("aria-selected", "false"); tab.title = "Piqueo"; tab.textContent = "Piqueo";
+    (document.getElementById("mNotas") || document.getElementById("mTraza") || document.getElementById("mPeds") || document.getElementById("mPedido") || document.getElementById("mInicio")).after(tab);
+    const box = document.createElement("div"); box.id = "crmPiq"; box.hidden = true; box.style.cssText = "padding:0 4px;min-width:0"; (document.getElementById("crmNotas") || document.getElementById("crmTraza") || document.getElementById("crmPeds") || document.getElementById("crmInicio") || document.getElementById("crmDash")).after(box);
+    montarCaja(box);
+    const OCULTA = ["crmFicha", "crmLista", "crmAgenda", "crmRuta", "crmInicio", "crmCobranza", "crmEmbudo", "crmNut", "crmDash", "crmAvance", "crmMeta", "crmTec", "crmBi", "crmB2b", "crmMail", "crmInv", "crmCat", "crmEerr", "crmAct", "crmIg", "crmMet", "crmPeds", "crmTraza", "crmNotas", "crmRoi", "crmComp"];
+    const _sm = setModo; setModo = function (m) { const r = _sm.apply(this, arguments), on = m === "piq"; tab.setAttribute("aria-selected", on); box.hidden = !on; document.body.classList.toggle("m-piq", on);
+      if (on) { OCULTA.forEach(id => { const x = document.getElementById(id); if (x) x.hidden = true; }); UI.vista = "lista"; abrir(); window.scrollTo({ top: 0 }); } return r; };
+    tab.onclick = () => setModo("piq");
+    try { const _af = abrirFicha; abrirFicha = function () { box.hidden = true; tab.setAttribute("aria-selected", "false"); document.body.classList.remove("m-piq"); return _af.apply(this, arguments); }; } catch (e) {}
+    try { if (!NAV_ORDEN.some(x => x[0] === "piq")) { let i = NAV_ORDEN.findIndex(x => x[0] === "notas"); if (i < 0) i = NAV_ORDEN.findIndex(x => x[0] === "traza"); if (i < 0) i = NAV_ORDEN.findIndex(x => x[0] === "peds"); NAV_ORDEN.splice(i >= 0 ? i + 1 : NAV_ORDEN.length, 0, ["piq", "mPiq"]); } } catch (e) {}
+    document.head.insertAdjacentHTML("beforeend", "<style>body.m-piq #crmMeta{display:none!important}</style>");
+    const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-sm="piq"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true }); }, 300);
+  } else if (LOG) {
+    const nav = document.getElementById("nav"); if (!nav || nav.querySelector('[data-s="piq"]')) return;
+    const b = document.createElement("button"); b.type = "button"; b.dataset.s = "piq"; b.innerHTML = '<span class="ic">' + ICO + "</span>Piqueo";
+    const ref = nav.querySelector('[data-s="ped"]'), r = nav.querySelector('[data-s="rutas"]'); if (ref) ref.after(b); else nav.insertBefore(b, r);
+    let s = document.getElementById("s-piq"); if (!s) { s = document.createElement("section"); s.id = "s-piq"; s.hidden = true; document.querySelector("main").appendChild(s); }
+    montarCaja(s);
+    const _pt = pintar; pintar = function (x) { if (x === "piq") { UI.vista = "lista"; return abrir(); } return _pt.apply(this, arguments); };
+    try { if (typeof SEC !== "undefined" && SEC === "piq") ir("piq"); } catch (e) {}
+  }
+  if (CHO) {   /* chofer: ítem en el menú flotante (#snPanel arma sus ítems desde #nav), sección #s-piq y botones en la planilla de ruta */
+    const nav = document.getElementById("nav");
+    if (nav && !nav.querySelector('[data-s="piq"]')) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.s = "piq"; b.innerHTML = '<span class="ic">' + ICO + "</span>Piqueo";
+      const ref = nav.querySelector('[data-s="planilla"]') || nav.querySelector('[data-s="ruta"]'); if (ref) ref.after(b); else nav.appendChild(b);
+      let s = document.getElementById("s-piq"); if (!s) { s = document.createElement("section"); s.id = "s-piq"; s.hidden = true; document.querySelector("main").appendChild(s); }
+      montarCaja(s);
+      const _pt = pintar; pintar = function (x) { if (x === "piq") { if (UI.keep) UI.keep = 0; else UI.vista = "lista"; return abrir(); } return _pt.apply(this, arguments); };
+      const S = document.getElementById("s-planilla");
+      if (S && typeof pintarPlanilla === "function") {
+        const plBtns = () => { const L = H.lista() || [], cards = S.querySelectorAll(".pl-c"); S.querySelectorAll(".pq-bt").forEach(x => x.remove()); if (!L.length || cards.length !== L.length) return;
+          cards.forEach((c, j) => c.insertAdjacentHTML("beforeend", '<div class="pq-bt"><button type="button" class="pq-p" data-pqpl="' + es(L[j].id) + '">📋 PDF de piqueo</button><button type="button" data-pqpv="' + es(L[j].id) + '">Piquear en pantalla</button></div>'));
+          if (S.firstElementChild) S.firstElementChild.insertAdjacentHTML("beforeend", '<div class="pq-bt"><button type="button" class="pq-p" id="pqPlTodo">📋 PDF de piqueo de toda la ruta (' + L.length + ')</button></div>'); };
+        const _pl = pintarPlanilla; pintarPlanilla = function () { const r = _pl.apply(this, arguments); try { plBtns(); } catch (e) {} return r; };
+        S.addEventListener("click", e => { const t = e.target.closest("button"); if (!t) return; const L = H.lista() || [];
+          if (t.id === "pqPlTodo") { if (L.length) generar("PDF de piqueo de toda la ruta", L, "piq"); return; }
+          if (t.dataset.pqpl) { const p = L.find(x => x.id === t.dataset.pqpl); if (p) generar("PDF de piqueo", [p], "piq"); return; }
+          if (t.dataset.pqpv) window.hwfPiqueo.irA(t.dataset.pqpv); });
+      }
+    }
+  }
+  window.hwfPiqueo = { pdf: p => generar("PDF de piqueo", [p], "piq"), pdfVarios: L => generar("PDF de piqueo de varios pedidos", L, "piq"), pdfFacturar: p => imprimirFactura(p), armar: armarPdf,
+    pesoDeProducto, ordenPiqueo, lineas, totales, resumen, estado: resumen, sincronizar: () => leerRemotos(true), pendientes: nPend, soloLectura: SOLO, abrir: id => { UI.vista = "det"; UI.id = id; pintarPiq(); },
+    irA: id => { UI.vista = "det"; UI.id = id; UI.keep = 1; if (typeof ir === "function") ir("piq"); } };
 })();
 </script>
 </body></html>
