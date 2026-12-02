@@ -545,7 +545,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202095156";
+const HWF_VER = "20261202101458";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2352,6 +2352,7 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
 </script>
 <style>/* patch_pedidos */
 .pd-w{min-width:0}.pd-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.pd-k div{background:var(--sunk,#EEF2F5);border-radius:12px;padding:9px 10px;font-size:.74rem;color:var(--muted,#5B6874)}
+.pd-n{width:1.9em;font-weight:800;color:var(--accent,#C2410C);text-align:center}.pd-f td{border-top:2px dashed var(--line,#CBD5DD)}.pd-ln{margin:6px 0 2px;font-size:.78rem;font-weight:700;color:var(--ink,#0F1E29)}
 .pd-k b{display:block;font-size:1.2rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums}
 .pd-f{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.pd-f button{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 .pd-f button[aria-pressed="true"]{background:#0B3146;border-color:#0B3146;color:#fff}
@@ -2410,7 +2411,8 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
       ${Object.keys(g).sort().map(v => `<div class="pd-v"><h3><span>${es(v)}</span><small>${g[v].length} · ${nf(g[v].reduce((t, p) => t + p.neto, 0))}</small></h3>${g[v].map(p => `<details class="pd-i ${p.b2b ? "b2b" : ""}"><summary>
         <span class="c"><span class="pd-o ${p.b2b ? "b" : "a"}">${p.b2b ? "B2B" : "APP"}</span>${es(p.cliente)}</span><span class="n">${nf(p.neto)}</span>
         <small>${es(p.num)} · ${fch(p.emision)}${p.comuna ? " · " + es(p.comuna) : ""}${p.entrega ? " · entrega " + fch(p.entrega) : ""}</small><span class="pd-e">${es(p.estado)}</span></summary>
-        <table class="pd-t">${(p.items || []).map(x => `<tr><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
+        <table class="pd-t">${(p.items || []).map((x, i) => `<tr${i && i % 12 === 0 ? ' class="pd-f"' : ""}><td class="pd-n">${(i % 12) + 1}</td><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
+        <div class="pd-ln">${pdLineas((p.items || []).length)}</div>
         ${p.obs ? `<div class="pd-ob">${es(p.obs)}</div>` : ""}<small>Total con IVA ${nf(p.total)}${p.despacho ? " · " + es(p.despacho) : ""}${p.rut ? " · RUT " + es(p.rut) : ""}</small><div class="pd-del">${!VEN && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.etapa) ? `<button type="button" class="pd-ent" data-pdent="${es(p.id)}">✓ Marcar entregado</button>` : ""}<button type="button" class="pd-wa" data-pdw="${es(p.id)}">📲 Imagen para WhatsApp</button>${puede(p) ? `<button type="button" data-pdx="${es(p.id)}">🗑 Eliminar pedido</button>` : ""}</div></details>`).join("")}</div>`).join("")
         || `<p class="muted">${ST.cargando || !ST.L ? "Cargando pedidos…" : "No hay pedidos con ese filtro."}</p>`}</div>`;
     box.querySelectorAll("[data-pdd]").forEach(b => b.onclick = () => { ST.dias = +b.dataset.pdd; ST.L = null; try { const c = JSON.parse(localStorage.getItem(CK()) || "null"); if (c && Array.isArray(c.L)) ST.L = c.L; } catch (e) {} cargar(box); });
@@ -2432,7 +2434,7 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
     const i = box.querySelector("#pdQ"); i.oninput = () => { ST.q = i.value; clearTimeout(pintarP.t); pintarP.t = setTimeout(() => { pintarP(box); const j = box.querySelector("#pdQ"); j.focus(); j.setSelectionRange(j.value.length, j.value.length); }, 250); }; }
   /* Imagen del pedido completo para WhatsApp (24-11-2026, como «Imagen para WhatsApp» de Cobranza) */
   function pdCanvas(p) {
-    const W = 1080, P = 64, it = p.items || [], RH = 96, H = 520 + it.length * RH + (p.obs ? 120 : 0) + 260;
+    const W = 1080, P = 64, it = p.items || [], RH = 96, H = 520 + it.length * RH + 80 + (p.obs ? 120 : 0) + 260;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d");
     const F = (s, w) => `${w || 400} ${s}px Inter, "Segoe UI", Roboto, Arial, sans-serif`;
     const txt = (t, X, Y, s, w, col, al) => { x.font = F(s, w); x.fillStyle = col || "#0B3146"; x.textAlign = al || "left"; x.fillText(String(t), X, Y); };
@@ -2446,15 +2448,19 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
     const hw = (W - 2 * P - 24) / 2; rr(P, 330, hw, 130, 20, "#fff"); rr(P + hw + 24, 330, hw, 130, 20, "#E3F4EA");
     txt("NETO", P + 30, 374, 24, 700, "#5B6B78"); txt(nf(p.neto), P + 30, 436, 50, 800);
     txt("TOTAL CON IVA", P + hw + 54, 374, 24, 700, "#1C7A4E"); txt(nf(p.total), P + hw + 54, 436, 50, 800, "#1C7A4E");
-    let y = 512; txt("Producto", P, y, 24, 700, "#5B6B78"); txt("Cant.", 760, y, 24, 700, "#5B6B78", "right"); txt("Valor", W - P, y, 24, 700, "#5B6B78", "right"); y += 16;
-    it.forEach(r => { rr(P, y, W - 2 * P, RH - 12, 16, "#fff");
-      txt(fit(r[1], 30, 700, 600), P + 24, y + 42, 30, 700); txt("Cód. " + r[0], P + 24, y + 72, 22, 500, "#5B6B78");
+    let y = 512; txt("N°", P + 22, y, 24, 700, "#5B6B78", "center"); txt("Producto", P + 84, y, 24, 700, "#5B6B78"); txt("Cant.", 760, y, 24, 700, "#5B6B78", "right"); txt("Valor", W - P, y, 24, 700, "#5B6B78", "right"); y += 16;
+    it.forEach((r, i) => { rr(P, y, W - 2 * P, RH - 12, 16, i && i % 12 === 0 ? "#FFF3E0" : "#fff");
+      rr(P + 8, y + 18, 44, 44, 22, "#0B3146"); txt((i % 12) + 1, P + 30, y + 50, 26, 800, "#fff", "center");
+      txt(fit(r[1], 30, 700, 520), P + 84, y + 42, 30, 700); txt("Cód. " + r[0], P + 84, y + 72, 22, 500, "#5B6B78");
       txt(Number(r[2]).toLocaleString("es-CL"), 760, y + 56, 30, 700, "#0B3146", "right"); txt(nf(r[3]), W - P - 24, y + 56, 30, 800, "#0B3146", "right"); y += RH; });
+    y += 14; txt(pdLineas(it.length), P, y + 38, 28, 800, "#0B3146"); y += 66;
     if (p.obs) { y += 20; txt(fit("Obs.: " + String(p.obs).replace(/\s+/g, " "), 24, 400, W - 2 * P), P, y + 30, 24, 400, "#5B6B78"); y += 100; }
     y += 24; x.fillStyle = "#D5DEE5"; x.fillRect(P, y, W - 2 * P, 2);
     txt([p.entrega ? "Entrega " + p.entrega.split("-").reverse().join("-") : "", p.despacho].filter(Boolean).join(" · ") || "Gracias por su pedido", P, y + 58, 28, 600);
     const v = yo() || p.cart || p.vend; txt(v ? `Consultas: ${v} · HWF` : "Consultas: HWF", P, y + 104, 26, 400, "#5B6B78");
     return cv; }
+  /* 02-12-2026 (gerencia): una factura admite máx. 12 líneas → numeración correlativa 1–12 que se reinicia, y total de líneas con las facturas necesarias */
+  function pdLineas(n) { const k = Math.ceil(n / 12), r = n % 12 || 12; return `Total: ${n} línea${n === 1 ? "" : "s"}` + (n ? ` · ${k} factura${k === 1 ? "" : "s"}` + (k > 1 ? ` (${k - 1} × 12 + ${r})` : "") : ""); }
   function pdImagen(p) {
     const cv = pdCanvas(p), nombre = "pedido-" + String(p.num || p.cliente || "hwf").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) + ".png";
     const msg = `Hola, le envío el detalle de su pedido ${p.num || ""} de HWF: neto ${nf(p.neto)}, total con IVA ${nf(p.total)}.` + (p.entrega ? ` Entrega estimada ${p.entrega.split("-").reverse().join("-")}.` : "") + " ¡Gracias por su compra!";
