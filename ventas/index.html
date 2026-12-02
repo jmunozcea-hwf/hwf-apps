@@ -7272,7 +7272,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202152854";
+const HWF_VER = "20261202170734";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11338,7 +11338,7 @@ body.m-b2b #crmMeta{display:none!important}
   const cfg = () => { try { const c = syCfg(); return c && c.url ? c : null; } catch (e) { return null; } };
   const llamar = async d => { const c = cfg(); if (!c) return { ok: false, error: "Esta app no está conectada al script de Google." }; return await syLlamar(c, d); };
   const ST = { cuentas: [], pedidos: [], canjes: [], cargando: false, err: "", filtro: "activo", t: 0, ocup: false, avisado: false };
-  const pend = () => ST.cuentas.filter(c => c.estado === "pendiente" && !c.vendedorOk).length;   /* las que ya aprobó el vendedor esperan a Admin */
+  const pend = () => 0;   /* patch_b2bsolo (02-12-2026): las solicitudes pendientes son solo de Gerencia; el vendedor no las ve ni las cuenta */
   const mias = () => { const n = yo(); return ST.cuentas.filter(c => c.estado !== "pendiente" && (!c.vendedor || c.vendedor === n)); };
   let box, tab;
   function insignias() {
@@ -11364,11 +11364,10 @@ body.m-b2b #crmMeta{display:none!important}
     box.innerHTML = `<div class="b2-top"><h2>Clientes B2B</h2><button type="button" class="b2-b" id="b2Ref" ${ST.cargando ? "disabled" : ""}>${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
       ${!cfg() ? `<div class="b2-err">Esta app no está conectada al script de Google. Conéctala desde los ajustes para ver las solicitudes.</div>` : ""}
       ${ST.err ? `<div class="b2-err">${E(ST.err)}</div>` : ""}
-      <div class="b2-card"><h3>Solicitudes del portal <small>${n ? n + (n === 1 ? " por revisar" : " por revisar") : "al día"}</small></h3>
-        ${pe.length ? pe.map(c => tarjetaCuenta(c, "", c.vendedorOk ? (c.vendedor === yo() ? `<span class="b2-est ok">✓ La tomaste · esperando la aprobación de Admin</span>` : `<span class="b2-est g">🔒 Ya la tomó ${E(c.vendedor)}</span>`) : `<button type="button" class="b2-b ok" data-a="aprobar" data-id="${E(c.id)}">✋ Tomar este cliente</button><button type="button" class="b2-b mal" data-a="rechazado" data-id="${E(c.id)}">Rechazar</button>`)).join("") : `<div class="b2-vac">${ST.t ? "No hay solicitudes pendientes." : "Sin datos todavía."}</div>`}</div>
+      ${""/* patch_b2bsolo: sin tarjeta de solicitudes (solo Gerencia las aprueba) */}
       <div class="b2-card"><h3>Mi cartera B2B <small>${m.length} cuenta${m.length === 1 ? "" : "s"}</small></h3>
         <div class="b2-chips">${[["activo", "Activas"], ["bloqueado", "Bloqueadas"], ["todas", "Todas"]].concat(cnt("rechazado") ? [["rechazado", "🗄 Archivadas"]] : []).map(([k, t]) => `<button type="button" class="b2-ch" data-f="${k}" aria-pressed="${f === k}"${k === "rechazado" ? ' style="opacity:.7"' : ""}>${t}${k === "todas" ? "" : " " + cnt(k)}</button>`).join("")}</div>
-        <div style="margin-top:8px">${cuentas.length ? cuentas.map(c => tarjetaCuenta(c, "", c.estado === "activo" ? `<button type="button" class="b2-b mal" data-a="bloqueado" data-id="${E(c.id)}">Bloquear</button>` : c.estado === "bloqueado" ? `<button type="button" class="b2-b ok" data-a="aprobar" data-id="${E(c.id)}">Reactivar</button>` : `<button type="button" class="b2-b ok" data-a="aprobar" data-id="${E(c.id)}">Aprobar</button>`)).join("") : `<div class="b2-vac">No hay cuentas en esta lista.</div>`}</div></div>
+        <div style="margin-top:8px">${cuentas.length ? cuentas.map(c => tarjetaCuenta(c, "", c.estado === "activo" ? `<button type="button" class="b2-b mal" data-a="bloqueado" data-id="${E(c.id)}">Bloquear</button>` : c.estado === "bloqueado" ? `<button type="button" class="b2-b ok" data-a="aprobar" data-id="${E(c.id)}">Reactivar</button>` : "")).join("") : `<div class="b2-vac">No hay cuentas en esta lista.</div>`}</div></div>
       ${cj.length ? `<div class="b2-card"><h3>Canjes por entregar <small>${cj.length}</small></h3>${cj.map(c => `<div class="b2-c"><div class="b2-t"><b>${E(nomProp(c.cliente) || c.rut)}</b><span class="b2-pill pendiente">${E(c.puntos || 0)} pts</span></div><small>${E(F(c.fecha))} · ${E(c.beneficio || "")}</small></div>`).join("")}</div>` : ""}
       <div class="b2-card"><h3>Pedidos B2B recientes <small>${ped.length}</small></h3>${ped.length ? ped.map(tarjetaPedido).join("") : `<div class="b2-vac">Aún no hay pedidos del portal de tus clientes.</div>`}</div>`;
   }
@@ -11376,7 +11375,7 @@ body.m-b2b #crmMeta{display:none!important}
     if (ST.ocup) return; ST.ocup = true;
     /* 24-11-2026: respuesta inmediata; se guarda en segundo plano y la cuenta sale de pendientes al tiro */
     const antes = { estado: c.estado, vendedor: c.vendedor, cliente: c.cliente }; Object.assign(c, { estado, vendedor: yo(), cliente: cliente || c.cliente || "" }); aviso("Guardando…"); pintar(); insignias();
-    const r = await llamar({ accion: "b2bAprobar", id: c.id, estado, vendedor: yo(), cliente: cliente || antes.cliente || "", por: yo(), etapa: "vendedor" }); ST.ocup = false;
+    const r = await llamar({ accion: "b2bAprobar", id: c.id, estado, vendedor: yo(), cliente: cliente || antes.cliente || "", por: yo() }); ST.ocup = false;   /* patch_b2bsolo: ya no hay etapa «vendedor» */
     if (r && r.ok && r.etapa === "vendedor") { Object.assign(c, { estado: "pendiente", vendedorOk: yo() + " · recién" }); aviso(r.mensaje || "Aprobada: falta Admin."); pintar(); insignias(); cargar(true); }
     else if (r && r.ok) { aviso(estado === "activo" ? "Cuenta aprobada. El cliente recibirá un correo de bienvenida." : estado === "bloqueado" ? "Cuenta bloqueada." : "Solicitud rechazada."); pintar(); cargar(true); }
     else { Object.assign(c, antes); pintar(); insignias(); aviso((r && r.error) || "No se pudo guardar."); if (r && r.tomada) cargar(true); }

@@ -5238,7 +5238,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202152854";
+const HWF_VER = "20261202170734";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9890,7 +9890,7 @@ html,body{max-width:100%;overflow-x:clip}
     const b2 = (() => { const e = document.querySelector('[data-m="b2b"] .b2-bdg'); return e ? parseInt(e.textContent, 10) || 0 : 0; })();
     const pr = typeof window.pdRecientes === "function" ? window.pdRecientes() : null, dh = (n, h) => "nuevos sin procesar" + (n === h ? " · hoy" : h ? ` · desde ayer (${h} hoy)` : " · de ayer");   /* 28-11-2026: pedidos B2B y app junto a Defontana */
     const L = [["m:cots", c.cots, "Pendientes Defontana", "notas por facturar"], ["m:pedidos", pr ? pr.b2b : 0, "Pedidos portal B2B", pr ? dh(pr.b2b, pr.b2bHoy) : ""], ["m:pedidos", pr ? pr.app : 0, "Notas app de ventas", pr ? dh(pr.app, pr.appHoy) : ""], ["m:cobranza", c.cobranza, "Cobranza vencida", "clientes con deuda vencida"],
-      ["m:cambios", c.cambios, "Cambios de clientes", "por revisar"], ["m:b2b", b2, "Portal B2B", "cuentas por asignar"], ["m:b2b", window.B2B_VOK || 0, "Solicitudes B2B", "ya las tomó un vendedor: falta tu aprobación"]].filter(x => x[1] > 0 && (x[0] === "m:b2b" || x[0] === "m:pedidos" || existe(x[0])))
+      ["m:cambios", c.cambios, "Cambios de clientes", "por revisar"], ["m:b2b", b2, "Portal B2B", "solicitudes por aprobar"]].filter(x => x[1] > 0 && (x[0] === "m:b2b" || x[0] === "m:pedidos" || existe(x[0])))
       .concat((() => { try { return typeof window.urExtra === "function" ? (window.urExtra() || []).filter(x => x && x[1] > 0) : []; } catch (e) { return []; } })());   /* «Acciones pendientes» (patch_acciones) */
     const html = `<h3>📌 Para hoy <small>${L.length ? "toca para ir" : ""}</small></h3>` + (L.length ? `<div class="ur-g">${L.map(([k, n, t, d]) => `<button type="button" data-ur="${k}"><span class="ur-n">${n}</span><span class="ur-t">${t}<small>${d}</small></span><span class="ur-f">›</span></button>`).join("")}</div>` : `<p class="ur-ok">✅ Todo al día: sin pendientes de Defontana ni cobranza vencida.</p>`);
     let u = document.getElementById("urHoy"); if (!u) { u = document.createElement("section"); u.id = "urHoy"; u.onclick = ev => { const b = ev.target.closest("[data-ur]"); if (b) ir(b.dataset.ur); }; s.prepend(u); }
@@ -10585,7 +10585,7 @@ body.m-b2b #crmMeta{display:none!important}
     return `<div class="b2-c ${c.estado === "pendiente" ? "pend" : ""}" data-id="${E(c.id)}"><div class="b2-t"><b>${E(nomProp(c.razon) || "(sin razón social)")}</b>${pill(c.estado)}</div>
       <small>RUT ${E(c.rut || "—")}${c.contacto ? " · " + E(nomProp(c.contacto)) : ""}</small>
       <small>${c.correo ? `<a href="mailto:${E(c.correo)}">${E(c.correo)}</a>` : ""}${c.telefono ? ` · <a href="tel:${E(String(c.telefono).replace(/[^0-9+]/g, ""))}">${E(c.telefono)}</a>` : ""}${c.comuna ? " · " + E(c.comuna) : ""}</small>
-      <small>Solicitó el ${E(F(c.fecha))}${c.cliente ? ` · Cliente HWF: <b>${E(c.cliente)}</b>` : ""}${c.vendedor ? ` · Vendedor: ${E(c.vendedor)}` : ""}</small>${c.estado === "pendiente" && c.vendedorOk ? `<small class="b2-vok">✓ La tomó el vendedor ${E(c.vendedorOk)} · falta la aprobación de Admin</small>` : ""}${extra || ""}
+      <small>Solicitó el ${E(F(c.fecha))}${c.cliente ? ` · Cliente HWF: <b>${E(c.cliente)}</b>` : ""}${c.vendedor ? ` · Vendedor: ${E(c.vendedor)}` : ""}</small>${""/* patch_b2bsolo: ya no hay toma previa del vendedor */}${extra || ""}
       <div class="b2-bt">${botones}</div></div>`;
   }
   const items = p => { let a = p.items; if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } } return Array.isArray(a) ? a : null; };
