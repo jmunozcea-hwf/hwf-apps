@@ -2373,7 +2373,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261201234403";
+const HWF_VER = "20261202093939";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2783,6 +2783,9 @@ body.ia-izq #iaBtn{right:auto;left:14px}
         if (y === X.cy) { w.a += v; w.au += q; } else if (y === X.cy - 1 && (r[1] < X.cm || (r[1] === X.cm && (!X.cd || r[2] <= X.cd)))) w.b = (w.b || 0) + v; if (k === X.cy * 100 + X.cm) { w.ma += v; w.mu += q; } w.m[k] = (w.m[k] || 0) + q; });
       X.prods = Object.values(pk); X.prods.forEach(w => { w.st = w.cod in ST ? ST[w.cod] : null; });
       let PL = []; try { PL = typeof PLAN !== "undefined" ? PLAN : []; } catch (e) {} X.meta = (PL.find(x => x.ym === X.cy * 100 + X.cm) || {}).meta || 0; X.dim = new Date(X.cy, X.cm, 0).getDate(); X.prog = X.cd / X.dim;
+      /* 02-12-2026: proyección de la distribuidora con días hábiles (CLAUDE.md); la tienda sigue con días del mes */
+      const habP = (y, m, h) => { let n = 0; const f = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(f, h || f); d++) { const w = new Date(y, m - 1, d).getDay(); if (w && w < 6) n++; } return n; };
+      X.progP = T === "tienda" ? X.prog : (X.cd ? habP(X.cy, X.cm, X.cd) / Math.max(1, habP(X.cy, X.cm)) : 1);
     } else { const B = HB.base() || {}, R = B.rows || [], P = B.productos || [], cats = B.cats || [], V = B.vend || [], tv = V.indexOf("Tienda Hellywoof"), CL = B.clientes || [];
       X.cy = Number(String(B.corte || "").slice(0, 4)) || B.anio; X.cm = Number(String(B.corte || "").slice(5, 7)) || 12; X.cd = Number(String(B.corte || "").slice(8, 10)) || 0; X.corte = B.corte; X.stockFecha = B.stockFecha;
       const info = P.map(p => { const pm = HB.prov(cats[p[1]]); return { n: p[0], cod: String(p[2]), pv: pm[0], marca: pm[1] || pm[0] }; }), pk = {}, ck = {};
@@ -2925,9 +2928,9 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (T === "ventas") { const r = rutaVentas(s, has); if (r) return r; }
     if (T === "log") { const r = rutaLog(s, has); if (r) return r; }
     /* meta y avance */
-    if (has("meta", "avance", "vamos", "proyecc", "cierre", "como va el mes", "resume")) { const o = X.mes[ym] || {}, fa = T === "tienda" ? (o.v || 0) : (o.d || 0), proy = X.prog > 0 ? fa / X.prog : 0, L = [];
+    if (has("meta", "avance", "vamos", "proyecc", "cierre", "como va el mes", "resume")) { const o = X.mes[ym] || {}, fa = T === "tienda" ? (o.v || 0) : (o.d || 0), proy = (X.progP || 0) > 0 ? fa / X.progP : 0, L = [];
       L.push("**" + (T === "tienda" ? "Tienda" : "Distribuidora") + " · " + mesN + "**: llevamos " + MM(fa) + (X.meta ? " de una meta de " + MM(X.meta) + " (" + pc(fa / X.meta) + "), con el " + pc(X.prog) + " del mes transcurrido." : "."));
-      if (proy) L.push("- Proyección de cierre al ritmo actual (solo facturado): **" + MM(proy) + "**" + (X.meta ? " = " + pc(proy / X.meta) + " de la meta" + (proy >= X.meta ? " 🎯" : "; faltan " + MM(Math.max(0, X.meta - fa)) + " por facturar") : "") + ".");
+      if (proy) L.push("- Proyección de cierre al ritmo actual (solo facturado" + (T === "tienda" ? "" : ", días hábiles") + "): **" + MM(proy) + "**" + (X.meta ? " = " + pc(proy / X.meta) + " de la meta" + (proy >= X.meta ? " 🎯" : "; faltan " + MM(Math.max(0, X.meta - fa)) + " por facturar") : "") + ".");
       if (T !== "tienda") { const pend = X.cots.reduce((t, c) => t + (Number(c[7]) || 0), 0); if (pend) L.push("- Pedidos pendientes por facturar (NP Defontana): " + MM(pend) + (X.meta ? " → con ellos el avance sería " + pc((fa + pend) / X.meta) : "") + "."); if (T === "admin" && o.t) L.push("- Tienda Hellywoof: " + MM(o.t) + " en el mes."); }
       const me = yo(); if (me && o.vend) { const k = Object.keys(o.vend).find(v => nor(v) === nor(me.cart) || nor(v) === nor(me.n)), mt = Number(X.metas[k]) || 0; if (k) L.push("- **Tú (" + k + ")**: " + MM(o.vend[k]) + (mt ? " de " + MM(mt) + " (" + pc(o.vend[k] / mt) + ")" : "") + "."); }
       return L.join("\n") + pie; }
@@ -2992,7 +2995,9 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   const burbuja = (cls, html) => { const d = document.createElement("div"); d.className = "ia-b " + cls; d.innerHTML = html; $m.appendChild(d); $m.scrollTop = $m.scrollHeight; return d; };
   function inicio() { $m.innerHTML = ""; burbuja("ia-a", "<p>Hola" + (usuario() && usuario() !== T ? ", " + esc(String(usuario()).split(" ")[0]) : "") + ". Pregúntame sobre los datos de esta app: " + ({ log: "ventas, metas, stock, compras, pedidos, despachos y rutas", ventas: "ventas, metas, tu ruta y direcciones de clientes, stock de la distribuidora, prospectos y cobranza", tienda: "ventas de la tienda, metas y stock de la tienda" }[T] || "ventas, metas, clientes, productos y stock") + ".</p>");
     const s = document.createElement("div"); s.className = "ia-s"; s.innerHTML = SUG.map(x => '<button type="button">' + esc(x) + "</button>").join(""); s.onclick = e => { const b = e.target.closest("button"); if (b) preguntar(b.textContent); }; $m.appendChild(s); }
-  async function preguntar(q) { q = String(q || "").trim(); if (!q || OCUP) return; OCUP = true; $go.disabled = true; $q.value = ""; burbuja("ia-u", esc(q)); const esp = burbuja("ia-a", '<span class="ia-p">Pensando…</span>');
+  /* 01-12-2026: si algo falla al responder, la burbuja no se queda en «Pensando…» y el chat vuelve a quedar disponible */
+  async function preguntar(q) { try { await preguntarIA(q); } catch (e) { OCUP = false; $go.disabled = false; const ult = $m.lastElementChild; if (ult && /Pensando/.test(ult.textContent)) ult.innerHTML = '<p class="ia-e">No pude responder esa pregunta. Intenta de nuevo o pregunta de otra forma.</p>'; } }
+  async function preguntarIA(q) { q = String(q || "").trim(); if (!q || OCUP) return; OCUP = true; $go.disabled = true; $q.value = ""; burbuja("ia-u", esc(q)); const esp = burbuja("ia-a", '<span class="ia-p">Pensando…</span>');
     let res; const loc = () => { let t; try { t = local(q); } catch (e) { t = "No pude calcular eso (" + (e && e.message) + ")."; } return { ok: true, respuesta: t, local: true }; };
     res = loc();   /* respuestas calculadas en la app con sus datos (sin IA externa desde 15-11-2026; rama Gemini quitada el 28-11-2026, patch_depurar) */
     if (res && res.ok) { esp.innerHTML = md(res.respuesta) + (res.local ? '<p class="ia-l">Sin costo · calculado en la app</p>' : ""); H.push({ role: "user", content: q }, { role: "assistant", content: res.respuesta }); }
