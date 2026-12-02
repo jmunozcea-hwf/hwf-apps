@@ -545,7 +545,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202101458";
+const HWF_VER = "20261202104533";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2352,7 +2352,8 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
 </script>
 <style>/* patch_pedidos */
 .pd-w{min-width:0}.pd-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.pd-k div{background:var(--sunk,#EEF2F5);border-radius:12px;padding:9px 10px;font-size:.74rem;color:var(--muted,#5B6874)}
-.pd-n{width:1.9em;font-weight:800;color:var(--accent,#C2410C);text-align:center}.pd-f td{border-top:2px dashed var(--line,#CBD5DD)}.pd-ln{margin:6px 0 2px;font-size:.78rem;font-weight:700;color:var(--ink,#0F1E29)}
+.pd-n{width:1.9em;font-weight:800;color:var(--accent,#C2410C);text-align:center}.pd-sep td{border-top:2px dashed var(--line,#CBD5DD)}.pd-ln{margin:6px 0 2px;font-size:.78rem;font-weight:700;color:var(--ink,#0F1E29)}
+table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em}table.pd-t td:nth-child(3){width:3.7em}table.pd-t td:nth-child(4){width:5.6em}table.pd-t td:nth-child(2){text-align:left;white-space:normal;overflow-wrap:anywhere}table.pd-t td:nth-child(3),table.pd-t td:nth-child(4){text-align:right;white-space:nowrap}table.pd-t td.pd-n{white-space:nowrap}
 .pd-k b{display:block;font-size:1.2rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums}
 .pd-f{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.pd-f button{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 .pd-f button[aria-pressed="true"]{background:#0B3146;border-color:#0B3146;color:#fff}
@@ -2402,16 +2403,16 @@ const LOG_CHOFERES = []; /* sin lista en el código: los choferes se agregan con
     const nB = F.filter(p => p.b2b).length, nHoy = F.filter(p => p.b2b && (p.emision === hoy || String(p.recibido).slice(0, 10) === hoy)).length;
     box.innerHTML = `<div class="card pd-w"><h2>${VEN ? "Mis pedidos" : "Pedidos"} <span class="muted">app de ventas y portal B2B · últimos ${ST.dias} días</span></h2>
       <p class="muted" style="font-size:.8rem;margin:4px 0 0">${VEN ? "Tus notas de pedido de la app y todos los pedidos del portal B2B (de todos los vendedores, marcados B2B). Los de tus clientes te llegan además por correo en PDF y Excel." : "Todos los pedidos, por vendedor. Los del portal van marcados B2B y llegan por correo (PDF y Excel) al vendedor, a gerencia y a administración."}</p>
-      <div class="pd-f">${[7, 30, 90].map(d => `<button type="button" data-pdd="${d}" aria-pressed="${ST.dias === d}">${d} días</button>`).join("")}<button type="button" data-pda="1">${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
-      ${typeof window.nfPedBar === "function" ? window.nfPedBar(L, VEN, LOG) : ""}<div class="pd-f">${[["todos", "Todos"], ["b2b", "Portal B2B"], ["app", "App ventas"]].map(([k, t]) => `<button type="button" data-pdo="${k}" aria-pressed="${ST.o === k}">${t}</button>`).join("")}</div>
-      ${vends.length > 1 ? `<div class="pd-f"><button type="button" data-pdv="" aria-pressed="${!ST.v}">Todos</button>${vends.filter(v => String(v || "").trim()).map(v => `<button type="button" data-pdv="${es(v)}" aria-pressed="${ST.v === v}">${es(v)}</button>`).join("")}</div>` : ""}
+      <div class="pd-sep">${[7, 30, 90].map(d => `<button type="button" data-pdd="${d}" aria-pressed="${ST.dias === d}">${d} días</button>`).join("")}<button type="button" data-pda="1">${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
+      ${typeof window.nfPedBar === "function" ? window.nfPedBar(L, VEN, LOG) : ""}<div class="pd-sep">${[["todos", "Todos"], ["b2b", "Portal B2B"], ["app", "App ventas"]].map(([k, t]) => `<button type="button" data-pdo="${k}" aria-pressed="${ST.o === k}">${t}</button>`).join("")}</div>
+      ${vends.length > 1 ? `<div class="pd-sep"><button type="button" data-pdv="" aria-pressed="${!ST.v}">Todos</button>${vends.filter(v => String(v || "").trim()).map(v => `<button type="button" data-pdv="${es(v)}" aria-pressed="${ST.v === v}">${es(v)}</button>`).join("")}</div>` : ""}
       <input class="pd-q" id="pdQ" type="search" placeholder="Buscar cliente, N°, comuna o RUT" value="${es(ST.q)}">
       ${ST.err ? `<p style="color:#B3261E;font-weight:600">${es(ST.err)}</p>` : ""}
       ${ST.L ? `<div class="pd-k"><div>Pedidos<b>${F.length}</b>${nf(F.reduce((t, p) => t + p.neto, 0))} neto</div><div>Del portal B2B<b>${nB}</b>${nHoy} hoy</div><div>De la app<b>${F.length - nB}</b>${Object.keys(g).length} vendedor${Object.keys(g).length === 1 ? "" : "es"}</div></div>` : ""}
       ${Object.keys(g).sort().map(v => `<div class="pd-v"><h3><span>${es(v)}</span><small>${g[v].length} · ${nf(g[v].reduce((t, p) => t + p.neto, 0))}</small></h3>${g[v].map(p => `<details class="pd-i ${p.b2b ? "b2b" : ""}"><summary>
         <span class="c"><span class="pd-o ${p.b2b ? "b" : "a"}">${p.b2b ? "B2B" : "APP"}</span>${es(p.cliente)}</span><span class="n">${nf(p.neto)}</span>
         <small>${es(p.num)} · ${fch(p.emision)}${p.comuna ? " · " + es(p.comuna) : ""}${p.entrega ? " · entrega " + fch(p.entrega) : ""}</small><span class="pd-e">${es(p.estado)}</span></summary>
-        <table class="pd-t">${(p.items || []).map((x, i) => `<tr${i && i % 12 === 0 ? ' class="pd-f"' : ""}><td class="pd-n">${(i % 12) + 1}</td><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
+        <table class="pd-t">${(p.items || []).map((x, i) => `<tr${i && i % 12 === 0 ? ' class="pd-sep"' : ""}><td class="pd-n">${(i % 12) + 1}</td><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
         <div class="pd-ln">${pdLineas((p.items || []).length)}</div>
         ${p.obs ? `<div class="pd-ob">${es(p.obs)}</div>` : ""}<small>Total con IVA ${nf(p.total)}${p.despacho ? " · " + es(p.despacho) : ""}${p.rut ? " · RUT " + es(p.rut) : ""}</small><div class="pd-del">${!VEN && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.etapa) ? `<button type="button" class="pd-ent" data-pdent="${es(p.id)}">✓ Marcar entregado</button>` : ""}<button type="button" class="pd-wa" data-pdw="${es(p.id)}">📲 Imagen para WhatsApp</button>${puede(p) ? `<button type="button" data-pdx="${es(p.id)}">🗑 Eliminar pedido</button>` : ""}</div></details>`).join("")}</div>`).join("")
         || `<p class="muted">${ST.cargando || !ST.L ? "Cargando pedidos…" : "No hay pedidos con ese filtro."}</p>`}</div>`;
