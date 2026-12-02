@@ -7266,7 +7266,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202105643";
+const HWF_VER = "20261202121807";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -12906,6 +12906,102 @@ const CDX = (function () {
     setInterval(() => { if (document.visibilityState === "visible" && Date.now() - ult > 30 * 60000) cargar(); }, 60000);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ult > 10 * 60000) cargar(); }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+</script>
+<style>/* patch_divide12 */
+.d12{width:100%;font-size:.8rem;font-weight:700;color:var(--ink,#0F1E29);line-height:1.3}
+.d12 .d12-l b{color:var(--accent,#C2410C)}
+.d12 .d12-av{display:block;margin-top:4px;padding:5px 9px;border-radius:9px;background:rgba(194,65,12,.12);color:var(--ink,#0F1E29);font-weight:600}
+.d12 .d12-av small{display:block;font-weight:600;opacity:.85}
+.d12-res{margin:0;padding:0;list-style:none;display:grid;gap:6px}.d12-res li{padding:8px 10px;border:1px solid var(--line,#DDE3E8);border-radius:10px}
+.d12-res b{display:block}.d12-res small{opacity:.8}
+</style>
+<script>/* patch_divide12 */
+(function () {
+  if (typeof syEncolar !== "function" || typeof calc !== "function") return;
+  const MAX = 12, cuenta = n => n + " línea" + (n === 1 ? "" : "s");
+  /* orden en que se agregaron los productos (los códigos son números: el objeto S.lines no guarda ese orden) */
+  function orden() {
+    if (!Array.isArray(S.ord)) S.ord = [];
+    const hay = Object.keys(S.lines).filter(c => S.lines[c] && S.lines[c].q > 0 && byCode[c]), set = new Set(hay);
+    S.ord = S.ord.filter(c => set.has(c)); hay.forEach(c => { if (S.ord.indexOf(c) < 0) S.ord.push(c); });
+    return S.ord.slice();
+  }
+  /* una línea por producto + la línea GRATIS de su promoción (va junto a su producto) */
+  const peso = c => 1 + (typeof gratisDe === "function" && gratisDe(S.lines[c], byCode[c]) > 0 ? 1 : 0);
+  function totalDe(cods) { const keep = S, L = {}; cods.forEach(c => { L[c] = keep.lines[c]; });
+    try { S = Object.assign({}, keep, { lines: L }); const t = calc(); return { neto: t.neto, iva: t.iva, total: t.total }; } finally { S = keep; } }
+  function plan() { const P = []; let cur = null;
+    orden().forEach(c => { const w = peso(c); if (!cur || cur.n + w > MAX) { cur = { cods: [], n: 0 }; P.push(cur); } cur.cods.push(c); cur.n += w; });
+    let ini = 1; P.forEach(x => { x.ini = ini; ini += x.n; Object.assign(x, totalDe(x.cods)); }); return P; }
+  window.hwfDivide12 = { plan, MAX };
+  const esParte = () => /-\d+de\d+$/.test(String(S.num || ""));
+  /* ---------- contador y aviso en la barra del pedido ---------- */
+  let nAntes = null;
+  function pintar() {
+    const tot = document.querySelector(".bar .tot"); if (!tot) return;
+    let box = document.getElementById("d12Cnt");
+    if (!box) { box = document.createElement("div"); box.id = "d12Cnt"; box.className = "d12"; box.setAttribute("aria-live", "polite"); tot.before(box); }
+    const P = plan(), k = P.length, bar = box.closest(".bar"), h0 = bar ? bar.offsetHeight : 0;
+    const fin = () => { if (bar && bar.offsetHeight !== h0) try { dispatchEvent(new Event("resize")); } catch (e) {} };   /* los botones flotantes se recolocan sobre la barra */
+    if (!k) { box.hidden = true; box.innerHTML = ""; nAntes = 0; fin(); return; }
+    const u = P[k - 1], falta = MAX - u.n;
+    const lin = (k > 1 ? `Nota ${k} · ` : "") + `Línea <b>${u.n}</b> de ${MAX} · ` + (falta ? `faltan ${falta} para completar la factura` : `factura completa: la siguiente línea abre la nota ${k + 1}`);
+    box.hidden = false;
+    box.innerHTML = `<span class="d12-l">${lin}</span>` + (k > 1 ? `<span class="d12-av">La línea ${u.ini} abre la nota ${k} de ${k} (misma factura no admite más de ${MAX} líneas)` +
+      `<small>${P.map((x, i) => `Nota ${i + 1}: ${cuenta(x.n)} · ${fmt(x.total)}`).join(" · ")}</small></span>` : "");
+    if (nAntes != null && k > nAntes && k > 1) toast(`La línea ${u.ini} abre la nota ${k} de ${k} (misma factura no admite más de ${MAX} líneas).`);
+    nAntes = k; fin();
+  }
+  const _totals = totals;
+  totals = function () { const r = _totals.apply(this, arguments); try { pintar(); } catch (e) {} return r; };
+  /* ---------- envío: una nota por cada bloque de 12 líneas ---------- */
+  let ultimo = null;
+  const _payload = syPayload;
+  syPayload = function () {
+    const p = _payload.apply(this, arguments), x = S._d12; if (!x) return p;
+    p.parte = { i: x.i, n: x.n, base: x.base, lineas: x.lineas };
+    const sk = x.cods.map(c => String(byCode[c] ? byCode[c].s : c)), pos = c => { const i = sk.indexOf(String(c)); return i < 0 ? 999 : i; };   /* productos en el orden en que se agregaron; la línea gratis junto a su producto */
+    p.items = p.items.map((it, k) => ({ it, k })).sort((a, b) => (pos(a.it.cod) - pos(b.it.cod)) || ((a.it.gratis ? 1 : 0) - (b.it.gratis ? 1 : 0)) || (a.k - b.k)).map(o => o.it);
+    return p;
+  };
+  const _encolar = syEncolar;
+  syEncolar = function () {
+    const P = plan(); if (P.length < 2) return _encolar.apply(this, arguments);
+    const keep = S, n = P.length, base = String(keep.num || ""), ed = !!keep.editando, R = [];
+    try {
+      P.forEach((x, i) => { const L = {}; x.cods.forEach(c => { L[c] = keep.lines[c]; });
+        S = Object.assign({}, keep, { id: i ? uid() : keep.id, num: base + "-" + (i + 1) + "de" + n, lines: L, ord: x.cods.slice(), _d12: { i: i + 1, n, base, lineas: x.n, cods: x.cods } });
+        if (i) delete S.editando;
+        _encolar.apply(this, arguments);
+        R.push({ id: S.id, num: S.num, n: x.n, neto: x.neto, total: x.total });
+      });
+    } finally { S = keep; }
+    if (ed) { delete S.editando; try { save(); pintarEdicion(); } catch (e) {} }
+    S.num = base + " (" + n + " notas)";   /* solo para el aviso «Nota … enviada»; exportarAhora lo devuelve a su valor si la nota no queda en blanco */
+    ultimo = { base, cliente: keep.cli && keep.cli.razon || "", partes: R };
+  };
+  /* ---------- confirmación y resultado ---------- */
+  if (typeof confirmarNota === "function") { const _conf = confirmarNota;
+    confirmarNota = function () { const r = _conf.apply(this, arguments), P = plan(), b = document.getElementById("mEnvBody");
+      if (P.length > 1 && b) b.insertAdjacentHTML("beforeend", `<div class="d12"><span class="d12-av">Se enviarán ${P.length} notas de pedido con los mismos datos del cliente (una factura admite máx. ${MAX} líneas)<small>${P.map((x, i) => `Nota ${i + 1} de ${P.length}: ${cuenta(x.n)} · ${fmt(x.total)}`).join(" · ")}</small></span></div>`);
+      return r; }; }
+  const _exportar = exportarAhora;
+  exportarAhora = function () {
+    if (S.editando && esParte() && plan().reduce((s, x) => s + x.n, 0) > MAX) {
+      setTimeout(() => { $("mEnvT").textContent = "La nota no puede pasar de 12 líneas";
+        abrirModal(`<p class="hint" style="margin:0">La nota ${esc(S.num)} es una parte de un pedido dividido y una factura admite máx. ${MAX} líneas. Quita productos hasta dejar ${MAX} líneas, o agrega lo que falta en un pedido nuevo para el mismo cliente.</p>`, [["Volver al pedido", "primary", cerrarModal]]); }, $("mEnv").hidden ? 0 : 400);
+      return;
+    }
+    ultimo = null; const id = S.id;
+    const r = _exportar.apply(this, arguments), U = ultimo; ultimo = null;
+    if (U) { if (S.id === id) S.num = U.base;
+      setTimeout(() => { $("mEnvT").textContent = `Pedido dividido en ${U.partes.length} notas`;
+        abrirModal(`<p class="hint" style="margin:0 0 8px">Una factura admite máx. ${MAX} líneas: el pedido de <b>${esc(U.cliente)}</b> se envió como ${U.partes.length} notas de pedido con los mismos datos del cliente.</p>
+          <ul class="d12-res">${U.partes.map((x, i) => `<li><b>Nota ${i + 1} de ${U.partes.length} · N° ${esc(x.num)}</b><small>${cuenta(x.n)} · neto ${fmt(x.neto)} · total ${fmt(x.total)}</small></li>`).join("")}</ul>`, [["Listo", "primary", cerrarModal]]); }, 450); }
+    return r;
+  };
+  try { pintar(); } catch (e) {}
 })();
 </script>
 </body>
