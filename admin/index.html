@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="es">
 <head>
+<script>/* patch_nombres: mayúscula inicial en nombres del portal B2B, solo al mostrar (igual que nomProp_ del script) */
+function nomProp(x) { var mi = { de: 1, del: 1, la: 1, las: 1, los: 1, el: 1, y: 1, e: 1, en: 1, al: 1 };
+  return String(x == null ? "" : x).replace(/\S+/g, function (w, i) { return (w === w.toLowerCase() && /[a-záéíóúñü]/.test(w) && (i === 0 || !mi[w])) ? w.charAt(0).toUpperCase() + w.slice(1) : w; }); }
+</script>
 <script>/* patch_iniciofluido:esp */window.__ifEsp = 1;</script>
 <script>/* patch_lzalmacen: datos grandes comprimidos en el almacenamiento del navegador (lz-string 1.5.0, licencia MIT) */
 (function () { if (window.__hwfLZ) return; window.__hwfLZ = 1;
@@ -5234,7 +5238,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202121807";
+const HWF_VER = "20261202152854";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9574,9 +9578,9 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
       ${ST.err ? `<p style="color:#B3261E;font-weight:600">${es(ST.err)}</p>` : ""}
       ${ST.L ? `<div class="pd-k"><div>Pedidos<b>${F.length}</b>${nf(F.reduce((t, p) => t + p.neto, 0))} neto</div><div>Del portal B2B<b>${nB}</b>${nHoy} hoy</div><div>De la app<b>${F.length - nB}</b>${Object.keys(g).length} vendedor${Object.keys(g).length === 1 ? "" : "es"}</div></div>` : ""}
       ${Object.keys(g).sort().map(v => `<div class="pd-v"><h3><span>${es(v)}</span><small>${g[v].length} · ${nf(g[v].reduce((t, p) => t + p.neto, 0))}</small></h3>${g[v].map(p => `<details class="pd-i ${p.b2b ? "b2b" : ""}"><summary>
-        <span class="c"><span class="pd-o ${p.b2b ? "b" : "a"}">${p.b2b ? "B2B" : "APP"}</span>${es(p.cliente)}</span><span class="n">${nf(p.neto)}</span>
+        <span class="c"><span class="pd-o ${p.b2b ? "b" : "a"}">${p.b2b ? "B2B" : "APP"}</span>${es(nomProp(p.cliente))}</span><span class="n">${nf(p.neto)}</span>
         <small>${es(p.num)} · ${fch(p.emision)}${p.comuna ? " · " + es(p.comuna) : ""}${p.entrega ? " · entrega " + fch(p.entrega) : ""}</small><span class="pd-e">${es(p.estado)}</span></summary>
-        <table class="pd-t">${(p.items || []).map((x, i) => `<tr${i && i % 12 === 0 ? ' class="pd-sep"' : ""}><td class="pd-n">${(i % 12) + 1}</td><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
+        <table class="pd-t">${(p.items || []).map((x, i) => `<tr${i && i % PD_LF === 0 ? ' class="pd-sep"' : ""}><td class="pd-n">${(i % PD_LF) + 1}</td><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
         <div class="pd-ln">${pdLineas((p.items || []).length)}</div>
         ${p.obs ? `<div class="pd-ob">${es(p.obs)}</div>` : ""}<small>Total con IVA ${nf(p.total)}${p.despacho ? " · " + es(p.despacho) : ""}${p.rut ? " · RUT " + es(p.rut) : ""}</small><div class="pd-del">${!VEN && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.etapa) ? `<button type="button" class="pd-ent" data-pdent="${es(p.id)}">✓ Marcar entregado</button>` : ""}<button type="button" class="pd-wa" data-pdw="${es(p.id)}">📲 Imagen para WhatsApp</button>${puede(p) ? `<button type="button" data-pdx="${es(p.id)}">🗑 Eliminar pedido</button>` : ""}</div></details>`).join("")}</div>`).join("")
         || `<p class="muted">${ST.cargando || !ST.L ? "Cargando pedidos…" : "No hay pedidos con ese filtro."}</p>`}</div>`;
@@ -9587,7 +9591,7 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
     /* eliminar pedidos de la app y del portal B2B (24-11-2026): Admin y Logística cualquiera; Ventas solo los suyos (vendedor o cartera).
        El script lo quita de «Notas de pedido» y guarda copia en la hoja «Notas eliminadas». */
     box.querySelectorAll("[data-pdx]").forEach(b => b.onclick = async ev => { ev.preventDefault(); const p = (ST.L || []).find(x => x.id === b.dataset.pdx); if (!p) return;
-      if (!confirm(`¿Eliminar el pedido ${p.num || ""} de ${p.cliente}${p.b2b ? " (portal B2B)" : ""}? Se quita de la planilla y queda una copia en «Notas eliminadas».`)) return;
+      if (!confirm(`¿Eliminar el pedido ${p.num || ""} de ${nomProp(p.cliente)}${p.b2b ? " (portal B2B)" : ""}? Se quita de la planilla y queda una copia en «Notas eliminadas».`)) return;
       b.disabled = true; b.textContent = "Eliminando…";
       const r = await llamar(VEN ? { accion: "eliminar", id: p.id, vendedor: yo() } : { accion: "eliminar", id: p.id, admin: true });
       if (r && r.ok) { ST.L = ST.L.filter(x => x.id !== p.id); pintarP(box); } else { b.disabled = false; b.textContent = "🗑 Eliminar pedido"; alert((r && r.error) || "No se pudo eliminar."); } });
@@ -9609,13 +9613,13 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
     const g = x.createLinearGradient(0, 0, W, 300); g.addColorStop(0, "#0B3146"); g.addColorStop(1, "#13506F"); x.fillStyle = g; x.fillRect(0, 0, W, 300);
     txt("hwf", P, 112, 92, 800, "#fff"); txt("HWF Mascotas · Distribuidora", P, 160, 30, 500, "rgba(255,255,255,.8)");
     txt("Nota de pedido", W - P, 100, 34, 700, "#fff", "right"); txt((p.num ? "N° " + p.num : "") + (p.emision ? " · " + p.emision.split("-").reverse().join("-") : ""), W - P, 146, 28, 400, "rgba(255,255,255,.8)", "right");
-    txt(fit(p.cliente, 46, 800, W - 2 * P), P, 236, 46, 800, "#fff"); txt([p.rut ? "RUT " + p.rut : "", p.comuna].filter(Boolean).join(" · "), P, 278, 28, 400, "rgba(255,255,255,.8)");
+    txt(fit(nomProp(p.cliente), 46, 800, W - 2 * P), P, 236, 46, 800, "#fff"); txt([p.rut ? "RUT " + p.rut : "", p.comuna].filter(Boolean).join(" · "), P, 278, 28, 400, "rgba(255,255,255,.8)");
     const hw = (W - 2 * P - 24) / 2; rr(P, 330, hw, 130, 20, "#fff"); rr(P + hw + 24, 330, hw, 130, 20, "#E3F4EA");
     txt("NETO", P + 30, 374, 24, 700, "#5B6B78"); txt(nf(p.neto), P + 30, 436, 50, 800);
     txt("TOTAL CON IVA", P + hw + 54, 374, 24, 700, "#1C7A4E"); txt(nf(p.total), P + hw + 54, 436, 50, 800, "#1C7A4E");
     let y = 512; txt("N°", P + 22, y, 24, 700, "#5B6B78", "center"); txt("Producto", P + 84, y, 24, 700, "#5B6B78"); txt("Cant.", 760, y, 24, 700, "#5B6B78", "right"); txt("Valor", W - P, y, 24, 700, "#5B6B78", "right"); y += 16;
-    it.forEach((r, i) => { rr(P, y, W - 2 * P, RH - 12, 16, i && i % 12 === 0 ? "#FFF3E0" : "#fff");
-      rr(P + 8, y + 18, 44, 44, 22, "#0B3146"); txt((i % 12) + 1, P + 30, y + 50, 26, 800, "#fff", "center");
+    it.forEach((r, i) => { rr(P, y, W - 2 * P, RH - 12, 16, i && i % PD_LF === 0 ? "#FFF3E0" : "#fff");
+      rr(P + 8, y + 18, 44, 44, 22, "#0B3146"); txt((i % PD_LF) + 1, P + 30, y + 50, 26, 800, "#fff", "center");
       txt(fit(r[1], 30, 700, 520), P + 84, y + 42, 30, 700); txt("Cód. " + r[0], P + 84, y + 72, 22, 500, "#5B6B78");
       txt(Number(r[2]).toLocaleString("es-CL"), 760, y + 56, 30, 700, "#0B3146", "right"); txt(nf(r[3]), W - P - 24, y + 56, 30, 800, "#0B3146", "right"); y += RH; });
     y += 14; txt(pdLineas(it.length), P, y + 38, 28, 800, "#0B3146"); y += 66;
@@ -9624,15 +9628,16 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
     txt([p.entrega ? "Entrega " + p.entrega.split("-").reverse().join("-") : "", p.despacho].filter(Boolean).join(" · ") || "Gracias por su pedido", P, y + 58, 28, 600);
     const v = yo() || p.cart || p.vend; txt(v ? `Consultas: ${v} · HWF` : "Consultas: HWF", P, y + 104, 26, 400, "#5B6B78");
     return cv; }
-  /* 02-12-2026 (gerencia): una factura admite máx. 12 líneas → numeración correlativa 1–12 que se reinicia, y total de líneas con las facturas necesarias */
-  function pdLineas(n) { const k = Math.ceil(n / 12), r = n % 12 || 12; return `Total: ${n} línea${n === 1 ? "" : "s"}` + (n ? ` · ${k} factura${k === 1 ? "" : "s"}` + (k > 1 ? ` (${k - 1} × 12 + ${r})` : "") : ""); }
+  /* 02-12-2026 (gerencia): una factura admite máx. 15 líneas → numeración correlativa 1–15 que se reinicia, y total de líneas con las facturas necesarias (PD_LF = ÚNICA constante del límite) */
+  const PD_LF = 15;
+  function pdLineas(n) { const k = Math.ceil(n / PD_LF), r = n % PD_LF || PD_LF; return `Total: ${n} línea${n === 1 ? "" : "s"}` + (n ? ` · ${k} factura${k === 1 ? "" : "s"}` + (k > 1 ? ` (${k - 1} × ${PD_LF} + ${r})` : "") : ""); }
   function pdImagen(p) {
     const cv = pdCanvas(p), nombre = "pedido-" + String(p.num || p.cliente || "hwf").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) + ".png";
     const msg = `Hola, le envío el detalle de su pedido ${p.num || ""} de HWF: neto ${nf(p.neto)}, total con IVA ${nf(p.total)}.` + (p.entrega ? ` Entrega estimada ${p.entrega.split("-").reverse().join("-")}.` : "") + " ¡Gracias por su compra!";
     const tel = String(p.tel || "").replace(/\D/g, ""), t = tel ? (tel.length === 9 ? "56" + tel : tel) : "";
     const ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(11,49,70,.55);display:grid;place-items:center;padding:16px";
     ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:14px;display:grid;gap:10px;color:#0F1E29">
-      <b>Pedido ${es(p.num || "")} · ${es(p.cliente)}</b><img src="${cv.toDataURL("image/png")}" alt="Pedido" style="width:100%;border-radius:12px;border:1px solid #E3E9EE">
+      <b>Pedido ${es(p.num || "")} · ${es(nomProp(p.cliente))}</b><img src="${cv.toDataURL("image/png")}" alt="Pedido" style="width:100%;border-radius:12px;border:1px solid #E3E9EE">
       <p style="margin:0;font-size:.8rem;color:#5B6874">En el teléfono, «Enviar» abre las apps para compartir: elige WhatsApp y el chat del cliente.</p>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" data-k="c" class="btn">Cerrar</button><button type="button" data-k="d" class="btn">Descargar</button><button type="button" data-k="w" class="btn primary" style="background:#25D366;border-color:#25D366;color:#fff">Enviar por WhatsApp</button></div></div>`;
     document.body.appendChild(ov); const cerrar = () => ov.remove(); ov.onclick = e => { if (e.target === ov) cerrar(); };
@@ -10376,7 +10381,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     if (!ST.L) { el.innerHTML = `<p class="tz-h">${ST.cargando ? "Cargando pedidos…" : "Aún no hay datos. Toca «Actualizar»."}</p>`; return; }
     if (!F.length) { el.innerHTML = `<p class="tz-h">No hay pedidos con ese filtro.</p>`; return; }
     el.innerHTML = F.map(p => { const d = dias(p), at = atrasado(p), ru = rutaTxt(p);
-      return `<button type="button" class="tz-i ${cls(p.estado)}${at ? " atr" : ""}" data-tzp="${es(p.pedido)}"><span class="c"><small>N° ${es(nro(p))}</small>${es(p.cliente || "Sin cliente")}</span><span class="tz-e">${es(labP(p))}</span>
+      return `<button type="button" class="tz-i ${cls(p.estado)}${at ? " atr" : ""}" data-tzp="${es(p.pedido)}"><span class="c"><small>N° ${es(nro(p))}</small>${es(nomProp(p.cliente) || "Sin cliente")}</span><span class="tz-e">${es(labP(p))}</span>
         <small class="s">${[p.vendedor ? es(p.vendedor) : "", p.compromiso ? `<span class="${at ? "at" : ""}">${at ? "Atrasado · " : ""}compromiso ${fd(p.compromiso)}</span>` : "", ru ? es(ru) : "", p.guia ? "guía " + es(p.guia) : "", d !== "" ? d + " d desde recibido" : ""].filter(Boolean).join(" · ")}</small></button>`; }).join(""); }
   function pintarAviso() { const el = caja && caja.querySelector("#tzAviso"); if (!el) return; let h = "";
     if (ST.err) h = `<div class="tz-av e" role="alert">${es(ST.err)}${ST.L ? " Se muestra la última lista guardada" + (ST.tc ? " (" + es(fh(new Date(ST.tc).toISOString())) + ")" : "") + "." : ""}</div>`;
@@ -10429,7 +10434,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     const ev = (p.eventos || []).slice().sort((a, b) => ms(a.fecha) - ms(b.fecha)), tr = (ST.trans[p.estado] || []).filter(k => k !== p.estado && !(k === "entregado" && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.estado)));   /* patch_entregado */
     const enl = u => /^https:\/\//i.test(u || "") ? `<a href="${es(u)}" target="_blank" rel="noopener noreferrer">Ver guía (PDF)</a>` : "";
     const campo = (t, v) => v ? `<div><span>${t}</span>${v}</div>` : "";
-    dlg.innerHTML = `<div class="tz-d ${cls(p.estado)}" role="dialog" aria-modal="true" aria-labelledby="tzDt"><div class="tz-top"><div><h3 id="tzDt">Pedido ${es(nro(p))} · ${es(p.cliente || "Sin cliente")}</h3><span class="tz-e" style="margin-top:6px">${es(labP(p))}</span></div><button type="button" class="tz-x" data-tzc="1" aria-label="Cerrar">✕</button></div>
+    dlg.innerHTML = `<div class="tz-d ${cls(p.estado)}" role="dialog" aria-modal="true" aria-labelledby="tzDt"><div class="tz-top"><div><h3 id="tzDt">Pedido ${es(nro(p))} · ${es(nomProp(p.cliente) || "Sin cliente")}</h3><span class="tz-e" style="margin-top:6px">${es(labP(p))}</span></div><button type="button" class="tz-x" data-tzc="1" aria-label="Cerrar">✕</button></div>
       <div class="tz-g">${campo("Vendedor", es(p.vendedor))}${campo("RUT", es(p.rut))}${campo("Compromiso", p.compromiso ? `<span class="${atrasado(p) ? "tz-at" : ""}">${fd(p.compromiso)}${atrasado(p) ? " (atrasado)" : ""}</span>` : "")}${campo("Ruta", es(rutaTxt(p)))}${campo("Guía", es(p.guia) + (p.guiaUrl ? " " + enl(p.guiaUrl) : ""))}${campo("Transportista", es(p.transportista))}${campo("NP Defontana", es(p.np))}${campo("Incidencias", p.incidencias ? String(p.incidencias) : "")}${campo("Recibido", fh(p.recibido))}${campo("Días", dias(p) !== "" ? dias(p) + " d" : "")}</div>
       <h4>Línea de tiempo</h4>${ev.length ? `<ol class="tz-t">${ev.map(e => `<li class="${cls(e.estado)}"><b>${es(labE(e))}</b> <small style="display:inline">${es(fh(e.fecha))}</small><small>${[e.por ? "por " + es(e.por) : "", e.origen ? "origen " + es(e.origen) : ""].filter(Boolean).join(" · ")}</small>${e.nota ? `<div class="nota">${es(e.nota)}</div>` : ""}${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).length ? `<small>${[e.guia ? "Guía " + es(e.guia) : "", e.transportista ? es(e.transportista) : "", enl(e.guiaUrl), e.np ? "NP " + es(e.np) : ""].filter(Boolean).join(" · ")}</small>` : ""}</li>`).join("")}</ol>` : `<p class="tz-h">Sin eventos registrados.</p>`}
       <div role="status" aria-live="polite">${DET.msg ? `<div class="tz-av o">${es(DET.msg)}</div>` : ""}${DET.err ? `<div class="tz-av e">${es(DET.err)}</div>` : ""}</div>
@@ -10577,8 +10582,8 @@ body.m-b2b #crmMeta{display:none!important}
     pintar(); setTimeout(() => inp.focus(), 50);
   }
   function tarjetaCuenta(c, extra, botones) {
-    return `<div class="b2-c ${c.estado === "pendiente" ? "pend" : ""}" data-id="${E(c.id)}"><div class="b2-t"><b>${E(c.razon || "(sin razón social)")}</b>${pill(c.estado)}</div>
-      <small>RUT ${E(c.rut || "—")}${c.contacto ? " · " + E(c.contacto) : ""}</small>
+    return `<div class="b2-c ${c.estado === "pendiente" ? "pend" : ""}" data-id="${E(c.id)}"><div class="b2-t"><b>${E(nomProp(c.razon) || "(sin razón social)")}</b>${pill(c.estado)}</div>
+      <small>RUT ${E(c.rut || "—")}${c.contacto ? " · " + E(nomProp(c.contacto)) : ""}</small>
       <small>${c.correo ? `<a href="mailto:${E(c.correo)}">${E(c.correo)}</a>` : ""}${c.telefono ? ` · <a href="tel:${E(String(c.telefono).replace(/[^0-9+]/g, ""))}">${E(c.telefono)}</a>` : ""}${c.comuna ? " · " + E(c.comuna) : ""}</small>
       <small>Solicitó el ${E(F(c.fecha))}${c.cliente ? ` · Cliente HWF: <b>${E(c.cliente)}</b>` : ""}${c.vendedor ? ` · Vendedor: ${E(c.vendedor)}` : ""}</small>${c.estado === "pendiente" && c.vendedorOk ? `<small class="b2-vok">✓ La tomó el vendedor ${E(c.vendedorOk)} · falta la aprobación de Admin</small>` : ""}${extra || ""}
       <div class="b2-bt">${botones}</div></div>`;
@@ -10586,7 +10591,7 @@ body.m-b2b #crmMeta{display:none!important}
   const items = p => { let a = p.items; if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } } return Array.isArray(a) ? a : null; };
   function tarjetaPedido(p) {
     const it = items(p), n = it ? it.length : 0;
-    return `<div class="b2-c"><div class="b2-t"><b>${E(p.cliente || p.rut || "—")}</b><b>${M(p.neto)}</b></div>
+    return `<div class="b2-c"><div class="b2-t"><b>${E(nomProp(p.cliente) || p.rut || "—")}</b><b>${M(p.neto)}</b></div>
       <small>${E(F(p.fecha))}${n ? ` · ${n} producto${n === 1 ? "" : "s"}` : ""}${p.vendedor ? " · " + E(p.vendedor) : ""}</small>
       <small>${p.estado ? "Estado: " + E(p.estado) : ""}${p.nota ? ` · Nota de pedido ${E(p.nota)}` : ""}</small>
       <div style="margin-top:6px"><button type="button" class="b2-b tq" data-pdfped="${E(p.nota || p.id)}">📄 PDF</button> <button type="button" class="b2-b mal" data-delped="${E(p.nota || p.id)}">🗑 Eliminar pedido</button></div></div>`;
@@ -10664,7 +10669,7 @@ body.m-b2b #crmMeta{display:none!important}
   }
   function vPedidos() {
     return `<div class="b2-card"><h3>Pedidos del portal <small>${ST.pedidos.length}</small></h3>${ST.pedidos.length ? ST.pedidos.map(tarjetaPedido).join("") : `<div class="b2-vac">Aún no hay pedidos.</div>`}</div>
-      <div class="b2-card"><h3>Canjes de puntos <small>${ST.canjes.length}</small></h3>${ST.canjes.length ? ST.canjes.map(c => `<div class="b2-c"><div class="b2-t"><b>${E(c.cliente || c.rut)}</b><span class="b2-pill ${c.estado === "pendiente" ? "pendiente" : "activo"}">${E(c.estado || "")}</span></div><small>${E(F(c.fecha))} · ${E(c.beneficio || "")} · ${E(c.puntos || 0)} puntos</small></div>`).join("") : `<div class="b2-vac">Aún no hay canjes.</div>`}</div>`;
+      <div class="b2-card"><h3>Canjes de puntos <small>${ST.canjes.length}</small></h3>${ST.canjes.length ? ST.canjes.map(c => `<div class="b2-c"><div class="b2-t"><b>${E(nomProp(c.cliente) || c.rut)}</b><span class="b2-pill ${c.estado === "pendiente" ? "pendiente" : "activo"}">${E(c.estado || "")}</span></div><small>${E(F(c.fecha))} · ${E(c.beneficio || "")} · ${E(c.puntos || 0)} puntos</small></div>`).join("") : `<div class="b2-vac">Aún no hay canjes.</div>`}</div>`;
   }
   /* ---------- contenido y reglas ---------- */
   const SEC = { promos: ["Promociones", "Descuentos sobre productos concretos; se aplican al precio del catálogo mientras están vigentes."], ofertas: ["Ofertas especiales", "Ofertas destacadas en el portal (liquidaciones, packs, oportunidades)."], novedades: ["Novedades", "Anuncios y productos nuevos para los clientes."] };
@@ -10731,7 +10736,7 @@ body.m-b2b #crmMeta{display:none!important}
   }
   function elegirCli(c, luego) {
     const lista = clientes(), v = (ST.dr[c.id] || {}).vendedor != null ? ST.dr[c.id].vendedor : c.vendedor;
-    elegir({ titulo: "Elegir el cliente HWF", sub: `Solicitud de <b>${E(c.razon)}</b> · RUT ${E(c.rut)}.`, lista: v ? lista.filter(x => x.cart === v) : lista, mas: () => lista, ok: x => {
+    elegir({ titulo: "Elegir el cliente HWF", sub: `Solicitud de <b>${E(nomProp(c.razon))}</b> · RUT ${E(c.rut)}.`, lista: v ? lista.filter(x => x.cart === v) : lista, mas: () => lista, ok: x => {
       const d = ST.dr[c.id] = ST.dr[c.id] || {}; d.cliente = x.nombre; if ((d.vendedor == null ? c.vendedor : d.vendedor) == null || (d.vendedor == null && !c.vendedor)) d.vendedor = x.cart || ""; pintar(); if (luego) luego(); } });
   }
   const dame = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -10770,7 +10775,7 @@ body.m-b2b #crmMeta{display:none!important}
     if ((b = t.closest("[data-a]"))) { const c = ST.cuentas.find(x => String(x.id) === b.dataset.id); if (!c) return; const a = b.dataset.a;
       if (a === "guardar") return actuar(c, c.estado);
       if (a === "aprobar") return actuar(c, "activo");
-      if (confirm(a === "bloqueado" ? `¿Bloquear el acceso de ${c.razon}?` : `¿Rechazar la solicitud de ${c.razon}?`)) actuar(c, a); return; }
+      if (confirm(a === "bloqueado" ? `¿Bloquear el acceso de ${nomProp(c.razon)}?` : `¿Rechazar la solicitud de ${nomProp(c.razon)}?`)) actuar(c, a); return; }
     if ((b = t.closest("[data-add]"))) { const k = b.dataset.add;
       if (k === "niveles") ST.aj.reglas.niveles.push({ n: "", min: 0 }); else if (k === "beneficios") ST.aj.reglas.beneficios.push({ id: "", titulo: "", puntos: 100 });
       else ST.aj[k].push({ id: nid(k), titulo: "", texto: "", img: "", desde: hoy(), hasta: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), productos: [] }); return pintar(); }

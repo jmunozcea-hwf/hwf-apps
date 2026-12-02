@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="es">
 <head>
+<script>/* patch_nombres: mayúscula inicial en nombres del portal B2B, solo al mostrar (igual que nomProp_ del script) */
+function nomProp(x) { var mi = { de: 1, del: 1, la: 1, las: 1, los: 1, el: 1, y: 1, e: 1, en: 1, al: 1 };
+  return String(x == null ? "" : x).replace(/\S+/g, function (w, i) { return (w === w.toLowerCase() && /[a-záéíóúñü]/.test(w) && (i === 0 || !mi[w])) ? w.charAt(0).toUpperCase() + w.slice(1) : w; }); }
+</script>
 <script>/* patch_iniciofluido:esp */window.__ifEsp = 1;</script>
 <script>/* patch_acciones_h */try{var m=/[#&]pedido=([^&]+)/.exec(location.hash);if(m)sessionStorage.setItem("hwf-ir-pedido",decodeURIComponent(m[1]))}catch(e){}</script>
 <script>/* patch_lzalmacen: datos grandes comprimidos en el almacenamiento del navegador (lz-string 1.5.0, licencia MIT) */
@@ -8114,8 +8118,8 @@ body.m-b2b #crmMeta{display:none!important}
     pintar(); setTimeout(() => inp.focus(), 50);
   }
   function tarjetaCuenta(c, extra, botones) {
-    return `<div class="b2-c ${c.estado === "pendiente" ? "pend" : ""}" data-id="${E(c.id)}"><div class="b2-t"><b>${E(c.razon || "(sin razón social)")}</b>${pill(c.estado)}</div>
-      <small>RUT ${E(c.rut || "—")}${c.contacto ? " · " + E(c.contacto) : ""}</small>
+    return `<div class="b2-c ${c.estado === "pendiente" ? "pend" : ""}" data-id="${E(c.id)}"><div class="b2-t"><b>${E(nomProp(c.razon) || "(sin razón social)")}</b>${pill(c.estado)}</div>
+      <small>RUT ${E(c.rut || "—")}${c.contacto ? " · " + E(nomProp(c.contacto)) : ""}</small>
       <small>${c.correo ? `<a href="mailto:${E(c.correo)}">${E(c.correo)}</a>` : ""}${c.telefono ? ` · <a href="tel:${E(String(c.telefono).replace(/[^0-9+]/g, ""))}">${E(c.telefono)}</a>` : ""}${c.comuna ? " · " + E(c.comuna) : ""}</small>
       <small>Solicitó el ${E(F(c.fecha))}${c.cliente ? ` · Cliente HWF: <b>${E(c.cliente)}</b>` : ""}${c.vendedor ? ` · Vendedor: ${E(c.vendedor)}` : ""}</small>${extra || ""}
       <div class="b2-bt">${botones}</div></div>`;
@@ -8123,7 +8127,7 @@ body.m-b2b #crmMeta{display:none!important}
   const items = p => { let a = p.items; if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { a = null; } } return Array.isArray(a) ? a : null; };
   function tarjetaPedido(p) {
     const it = items(p), n = it ? it.length : 0;
-    return `<div class="b2-c"><div class="b2-t"><b>${E(p.cliente || p.rut || "—")}</b><b>${M(p.neto)}</b></div>
+    return `<div class="b2-c"><div class="b2-t"><b>${E(nomProp(p.cliente) || p.rut || "—")}</b><b>${M(p.neto)}</b></div>
       <small>${E(F(p.fecha))}${n ? ` · ${n} producto${n === 1 ? "" : "s"}` : ""}${p.vendedor ? " · " + E(p.vendedor) : ""}</small>
       <small>${p.estado ? "Estado: " + E(p.estado) : ""}${p.nota ? ` · Nota de pedido ${E(p.nota)}` : ""}</small>
       <div style="margin-top:6px"><button type="button" class="b2-b tq" data-pdfped="${E(p.nota || p.id)}">📄 PDF</button> <button type="button" class="b2-b mal" data-delped="${E(p.nota || p.id)}">🗑 Eliminar pedido</button></div></div>`;
@@ -8198,7 +8202,7 @@ body.m-b2b #crmMeta{display:none!important}
   }
   function vPedidos() {
     return `<div class="b2-card"><h3>Pedidos del portal <small>${ST.pedidos.length}</small></h3>${ST.pedidos.length ? ST.pedidos.map(tarjetaPedido).join("") : `<div class="b2-vac">Aún no hay pedidos.</div>`}</div>
-      <div class="b2-card"><h3>Canjes de puntos <small>${ST.canjes.length}</small></h3>${ST.canjes.length ? ST.canjes.map(c => `<div class="b2-c"><div class="b2-t"><b>${E(c.cliente || c.rut)}</b><span class="b2-pill ${c.estado === "pendiente" ? "pendiente" : "activo"}">${E(c.estado || "")}</span></div><small>${E(F(c.fecha))} · ${E(c.beneficio || "")} · ${E(c.puntos || 0)} puntos</small></div>`).join("") : `<div class="b2-vac">Aún no hay canjes.</div>`}</div>`;
+      <div class="b2-card"><h3>Canjes de puntos <small>${ST.canjes.length}</small></h3>${ST.canjes.length ? ST.canjes.map(c => `<div class="b2-c"><div class="b2-t"><b>${E(nomProp(c.cliente) || c.rut)}</b><span class="b2-pill ${c.estado === "pendiente" ? "pendiente" : "activo"}">${E(c.estado || "")}</span></div><small>${E(F(c.fecha))} · ${E(c.beneficio || "")} · ${E(c.puntos || 0)} puntos</small></div>`).join("") : `<div class="b2-vac">Aún no hay canjes.</div>`}</div>`;
   }
   /* ---------- contenido y reglas ---------- */
   const SEC = { promos: ["Promociones", "Descuentos sobre productos concretos; se aplican al precio del catálogo mientras están vigentes."], ofertas: ["Ofertas especiales", "Ofertas destacadas en el portal (liquidaciones, packs, oportunidades)."], novedades: ["Novedades", "Anuncios y productos nuevos para los clientes."] };
@@ -8256,7 +8260,7 @@ body.m-b2b #crmMeta{display:none!important}
   }
   function elegirCli(c, luego) {
     const lista = clientes(), v = (ST.dr[c.id] || {}).vendedor != null ? ST.dr[c.id].vendedor : c.vendedor;
-    elegir({ titulo: "Elegir el cliente HWF", sub: `Solicitud de <b>${E(c.razon)}</b> · RUT ${E(c.rut)}.`, lista: v ? lista.filter(x => x.cart === v) : lista, mas: () => lista, ok: x => {
+    elegir({ titulo: "Elegir el cliente HWF", sub: `Solicitud de <b>${E(nomProp(c.razon))}</b> · RUT ${E(c.rut)}.`, lista: v ? lista.filter(x => x.cart === v) : lista, mas: () => lista, ok: x => {
       const d = ST.dr[c.id] = ST.dr[c.id] || {}; d.cliente = x.nombre; if ((d.vendedor == null ? c.vendedor : d.vendedor) == null || (d.vendedor == null && !c.vendedor)) d.vendedor = x.cart || ""; pintar(); if (luego) luego(); } });
   }
   const dame = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -8294,7 +8298,7 @@ body.m-b2b #crmMeta{display:none!important}
     if ((b = t.closest("[data-a]"))) { const c = ST.cuentas.find(x => String(x.id) === b.dataset.id); if (!c) return; const a = b.dataset.a;
       if (a === "guardar") return actuar(c, c.estado);
       if (a === "aprobar") return actuar(c, "activo");
-      if (confirm(a === "bloqueado" ? `¿Bloquear el acceso de ${c.razon}?` : `¿Rechazar la solicitud de ${c.razon}?`)) actuar(c, a); return; }
+      if (confirm(a === "bloqueado" ? `¿Bloquear el acceso de ${nomProp(c.razon)}?` : `¿Rechazar la solicitud de ${nomProp(c.razon)}?`)) actuar(c, a); return; }
     if ((b = t.closest("[data-add]"))) { const k = b.dataset.add;
       if (k === "niveles") ST.aj.reglas.niveles.push({ n: "", min: 0 }); else if (k === "beneficios") ST.aj.reglas.beneficios.push({ id: "", titulo: "", puntos: 100 });
       else ST.aj[k].push({ id: nid(k), titulo: "", texto: "", img: "", desde: hoy(), hasta: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), productos: [] }); return pintar(); }
@@ -8899,7 +8903,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202121807";
+const HWF_VER = "20261202152854";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
