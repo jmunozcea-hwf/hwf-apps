@@ -7363,7 +7363,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203193022";
+const HWF_VER = "20261203230537";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -13873,6 +13873,37 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   if (!envolver()) { let n = 0; const t = setInterval(() => { if (envolver() || ++n > 120) clearInterval(t); }, 500); }
   window.hwfPiqueoNP = { pendientes: npPend };
   (function () { let n = 0; const t = setInterval(() => { const H = window.hwfPed; if (H && typeof H.mio === "function" && !H.__npTodos) { H.__npTodos = 1; const m = H.mio; H.mio = p => !!(p && p.np) || m(p); clearInterval(t); } else if (++n > 120) clearInterval(t); }, 500); })();   /* patch_piqueo_np_todos */
+})();
+</script>
+<script>/* patch_piqueo_np_codigos */
+(function () {
+  const nz = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/(\d),(\d)/g, "$1.$2").replace(/\bkgs?\b|\bkilos?\b|\bk\b/g, "kg").replace(/(\d)\s*kg/g, "$1kg").replace(/(\d)\s*(g|gr|grs)\b/g, "$1g").replace(/[^a-z0-9.]+/g, " ").replace(/\s+/g, " ").trim();
+  const tok = s => nz(s).split(" ").filter(Boolean);
+  const esNum = t => /\d/.test(t);
+  let IDX = null, SIG = "";
+  function catalogo() {
+    const L = [], vis = new Set(); const add = (cod, nom) => { cod = String(cod == null ? "" : cod).trim(); nom = String(nom || "").trim(); if (!cod || !nom) return; const k = cod + "|" + nz(nom); if (vis.has(k)) return; vis.add(k); L.push({ c: cod, n: nz(nom), t: tok(nom) }); };
+    try { ((window.__PUB && window.__PUB.prods) || []).forEach(p => add(p.i, p.d)); } catch (e) {}
+    let D = {}; try { D = (typeof DB !== "undefined" && DB && DB.d && DB.d.productos) ? DB.d : ((typeof DATA === "function" && DATA()) || {}); } catch (e) {}
+    try { (D.productos || []).forEach(p => add(p[2], p[0])); } catch (e) {}
+    return L; }
+  function indice() { const L = catalogo(), sig = L.length + ":" + (L[0] ? L[0].c : "") + (L.length ? L[L.length - 1].c : ""); if (IDX && sig === SIG) return IDX; SIG = sig; const ex = {}; L.forEach(x => { (ex[x.n] = ex[x.n] || new Set()).add(x.c); }); IDX = { L, ex }; return IDX; }
+  const memo = {};
+  function codigoDe(desc) {
+    const n = nz(desc); if (!n) return ""; if (Object.prototype.hasOwnProperty.call(memo, n)) return memo[n];
+    const I = indice(); let r = "";
+    const e = I.ex[n]; if (e && e.size === 1) r = [...e][0];
+    else if (!e) { const t = tok(desc), tn = new Set(t.filter(esNum)); let mejor = 0, cod = "", empate = false;
+      I.L.forEach(x => { const xn = new Set(x.t.filter(esNum)); if (tn.size !== xn.size || [...tn].some(v => !xn.has(v))) return;
+        const a = new Set(t), b = new Set(x.t); let i = 0; a.forEach(v => { if (b.has(v)) i++; }); const j = i / (a.size + b.size - i);
+        if (j > mejor + 1e-9) { mejor = j; cod = x.c; empate = false; } else if (Math.abs(j - mejor) <= 1e-9 && x.c !== cod) empate = true; });
+      if (mejor >= 0.8 && !empate) r = cod; }
+    memo[n] = r; return r; }
+  function aplicar(L) { try { (L || []).forEach(p => { if (p && p.np && Array.isArray(p.items)) p.items.forEach(it => { if (it && !it[0]) { const c = codigoDe(it[1]); if (c) it[0] = c; } }); }); } catch (e) {} return L; }
+  function envolver() { const H = window.hwfPed; if (!H || !H.__np || H.__npCod || typeof H.lista !== "function") return false; const base = H.lista; H.__npCod = 1;
+    H.lista = function () { return aplicar(base.apply(this, arguments)); }; try { if (typeof window.hwfPedCb === "function") window.hwfPedCb(); } catch (e) {} return true; }
+  if (!envolver()) { let n = 0; const t = setInterval(() => { if (envolver() || ++n > 240) clearInterval(t); }, 500); }
+  window.hwfCodigoNP = codigoDe;
 })();
 </script>
 </body>
