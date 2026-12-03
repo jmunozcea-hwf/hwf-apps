@@ -7363,7 +7363,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203190639";
+const HWF_VER = "20261203191137";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -13475,14 +13475,14 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
     const hoy = LOG ? todos.filter(esDeHoy) : [];
     host.innerHTML = `<div class="pq-w"><h2>Piqueo</h2><p class="pq-sub">Hoja de piqueo por pedido: se pica de mayor a menor peso. Marca cada línea con OK en pantalla o imprime la hoja.${VEN ? " Tus pedidos recientes." : " Pedidos pendientes y del día."}</p><p class="pq-sy" id="pqSync" role="status"></p>
       <div class="pq-bar">${[["por", "Por piquear"], ["ok", "Piqueados"], ["todos", "Todos"]].map(([k, t]) => `<button type="button" data-pqf="${k}" aria-pressed="${UI.f === k}">${t} · ${cuenta[k]}</button>`).join("")}<button type="button" data-pqrec="1">${H.cargando() ? "Cargando…" : "↻ Actualizar"}</button></div>
-      ${LOG ? `<div class="pq-bar"><button type="button" class="pq-p" id="pqHoy" ${hoy.length ? "" : "disabled"}>📄 PDF de piqueo de todos los de hoy (${hoy.length})</button></div>` : ""}
+      ${LOG || VEN ? `<div class="pq-bar"><button type="button" class="pq-p" id="pqHoy" ${hoy.length ? "" : "disabled"}>📄 PDF de piqueo de todos los de hoy (${hoy.length})</button></div>` : ""}
       <input class="pq-q" id="pqBus" type="search" placeholder="Buscar cliente, N° o comuna" value="${es(UI.q)}">
       ${H.error() ? `<p style="color:#B3261E;font-weight:700;margin:0">${es(H.error())}</p>` : ""}
       ${!L ? `<p class="pq-sub">Cargando pedidos…</p>` : F.length ? F.map(({ p, r }) => { const T = totales(lineas(p)), pt = parteDe(p);
         return `<div class="pq-c" data-pqid="${es(p.id)}"><div class="pq-t"><b>${es(nomP(p.cliente) || "Sin cliente")}</b><span class="pq-b ${p.etapa === "entregado" && !r.cerr && r.est === "pen" ? "ok" : r.est}">${es(p.etapa === "entregado" && !r.cerr && r.est === "pen" ? "Entregado" : r.txt)}</span></div>
         <small>N° ${es(p.num)}${pt ? " (parte " + pt.i + " de " + pt.n + ")" : ""}${p.entrega ? " · entrega " + fdia(p.entrega) : ""}${p.comuna ? " · " + es(p.comuna) : ""}${(p.vend || p.cart) && !VEN ? " · " + es(p.vend || p.cart) : ""}</small>
         <small>${T.lineas} línea${T.lineas === 1 ? "" : "s"} · ${num(T.unidades, 2)} unidades · ${num(T.kg, 1)} kg estimados</small>
-        <div class="pq-bt"><button type="button" class="pq-p" data-pqabrir="${es(p.id)}">${r.cerr || SOLO() ? "Ver piqueo" : "Piquear en pantalla"}</button><button type="button" data-pqpdf="${es(p.id)}">PDF de piqueo</button></div></div>`; }).join("") : `<p class="pq-sub">No hay pedidos en este filtro.</p>`}</div>`; pintarSync(); }
+        <div class="pq-bt"><button type="button" class="pq-p" data-pqabrir="${es(p.id)}">${r.cerr || SOLO() ? "Ver piqueo" : "Piquear en pantalla"}</button><button type="button" data-pqpdf="${es(p.id)}">${r.cerr ? "PDF del piqueo terminado" : "PDF de piqueo"}</button></div></div>`; }).join("") : `<p class="pq-sub">No hay pedidos en este filtro.</p>`}</div>`; pintarSync(); }
   function pintarDet() {
     const p = (H.lista() || []).find(x => String(x.id) === String(UI.id)); if (!p) { UI.vista = "lista"; return pintarLista(); }
     const r = reg(p), L = ordenPiqueo(p), rs = resumen(p), T = totales(L), pt = parteDe(p);
@@ -13503,6 +13503,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   function accion(p, rs) { const todas = rs.res === rs.n && rs.n > 0;
     return (rs.cerr ? `<div class="pq-ban ${rs.dif ? "dif" : ""}">${rs.dif ? "Piqueado con diferencias: se factura lo piqueado." : "Piqueado: todas las líneas con OK."}</div>` : "")
       + (rs.cerr ? `<button type="button" class="pq-p" data-pqfac="1">🖨 Enviar a imprimir para facturar</button>${SOLO() ? "" : `<button type="button" data-pqreabrir="1">Reabrir piqueo</button>`}` : todas && !SOLO() ? `<button type="button" class="pq-p" data-pqcerrar="1">Cerrar piqueo</button>` : "")
+      + (rs.cerr ? `<button type="button" class="pq-p" data-pqterm="1">📄 PDF del piqueo terminado (enviar o imprimir)</button>` : "")   /* patch_piqueo_pdf */
       + `<button type="button" data-pqblanco="1">PDF de piqueo (hoja en blanco para marcar a mano)</button>`; }
   function refrescarAv(p) { const rs = resumen(p), a = host.querySelector("#pqAv"); if (!a) return; a.textContent = rs.res + " de " + rs.n + " líneas OK" + (rs.dif ? " · " + rs.dif + " con diferencia" : "");
     const b = host.querySelector("#pqPb"); if (b) b.style.width = (rs.n ? Math.round(rs.res / rs.n * 100) : 0) + "%"; const e = host.querySelector("#pqEst"); if (e) { e.className = "pq-b " + rs.est; e.textContent = rs.txt; }
@@ -13514,7 +13515,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
     if (t.dataset.pqf) { UI.f = t.dataset.pqf; return pintarPiq(); }
     if (t.dataset.pqrec) { H.cargar(); leerRemotos(true); return pintarPiq(); }
     if (t.id === "pqHoy") { const h = candidatos().filter(esDeHoy); if (h.length) generar("PDF de piqueo de todos los de hoy", h, "piq"); return; }
-    if (t.dataset.pqpdf) { const p = (H.lista() || []).find(x => String(x.id) === t.dataset.pqpdf); if (p) generar("PDF de piqueo", [p], "piq"); return; }
+    if (t.dataset.pqpdf) { const p = (H.lista() || []).find(x => String(x.id) === t.dataset.pqpdf); if (p) { const rg = reg(p), cr = !!(rg && rg.cerr); generar(cr ? "PDF del piqueo terminado" : "PDF de piqueo", [p], cr ? "fac" : "piq"); } return; }
     if (t.dataset.pqabrir) { UI.vista = "det"; UI.id = t.dataset.pqabrir; pintarPiq(); leerRemotos(true); window.scrollTo({ top: 0 }); return; }
     if (t.dataset.pqvolver) { UI.vista = "lista"; return pintarPiq(); }
     const p = pedidoAct(); if (!p) return;
@@ -13524,6 +13525,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
       cambiar(p, i, l => { if (l[1]) { l[1] = 0; l[2] = null; } else { l[1] = 1; l[2] = null; } }); return pintarDet(); }
     if (t.dataset.pqreabrir) { const r = regCrear(p); r.cerr = 0; r._ab = 1; r.ct = ahora(); r.fin = ""; tocar(p); return pintarDet(); }
     if (t.dataset.pqcerrar) { const r = regCrear(p); delete r._ab; r.cerr = 0; revisar(p); tocar(p); return pintarDet(); }
+    if (t.dataset.pqterm) return void generar("PDF del piqueo terminado", [p], "fac");
     if (t.dataset.pqblanco) return void generar("PDF de piqueo", [p], "piq");
     if (t.dataset.pqfac) return void imprimirFactura(p);
   }
