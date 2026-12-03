@@ -295,9 +295,10 @@ window.nfTxt = z => { if (!z || !z.g || z.g === "pen") return "";
 /* Pedidos (patch_pedidos): filtro por etapa del seguimiento */
 window.nfPedClave = () => "hwf-nf-ped:" + (location.pathname.split("/").filter(Boolean).slice(-1)[0] || "inicio");
 window.nfPedSel = (VEN, LOG) => { let f = ""; try { f = localStorage.getItem(window.nfPedClave()) || ""; } catch (e) {} return /^(pen|def|fac|todas)$/.test(f) ? f : VEN ? "pen" : "todas"; };   /* Ventas: sus pendientes; Gerencia y Logística: todos (despachos, «Marcar entregado») */
-window.nfPedOk = (p, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG); return f === "todas" || window.nfGrupoEtapa(p && p.etapa) === f; };
-window.nfPedBar = (L, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG), c = { pen: 0, def: 0, fac: 0, todas: (L || []).length };
-  (L || []).forEach(p => { const k = window.nfGrupoEtapa(p.etapa); if (c[k] != null) c[k]++; });
+window.nfPedViejo = p => { if (!p || p.etapa !== "entregado" || !p.entregadoEn) return false; const h = new Date(); h.setDate(h.getDate() - 3); const l = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0"); return String(p.entregadoEn).slice(0, 10) <= l; };   /* patch_pedidos_3dias: entregado hace 3 días o más */
+window.nfPedOk = (p, VEN, LOG) => { if (window.nfPedViejo(p)) return false; const f = window.nfPedSel(VEN, LOG); return f === "todas" || window.nfGrupoEtapa(p && p.etapa) === f; };
+window.nfPedBar = (L, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG), c = { pen: 0, def: 0, fac: 0, todas: (L || []).filter(p => !window.nfPedViejo(p)).length };
+  (L || []).forEach(p => { if (window.nfPedViejo(p)) return; const k = window.nfGrupoEtapa(p.etapa); if (c[k] != null) c[k]++; });
   return '<div class="pd-f nf-pf" role="group" aria-label="Estado en el flujo">' + [["pen", "Pendientes"], ["def", "En Defontana"], ["fac", "Facturadas"], ["todas", "Todas"]]
     .map(([k, t]) => `<button type="button" data-nfp="${k}" aria-pressed="${f === k}">${t} · ${c[k]}</button>`).join("") + "</div>"; };
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nfp]"); if (!b) return;
@@ -4410,9 +4411,9 @@ abrirFicha = function (cod) { $("crmEmbudo").hidden = true; document.body.classL
 function pintarEmbudo() {
   const box = $("crmEmbudo"); if (!SES) return;
   const todos = (typeof prUnifV === "function" ? prUnifV(prMios()) : prMios()), vends = [...new Set(todos.map(o => o.vendedor))].filter(Boolean).sort(), verTodos = prSinCartera();
-  const base = todos.filter(o => !prVend || o.vendedor === prVend), cnt = prConteo(base), max = Math.max(1, ...cnt), hoy = prHoyISO();
+  const base = todos.filter(o => (!prVend || o.vendedor === prVend) && !prEsActivo(o)), cnt = prConteo(base),   /* patch_prosp_sin_convertidos */ max = Math.max(1, ...cnt), hoy = prHoyISO();
   const q = prN(prQ);
-  let l = base.filter(o => (prFiltro === 6 || prFiltro === -3 || prQ || !prEsActivo(o)) && (prFiltro === -3 ? window.prConv(o) : prFiltro < 0 ? o.etapa !== "Descartado" : prIdx(o.etapa) === prFiltro) && prBusca(o, prQ) && prPasaF(o));   /* patch_prlibre */
+  let l = base.filter(o => !prEsActivo(o) && (prFiltro === -3 ? window.prConv(o) : prFiltro < 0 ? o.etapa !== "Descartado" : prIdx(o.etapa) === prFiltro) && prBusca(o, prQ) && prPasaF(o));   /* patch_prlibre */
   if (prFiltro === -2) l = base.filter(o => !prEsActivo(o) && o.proximo_contacto && o.proximo_contacto <= hoy && o.etapa !== "Descartado");
   l.sort((a, b) => { const va = a.proximo_contacto && a.proximo_contacto <= hoy ? 0 : 1, vb = b.proximo_contacto && b.proximo_contacto <= hoy ? 0 : 1;
     return va - vb || (a.proximo_contacto || "9") .localeCompare(b.proximo_contacto || "9") || prIdx(a.etapa) - prIdx(b.etapa) || a.comuna.localeCompare(b.comuna, "es") || a.nombre.localeCompare(b.nombre, "es"); });
@@ -4420,10 +4421,10 @@ function pintarEmbudo() {
   const avanz = base.filter(o => prIdx(o.etapa) >= 3 && o.etapa !== "Descartado").length, pend = Object.keys(lsGet(PRCOLA, {})).length, s = lsGet(PRKEY, null);
   box.innerHTML = `
     <div class="pr-hero"><h2>${verTodos && !prVend ? "Prospectos de todos los vendedores" : "Prospectos libres y tuyos · todo Chile"}${prVend ? " · " + esc(prVend) : ""} <small style="font-weight:600;opacity:.85">${base.length} prospectos · ${avanz} con nota de pedido o más</small></h2>
-      <div class="pr-fun">${PR_ETAPAS.map((e, i) => `<button type="button" data-et="${i}" aria-pressed="${prFiltro === i}"><span>${esc(PR_CORTO[i])}</span><i style="width:${Math.round(cnt[i] / max * 100)}%;${i === 7 ? "opacity:.5" : ""}"></i><b>${cnt[i]}</b></button>`).join("")}</div></div>
+      <div class="pr-fun">${PR_ETAPAS.map((e, i) => i === 6 ? "" : `<button type="button" data-et="${i}" aria-pressed="${prFiltro === i}"><span>${esc(PR_CORTO[i])}</span><i style="width:${Math.round(cnt[i] / max * 100)}%;${i === 7 ? "opacity:.5" : ""}"></i><b>${cnt[i]}</b></button>`).join("")}</div></div>
     <div class="pr-info"><span>${s && s.bajado ? "Sincronizado con HWF" : "Prospectos de todo Chile"}${pend ? ` · <span class="pr-pend">${pend} ${pend === 1 ? "cambio" : "cambios"} por enviar</span>` : ""}</span><span class="pr-bt"><button class="btn primary" type="button" id="prNuevo">＋ Crear prospecto</button><button class="btn" type="button" id="prAct">Actualizar</button></span></div>
     ${verTodos && vends.length > 1 ? `<div class="pr-chips" id="prVends" aria-label="Vendedor"><button type="button" data-v="" aria-pressed="${!prVend}">Todos</button>${vends.map(v => `<button type="button" data-v="${esc(v)}" aria-pressed="${prVend === v}">${esc(v)}</button>`).join("")}</div>` : ""}
-    <div class="pr-chips" id="prFil"><button type="button" data-f="-1" aria-pressed="${prFiltro === -1}">Activos</button><button type="button" data-f="-2" aria-pressed="${prFiltro === -2}">Contactar hoy (${vencen})</button><button type="button" data-f="-3" aria-pressed="${prFiltro === -3}">Convertidos a cliente · ${conv}</button>${prFiltro >= 0 ? `<button type="button" data-f="${prFiltro}" aria-pressed="true">${esc(PR_CORTO[prFiltro])} ✕</button>` : ""}</div>
+    <div class="pr-chips" id="prFil"><button type="button" data-f="-1" aria-pressed="${prFiltro === -1}">Activos</button><button type="button" data-f="-2" aria-pressed="${prFiltro === -2}">Contactar hoy (${vencen})</button>${prFiltro >= 0 ? `<button type="button" data-f="${prFiltro}" aria-pressed="true">${esc(PR_CORTO[prFiltro])} ✕</button>` : ""}</div>
     <div class="search"><input id="prQ" type="search" placeholder="Buscar: nombre, comuna, dirección, rubro, teléfono…" aria-label="Buscar prospecto" value="${esc(prQ)}"></div>${prFiltrosHtml(todos)}
     ${l.map(o => { const i = prIdx(o.etapa), vence = o.proximo_contacto && o.proximo_contacto <= hoy && i !== 7, mov = prMovil(o), tel = prNum(o.telefono) || prNum(o.whatsapp);
       return `<div class="pr-card ${vence ? "vence" : ""}" data-pr="${esc(o.id)}">
@@ -7148,15 +7149,15 @@ function rkdCalc(B, y, m) {
     if (k === YM && f % 100 <= ultDia && V[v]) { V[v].docs += nd; V[v].cont += ct; } else if (prev.includes(k)) { base.docs += nd; base.cont += ct; } });
   const bTicket = base.docs ? base.venta / base.docs : 0, bCont = base.venta ? base.cont / base.venta : 0, bMarg = base.venta ? 1 - base.costo / base.venta : 0;
   const bSku = (() => { const l = Object.values(base.cli); return l.length ? l.reduce((s, x) => s + x.size, 0) / l.length : 0; })();
-  const metas = B.metas || {}, cap = x => Math.max(0, Math.min(1.2, x || 0));
+  const metas = B.metas || {}, cap = x => Math.max(-1, Math.min(1.2, x || 0)); /* patch_rank_nc */
   if (enCurso) Object.keys(metas).forEach(v => { if (metas[v] > 0 && !fuera(v) && !V[v]) V[v] = { v, venta: 0, costo: 0, cli: {}, docs: 0, cont: 0, nuevos: 0, vw: 0 }; });   /* patch_mesnuevo: con meta aunque aún no facture */
   const L = Object.values(V).filter(o => metas[o.v] > 0 || o.venta > 0).map(o => {
     const meta = metas[o.v] || 0, esp = meta * prog, ncli = Object.keys(o.cli).length, sku = ncli ? Object.values(o.cli).reduce((s, x) => s + x.size, 0) / ncli : 0;
     const marg = o.venta - o.costo, ticket = o.docs ? o.venta / o.docs : 0, cont = o.venta ? o.cont / o.venta : 0, objNuevos = 4 * prog;
-    const r = { venta: esp ? o.venta / esp : 0, ticket: bTicket && o.docs ? ticket / bTicket : null, contado: bCont && hayCont ? cont / bCont : null,
+    const r = { venta: esp ? o.venta / esp : 0, ticket: bTicket && o.docs ? ticket / bTicket : null, contado: bCont && hayCont ? (o.venta > 0 ? cont / bCont : 0) : null,
       sku: bSku ? sku / bSku : 0, margen: esp && bMarg ? marg / (esp * bMarg) : 0, nuevos: objNuevos ? o.nuevos / objNuevos : 0, fecha: meta && hTot && wPas ? o.vw / (meta / hTot * wPas) : 0 };
-    let pts = 0, max = 0; RKD_W.forEach(([k, , w]) => { if (r[k] == null) return; pts += w * cap(r[k]); max += w; });
-    return { v: o.v, meta, esp, venta: o.venta, ticket, cont, sku, marg, margPct: o.venta ? marg / o.venta : 0, nuevos: o.nuevos, ncli, r, score: max ? pts / max * 100 : 0 }; }).sort((a, b) => b.score - a.score);
+    let pts = 0, max = 0; RKD_W.forEach(([k, , w]) => { if (r[k] == null) return; pts += w * (k === "venta" || k === "margen" || k === "fecha" ? cap(r[k]) : Math.max(0, cap(r[k]))); max += w; });
+    return { v: o.v, meta, esp, venta: o.venta, ticket, cont, sku, marg, margPct: o.venta ? marg / o.venta : 0, nuevos: o.nuevos, ncli, r, score: max ? Math.max(0, pts / max * 100) : 0 }; }).sort((a, b) => b.score - a.score);
   return { L, y, m, prog, hPas, hTot, bTicket, bCont, bSku, bMarg, hayDocs, hayCont, ultDia, enCurso };
 }
 function rkdHtml(R, yo) {
@@ -7361,7 +7362,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203170552";
+const HWF_VER = "20261203174420";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -8313,7 +8314,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
         const ic = s => { const x = pan.querySelector(s + " .sn-e"); return x ? x.innerHTML : ""; }, iv = ic('[data-m="plan"]') || "📈", il = ic('.sn-i[data-t="inv"]') || "📦";
         const mk = (u, t, ico) => { const b = inv.cloneNode(false); b.dataset.biu = u; b.innerHTML = '<span class="sn-e">' + ico + "</span>" + t; return b; }; inv.replaceWith(mk("v", "BI Ventas", iv), mk("l", "BI Logística", il)); marcarMenu(); };
       new MutationObserver(ajusta).observe(document.body, { childList: true, subtree: true }); ajusta(); } }
-  if (HOST.t === "ventas") new MutationObserver(() => { const it = document.querySelector('#snPanel [data-sm="bi"] .sn-e'); if (it && !it.dataset.bi) { it.dataset.bi = "1";
+  if (HOST.t === "ventas") new MutationObserver(() => { const it = document.querySelector('#snPanel [data-sm="int"] .sn-e'); if (it && !it.dataset.bi) { it.dataset.bi = "1";
     it.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-bi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FBF7F"/><stop offset="1" stop-color="#1C7A4E"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-bi)"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></g></svg>'; } }).observe(document.body, { childList: true, subtree: true });
   HOST.engancha(poner); try { const c0 = HOST.cont(); if (c0 && c0.children.length && (E.un || HOST.t !== "ventas")) poner(); } catch (e) {}
   window.biEstado = () => E; window.biCalc = calc;
@@ -9494,7 +9495,8 @@ body.ini-u.it-dia .iu-pl{max-height:190px;overflow:hidden;position:relative}
 { const _rh = rowHTML; rowHTML = function (p) { let h = _rh.apply(this, arguments);
     try { const ch = hwfPxChips(p), li = hwfPxLinea(p);
       if (ch) h = h.replace('<div class="tags">', () => '<div class="tags">' + ch);
-      h = h.replace(/<\/div><\/div>(\s*<div class="price)/, (m, a) => "</div>" + li + "</div>" + a);
+      /* patch_precio_unico */ const li2 = String(li || "").replace(/<s>[^<]*<\/s>/, "").replace(/<b>[^<]*<\/b><span>\+ IVA<\/span><span>· ([^<]*) con IVA<\/span>/, '<span>$1 con IVA</span>');
+      h = h.replace(/<\/div><\/div>(\s*<div class="price)/, (m, a) => "</div>" + li2 + "</div>" + a);
     } catch (e) { console.error(e); } return h; }; }
 function hcHtml() {
   const C = window.__CONT; if (!C) return "";
@@ -11709,7 +11711,7 @@ body.m-b2b #crmMeta{display:none!important}
 (function () {
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
-  const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "piq", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Actividades", ["act"]], ["Análisis", ["dash", "avance", "bi", "int", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
+  const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "piq", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Actividades", ["act"]], ["Análisis", ["dash", "avance", "int", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
   const GA = [["Dirección", ["t:hal", "m:intel", "m:personal"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
@@ -13807,6 +13809,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   try { const _af = abrirFicha; abrirFicha = function () { box.hidden = true; tab.setAttribute("aria-selected", "false"); document.body.classList.remove("m-int"); return _af.apply(this, arguments); }; } catch (e) { }
   if (!NAV_ORDEN.some(x => x[0] === "int")) { const j = NAV_ORDEN.findIndex(x => x[0] === "bi"); NAV_ORDEN.splice(j >= 0 ? j + 1 : NAV_ORDEN.length, 0, ["int", "mInt"]); }
   document.head.insertAdjacentHTML("beforeend", "<style>body.m-int #crmMeta{display:none!important}</style>");
+  try { const jb = NAV_ORDEN.findIndex(x => x[0] === "bi"); if (jb >= 0) NAV_ORDEN.splice(jb, 1); } catch (e) { }   /* patch_inteligencia_solo: BI fuera del menú y del deslizar */ /* patch_inteligencia_solo */
 })();
 </script>
 </body>

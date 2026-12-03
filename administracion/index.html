@@ -5100,15 +5100,15 @@ function rkdCalc(B, y, m) {
     if (k === YM && f % 100 <= ultDia && V[v]) { V[v].docs += nd; V[v].cont += ct; } else if (prev.includes(k)) { base.docs += nd; base.cont += ct; } });
   const bTicket = base.docs ? base.venta / base.docs : 0, bCont = base.venta ? base.cont / base.venta : 0, bMarg = base.venta ? 1 - base.costo / base.venta : 0;
   const bSku = (() => { const l = Object.values(base.cli); return l.length ? l.reduce((s, x) => s + x.size, 0) / l.length : 0; })();
-  const metas = B.metas || {}, cap = x => Math.max(0, Math.min(1.2, x || 0));
+  const metas = B.metas || {}, cap = x => Math.max(-1, Math.min(1.2, x || 0)); /* patch_rank_nc */
   if (enCurso) Object.keys(metas).forEach(v => { if (metas[v] > 0 && !fuera(v) && !V[v]) V[v] = { v, venta: 0, costo: 0, cli: {}, docs: 0, cont: 0, nuevos: 0, vw: 0 }; });   /* patch_mesnuevo: con meta aunque aún no facture */
   const L = Object.values(V).filter(o => metas[o.v] > 0 || o.venta > 0).map(o => {
     const meta = metas[o.v] || 0, esp = meta * prog, ncli = Object.keys(o.cli).length, sku = ncli ? Object.values(o.cli).reduce((s, x) => s + x.size, 0) / ncli : 0;
     const marg = o.venta - o.costo, ticket = o.docs ? o.venta / o.docs : 0, cont = o.venta ? o.cont / o.venta : 0, objNuevos = 4 * prog;
-    const r = { venta: esp ? o.venta / esp : 0, ticket: bTicket && o.docs ? ticket / bTicket : null, contado: bCont && hayCont ? cont / bCont : null,
+    const r = { venta: esp ? o.venta / esp : 0, ticket: bTicket && o.docs ? ticket / bTicket : null, contado: bCont && hayCont ? (o.venta > 0 ? cont / bCont : 0) : null,
       sku: bSku ? sku / bSku : 0, margen: esp && bMarg ? marg / (esp * bMarg) : 0, nuevos: objNuevos ? o.nuevos / objNuevos : 0, fecha: meta && hTot && wPas ? o.vw / (meta / hTot * wPas) : 0 };
-    let pts = 0, max = 0; RKD_W.forEach(([k, , w]) => { if (r[k] == null) return; pts += w * cap(r[k]); max += w; });
-    return { v: o.v, meta, esp, venta: o.venta, ticket, cont, sku, marg, margPct: o.venta ? marg / o.venta : 0, nuevos: o.nuevos, ncli, r, score: max ? pts / max * 100 : 0 }; }).sort((a, b) => b.score - a.score);
+    let pts = 0, max = 0; RKD_W.forEach(([k, , w]) => { if (r[k] == null) return; pts += w * (k === "venta" || k === "margen" || k === "fecha" ? cap(r[k]) : Math.max(0, cap(r[k]))); max += w; });
+    return { v: o.v, meta, esp, venta: o.venta, ticket, cont, sku, marg, margPct: o.venta ? marg / o.venta : 0, nuevos: o.nuevos, ncli, r, score: max ? Math.max(0, pts / max * 100) : 0 }; }).sort((a, b) => b.score - a.score);
   return { L, y, m, prog, hPas, hTot, bTicket, bCont, bSku, bMarg, hayDocs, hayCont, ultDia, enCurso };
 }
 function rkdHtml(R, yo) {
@@ -8998,7 +8998,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203170552";
+const HWF_VER = "20261203174420";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;

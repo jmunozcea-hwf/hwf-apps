@@ -93,9 +93,10 @@ window.nfTxt = z => { if (!z || !z.g || z.g === "pen") return "";
 /* Pedidos (patch_pedidos): filtro por etapa del seguimiento */
 window.nfPedClave = () => "hwf-nf-ped:" + (location.pathname.split("/").filter(Boolean).slice(-1)[0] || "inicio");
 window.nfPedSel = (VEN, LOG) => { let f = ""; try { f = localStorage.getItem(window.nfPedClave()) || ""; } catch (e) {} return /^(pen|def|fac|todas)$/.test(f) ? f : VEN ? "pen" : "todas"; };   /* Ventas: sus pendientes; Gerencia y Logística: todos (despachos, «Marcar entregado») */
-window.nfPedOk = (p, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG); return f === "todas" || window.nfGrupoEtapa(p && p.etapa) === f; };
-window.nfPedBar = (L, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG), c = { pen: 0, def: 0, fac: 0, todas: (L || []).length };
-  (L || []).forEach(p => { const k = window.nfGrupoEtapa(p.etapa); if (c[k] != null) c[k]++; });
+window.nfPedViejo = p => { if (!p || p.etapa !== "entregado" || !p.entregadoEn) return false; const h = new Date(); h.setDate(h.getDate() - 3); const l = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-" + String(h.getDate()).padStart(2, "0"); return String(p.entregadoEn).slice(0, 10) <= l; };   /* patch_pedidos_3dias: entregado hace 3 días o más */
+window.nfPedOk = (p, VEN, LOG) => { if (window.nfPedViejo(p)) return false; const f = window.nfPedSel(VEN, LOG); return f === "todas" || window.nfGrupoEtapa(p && p.etapa) === f; };
+window.nfPedBar = (L, VEN, LOG) => { const f = window.nfPedSel(VEN, LOG), c = { pen: 0, def: 0, fac: 0, todas: (L || []).filter(p => !window.nfPedViejo(p)).length };
+  (L || []).forEach(p => { if (window.nfPedViejo(p)) return; const k = window.nfGrupoEtapa(p.etapa); if (c[k] != null) c[k]++; });
   return '<div class="pd-f nf-pf" role="group" aria-label="Estado en el flujo">' + [["pen", "Pendientes"], ["def", "En Defontana"], ["fac", "Facturadas"], ["todas", "Todas"]]
     .map(([k, t]) => `<button type="button" data-nfp="${k}" aria-pressed="${f === k}">${t} · ${c[k]}</button>`).join("") + "</div>"; };
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nfp]"); if (!b) return;
@@ -549,7 +550,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203170552";
+const HWF_VER = "20261203174420";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
