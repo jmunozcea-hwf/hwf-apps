@@ -388,7 +388,7 @@ function arrancar() { if (!cfg()) return puerta(); let P = perfil();
 if (!cfg()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script><script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203161742";
+const HWF_VER = "20261203170552";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1328,9 +1328,17 @@ body:has(.ov) #snBtn,body:has(.ov) #iaBtn,body:has(.gate) #snBtn,body:has(.gate)
     const res = await H.llamar({ accion: "piqueoGuardar", app: "chofer", id: r.id || "", pedido: r.n, estado: r.es || "pendiente", lineas: lineas_, piqueadoPor: String(r.por || "").slice(0, 60), revisadoPor: String(r.rev || "").slice(0, 60), horaInicio: r.ini || "", horaFin: r.cerr ? (r.fin || "") : "", por: H.yo() || "" });
     SY.vuelo[k] = 0;
     if (res && res.ocupado) { SY.err = "El servidor está ocupado: se reintenta solo."; setTimeout(() => enviarRec(k), 3000); }   /* ocupado: sigue en la cola y se reintenta */
-    else if (res && res.ok && res.piqueo) { const p = porLlave(k); if (p) fusionar(p, res.piqueo); if (r.t === t0) r.pend = 0; SY.err = ""; SY.sinSrv = false; SY.okT = Date.now(); guardar(); repintarSeguro(); }
+    else if (res && res.ok && res.piqueo) { const p = porLlave(k); if (p) fusionar(p, res.piqueo); if (r.t === t0) r.pend = 0; SY.err = ""; SY.sinSrv = false; SY.okT = Date.now(); guardar(); repintarSeguro(); if (p && /^(piqueado|diferencias)$/.test(res.piqueo.estado || "")) enviarVictor(p, k, res.piqueo, 0); }   /* patch_piqueo_victor */
     else { const e = String(res && res.error || "Sin conexión."); if (res && res.permiso === false || esPermiso(e)) { permisoNo = true; SY.err = ""; repintarSeguro(true); } else if (sinFn(e)) SY.sinSrv = true; else SY.err = e; }
     pintarSync(); }
+  async function enviarVictor(p, k, o, n) {   /* patch_piqueo_victor: hoja para facturar (PDF) → correo a Víctor, una vez por cierre */
+    const r = bd()[k]; if (!r || SOLO()) return; const clave = String(o.horaFin || o.actualizado || "x").slice(0, 40); if (r.vic === clave || SY["v" + k]) return; SY["v" + k] = 1;
+    try { const P = armarPdf([p], "fac"), by = P.bytes; let s = ""; for (let i = 0; i < by.length; i += 8192) s += String.fromCharCode.apply(null, Array.prototype.slice.call(by, i, i + 8192));
+      const res = await H.llamar({ accion: "piqueoPdf", app: "chofer", pedido: r.n || p.num || "", cliente: String(nomP(p.cliente) || "").slice(0, 80), diferencias: o.estado === "diferencias" ? 1 : 0, piqueadoPor: String(r.por || "").slice(0, 60), nombre: P.nombre, clave, pdf: btoa(s) });
+      if (res && res.ok) { r.vic = clave; guardar(); try { aviso("Hoja para facturar enviada a Víctor para imprimir."); } catch (e) {} }
+      else if ((n || 0) < 5 && !(res && res.permiso === false)) setTimeout(() => enviarVictor(p, k, o, (n || 0) + 1), 30000); }
+    catch (e) { if ((n || 0) < 5) setTimeout(() => enviarVictor(p, k, o, (n || 0) + 1), 30000); }
+    finally { SY["v" + k] = 0; } }
   function reintentar() { if (SOLO() || navigator.onLine === false) return; Object.keys(bd()).forEach(k => { if (bd()[k].pend) enviarRec(k); }); }
   async function leerRemotos(forzar) {
     const L = candidatos(); if (!L.length || SY.leyendo || (!forzar && Date.now() - SY.ult < 10000)) return; SY.leyendo = true;

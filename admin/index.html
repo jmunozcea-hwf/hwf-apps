@@ -1877,18 +1877,27 @@ let vistaPro = "mes";
 /* ---------- Stock (informe de inventario de Defontana) ---------- */
 function stockDe(cod) { const s = (D.stock || BASE.stock || {}); const k = String(cod || "").replace(/'/g, "").trim(); return Object.prototype.hasOwnProperty.call(s, k) ? s[k] : null; }
 function stockTxt(p) { const s = stockDe(p.cod); return s == null ? '<span class="muted">—</span>' : s <= 0 ? '<span class="pill p-warn">0</span>' : nf(s); }
+/* patch_marca_gerencia */
+window.hwfMarcaDe = (function () { const HM = {}, K = "hwf-marcas", bonito = m => m ? m.charAt(0) + m.slice(1).toLowerCase() : "";
+  const cargar = L => { (L || []).forEach(p => { if (p && p.m) { HM[String(p.i)] = String(p.m); HM[String(p.s || p.i)] = String(p.m); } }); };
+  cargar((window.__PUB && window.__PUB.prods) || []);
+  if (!Object.keys(HM).length) { try { const c = JSON.parse(localStorage.getItem(K) || "{}"); Object.keys(c).forEach(i => { HM[i] = c[i]; }); } catch (e) {} }
+  try { fetch("../datos/publicos.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.prods) return; const a = JSON.stringify(HM); cargar(j.prods); if (JSON.stringify(HM) === a) return;
+    try { localStorage.setItem(K, JSON.stringify(HM)); } catch (e) {} try { if (document.getElementById("proM") && typeof pintarProductos === "function") pintarProductos(); } catch (e) {} }).catch(() => {}); } catch (e) {}
+  const f = cod => bonito(HM[String(cod == null ? "" : cod).replace(/'/g, "").trim()] || ""); f.lista = () => [...new Set(Object.values(HM))].map(bonito).sort((a, b) => a.localeCompare(b, "es")); return f; })();
 function pintarProductos() {
   const cats = Object.entries(A.catMes).map(([k, o]) => ({ k, mes: o[M] || 0, ytd: A.ytd.reduce((s, m) => s + (o[m] || 0), 0) })).sort((a, b) => b.ytd - a.ytd);
   $("s-pro").innerHTML = `<div class="seg" id="proSeg">${[["mes", "Más vendidos del mes"], ["ytd", "Más vendidos del año"], ["margen", "Mejor margen"], ["caida", "En caída"], ["alza", "En alza"], ["stock", "Sin stock con venta"]].map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === vistaPro}">${t}</button>`).join("")}</div>
-    <div class="tools"><input id="proQ" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></div>
+    <div class="tools"><input id="proQ" type="search" placeholder="Buscar producto o marca" aria-label="Buscar producto o marca"><select id="proM" aria-label="Marca"><option value="">Todas las marcas</option>${hwfMarcaDe.lista().map(m => `<option>${esc(m)}</option>`).join("")}</select></div>
     <div class="card"><h2 id="proT"></h2><div class="tbl"><table><thead><tr><th>Producto</th><th class="r">Mes</th><th class="r">Unid.</th><th class="r">Habitual</th><th class="r">Año</th><th class="r">Margen</th><th class="r">Stock</th></tr></thead><tbody id="proL"></tbody></table></div></div>
     <div class="card"><h2>Marcas y categorías <span class="muted">venta del año</span></h2><div class="bars">${cats.slice(0, 15).map(c => `<div class="bar"><span class="lab">${esc(tc(c.k))}</span><span class="tr"><i style="width:${Math.round(c.ytd / cats[0].ytd * 100)}%"></i></span><b class="num">${mm(c.ytd)}</b></div>`).join("")}</div></div>`;
   $("proSeg").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; vistaPro = b.dataset.k; $("proSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); listaPro(); };
-  $("proQ").oninput = listaPro; listaPro();
+  $("proQ").oninput = listaPro; $("proM").onchange = listaPro; listaPro();
 }
 function listaPro() {
   const q = norm($("proQ").value);
-  let l = A.productos.filter(p => !q || norm(p.nombre + " " + p.cat).includes(q)), t;
+  const mf = $("proM") ? $("proM").value : "";
+  let l = A.productos.filter(p => (!mf || hwfMarcaDe(p.cod) === mf) && (!q || norm(p.nombre + " " + p.cat + " " + hwfMarcaDe(p.cod)).includes(q))), t;
   const mg = p => p.ytd ? 1 - p.ytdC / p.ytd : 0;
   if (vistaPro === "mes") { l.sort((a, b) => b.mes - a.mes); t = "Ranking del mes por venta neta"; }
   else if (vistaPro === "ytd") { l.sort((a, b) => b.ytd - a.ytd); t = "Ranking del año"; }
@@ -1897,7 +1906,7 @@ function listaPro() {
   else if (vistaPro === "stock") { l = l.filter(p => stockDe(p.cod) === 0 && (p.hab > 0 || p.mes > 0)).sort((a, b) => b.hab - a.hab); t = `Sin stock y con venta habitual · inventario ${D.stockFecha || BASE.stockFecha || ""}`; }
   else { l = l.filter(p => p.mes > p.hab).sort((a, b) => (b.mes - b.hab) - (a.mes - a.hab)); t = "Mayor alza vs. su habitual"; }
   $("proT").textContent = t;
-  $("proL").innerHTML = l.slice(0, 60).map(p => { const m = mg(p); return `<tr><td><b>${esc(p.nombre)}</b><div class="muted" style="font-size:.76rem">${esc(tc(p.cat))}</div></td><td class="r num">${mm(p.mes)}</td><td class="r num">${nf(p.mesQ)}</td><td class="r num">${mm(p.hab)}</td><td class="r num">${mm(p.ytd)}</td><td class="r"><span class="pill ${m >= .32 ? "p-ok" : m >= .22 ? "p-n" : "p-warn"}">${pct(m)}</span></td><td class="r num">${stockTxt(p)}</td></tr>`; }).join("") || '<tr><td colspan="7" class="muted">Sin productos.</td></tr>';
+  $("proL").innerHTML = l.slice(0, 60).map(p => { const m = mg(p); return `<tr><td><b>${esc(p.nombre)}</b><div class="muted" style="font-size:.76rem">${esc(tc(p.cat))}${hwfMarcaDe(p.cod) && String(tc(p.cat)).toLowerCase().indexOf(hwfMarcaDe(p.cod).toLowerCase()) < 0 ? " · " + esc(hwfMarcaDe(p.cod)) : ""}</div></td><td class="r num">${mm(p.mes)}</td><td class="r num">${nf(p.mesQ)}</td><td class="r num">${mm(p.hab)}</td><td class="r num">${mm(p.ytd)}</td><td class="r"><span class="pill ${m >= .32 ? "p-ok" : m >= .22 ? "p-n" : "p-warn"}">${pct(m)}</span></td><td class="r num">${stockTxt(p)}</td></tr>`; }).join("") || '<tr><td colspan="7" class="muted">Sin productos.</td></tr>';
 }
 
 /* ================= MÁS: ZONAS, TERRENO, NOTAS DE PEDIDO DEFONTANA, DATOS ================= */
@@ -5324,7 +5333,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203161742";
+const HWF_VER = "20261203170552";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11474,7 +11483,7 @@ body.m-b2b #crmMeta{display:none!important}
     return { sin: false, L, corte, d30 };
   }
   function filtrar(R) { const t = nn(ST.q).split(/\s+/).filter(Boolean);
-    return R.L.filter(x => (!ST.cat || x.cat === ST.cat) && (!t.length || t.every(w => nn(x.nombre + " " + x.cod).includes(w)))); }
+    return R.L.filter(x => (!ST.cat || x.cat === ST.cat) && (!ST.mar || hwfMarcaDe(x.cod) === ST.mar) && (!t.length || t.every(w => nn(x.nombre + " " + x.cod).includes(w)))); }
 
   function pintar() {
     if (!box || typeof vistaMas === "undefined" || vistaMas !== "ptienda") return;
@@ -11487,6 +11496,7 @@ body.m-b2b #crmMeta{display:none!important}
       <p class="pt-h">Lo que se cobró en la tienda Hellywoof (boletas y facturas de Defontana), con IVA. Últimos 30 días: ${es(fch(R.d30))} a ${es(fch(R.corte))}. Se ignoran notas de crédito y regalos. «Lista dist.» es el precio neto del catálogo de la distribuidora.</p>
       <div class="pt-bar"><input type="search" class="pt-in" id="ptQ" placeholder="Buscar producto o código" aria-label="Buscar producto o código" autocomplete="off" value="${es(ST.q)}">
         <select class="pt-in" id="ptC" aria-label="Categoría"><option value="">Todas las categorías</option>${cats.map(c => `<option value="${es(c)}"${c === ST.cat ? " selected" : ""}>${es(c)}</option>`).join("")}</select>
+        <select class="pt-in" id="ptMa" aria-label="Marca"><option value="">Todas las marcas</option>${hwfMarcaDe.lista().map(m => `<option value="${es(m)}"${m === ST.mar ? " selected" : ""}>${es(m)}</option>`).join("")}</select>
         <button type="button" class="pt-b p" data-pt="xls">Descargar Excel</button></div>
       <div class="pt-n" id="ptN" role="status"></div><div class="pt-l" id="ptL"></div><div class="pt-mas" id="ptM"></div></div>`;
     pintarLista();
@@ -11516,7 +11526,7 @@ body.m-b2b #crmMeta{display:none!important}
   if (mb) { mb.addEventListener("click", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "ptienda") return; const b = ev.target.closest("[data-pt]"); if (!b) return;
       if (b.dataset.pt === "xls") excel(); else if (b.dataset.pt === "mas") { ST.n += PAG; pintarLista(); } });
     mb.addEventListener("input", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "ptienda" || ev.target.id !== "ptQ") return; ST.q = ev.target.value; ST.n = PAG; pintarLista(); });
-    mb.addEventListener("change", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "ptienda" || ev.target.id !== "ptC") return; ST.cat = ev.target.value; ST.n = PAG; pintarLista(); }); }
+    mb.addEventListener("change", ev => { if (typeof vistaMas === "undefined" || vistaMas !== "ptienda" || (ev.target.id !== "ptC" && ev.target.id !== "ptMa")) return; if (ev.target.id === "ptC") ST.cat = ev.target.value; else ST.mar = ev.target.value; ST.n = PAG; pintarLista(); }); }
   try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.ptienda = "Precios tienda"; if (typeof NAV_MICO !== "undefined") NAV_MICO.ptienda = '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="M10.5 15.5l4-4"/>'; } catch (e) {}
   { const b = document.querySelector('#masSeg [data-m="ptienda"]'); if (b && !b.querySelector("svg") && typeof NAV_MICO !== "undefined") b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_MICO.ptienda}</svg><span>Precios tienda</span>`; }
   const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "ptienda") { box = document.getElementById("masBody"); pintar(); return; } return _pm.apply(this, arguments); };
