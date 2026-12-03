@@ -1400,6 +1400,85 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   try { localStorage.setItem(window.nfPedClave(), b.dataset.nfp); } catch (x) {}
   const w = b.closest(".pd-w"), o = w && w.querySelector('[data-pdo][aria-pressed="true"]'); if (o) o.click(); });
 </script>
+<script>/* patch_mora180 */ /* clientes cerrados o quebrados: mora > 180 días + lista manual, fuera de planes y sugerencias */
+(function () {
+  var W = window, DIAS = 180, KEY = "hwf-cerrados", KEYD = "hwf-cerrados-det", MEM = { m: null, d: null };
+  var norm = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); };
+  var rutN = function (r) { return String(r == null ? "" : r).replace(/[^0-9kK]/g, "").toUpperCase(); };
+  var esRut = function (r) { return /^\d{6,9}[0-9K]$/.test(rutN(r)); };
+  var leer = function (k, d) { try { var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; } catch (e) { return d; } };
+  var escribir = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  var C = { t: 0, X: null };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  function manual() { var a = leer(KEY, null); if (!Array.isArray(a)) a = MEM.m || []; return a.map(rutN).filter(Boolean); }
+  function detalle() { var a = leer(KEYD, null); if (!Array.isArray(a)) a = MEM.d || []; return a; }
+  function docs() { try { return typeof cxDatos === "function" && typeof cxDocs === "function" ? cxDocs(cxDatos()) : []; } catch (e) { return []; } }
+  /* pura: docs [{rut, cli, saldo, dias, cart}] → conjuntos de excluidos por mora (dias = hoy − vencimiento) */
+  function deDocs(ds) {
+    var X = { ruts: {}, noms: {}, nomsSinRut: {}, nombreRut: {}, manual: {}, auto: [] }, por = {};
+    (ds || []).forEach(function (d) {
+      var rn = rutN(d.rut), nn = norm(d.cli); if (nn && rn) X.nombreRut[nn] = rn;
+      if (!(Number(d.saldo) > 0) || !(Number(d.dias) > DIAS)) return;
+      var k = rn || "n:" + nn, o = por[k] = por[k] || { rut: rn, cli: d.cli, cart: d.cart, dias: 0, saldo: 0, n: 0 };
+      o.dias = Math.max(o.dias, Number(d.dias)); o.saldo += Number(d.saldo); o.n++;
+      if (rn) X.ruts[rn] = 1; else if (nn) X.nomsSinRut[nn] = 1; if (nn) X.noms[nn] = 1; });
+    X.auto = Object.keys(por).map(function (k) { return por[k]; }).sort(function (a, b) { return b.dias - a.dias; });
+    return X;
+  }
+  function calc() {
+    var n = Date.now(); if (C.X && n - C.t < 1500) return C.X;
+    var X = deDocs(docs()); manual().forEach(function (r) { X.manual[r] = 1; });
+    detalle().forEach(function (o) { var nn = norm(o && o.nombre), rn = rutN(o && o.rut); if (nn && rn && !X.nombreRut[nn]) X.nombreRut[nn] = rn; });
+    try { if (typeof clientesLocal === "function") clientesLocal().forEach(function (c) { var nn = norm(c.nombre), rn = rutN(c.rut); if (nn && esRut(rn) && !X.nombreRut[nn]) X.nombreRut[nn] = rn; }); } catch (e) {}
+    X.f = Object.keys(X.ruts).sort().join(",") + "|" + Object.keys(X.nomsSinRut).sort().join(",") + "|" + Object.keys(X.manual).sort().join(",");
+    C = { t: n, X: X }; return X;
+  }
+  function que(c) {
+    if (c == null) return { n: "", r: "" };
+    if (typeof c === "string") return { n: c, r: "" };
+    if (Array.isArray(c)) return { n: c[0], r: esRut(c[4]) ? c[4] : "" };
+    var n = c.nombre || c.razon || c.cliente || c.cli || c.n || "", r = c.rut || c.r || "";
+    if (!r && c.ci != null) { try { var f = D.clientes[c.ci]; if (f && esRut(f[4])) r = f[4]; if (!n && f) n = f[0]; } catch (e) {} }
+    return { n: n, r: r };
+  }
+  W.moraGrande = function (c) {
+    var q = que(c), X = calc(), rn = rutN(q.r), nn = norm(q.n), conRut = !!rn;
+    if (!rn && nn) rn = X.nombreRut[nn] || "";
+    if (rn && (X.ruts[rn] || X.manual[rn])) return true;
+    if (nn && X.nomsSinRut[nn]) return true;
+    return !conRut && !!nn && !!X.noms[nn];
+  };
+  W.moraNo = function (l) { return (l || []).filter(function (c) { return !W.moraGrande(c); }); };
+  W.moraDeDocs = deDocs;
+  W.moraFirma = function () { return calc().f; };
+  W.moraReset = function () { C = { t: 0, X: null }; };
+  W.moraManualRuts = manual; W.moraDetalle = detalle;
+  W.moraGuardarManual = function (ruts, det) {
+    var a = (ruts || []).map(rutN).filter(Boolean); MEM.m = a; escribir(KEY, a);
+    if (Array.isArray(det)) { MEM.d = det; escribir(KEYD, det); } W.moraReset(); };
+  /* {auto: [{rut, cli, cart, dias, saldo, n}], manual: [{rut, nombre, motivo, fecha, por}]}; docsFn: documentos propios (Ventas: solo su cartera) */
+  W.moraLista = function (docsFn) { var X = docsFn ? deDocs(docsFn()) : calc(), M = manual(), D0 = detalle(), por = {}; D0.forEach(function (o) { por[rutN(o.rut)] = o; });
+    return { auto: X.auto, manual: M.map(function (r) { return por[r] || { rut: r, nombre: "", motivo: "", fecha: "", por: "" }; }) }; };
+  /* nota discreta «N clientes … excluidos de planes y sugerencias» con la forma de ver cuáles son. opts: {docsFn, manual: bool (mostrar la lista manual), irA: texto del botón de edición} */
+  W.moraNota = function (opts) {
+    opts = opts || {}; var L = W.moraLista(opts.docsFn), nm = opts.manual === false ? 0 : L.manual.length, n = L.auto.length + nm; if (!n) return "";
+    var f = function (r) { return r ? r.replace(/^(\d+)(.)$/, function (m, a, b) { return a.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + b; }) : ""; };
+    var li = L.auto.map(function (o) { return "<li><b>" + esc(o.cli) + "</b> · mora de " + o.dias + " días <small>(" + o.n + (o.n === 1 ? " documento" : " documentos") + ")</small></li>"; }).join("") +
+      (nm ? L.manual.map(function (o) { return "<li><b>" + esc(o.nombre || f(o.rut)) + "</b> · marcado como cerrado" + (o.motivo ? " <small>(" + esc(o.motivo) + ")</small>" : "") + "</li>"; }).join("") : "");
+    return '<details class="mora-n"><summary>' + n + (n === 1 ? " cliente excluido" : " clientes excluidos") + " de planes y sugerencias <small>(" + L.auto.length + " con mora de más de 180 días" + (nm ? " · " + nm + " marcados como cerrados" : "") + ")</small></summary>" +
+      "<ul>" + li + '</ul><p class="hint">Siguen en ventas históricas, cobranza, deuda y fichas. Vuelven a aparecer al pagar' + (nm ? " o al reabrirlos" : "") + ".</p>" + (opts.irA ? '<button type="button" class="btn mora-ir" data-mora-ir="1">' + esc(opts.irA) + "</button>" : "") + "</details>";
+  };
+  /* respuestas del script: `cerrados` (RUT activos) viaja en toda respuesta de «datos»; el paquete lo trae como CERRADOS */
+  W.moraRecibe = function (r) { try { var a = r && (Array.isArray(r.cerrados) ? r.cerrados : r.paquete && Array.isArray(r.paquete.CERRADOS) ? r.paquete.CERRADOS : null);
+    if (!a) return; var ok = {}; a.forEach(function (x) { ok[rutN(x)] = 1; });
+    var det = (r && Array.isArray(r.lista) ? r.lista : detalle()).filter(function (o) { return ok[rutN(o && o.rut)]; });
+    var mismo = manual().sort().join() === a.map(rutN).filter(Boolean).sort().join(); if (!mismo || (r && r.lista)) W.moraGuardarManual(a, det); } catch (e) {} };
+  function css() { if (document.getElementById("moraCss")) return; var s = document.createElement("style"); s.id = "moraCss";
+    s.textContent = ".mora-n{margin:8px 0;padding:8px 10px;border:1px dashed var(--line,#C9D3DB);border-radius:10px;font-size:.78rem;color:var(--muted,#5B6874);background:transparent}.mora-n summary{cursor:pointer;font-weight:600}.mora-n summary small{font-weight:400}.mora-n ul{margin:6px 0 4px;padding-left:18px}.mora-n li{margin:2px 0;overflow-wrap:anywhere}.mora-n .hint{margin:4px 0;font-size:.74rem}.mora-n .mora-ir{margin-top:4px}";
+    (document.head || document.documentElement).appendChild(s); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", css); else css();
+})();
+</script>
 </head>
 <body>
 <div class="lock" id="lock" hidden>
@@ -1668,7 +1747,7 @@ function alertas() {
     A.vend.filter(v => v.meta && v.proy / v.meta < .8).sort((a, b) => a.proy / a.meta - b.proy / b.meta).forEach(v =>
       out.push(["bad", "!", `<b>${esc(v.v)}</b> proyecta ${pct(v.proy / v.meta)} de su meta. Le faltan ${mm(v.falta)}: ${mm(v.falta / Math.max(1, A.restantes))} por día hábil.`]));
   }
-  const sin = A.clientes.filter(c => c.hab > 0 && c.mes <= 0).sort((a, b) => b.hab - a.hab);
+  const sin = A.clientes.filter(c => c.hab > 0 && c.mes <= 0 && !moraGrande(c)).sort((a, b) => b.hab - a.hab);
   if (sin.length) out.push(["warn", "$", `<b>${sin.length} clientes habituales</b> no han comprado en ${MESES[M].toLowerCase()}. Su compra mensual promedio suma <b>${mm(sin.reduce((s, c) => s + c.hab, 0))}</b>. Los mayores: ${sin.slice(0, 3).map(c => esc(tc(c.nombre))).join(", ")}.`]);
   const cots = COTS().filter(c => OPC.tienda || c[4] !== "Tienda Hellywoof"), tc2 = cots.reduce((s, c) => s + c[7], 0);
   if (tc2) out.push(["info", "C", `Hay <b>${new Set(cots.map(c => c[0])).size} notas de pedido Defontana por revisar</b> por <b>${mm(tc2)}</b>. Aprobarlas cubriría el ${A.metaOk && A.meta ? pct(tc2 / Math.max(1, A.meta - A.avance)) + " de lo que falta" : "un monto relevante"}.`]);
@@ -1730,7 +1809,7 @@ function pintarVendedores() {
         <div class="mini"><span>Por día hábil</span><b>${v.meta ? mm(v.falta / Math.max(1, A.restantes)) : "—"}</b></div>
         <div class="mini"><span>Margen</span><b>${pct(v.margen)}</b></div>
         <div class="mini"><span>Clientes con compra</span><b>${v.activos} de ${v.ncli}</b></div>
-        <div class="mini"><span>Habituales sin compra</span><b>${v.sinCompra.length} · ${mm(v.sinCompra.reduce((s, c) => s + c.hab, 0))}</b></div>
+        <div class="mini"><span>Habituales sin compra</span><b>${moraNo(v.sinCompra).length} · ${mm(moraNo(v.sinCompra).reduce((s, c) => s + c.hab, 0))}</b></div>
         <div class="mini"><span>NP Defontana</span><b>${mm(COTS().filter(c => c[4] === v.v).reduce((s, c) => s + c[7], 0))}</b></div>
         <div class="mini"><span>Visitas 7 días</span><b>${IMP.acts.length ? visitas : "—"}</b></div>
         <div class="mini"><span>Cobranza vencida</span><b>${(r => r.total ? mm(r.venc) + `<small class="muted" style="font-weight:600"> de ${mm(r.total)}</small>` : "—")(cxResumen(cxTodos().filter(d => d.cart === v.v)))}</b></div>
@@ -1749,7 +1828,7 @@ const itemCli = (c, val, sub) => `<button type="button" class="it" data-ci="${c.
 function detalleVendedor(v) {
   const x = A.vend.find(z => z.v === v); if (!x) return;
   const cs = A.clientes.filter(c => c.cart === v);
-  const opor = x.sinCompra.slice().sort((a, b) => b.hab - a.hab).slice(0, 15);
+  const opor = moraNo(x.sinCompra).slice().sort((a, b) => b.hab - a.hab).slice(0, 15);
   const bajo = cs.filter(c => c.hab > 0 && c.mes > 0 && c.mes < c.hab * .6).sort((a, b) => (b.hab - b.mes) - (a.hab - a.mes)).slice(0, 10);
   const top = cs.slice().sort((a, b) => b.mes - a.mes).slice(0, 10);
   const acts = IMP.acts.filter(a => a.cart === v).sort((a, b) => b.t - a.t).slice(0, 15);
@@ -1759,7 +1838,7 @@ function detalleVendedor(v) {
       <div class="kpi"><span>Proyección</span><b>${mm(x.proy)}</b><small>${x.meta ? pct(x.proy / x.meta) : ""}</small></div>
       <div class="kpi"><span>Compra habitual cartera</span><b>${mm(x.habTot)}</b><small>promedio de ${A.prev3.map(m => MC[m]).join("-")}</small></div>
       <div class="kpi"><span>Margen</span><b>${pct(x.margen)}</b></div></div>
-    <div class="card"><h2>Oportunidades: habituales sin compra este mes <span class="muted">${x.sinCompra.length} clientes</span></h2><div class="lst">${opor.map(c => itemCli(c, mm(c.hab) + "<small>compra habitual</small>", esc(c.comuna) + (c.ult ? ` · última ${String(c.ult % 100).padStart(2, "0")}-${MC[Math.floor(c.ult / 100)]}` : ""))).join("") || '<p class="muted">Todos sus clientes habituales ya compraron.</p>'}</div></div>
+    <div class="card"><h2>Oportunidades: habituales sin compra este mes <span class="muted">${moraNo(x.sinCompra).length} clientes</span></h2><div class="lst">${opor.map(c => itemCli(c, mm(c.hab) + "<small>compra habitual</small>", esc(c.comuna) + (c.ult ? ` · última ${String(c.ult % 100).padStart(2, "0")}-${MC[Math.floor(c.ult / 100)]}` : ""))).join("") || '<p class="muted">Todos sus clientes habituales ya compraron.</p>'}</div></div>
     ${bajo.length ? `<div class="card"><h2>Comprando bajo su habitual</h2><div class="lst">${bajo.map(c => itemCli(c, mm(c.mes) + `<small>de ${mm(c.hab)}</small>`)).join("")}</div></div>` : ""}
     ${cots.length ? `<div class="card"><h2>Notas de pedido Defontana por revisar <span class="muted">${mm(cots.reduce((s, c) => s + c[7], 0))}</span></h2><div class="lst">${Object.values(cots.reduce((o, c) => { (o[c[0]] = o[c[0]] || { n: c[0], f: c[1], cl: c[2], t: 0 }).t += c[7]; return o; }, {})).map(q => `<div class="it"><span class="n"><b>${esc(tc(q.cl))}</b><small>N° ${esc(q.n)} · ${esc(q.f)}</small></span><span class="v num">${mm(q.t)}</span></div>`).join("")}</div></div>` : ""}
     <div class="card"><h2>Mejores clientes del mes</h2><div class="lst">${top.filter(c => c.mes).map(c => itemCli(c, mm(c.mes))).join("") || '<p class="muted">Sin ventas este mes.</p>'}</div></div>
@@ -1792,10 +1871,10 @@ function listaCli() {
   const corteN = ct.m * 100 + ct.d, dias = f => f ? Math.round((new Date(Y, ct.m - 1, ct.d) - new Date(Y, Math.floor(f / 100) - 1, f % 100)) / 864e5) : 999;
   let l = A.clientes.filter(c => (!v || c.cart === v) && (typeof cliSegOk !== "function" || cliSegOk(c)) && (!q || norm(c.nombre + " " + c.comuna + " " + cliBusca(c.ci, c.nombre)).includes(q)));
   let t, val;
-  if (vistaCli === "sin") { l = l.filter(c => c.hab > 0 && c.mes <= 0).sort((a, b) => b.hab - a.hab); t = `${l.length} clientes · ${mm(l.reduce((s, c) => s + c.hab, 0))} de compra habitual`; val = c => mm(c.hab) + "<small>habitual</small>"; }
+  if (vistaCli === "sin") { l = l.filter(c => c.hab > 0 && c.mes <= 0 && !moraGrande(c)).sort((a, b) => b.hab - a.hab); t = `${l.length} clientes · ${mm(l.reduce((s, c) => s + c.hab, 0))} de compra habitual`; val = c => mm(c.hab) + "<small>habitual</small>"; }
   else if (vistaCli === "con") { l = l.filter(c => c.hab > 0 && c.mes > 0).sort((a, b) => b.mes - a.mes); t = `${l.length} clientes habituales ya compraron · ${mm(l.reduce((s, c) => s + c.mes, 0))} en el mes`; val = c => mm(c.mes) + `<small>${Math.round(c.mes / c.hab * 100)}% de ${mm(c.hab)}</small>`; }
-  else if (vistaCli === "bajo") { l = l.filter(c => c.hab > 0 && c.mes > 0 && c.mes < c.hab * .6).sort((a, b) => (b.hab - b.mes) - (a.hab - a.mes)); t = `${l.length} clientes compran menos del 60% de lo habitual`; val = c => mm(c.mes) + `<small>de ${mm(c.hab)}</small>`; }
-  else if (vistaCli === "dorm") { l = l.filter(c => dias(c.ult) > 60).sort((a, b) => b.ytd - a.ytd); t = `${l.length} clientes sin comprar hace más de 60 días`; val = c => `${dias(c.ult)} días<small>${mm(c.ytd)} en el año</small>`; }
+  else if (vistaCli === "bajo") { l = l.filter(c => c.hab > 0 && c.mes > 0 && c.mes < c.hab * .6 && !moraGrande(c)).sort((a, b) => (b.hab - b.mes) - (a.hab - a.mes)); t = `${l.length} clientes compran menos del 60% de lo habitual`; val = c => mm(c.mes) + `<small>de ${mm(c.hab)}</small>`; }
+  else if (vistaCli === "dorm") { l = l.filter(c => dias(c.ult) > 60 && !moraGrande(c)).sort((a, b) => b.ytd - a.ytd); t = `${l.length} clientes sin comprar hace más de 60 días`; val = c => `${dias(c.ult)} días<small>${mm(c.ytd)} en el año</small>`; }
   else if (vistaCli === "top") { l = l.sort((a, b) => b.ytd - a.ytd).slice(0, 40); t = "Mayores clientes del año"; val = c => mm(c.ytd) + `<small>mes ${mm(c.mes)}</small>`; }
   else if (vistaCli === "nuevos") { l = l.filter(c => c.primera && Math.floor(c.primera / 100) >= 2).sort((a, b) => b.primera - a.primera); t = `${l.length} clientes con primera compra después de enero`; val = c => `${MC[Math.floor(c.primera / 100)]}<small>${mm(c.ytd)} en el año</small>`; }
   else { l = l.sort((a, b) => a.nombre.localeCompare(b.nombre, "es")); t = `${l.length} clientes`; val = c => mm(c.mes) + `<small>${mm(c.ytd)} año</small>`; }
@@ -3324,7 +3403,7 @@ function pintarDashboard() { if (window.__ifEsp) { window.__ifPend = 1; return; 
   const top = A.clientes.filter(c => c.mes > 0).sort((a, b) => b.mes - a.mes).slice(0, 8);
   const topH = top.map(c => { const d = c.hab ? c.mes / c.hab - 1 : null;
     return `<button type="button" data-ir="cli:${c.ci}"><span class="n">${esc(tc(c.nombre))}</span><span class="v">${mm(c.mes)}</span><small>${esc(c.cart)}${d != null ? ` · ${d >= 0 ? "+" : ""}${Math.round(d * 100)}% vs su habitual` : ""}</small></button>`; }).join("");
-  const sin = A.clientes.filter(c => c.hab > 0 && c.mes <= 0).sort((a, b) => b.hab - a.hab);
+  const sin = A.clientes.filter(c => c.hab > 0 && c.mes <= 0 && !moraGrande(c)).sort((a, b) => b.hab - a.hab);
   const sinH = sin.slice(0, 8).map(c => `<button type="button" data-ir="cli:${c.ci}"><span class="n">${esc(tc(c.nombre))}</span><span class="v">${mm(c.hab)}</span><small>${esc(c.cart)} · compra ${mm(c.hab)}/mes · última ${dbFecha(c.ult)}</small></button>`).join("");
   const pro = A.productos.filter(p => p.mes > 0).sort((a, b) => b.mes - a.mes).slice(0, 8);
   const proH = pro.map(p => `<button type="button" data-ir="pro:mes"><span class="n">${esc(p.nombre)}</span><span class="v">${mm(p.mes)}</span><small>${nf(p.mesQ)} un · margen ${pct(p.mes ? 1 - p.mesC / p.mes : 0)}${stockDe(p.cod) != null ? ` · stock ${nf(stockDe(p.cod))}` : ""}</small></button>`).join("");
@@ -7742,7 +7821,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
       return "**Marcas, ene–" + MES[X.cm - 1] + " " + X.cy + " vs. mismo período " + (X.cy - 1) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, "Var."], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, "Var."], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
     if (has("mas se vend", "mas vendid", "top", "mejores producto", "se venden mas", "estrella")) { const mes = has("mes"), l = X.prods.slice().sort((a, b) => mes ? b.ma - a.ma : b.a - a.a).slice(0, 10); return "**Productos más vendidos " + (mes ? "en " + mesN : "en " + X.cy) + "**:\n\n" + tabla(["Producto", "Venta", "Unidades"], l.map(w => [w.n, MM(mes ? w.ma : w.a), n0(mes ? w.mu : w.au)])) + pie; }
     if (T !== "tienda" && T !== "log" && has("cliente") && has("no compra", "dormid", "sin compr", "hace", "recuperar", "perdid")) { const n = lim || 60, me = yo(), hoy = new Date(), dd = f => Math.round((hoy - new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100)) / 864e5);
-      const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0).sort((a, b) => (b.a + b.b) - (a.a + a.b));
+      const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0 && !moraGrande(w.n)).sort((a, b) => (b.a + b.b) - (a.a + a.b));
       return l.length ? "**" + l.length + " clientes" + (me ? " de tu cartera" : "") + " sin comprar hace más de " + n + " días** (los de mayor compra primero):\n\n" + tabla(["Cliente", "Comuna", "Última compra", "Días", "Compra " + X.cy], l.slice(0, 15).map(w => [w.n, w.comuna, String(w.ult % 100).padStart(2, "0") + "-" + String(Math.floor(w.ult / 100) % 100).padStart(2, "0") + "-" + Math.floor(w.ult / 10000), dd(w.ult), MM(w.a)])) + (l.length > 15 ? "\n\ny " + (l.length - 15) + " más." : "") + pie : "No hay clientes" + (me ? " de tu cartera" : "") + " sin comprar hace más de " + n + " días." + pie; }
     if (T === "ventas" && has("cobr", "vencid", "deuda", "facturas venc", "facturas pend", "debe", "impag", "morosos")) { try { const docs = cxMios(); if (!docs.length) return "No tienes documentos por cobrar cargados."; const rs = cxResumen(docs), cl = cxClientes(docs).filter(c => c.venc > 0).sort((a, b) => b.venc - a.venc);
         return "**Cobranza de tu cartera**: por cobrar " + MM(rs.total) + ", vencido **" + MM(rs.venc) + "** (" + rs.nVenc + " documentos), más de 30 días " + MM(rs.v30) + ", vence esta semana " + MM(rs.sem) + ".\n\n" + tabla(["Cliente", "Vencido", "Días máx."], cl.slice(0, 12).map(c => [c.cli, MM(c.venc), c.maxDias])); } catch (e) {} }
@@ -8903,7 +8982,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202225250";
+const HWF_VER = "20261203004241";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10118,6 +10197,20 @@ function mnMetaV(v) { try { const B = typeof D !== "undefined" ? D : null, k = Y
     if (e.target.closest("[data-nkg]")) { const li = e.target.closest("[data-nk]"); if (li) guardar(li); } });
   const _pc = pintarCobranza; pintarCobranza = function () { const r = _pc.apply(this, arguments); try { pintar(); if (!ST.cargando && Date.now() - (D.t || 0) > 5 * 60e3) cargar(); } catch (e) { console.error(e); } return r; };
   window.hwfNcCausa = { cargar, pintar, filas, set: d => { D = Object.assign({ t: Date.now(), causas: {}, catalogo: [] }, d); } };
+})();
+</script>
+<script>/* patch_mora180 · enganches */
+(function () {
+  var W = window;
+  ["syCall", "syLlamar"].forEach(function (nm) { var f = W[nm]; if (typeof f !== "function" || f.__mora) return;
+    var g = function () { var p = f.apply(this, arguments); try { if (p && typeof p.then === "function") p.then(function (r) { W.moraRecibe(r); }, function () {}); } catch (e) {} return p; };
+    g.__mora = 1; try { W[nm] = g; } catch (e) {} });
+  /* Plan de ventas (planCalc: reactivar dormidos, sin compra 30/60/90, ampliar surtido, A/B/C, reactivados): sin los excluidos */
+  if (typeof planCalc === "function" && !planCalc.__mora) { var _pc = planCalc, X0 = "\u0000mora";
+    planCalc = function (Dd, o) { try { var cd = o.cartDe, inc = o.incluye, memo = {};
+      var o2 = Object.assign({}, o, { cartDe: function (r) { var k = r[0], m = memo[k]; if (m === undefined) m = memo[k] = W.moraGrande((Dd.clientes || [])[k] || ""); return m ? X0 : cd(r); }, incluye: function (c) { return c !== X0 && inc(c); } });
+      return _pc.call(this, Dd, o2); } catch (e) { return _pc.apply(this, arguments); } };
+    planCalc.__mora = 1; }
 })();
 </script>
 </body>

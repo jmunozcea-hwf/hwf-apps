@@ -309,6 +309,85 @@ window.prConv = o => !!(o && o.etapa !== "Descartado" && (o.convertido || o.etap
 window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(o.convertido || "")), d = String(o.convertido_doc || "").replace(/ del \d{2}-\d{2}-\d{4}$/, "");
   return " · Cliente" + (f ? " desde " + f[3] + "-" + f[2] + "-" + f[1] : "") + (d ? " · " + d : "") + (o.convertido_por === "auto" ? " (auto)" : ""); };
 </script>
+<script>/* patch_mora180 */ /* clientes cerrados o quebrados: mora > 180 días + lista manual, fuera de planes y sugerencias */
+(function () {
+  var W = window, DIAS = 180, KEY = "hwf-cerrados", KEYD = "hwf-cerrados-det", MEM = { m: null, d: null };
+  var norm = function (s) { return String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim(); };
+  var rutN = function (r) { return String(r == null ? "" : r).replace(/[^0-9kK]/g, "").toUpperCase(); };
+  var esRut = function (r) { return /^\d{6,9}[0-9K]$/.test(rutN(r)); };
+  var leer = function (k, d) { try { var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; } catch (e) { return d; } };
+  var escribir = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  var C = { t: 0, X: null };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  function manual() { var a = leer(KEY, null); if (!Array.isArray(a)) a = MEM.m || []; return a.map(rutN).filter(Boolean); }
+  function detalle() { var a = leer(KEYD, null); if (!Array.isArray(a)) a = MEM.d || []; return a; }
+  function docs() { try { return typeof cxDatos === "function" && typeof cxDocs === "function" ? cxDocs(cxDatos()) : []; } catch (e) { return []; } }
+  /* pura: docs [{rut, cli, saldo, dias, cart}] → conjuntos de excluidos por mora (dias = hoy − vencimiento) */
+  function deDocs(ds) {
+    var X = { ruts: {}, noms: {}, nomsSinRut: {}, nombreRut: {}, manual: {}, auto: [] }, por = {};
+    (ds || []).forEach(function (d) {
+      var rn = rutN(d.rut), nn = norm(d.cli); if (nn && rn) X.nombreRut[nn] = rn;
+      if (!(Number(d.saldo) > 0) || !(Number(d.dias) > DIAS)) return;
+      var k = rn || "n:" + nn, o = por[k] = por[k] || { rut: rn, cli: d.cli, cart: d.cart, dias: 0, saldo: 0, n: 0 };
+      o.dias = Math.max(o.dias, Number(d.dias)); o.saldo += Number(d.saldo); o.n++;
+      if (rn) X.ruts[rn] = 1; else if (nn) X.nomsSinRut[nn] = 1; if (nn) X.noms[nn] = 1; });
+    X.auto = Object.keys(por).map(function (k) { return por[k]; }).sort(function (a, b) { return b.dias - a.dias; });
+    return X;
+  }
+  function calc() {
+    var n = Date.now(); if (C.X && n - C.t < 1500) return C.X;
+    var X = deDocs(docs()); manual().forEach(function (r) { X.manual[r] = 1; });
+    detalle().forEach(function (o) { var nn = norm(o && o.nombre), rn = rutN(o && o.rut); if (nn && rn && !X.nombreRut[nn]) X.nombreRut[nn] = rn; });
+    try { if (typeof clientesLocal === "function") clientesLocal().forEach(function (c) { var nn = norm(c.nombre), rn = rutN(c.rut); if (nn && esRut(rn) && !X.nombreRut[nn]) X.nombreRut[nn] = rn; }); } catch (e) {}
+    X.f = Object.keys(X.ruts).sort().join(",") + "|" + Object.keys(X.nomsSinRut).sort().join(",") + "|" + Object.keys(X.manual).sort().join(",");
+    C = { t: n, X: X }; return X;
+  }
+  function que(c) {
+    if (c == null) return { n: "", r: "" };
+    if (typeof c === "string") return { n: c, r: "" };
+    if (Array.isArray(c)) return { n: c[0], r: esRut(c[4]) ? c[4] : "" };
+    var n = c.nombre || c.razon || c.cliente || c.cli || c.n || "", r = c.rut || c.r || "";
+    if (!r && c.ci != null) { try { var f = D.clientes[c.ci]; if (f && esRut(f[4])) r = f[4]; if (!n && f) n = f[0]; } catch (e) {} }
+    return { n: n, r: r };
+  }
+  W.moraGrande = function (c) {
+    var q = que(c), X = calc(), rn = rutN(q.r), nn = norm(q.n), conRut = !!rn;
+    if (!rn && nn) rn = X.nombreRut[nn] || "";
+    if (rn && (X.ruts[rn] || X.manual[rn])) return true;
+    if (nn && X.nomsSinRut[nn]) return true;
+    return !conRut && !!nn && !!X.noms[nn];
+  };
+  W.moraNo = function (l) { return (l || []).filter(function (c) { return !W.moraGrande(c); }); };
+  W.moraDeDocs = deDocs;
+  W.moraFirma = function () { return calc().f; };
+  W.moraReset = function () { C = { t: 0, X: null }; };
+  W.moraManualRuts = manual; W.moraDetalle = detalle;
+  W.moraGuardarManual = function (ruts, det) {
+    var a = (ruts || []).map(rutN).filter(Boolean); MEM.m = a; escribir(KEY, a);
+    if (Array.isArray(det)) { MEM.d = det; escribir(KEYD, det); } W.moraReset(); };
+  /* {auto: [{rut, cli, cart, dias, saldo, n}], manual: [{rut, nombre, motivo, fecha, por}]}; docsFn: documentos propios (Ventas: solo su cartera) */
+  W.moraLista = function (docsFn) { var X = docsFn ? deDocs(docsFn()) : calc(), M = manual(), D0 = detalle(), por = {}; D0.forEach(function (o) { por[rutN(o.rut)] = o; });
+    return { auto: X.auto, manual: M.map(function (r) { return por[r] || { rut: r, nombre: "", motivo: "", fecha: "", por: "" }; }) }; };
+  /* nota discreta «N clientes … excluidos de planes y sugerencias» con la forma de ver cuáles son. opts: {docsFn, manual: bool (mostrar la lista manual), irA: texto del botón de edición} */
+  W.moraNota = function (opts) {
+    opts = opts || {}; var L = W.moraLista(opts.docsFn), nm = opts.manual === false ? 0 : L.manual.length, n = L.auto.length + nm; if (!n) return "";
+    var f = function (r) { return r ? r.replace(/^(\d+)(.)$/, function (m, a, b) { return a.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + b; }) : ""; };
+    var li = L.auto.map(function (o) { return "<li><b>" + esc(o.cli) + "</b> · mora de " + o.dias + " días <small>(" + o.n + (o.n === 1 ? " documento" : " documentos") + ")</small></li>"; }).join("") +
+      (nm ? L.manual.map(function (o) { return "<li><b>" + esc(o.nombre || f(o.rut)) + "</b> · marcado como cerrado" + (o.motivo ? " <small>(" + esc(o.motivo) + ")</small>" : "") + "</li>"; }).join("") : "");
+    return '<details class="mora-n"><summary>' + n + (n === 1 ? " cliente excluido" : " clientes excluidos") + " de planes y sugerencias <small>(" + L.auto.length + " con mora de más de 180 días" + (nm ? " · " + nm + " marcados como cerrados" : "") + ")</small></summary>" +
+      "<ul>" + li + '</ul><p class="hint">Siguen en ventas históricas, cobranza, deuda y fichas. Vuelven a aparecer al pagar' + (nm ? " o al reabrirlos" : "") + ".</p>" + (opts.irA ? '<button type="button" class="btn mora-ir" data-mora-ir="1">' + esc(opts.irA) + "</button>" : "") + "</details>";
+  };
+  /* respuestas del script: `cerrados` (RUT activos) viaja en toda respuesta de «datos»; el paquete lo trae como CERRADOS */
+  W.moraRecibe = function (r) { try { var a = r && (Array.isArray(r.cerrados) ? r.cerrados : r.paquete && Array.isArray(r.paquete.CERRADOS) ? r.paquete.CERRADOS : null);
+    if (!a) return; var ok = {}; a.forEach(function (x) { ok[rutN(x)] = 1; });
+    var det = (r && Array.isArray(r.lista) ? r.lista : detalle()).filter(function (o) { return ok[rutN(o && o.rut)]; });
+    var mismo = manual().sort().join() === a.map(rutN).filter(Boolean).sort().join(); if (!mismo || (r && r.lista)) W.moraGuardarManual(a, det); } catch (e) {} };
+  function css() { if (document.getElementById("moraCss")) return; var s = document.createElement("style"); s.id = "moraCss";
+    s.textContent = ".mora-n{margin:8px 0;padding:8px 10px;border:1px dashed var(--line,#C9D3DB);border-radius:10px;font-size:.78rem;color:var(--muted,#5B6874);background:transparent}.mora-n summary{cursor:pointer;font-weight:600}.mora-n summary small{font-weight:400}.mora-n ul{margin:6px 0 4px;padding-left:18px}.mora-n li{margin:2px 0;overflow-wrap:anywhere}.mora-n .hint{margin:4px 0;font-size:.74rem}.mora-n .mora-ir{margin-top:4px}";
+    (document.head || document.documentElement).appendChild(s); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", css); else css();
+})();
+</script>
 </head>
 <body>
 <title>VENTAS HWF</title>
@@ -2035,7 +2114,7 @@ function checkRut(){const c=cleanRut($("c_rut").value),h=$("rutHint"); if(c.leng
 function toggleDir(){ $("wrapDirDesp").hidden = $("c_tipo").value==="Retiro en bodega" }
 
 /* ---------- Filtros ---------- */
-[...new Set(PRODS.map(p=>p.g))].sort().forEach(g=>$("fGrupo").add(new Option(g,g)));
+[...new Set(PRODS.map(p=>p.g))].sort().forEach(g=>$("fGrupo").add(new Option(g+(hwfCatNueva(g)?" · nueva categoría":""),g)));
 let filtered=[], shown=0, solo=false;
 const norm = s => (s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const IDX = PRODS.map(p=>norm(p.d+" "+p.s+" "+p.g+" "+p.pr));
@@ -2074,13 +2153,16 @@ $("fSolo").addEventListener("click",()=>{solo=!solo;$("fSolo").setAttribute("ari
 function tagCls(o){return o==="NAVIDAD"?"tag nav":o==="AÑO NUEVO"?"tag an":"tag"}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function isEmpty(c){const L=line(c);return !(L.q>0)&&L.d===byCode[c].dc}
+/* patch_novedad (02-12-2026): NUEVO por fecha de lanzamiento (p.nv AAAA-MM-DD) durante HWF_NOVEDAD_DIAS (60) días, hora de Chile; categoría nueva = todos sus productos son novedad */
+function hwfNv(p){const D=Number(window.HWF_NOVEDAD_DIAS)||60,n=p&&p.nv;if(!n||!/^\d{4}-\d\d-\d\d/.test(n))return false;const h=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago"}).format(new Date()),d=(Date.parse(h)-Date.parse(String(n).slice(0,10)))/864e5;return d>=0&&d<D}
+function hwfCatNueva(g){const L=PRODS.filter(p=>p.g===g);return L.length>0&&L.every(hwfNv)}
 function rowHTML(p){
   const L=line(p.i), u=unit(p), v=u*L.q, th=hwfFoto(p.i,true)||SINFOTO;
   return `<article class="row cols${L.q>0?" on":""}" data-c="${esc(p.i)}">
     <img class="thumb" src="${th}" alt="" data-hf="${esc(p.i)}" data-hc="1" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="hwfFotoErr(this)">
     <div class="info"><div class="desc">${esc(p.d)} <span class="cod-d" style="white-space:nowrap;font-size:.8em;font-weight:700;color:var(--muted)">· Cód. ${esc(p.s || p.i)}</span></div>
       <div class="codes num"><span>${esc(p.o || "Unidad")}${(Number(p.u) || 1) > 1 ? " · múltiplo " + p.u : ""}</span></div>
-      <div class="tags">${(window.__CONT && (window.__CONT.novedades || []).some(n => (n.productos || []).map(String).includes(String(p.i)) && (!n.desde || n.desde <= new Date().toISOString().slice(0, 10)) && (!n.hasta || new Date().toISOString().slice(0, 10) <= n.hasta))) ? `<span class="tag" style="background:#0B3146;color:#fff">NUEVO</span>` : ""}<span class="tag">${esc(p.g)}</span>${p.pr?`<span class="tag promo">${esc(p.pr)}</span>`:""}</div></div>
+      <div class="tags">${(hwfNv(p) || window.__CONT && (window.__CONT.novedades || []).some(n => (n.productos || []).map(String).includes(String(p.i)) && (!n.desde || n.desde <= new Date().toISOString().slice(0, 10)) && (!n.hasta || new Date().toISOString().slice(0, 10) <= n.hasta))) ? `<span class="tag" style="background:#0B3146;color:#fff">NUEVO</span>` : ""}<span class="tag">${esc(p.g)}${hwfCatNueva(p.g)?" · nueva categoría":""}</span>${p.pr?`<span class="tag promo">${esc(p.pr)}</span>`:""}</div></div>
     <div class="price num"><span class="lst"${L.d>0?"":" hidden"}>${fmt(p.p)}</span><span class="net" data-u>${fmt(u)}</span><span class="umv">neto por unidad · mín. ${p.u}</span></div>
     <div class="dsc"><span class="lbl">Desc. %</span><span style="display:flex;align-items:center;gap:4px"><input class="num" data-d type="text" inputmode="decimal" value="${String(L.d).replace(".",",")}" aria-label="Descuento % de ${esc(p.d)}"><span>%</span></span></div>
     <div class="qty"><button type="button" data-m aria-label="Restar ${p.u}">−</button><input class="num" data-q type="number" inputmode="numeric" min="0" step="${p.u}" value="${L.q||""}" placeholder="0" aria-label="Cantidad de ${esc(p.d)}, múltiplos de ${p.u}"><button type="button" data-p aria-label="Sumar ${p.u}">+</button></div>
@@ -2872,7 +2954,7 @@ function pintarAgenda() {
   const conProx = Object.values(ult).filter(a => a.proximo_contacto);
   const atr = conProx.filter(a => a.proximo_contacto < hoy), hoyL = conProx.filter(a => a.proximo_contacto === hoy), sem = conProx.filter(a => a.proximo_contacto > hoy && a.proximo_contacto <= en7);
   const hace14 = Date.now() - 14 * 864e5;
-  const sugeridos = d.clientes.filter(c => Number(c.falta_octubre) > 0 && !(ult[c.codigo] && new Date(ult[c.codigo].fecha) > hace14))
+  const sugeridos = d.clientes.filter(c => Number(c.falta_octubre) > 0 && !moraGrande(c) && !(ult[c.codigo] && new Date(ult[c.codigo].fecha) > hace14))
     .sort((a, b) => Number(b.falta_octubre) - Number(a.falta_octubre)).slice(0, 8);
   const hechasHoy = actividades().filter(a => new Date(a.fecha).toDateString() === new Date().toDateString());
   const item = (a, extra) => { const c = cliente(a.cliente_codigo) || { nombre: a.cliente };
@@ -3021,7 +3103,7 @@ function sugerencias() {
   const mg = k => SUG.mg[k] != null ? SUG.mg[k] : 0.3, enCarro = k => (S.lines[k] && S.lines[k].q) || 0;
   const ceilU = (q, p) => Math.max(p.u, Math.ceil(q / p.u) * p.u);
   const cands = [], vistos = new Set();
-  (c ? SUG.h[c.codigo] || [] : []).forEach(([k, qm, meses, ult, octq]) => {
+  (c && !moraGrande(c) ? SUG.h[c.codigo] || [] : []).forEach(([k, qm, meses, ult, octq]) => {
     const p = byCode[k]; if (!p) return; vistos.add(k); if (stockDe(k) === 0) return;
     const mesesAtras = (Math.floor(mesAct / 100) - Math.floor(ult / 100)) * 12 + (mesAct % 100) - (ult % 100);
     if (meses < 2 && mesesAtras > 2) return;
@@ -3030,7 +3112,7 @@ function sugerencias() {
     cands.push({ k, p, q, base: q, score: q * unit(p) * (0.6 + mg(k)) * (0.5 + Math.min(meses, 8) / 8), hab: true,
       why: `Lo compra ${meses === 1 ? "1 mes" : meses + " meses"} este año, suele llevar ${String(Math.round(qm * 10) / 10).replace(".", ",")} · margen ${Math.round(mg(k) * 100)}%` + (ult === mesAct && octq ? ` · en ${nombreMes()} ya llevó ${octq}` : "") });
   });
-  (SUG.top[cart] || []).forEach(([k, ncli, ql]) => {
+  (c && moraGrande(c) ? [] : SUG.top[cart] || []).forEach(([k, ncli, ql]) => {
     const p = byCode[k]; if (!p || vistos.has(k) || enCarro(k) || stockDe(k) === 0) return;
     const q = ceilU(Math.max(1, ql), p);
     cands.push({ k, p, q, base: q, score: q * unit(p) * (0.6 + mg(k)) * 0.35 * Math.min(1, ncli / 10), hab: false,
@@ -3128,7 +3210,7 @@ function candidatos() {
   const cart = SES.vendedor.cartera, hoy = today(), ult = {};
   actividades().slice().sort((a, b) => new Date(a.fecha) - new Date(b.fecha)).forEach(a => { ult[a.cliente_codigo] = a; });
   const ultVis = {}; actividades().forEach(a => { if (a.tipo === "Visita" && (!ultVis[a.cliente_codigo] || a.fecha > ultVis[a.cliente_codigo])) ultVis[a.cliente_codigo] = a.fecha; });
-  return clientesLocal().filter(c => c.vendedor === cart).map(c => {
+  return clientesLocal().filter(c => c.vendedor === cart && !moraGrande(c)).map(c => {
     const hab = Number(c.compra_habitual) || 0, oct = (Number(c.octubre) || 0) + ventaApp(cart, c.codigo), falta = Math.max(0, hab - oct);
     let s = falta; const por = [];
     if (falta > 0) por.push({ t: `Falta ${fmt(falta)}`, k: "falta" });
@@ -3350,7 +3432,7 @@ function pintarClienteSel() {
 function buscarCliente() {
   const q = norm($("csQ").value).split(/\s+/).filter(Boolean), l = misClientes();
   const res = l.filter(c => { const t = norm([c.nombre, c.fantasia, c.rut, String(c.rut || "").replace(/[^0-9kK]/g, ""), c.comuna, c.direccion, c.codigo, c.contacto].join(" ")); return q.every(w => t.includes(w)); })
-    .sort((a, b) => q.length ? a.nombre.localeCompare(b.nombre, "es") : (Number(b.falta_octubre) || 0) - (Number(a.falta_octubre) || 0)).slice(0, q.length ? 30 : 8);
+    .filter(c => q.length || !moraGrande(c)).sort((a, b) => q.length ? a.nombre.localeCompare(b.nombre, "es") : (Number(b.falta_octubre) || 0) - (Number(a.falta_octubre) || 0)).slice(0, q.length ? 30 : 8);
   $("csRes").innerHTML = (q.length ? "" : `<p class="hint" style="margin:0">${l.length ? "Tus clientes con más compra pendiente. Escribe para buscar entre los " + l.length + "." : "Elige un vendedor para ver su cartera."}</p>`) +
     (res.map(c => `<button type="button" class="cli" data-cs="${esc(c.codigo)}"><div class="cli-top"><b>${esc(tc(c.nombre))}</b>${Number(c.falta_octubre) > 0 ? `<span class="dist">falta ${fmt(Number(c.falta_octubre))}</span>` : ""}</div>
       <div class="cli-sub">${esc([c.rut, tc(c.direccion), tc(c.comuna)].filter(Boolean).join(" · "))}</div></button>`).join("")
@@ -3914,7 +3996,7 @@ function misiones() {
     M.push({ t: `Visita los ${stops.length} clientes de tu ruta`, d: `${hechos} de ${stops.length} visitados o con pedido hoy`, h: hechos, n: stops.length, txt: `${hechos}/${stops.length}`, b: "Ver ruta", f: () => setModo("ruta") });
   } else M.push({ t: "Arma tu ruta del día", d: "Prioriza clientes con compra pendiente, notas Defontana y contactos.", h: 0, n: 1, txt: "0/1", b: "Ver ruta", f: () => setModo("ruta") });
   /* 6. recuperar compra habitual (3 clientes con más falta) */
-  const cl = (typeof misClientes === "function" ? misClientes() : clientesLocal()).filter(c => Number(c.falta_octubre) > 0).sort((a, b) => Number(b.falta_octubre) - Number(a.falta_octubre)).slice(0, 3);
+  const cl = (typeof misClientes === "function" ? misClientes() : clientesLocal()).filter(c => Number(c.falta_octubre) > 0 && !moraGrande(c)).sort((a, b) => Number(b.falta_octubre) - Number(a.falta_octubre)).slice(0, 3);
   if (cl.length) { const h = cl.filter(c => tocadosHoy.has(c.codigo)).length;
     M.push({ t: `Contacta a ${cl.length} clientes con compra pendiente`, d: cl.map(c => `${tc(c.nombre).split(" ").slice(0, 3).join(" ")} (${fmt(Number(c.falta_octubre))})`).join(" · "), h, n: cl.length, txt: `${h}/${cl.length}`, b: "Ver clientes", f: () => { setModo("clientes"); $("cOrden").value = "falta"; pintarLista(); } }); }
   /* 7. notas de pedido Defontana pendientes */
@@ -6059,7 +6141,7 @@ function plHtml(P, yo) {
   const surt = P.L.filter(c => (c.abc === "A" || c.abc === "B") && c.ofrecer.length && c.diasSin < 60).sort((a, b) => b.v3 - a.v3).slice(0, 6)
     .map(c => it(c, "Ofrecer: <b>" + c.ofrecer.slice(0, 2).map(esc).join("</b> · <b>") + "</b>")).join("");
   const cuota = yo ? `${nuevos} de ${PLAN.cuotaMin} a ${PLAN.cuotaMax}` : `${nuevos} en el mes`;
-  return `<div class="db-c card pl"><h3>Plan de ventas <small>${yo ? "mi parte" : "todo el equipo"}</small></h3>
+  return `<div class="db-c card pl"><h3>Plan de ventas <small>${yo ? "mi parte" : "todo el equipo"}</small></h3>${moraNota({ docsFn: cxMios, manual: false })}
     ${d60 ? `<div class="pl-step"><b>Primer paso:</b> contacta a tus ${d60} ${d60 === 1 ? "cliente" : "clientes"} sin compra hace 60 días o más antes del viernes, con una oferta de regreso, y anota el motivo (precio, quiebre, competencia o cerró).</div>` : ""}
     <div class="pl-k"><div><span>Sin compra 30–59 días</span><b>${nf(P.d30.length)}</b></div><div><span>60–89 días</span><b>${nf(P.d60.length)}</b></div><div><span>90+ días</span><b>${nf(P.d90.length)}</b></div>
       <div><span>Reactivados este mes</span><b>${nf(P.reac.length)}</b><small>meta: 1 de cada 4 en 60 días</small></div>
@@ -7272,7 +7354,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261202225250";
+const HWF_VER = "20261203004241";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9155,7 +9237,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
       return "**Marcas, ene–" + MES[X.cm - 1] + " " + X.cy + " vs. mismo período " + (X.cy - 1) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, "Var."], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, "Var."], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
     if (has("mas se vend", "mas vendid", "top", "mejores producto", "se venden mas", "estrella")) { const mes = has("mes"), l = X.prods.slice().sort((a, b) => mes ? b.ma - a.ma : b.a - a.a).slice(0, 10); return "**Productos más vendidos " + (mes ? "en " + mesN : "en " + X.cy) + "**:\n\n" + tabla(["Producto", "Venta", "Unidades"], l.map(w => [w.n, MM(mes ? w.ma : w.a), n0(mes ? w.mu : w.au)])) + pie; }
     if (T !== "tienda" && T !== "log" && has("cliente") && has("no compra", "dormid", "sin compr", "hace", "recuperar", "perdid")) { const n = lim || 60, me = yo(), hoy = new Date(), dd = f => Math.round((hoy - new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100)) / 864e5);
-      const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0).sort((a, b) => (b.a + b.b) - (a.a + a.b));
+      const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0 && !moraGrande(w.n)).sort((a, b) => (b.a + b.b) - (a.a + a.b));
       return l.length ? "**" + l.length + " clientes" + (me ? " de tu cartera" : "") + " sin comprar hace más de " + n + " días** (los de mayor compra primero):\n\n" + tabla(["Cliente", "Comuna", "Última compra", "Días", "Compra " + X.cy], l.slice(0, 15).map(w => [w.n, w.comuna, String(w.ult % 100).padStart(2, "0") + "-" + String(Math.floor(w.ult / 100) % 100).padStart(2, "0") + "-" + Math.floor(w.ult / 10000), dd(w.ult), MM(w.a)])) + (l.length > 15 ? "\n\ny " + (l.length - 15) + " más." : "") + pie : "No hay clientes" + (me ? " de tu cartera" : "") + " sin comprar hace más de " + n + " días." + pie; }
     if (T === "ventas" && has("cobr", "vencid", "deuda", "facturas venc", "facturas pend", "debe", "impag", "morosos")) { try { const docs = cxMios(); if (!docs.length) return "No tienes documentos por cobrar cargados."; const rs = cxResumen(docs), cl = cxClientes(docs).filter(c => c.venc > 0).sort((a, b) => b.venc - a.venc);
         return "**Cobranza de tu cartera**: por cobrar " + MM(rs.total) + ", vencido **" + MM(rs.venc) + "** (" + rs.nVenc + " documentos), más de 30 días " + MM(rs.v30) + ", vence esta semana " + MM(rs.sem) + ".\n\n" + tabla(["Cliente", "Vencido", "Días máx."], cl.slice(0, 12).map(c => [c.cli, MM(c.venc), c.maxDias])); } catch (e) {} }
@@ -9268,7 +9350,7 @@ body.cl2-on #crmMeta,body.cl2-on #crmLista>.crm-tools,body.cl2-on #crmEstado,bod
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   const mesTxt = () => { try { return typeof nombreMes === "function" ? nombreMes() : MESES[new Date().getMonth()]; } catch (e) { return "el mes"; } };
   const EST = { falta: ["Le falta comprar", "#9A5B00", "#FFF1DC", "#E0A43A"], riesgo: ["En riesgo", "#B42318", "#FDECEA", "#E5484D"], perdido: ["Perdido", "#5B6874", "#EEF2F5", "#8A97A3"],
-    aldia: ["Al día", "#1C7A4E", "#E3F4EA", "#2E9E63"], sin: ["Sin compras este año", "#5B6874", "#EEF2F5", "#C9D3DB"] };
+    aldia: ["Al día", "#1C7A4E", "#E3F4EA", "#2E9E63"], sin: ["Sin compras este año", "#5B6874", "#EEF2F5", "#C9D3DB"], mora: ["Mora +180 días · fuera de planes", "#5B6874", "#EEF2F5", "#8A97A3"] };
   function datos() {
     const cart = typeof SES !== "undefined" && SES && SES.vendedor ? SES.vendedor.cartera : "", todos = typeof sinCartera === "function" && sinCartera(cart);
     const L = clientesLocal().filter(c => (!cart || todos || c.vendedor === cart) );
@@ -9277,12 +9359,12 @@ body.cl2-on #crmMeta,body.cl2-on #crmLista>.crm-tools,body.cl2-on #crmEstado,bod
       let abc = ""; try { abc = typeof plAbcDe === "function" ? plAbcDe(c) : ""; } catch (e) {}
       let dx = null; try { dx = cx["r:" + String(c.rut || "").replace(/\./g, "").toUpperCase()] || cx["n:" + cxNorm(c.nombre)]; } catch (e) {}
       const venc = dx ? dx.venc || 0 : 0, np = Number(c.cotizacion_pendiente) || 0, y = Number(c.compra_2026) || 0;
-      const est = !(y > 0) && !(mes > 0) ? "sin" : d != null && d >= 90 && !(mes > 0) ? "perdido" : d != null && d >= 45 && !(mes > 0) ? "riesgo" : falta > 0 ? "falta" : "aldia";
-      const prio = falta + venc * 0.5 + np * 0.5 + (est === "riesgo" ? hab * 0.8 : est === "perdido" ? hab * 0.5 : 0) + ({ A: 3e5, B: 1e5 }[abc] || 0);
+      const est = moraGrande(c) ? "mora" : !(y > 0) && !(mes > 0) ? "sin" : d != null && d >= 90 && !(mes > 0) ? "perdido" : d != null && d >= 45 && !(mes > 0) ? "riesgo" : falta > 0 ? "falta" : "aldia";
+      const prio = est === "mora" ? 0 : falta + venc * 0.5 + np * 0.5 + (est === "riesgo" ? hab * 0.8 : est === "perdido" ? hab * 0.5 : 0) + ({ A: 3e5, B: 1e5 }[abc] || 0);
       return { c, hab, mes, falta, d, abc, venc, np, est, prio, y, sinUb: !(c.lat && c.lng) }; });
   }
   const FIL = [["todos", "Todos", () => true], ["falta", "Les falta comprar", x => x.est === "falta"], ["riesgo", "En riesgo", x => x.est === "riesgo"], ["perdido", "Perdidos", x => x.est === "perdido"],
-    ["aldia", "Al día", x => x.est === "aldia"], ["deuda", "Con deuda vencida", x => x.venc > 0], ["np", "Con nota de pedido", x => x.np > 0], ["sin", "Sin compras este año", x => x.est === "sin"]];
+    ["aldia", "Al día", x => x.est === "aldia"], ["deuda", "Con deuda vencida", x => x.venc > 0], ["np", "Con nota de pedido", x => x.np > 0], ["sin", "Sin compras este año", x => x.est === "sin"], ["mora", "Mora +180 días (fuera de planes)", x => x.est === "mora"]];
   const ORD = [["prio", "Prioridad"], ["compra", "Mayor compra"], ["reciente", "Última compra"], ["dias", "Más días sin compra"], ["nombre", "Nombre"]];
   const ordenar = l => { const by = { prio: (a, b) => b.prio - a.prio, compra: (a, b) => b.hab - a.hab || b.y - a.y, reciente: (a, b) => (a.d == null ? 1e9 : a.d) - (b.d == null ? 1e9 : b.d),
       dias: (a, b) => (b.d == null ? -1 : b.d) - (a.d == null ? -1 : a.d), nombre: (a, b) => String(a.c.nombre).localeCompare(String(b.c.nombre), "es") }[ST.ord] || ((a, b) => b.prio - a.prio); return l.sort(by); };
@@ -10763,7 +10845,7 @@ body:has(#rdOv) #snBtn,body:has(#rdOv) #iaBtn,body:has(#rdOv) #navBotones{displa
     const miCart = new Set(); CL.forEach((c, i) => { if (c && iy >= 0 && nr(c[2]) === nr(V[iy])) miCart.add(i); });
     let fD = 0, fY = 0; const vend = {}, prodM = {}, ult = {}, cliY = {}; R.forEach(r => { const y = r[8] || B.anio, v = Number(r[5]) || 0, f = y * 10000 + r[2] * 100 + (r[3] || 1);
       if (y === cy && r[2] === cm && r[7] !== tv) { fD += v; vend[V[r[7]]] = (vend[V[r[7]]] || 0) + v; if (r[7] === iy) fY += v; const p = P[r[1]]; if (p) prodM[p[0]] = (prodM[p[0]] || 0) + (Number(r[4]) || 0); }
-      if (r[7] !== tv && v > 0 && r[0] > 0 && !tfI.has(r[0]) && (miCart.size ? miCart.has(r[0]) : r[7] === iy)) { if (!ult[r[0]] || f > ult[r[0]]) ult[r[0]] = f; if (y === cy || y === cy - 1) cliY[r[0]] = (cliY[r[0]] || 0) + v; } });
+      if (r[7] !== tv && v > 0 && r[0] > 0 && !tfI.has(r[0]) && !moraGrande(CL[r[0]]) && (miCart.size ? miCart.has(r[0]) : r[7] === iy)) { if (!ult[r[0]] || f > ult[r[0]]) ult[r[0]] = f; if (y === cy || y === cy - 1) cliY[r[0]] = (cliY[r[0]] || 0) + v; } });
     let mD = 0; try { mD = HB.meta(cy, cm) || 0; } catch (x) {} const mY = Number(B.metaMes) === cm ? Number((B.metas || {})[V[iy]]) || 0 : 0;
     const pend = (B.cots || []).filter(c => nr(c[3]) === nr(yo) || nr(c[4]) === nr(yo)), pendD = (B.cots || []).reduce((t, c) => t + (Number(c[7]) || 0), 0), pendY = pend.reduce((t, c) => t + (Number(c[7]) || 0), 0), nPend = new Set(pend.map(c => c[0])).size;
     const hoyD = new Date(), dd = f => Math.round((hoyD - new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100)) / 864e5);
@@ -10828,7 +10910,7 @@ body:has(#rdOv) #snBtn,body:has(#rdOv) #iaBtn,body:has(#rdOv) #navBotones{displa
   if (typeof applyFilter !== "function" || typeof renderMore !== "function" || !document.getElementById("rows") || typeof PRODS === "undefined") return;
   const N = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const tipoDe = g => { const n = N(g); return /humed|lata/.test(n) ? "humedo" : /snack|premio/.test(n) ? "snacks" : /arena/.test(n) ? "arenas" : /suplement/.test(n) ? "suplementos" : /seco|alimento/.test(n) ? "seco" : "otros"; };
-  const esVet = p => /ownat\s+care/i.test(p.d || "") || /(^|[^a-z])vet([^a-z]|$)/i.test(p.d || "") || tipoDe(p.g) === "suplementos";
+  const esVet = p => /ownat\s+care/i.test(p.d || "") || /(^|[^a-z])vet([^a-z]|$)/i.test(p.d || "") || tipoDe(p.g) === "suplementos" || /dermocosm/i.test(p.g || "");
   const tipoP = p => (p._pbk === undefined ? (p._pbk = esVet(p) ? "vet" : tipoDe(p.g)) : p._pbk);
   const espDe = g => { const n = N(g); return /perro/.test(n) && !/gato/.test(n) ? "perro" : /gato|arena/.test(n) && !/perro/.test(n) ? "gato" : "ambos"; };
   const pasaEsp = (p, e) => !e || espDe(p.g) === e || espDe(p.g) === "ambos";
@@ -12082,8 +12164,8 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
     tab("Top 40 clientes por venta " + cy, ["Cliente", "Comuna", cy + " $", (cy - 1) + " $", MES[cm - 1] + " $", "Mes anterior $", "SKU " + MES[cm - 1], "SKU " + cy, "Última compra"],
       ks.sort((a, b) => ck[b].a - ck[a].a).slice(0, 40).map(k => { const w = ck[k], c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(w.a), pz(w.b), pz(w.m), pz(w.m1), skuN(w), skuA(w), fU(w.ult)]; }));
     tab("Por recuperar: compraron en los 3 meses anteriores y aún no compran en " + MES[cm - 1] + " (mayor venta primero)", ["Cliente", "Comuna", "Venta 3 meses anteriores $", "Última compra"],
-      ks.filter(k => ck[k].m <= 0 && ck[k].u3 > 0).sort((a, b) => ck[b].u3 - ck[a].u3).slice(0, 40).map(k => { const c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(ck[k].u3), fU(ck[k].ult)]; }));
-    const dorm = ks.filter(k => ck[k].m <= 0 && ck[k].u3 <= 0); if (dorm.length) L.push("Sin compra hace más de 3 meses (o nunca): " + dorm.length + " clientes: " + dorm.sort((a, b) => ck[b].ult - ck[a].ult).slice(0, 30).map(k => limpio((CL[k] || [])[0] || "?") + " (" + fU(ck[k].ult) + ")").join("; ") + ".");
+      ks.filter(k => ck[k].m <= 0 && ck[k].u3 > 0 && !moraGrande(CL[k])).sort((a, b) => ck[b].u3 - ck[a].u3).slice(0, 40).map(k => { const c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(ck[k].u3), fU(ck[k].ult)]; }));
+    const dorm = ks.filter(k => ck[k].m <= 0 && ck[k].u3 <= 0 && !moraGrande(CL[k])); if (dorm.length) L.push("Sin compra hace más de 3 meses (o nunca): " + dorm.length + " clientes: " + dorm.sort((a, b) => ck[b].ult - ck[a].ult).slice(0, 30).map(k => limpio((CL[k] || [])[0] || "?") + " (" + fU(ck[k].ult) + ")").join("; ") + ".");
     /* productos y categorías */
     const pk = {}, ct = {}; MR.forEach(r => { const i = info[r[1]]; if (!i) return; const y = an(r), k = y * 100 + r[2], q = Number(r[4]) || 0, val = Number(r[5]) || 0, w = pk[i.cod] = pk[i.cod] || { i, a: 0, au: 0, m: 0, mu: 0, u4: 0, cl: new Set() };
       if (y === cy) { w.a += val; w.au += q; const c = ct[i.ma || i.cat] = ct[i.ma || i.cat] || { a: 0, m: 0 }; c.a += val; if (k === act) c.m += val; } if (k === act) { w.m += val; w.mu += q; } if (hace(k) >= 0 && hace(k) <= 3) { w.u4 += q; if (val > 0) w.cl.add(r[0]); } });
@@ -12321,7 +12403,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
       const V12 = {}, U = {}; B.rows.forEach(r => { if (r[7] === tv) return; const c = CL[r[0]]; if (!c || !mio(c[2]) || /CLIENTE\s+BOLETA/i.test(String(c[0] || ""))) return;
         const t = Date.UTC(r[8] || B.anio, r[2] - 1, r[3] || 1); if (t <= d12 || t > tC) return; V12[r[0]] = (V12[r[0]] || 0) + (+r[5] || 0); if (+r[5] > 0 && (!U[r[0]] || t > U[r[0]])) U[r[0]] = t; });
       const ped = pedidosMios().filter(abierto), cots = B.cots || [], loc = (() => { try { return typeof clientesLocal === "function" ? clientesLocal() : []; } catch (e) { return []; } })();
-      const L = Object.keys(U).map(Number).filter(i => { const d = Math.round((tC - U[i]) / DIA); return d >= 31 && d <= 60 && V12[i] > 0; }).map(i => { const c = CL[i] || [], n = nor(c[0]), rt = nrut(c[4]);
+      const L = Object.keys(U).map(Number).filter(i => { const d = Math.round((tC - U[i]) / DIA); return d >= 31 && d <= 60 && V12[i] > 0 && !moraGrande(CL[i]); }).map(i => { const c = CL[i] || [], n = nor(c[0]), rt = nrut(c[4]);
         const docs = (() => { try { return typeof cxDeCliente === "function" ? cxDeCliente({ nombre: c[0], rut: c[4] || "" }) : []; } catch (e) { return []; } })();
         const f = loc.find(x => nor(x.nombre) === n || (rt && nrut(x.rut) === rt)) || null;
         const enRuta = ped.some(p => nor(p.cliente) === n || (rt && nrut(p.rut) === rt)) || cots.some(x => nor(x[2]) === n);
@@ -13455,6 +13537,28 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   }
   window.hwfPiqueo = { pdf: p => generar("PDF de piqueo", [p], "piq"), pdfVarios: L => generar("PDF de piqueo de varios pedidos", L, "piq"), pdfFacturar: p => imprimirFactura(p), armar: armarPdf,
     pesoDeProducto, ordenPiqueo, lineas, totales, resumen, estado: resumen, sincronizar: () => leerRemotos(true), pendientes: nPend, soloLectura: SOLO, abrir: id => { UI.vista = "det"; UI.id = id; pintarPiq(); } };
+})();
+</script>
+<script>/* patch_mora180 · enganches */
+(function () {
+  var W = window;
+  ["syCall", "syLlamar"].forEach(function (nm) { var f = W[nm]; if (typeof f !== "function" || f.__mora) return;
+    var g = function () { var p = f.apply(this, arguments); try { if (p && typeof p.then === "function") p.then(function (r) { W.moraRecibe(r); }, function () {}); } catch (e) {} return p; };
+    g.__mora = 1; try { W[nm] = g; } catch (e) {} });
+  /* Plan de ventas (planCalc: reactivar dormidos, sin compra 30/60/90, ampliar surtido, A/B/C, reactivados): sin los excluidos */
+  if (typeof planCalc === "function" && !planCalc.__mora) { var _pc = planCalc, X0 = "\u0000mora";
+    planCalc = function (Dd, o) { try { var cd = o.cartDe, inc = o.incluye, memo = {};
+      var o2 = Object.assign({}, o, { cartDe: function (r) { var k = r[0], m = memo[k]; if (m === undefined) m = memo[k] = W.moraGrande((Dd.clientes || [])[k] || ""); return m ? X0 : cd(r); }, incluye: function (c) { return c !== X0 && inc(c); } });
+      return _pc.call(this, Dd, o2); } catch (e) { return _pc.apply(this, arguments); } };
+    planCalc.__mora = 1; }
+})();
+</script>
+<script>/* patch_mora180 · nota en la agenda (Ventas) */
+(function () {
+  if (typeof pintarAgenda !== "function" || pintarAgenda.__mora) return;
+  var _pa = pintarAgenda;
+  pintarAgenda = function () { var r = _pa.apply(this, arguments); try { var b = document.getElementById("crmAgenda"); if (b && !b.querySelector(".mora-n")) { var h = moraNota({ docsFn: cxMios, manual: false }); if (h) b.insertAdjacentHTML("beforeend", h); } } catch (e) {} return r; };
+  pintarAgenda.__mora = 1;
 })();
 </script>
 </body>
