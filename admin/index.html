@@ -4605,6 +4605,8 @@ function calLeer(cambios) {
   return E;
 }
 const calLink = s => calEsc(s).replace(/(https?:\/\/[^\s<"]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');   /* patch_calendario_links */
+const calMarcas = () => { const s = new Set(["Agility", "Agility+", "Clean Cat", "Cool&clean", "Dog Evolution", "Goodwell", "Ikai", "Oxymed", "Ownat", "Poema", "Proterline", "Puranatura", "Sieger", "Turkat"]);
+  try { (((window.__PUB && window.__PUB.prods) || (typeof hwfProds === "function" && hwfProds()) || [])).forEach(p => { const m = String(p.m || "").trim(); if (m) s.add(m.charAt(0) + m.slice(1).toLowerCase()); }); } catch (e) {} return [...s].sort((a, b) => a.localeCompare(b, "es")); };   /* patch_calendario_marca */
 let calOcup = false;
 async function calBajar() {
   if (calOcup) return false; calOcup = true;
@@ -4639,7 +4641,7 @@ function calCardHtml() {
   const it = e => { const [y, m, d] = e.fecha.split("-"), propio = CAL_admin || e.por === CAL_quien();
     return `<li class="cal-it${e.fecha === hoy ? " hoy" : ""}"><div class="cal-f"><b>${Number(d)}</b><span>${CAL_MES[Number(m) - 1]}</span></div>
       <div class="cal-tx"><span class="cal-tp t${CAL_TIPOS.indexOf(e.tipo)}">${calEsc(e.tipo)}</span><b>${calEsc(e.titulo)}</b>
-        <small>${[e.hora ? e.hora + " h" : "todo el día", e.lugar, e.cliente, e.proveedor ? "Proveedor: " + e.proveedor : "", e.dirigida === "Interna" ? "Solo interna" : e.dirigida === "Clientes" ? "Para clientes" : ""].filter(Boolean).map(calLink).join(" · ")}</small>
+        <small>${[e.hora ? e.hora + " h" : "todo el día", e.lugar, e.cliente, e.marca ? "Marca: " + e.marca : "", e.proveedor ? "Proveedor: " + e.proveedor : "", e.dirigida === "Interna" ? "Solo interna" : e.dirigida === "Clientes" ? "Para clientes" : ""].filter(Boolean).map(calLink).join(" · ")}</small>
         ${e.nota ? `<small>${calLink(e.nota)}</small>` : ""}<small class="cal-por">${calEsc(e.por || "")}</small></div>
       <div class="cal-ac"><a href="${calEsc(calGcal(e))}" target="_blank" rel="noopener" title="Agregar a mi Google Calendar">+ Google</a>
         ${propio ? `<button type="button" data-cal-ed="${calEsc(e.id)}">Editar</button>` : ""}</div></li>`; };
@@ -4651,13 +4653,14 @@ function calCardHtml() {
       <ul class="cal-l">${pas.slice(0, 200).map(it).join("") || `<li class="cal-vacio">Aún no hay actividades realizadas.</li>`}</ul></details>`;
 }
 function calForm(o, alGuardar) {
-  o = o || { id: "EV-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), tipo: CAL_TIPOS[0], titulo: "", fecha: calHoy(), hora: "", lugar: "", cliente: "", nota: "", proveedor: "", dirigida: "" };   /* patch_calendario_campos */
+  o = o || { id: "EV-" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), tipo: CAL_TIPOS[0], titulo: "", fecha: calHoy(), hora: "", lugar: "", cliente: "", nota: "", proveedor: "", dirigida: "", marca: "" };   /* patch_calendario_campos */
   const nuevo = !CAL_get(CAL_K, {})[o.id], w = document.createElement("div"); w.className = "cal-modal";
   w.innerHTML = `<form class="cal-box"><h3>${nuevo ? "Nueva actividad del equipo" : "Editar actividad"}</h3>
     <label>Tipo<select name="tipo">${CAL_TIPOS.map(t => `<option${t === o.tipo ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <div class="cal-2"><label>Fecha<input name="fecha" type="date" required value="${calEsc(o.fecha)}"></label><label>Hora (opcional)<input name="hora" type="time" value="${calEsc(o.hora)}"></label></div>
     <label>Lugar<input name="lugar" maxlength="150" value="${calEsc(o.lugar)}" placeholder="Dirección o local"></label>
     <label>Cliente (opcional)<input name="cliente" list="calCli" maxlength="150" value="${calEsc(o.cliente)}"><datalist id="calCli">${CAL_clientes().slice(0, 600).map(n => `<option value="${calEsc(n)}"></option>`).join("")}</datalist></label>
+    <label>Marca (opcional)<input name="marca" list="calMar" maxlength="80" value="${calEsc(o.marca || "")}" placeholder="Elige una marca de HWF o escribe otra" autocomplete="off"><datalist id="calMar">${calMarcas().map(n => `<option value="${calEsc(n)}"></option>`).join("")}</datalist></label>
     <label>Proveedor (opcional)<input name="proveedor" maxlength="120" value="${calEsc(o.proveedor || "")}" placeholder="Ej.: Pets Market, Oxymed"></label>
     <label class="cal-dir" hidden>Capacitación dirigida a<select name="dirigida"><option value="">Elegir…</option><option value="Interna"${o.dirigida === "Interna" ? " selected" : ""}>Solo interna (equipo HWF)</option><option value="Clientes"${o.dirigida === "Clientes" ? " selected" : ""}>Para clientes</option></select></label>
     <label>Notas<textarea name="nota" rows="3" maxlength="600">${calEsc(o.nota)}</textarea></label>
@@ -4671,7 +4674,7 @@ function calForm(o, alGuardar) {
   if (!nuevo) w.querySelector(".cal-del").onclick = () => { if (confirm("¿Eliminar esta actividad del calendario del equipo?")) enviar(Object.assign({}, o, { borrado: true })); };
   f.onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f).entries());
     if (!v.fecha) return; const tit = [v.tipo, v.cliente.trim() || v.lugar.trim()].filter(Boolean).join(" · ");   /* sin campo «Título» (pedido de gerencia 08-11-2026) */
-    enviar(Object.assign({}, o, { tipo: v.tipo, titulo: tit, fecha: v.fecha, hora: v.hora, lugar: v.lugar.trim(), cliente: v.cliente.trim(), nota: v.nota.trim(), proveedor: (v.proveedor || "").trim(), dirigida: v.tipo === "Capacitación" ? (v.dirigida || "") : "", borrado: false })); };
+    enviar(Object.assign({}, o, { tipo: v.tipo, titulo: tit, fecha: v.fecha, hora: v.hora, lugar: v.lugar.trim(), cliente: v.cliente.trim(), nota: v.nota.trim(), proveedor: (v.proveedor || "").trim(), marca: (v.marca || "").trim(), dirigida: v.tipo === "Capacitación" ? (v.dirigida || "") : "", borrado: false })); };
   { const dl = f.querySelector(".cal-dir"), sync = () => { const c = f.tipo.value === "Capacitación"; dl.hidden = !c; f.dirigida.required = c; }; f.tipo.addEventListener("change", sync); sync(); }
   setTimeout(() => f.fecha.focus(), 50);
 }
@@ -5321,7 +5324,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203155535";
+const HWF_VER = "20261203155929";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
