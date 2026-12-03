@@ -2162,7 +2162,7 @@ function rowHTML(p){
     <img class="thumb" src="${th}" alt="" data-hf="${esc(p.i)}" data-hc="1" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="hwfFotoErr(this)">
     <div class="info"><div class="desc">${esc(p.d)} <span class="cod-d" style="white-space:nowrap;font-size:.8em;font-weight:700;color:var(--muted)">· Cód. ${esc(p.s || p.i)}</span></div>
       <div class="codes num"><span>${esc(p.o || "Unidad")}${(Number(p.u) || 1) > 1 ? " · múltiplo " + p.u : ""}</span></div>
-      <div class="tags">${(hwfNv(p) || window.__CONT && (window.__CONT.novedades || []).some(n => (n.productos || []).map(String).includes(String(p.i)) && (!n.desde || n.desde <= new Date().toISOString().slice(0, 10)) && (!n.hasta || new Date().toISOString().slice(0, 10) <= n.hasta))) ? `<span class="tag" style="background:#0B3146;color:#fff">NUEVO</span>` : ""}<span class="tag">${esc(p.g)}${hwfCatNueva(p.g)?" · nueva categoría":""}</span>${p.pr?`<span class="tag promo">${esc(p.pr)}</span>`:""}</div></div>
+      <div class="tags">${(hwfNv(p) || window.__CONT && (window.__CONT.novedades || []).some(n => (n.productos || []).map(String).includes(String(p.i)) && (!n.desde || n.desde <= new Date().toISOString().slice(0, 10)) && (!n.hasta || new Date().toISOString().slice(0, 10) <= n.hasta))) ? `<span class="tag" style="background:#0B3146;color:#fff">NUEVO</span>` : ""}<span class="tag">${esc(p.g)}${hwfCatNueva(p.g)?" · nueva categoría":""}</span>${window.hwfMarca&&window.hwfMarca(p.i)?`<span class="tag tag-marca">${esc(window.hwfMarca(p.i))}</span>`:""}${p.pr?`<span class="tag promo">${esc(p.pr)}</span>`:""}</div></div>
     <div class="price num"><span class="lst"${L.d>0?"":" hidden"}>${fmt(p.p)}</span><span class="net" data-u>${fmt(u)}</span><span class="umv">neto por unidad · mín. ${p.u}</span></div>
     <div class="dsc"><span class="lbl">Desc. %</span><span style="display:flex;align-items:center;gap:4px"><input class="num" data-d type="text" inputmode="decimal" value="${String(L.d).replace(".",",")}" aria-label="Descuento % de ${esc(p.d)}"><span>%</span></span></div>
     <div class="qty"><button type="button" data-m aria-label="Restar ${p.u}">−</button><input class="num" data-q type="number" inputmode="numeric" min="0" step="${p.u}" value="${L.q||""}" placeholder="0" aria-label="Cantidad de ${esc(p.d)}, múltiplos de ${p.u}"><button type="button" data-p aria-label="Sumar ${p.u}">+</button></div>
@@ -7361,7 +7361,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203155929";
+const HWF_VER = "20261203160238";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10125,6 +10125,27 @@ try { if (document.getElementById("crmInicio") && SES) pintarInicio(); } catch (
   applyFilter = function () { const r = _af.apply(this, arguments); filtrar(); return r; };
   g.addEventListener("change", () => { opciones(); filtrar(); }); const o = document.getElementById("fOcasion"); if (o) o.addEventListener("change", filtrar);
   s.addEventListener("change", () => applyFilter()); opciones();
+})();
+</script>
+<script>/* patch_marca_pedido: filtro por marca en el pedido */
+(function () {
+  if (typeof applyFilter !== "function" || typeof PRODS === "undefined" || !document.getElementById("fGrupo")) return;
+  const MA = {}, K = "hwf-marcas", bonito = m => m.charAt(0) + m.slice(1).toLowerCase();
+  const cargar = L => { (L || []).forEach(p => { if (p && p.m) MA[String(p.i)] = String(p.m); }); };
+  cargar((window.__PUB && window.__PUB.prods) || []);
+  if (!Object.keys(MA).length) { try { const c = JSON.parse(localStorage.getItem(K) || "{}"); Object.keys(c).forEach(i => { MA[i] = c[i]; }); } catch (e) {} }
+  window.hwfMarca = i => { const m = MA[String(i)]; return m ? bonito(m) : ""; };
+  const g = document.getElementById("fTipo") || document.getElementById("fGrupo"); let s = null;
+  const armar = () => { const marcas = [...new Set(Object.values(MA))].sort((a, b) => a.localeCompare(b, "es")); if (!marcas.length) return;
+    const v = s ? s.value : ""; if (!s) { s = document.createElement("select"); s.id = "fMarca"; s.setAttribute("aria-label", "Marca"); s.className = g.className; s.style.cssText = g.style.cssText; g.after(s); s.addEventListener("change", () => applyFilter()); }
+    s.innerHTML = '<option value="">Todas las marcas</option>' + marcas.map(m => `<option value="${m.replace(/"/g, "&quot;")}">${bonito(m)}</option>`).join(""); s.value = v; };
+  const _af = applyFilter;
+  applyFilter = function () { const r = _af.apply(this, arguments), m = s && s.value; if (!m) return r;
+    filtered = filtered.filter(p => MA[String(p.i)] === m); $("rows").innerHTML = ""; shown = 0; renderMore(); $("count").textContent = `${fmtN(filtered.length)} de ${fmtN(PRODS.length)} productos`;
+    if (!filtered.length) $("rows").innerHTML = '<div class="empty">No hay productos de esa marca con estos filtros.</div>'; return r; };
+  armar(); if (s) applyFilter();
+  try { fetch("../datos/publicos.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.prods) return; const antes = JSON.stringify(MA); cargar(j.prods);
+    if (JSON.stringify(MA) === antes) return; try { localStorage.setItem(K, JSON.stringify(MA)); } catch (e) {} armar(); applyFilter(); }).catch(() => {}); } catch (e) {}
 })();
 </script>
 <style>/* patch_qrregistro */
