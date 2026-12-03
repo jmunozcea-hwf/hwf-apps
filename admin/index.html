@@ -1333,7 +1333,7 @@ function npRitmo(cots, Y, M, n, real, lim, ant) {
   return { np, tot };
 }
 </script>
-<script>/* hwfAutoAct (liviano): revisa version.json y recarga sola al volver a la app si hay versión nueva */(function(){var t0=0,oc=0;function raiz(){return location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/,"/")}function ocupado(){var a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}function chk(){if(Date.now()-t0<60000||!navigator.onLine)return;t0=Date.now();fetch(raiz()+"version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){var v=typeof HWF_VER!=="undefined"?String(HWF_VER):"";if(!j||!j.v||!v||String(j.v)<=v||ocupado())return;var k="hwf-autoact-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){return}location.reload()}).catch(function(){})}document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){oc=Date.now();return}if(oc&&Date.now()-oc>=600000)chk();oc=0})})();</script>
+<script>/* hwfAutoAct (liviano): revisa version.json y recarga sola al volver a la app si hay versión nueva */(function(){var t0=0,oc=0;function raiz(){return location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/,"/")}function ocupado(){var a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}function chk(){if(Date.now()-t0<60000||!navigator.onLine)return;t0=Date.now();fetch(raiz()+"version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){var v=typeof HWF_VER!=="undefined"?String(HWF_VER):"";if(!j||!j.v||!v||String(j.v)<=v||ocupado())return;var k="hwf-autoact-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){return}/* patch_autoact_suave */ var enInicio=false;try{enInicio=(typeof MODO!=="undefined"&&MODO==="inicio")}catch(e){}if(enInicio){location.reload();return}if(document.getElementById("hwfNvBan"))return;var d=document.createElement("div");d.id="hwfNvBan";d.setAttribute("role","status");d.style.cssText="position:fixed;left:12px;right:12px;bottom:76px;z-index:99999;background:#0B3147;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)";d.innerHTML="<span>Hay una versión nueva de la app</span><button type=\"button\" style=\"background:#fff;color:#0B3147;border:0;border-radius:8px;padding:7px 12px;font-weight:700\">Actualizar</button>";d.querySelector("button").onclick=function(){location.reload()};document.body.appendChild(d)}).catch(function(){})}document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){oc=Date.now();return}if(oc&&Date.now()-oc>=600000)chk();oc=0})})();</script>
 <style>.p14t td,.p14t th{white-space:nowrap;padding:6px 8px}.p14t td:first-child{white-space:normal;min-width:110px}</style><style>/* patch_cardvar */:root{--card:var(--surface)}</style>
 <script>/* patch_notasflujo:head (29-11-2026): grupo de cada nota/pedido en el flujo; lo usan el avance de meta, Pedidos y Notas de la app */
 window.nfGrupoEtapa = e => ({ validado: "def", en_preparacion: "def", despachado: "fac", en_ruta: "fac", entregado: "fac", incidencia: "fac", anulado: "anu" })[e] || "pen";
@@ -5336,7 +5336,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203174420";
+const HWF_VER = "20261203180115";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9646,7 +9646,7 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
   const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
   const conf = () => { try { if (typeof SYC === "function") return SYC(); } catch (e) {} try { if (typeof syCfg === "function") return syCfg(); } catch (e) {} try { if (typeof cfg === "function") return cfg(); } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c || !c.url) return { ok: false, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google aún no tiene esta función: espera unos minutos y vuelve a intentar." }; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google aún no tiene esta función: espera unos minutos y vuelve a intentar." }; } }
     catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
   const ST = { L: null, dias: 30, o: "todos", v: "", q: "", cargando: false, err: "", t: 0 };
   /* 27-11-2026 (gerencia: «carga de pedidos muy lenta»): la última lista queda guardada en el equipo y se muestra al instante;
@@ -9820,7 +9820,7 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
   const MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][new Date().getMonth()];
   const conf = () => { try { if (typeof SYC === "function") return SYC(); } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c || !c.url) return { ok: false, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
   const KEY = "hwf-admcli";
   const ST = { L: null, v: "", e: "falta", q: "", o: "prio", com: "", n: 60, cargando: false, err: "" };
   try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.c) ST.L = s.c; ST.v = localStorage.getItem(KEY + "-v") || ""; } catch (e) {}
@@ -10034,7 +10034,7 @@ html,body{max-width:100%;overflow-x:clip}
   const es = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const hh = t => { if (!t) return ""; const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + (new Date().toDateString() === d.toDateString() ? "" : " del " + d.getDate() + "-" + (d.getMonth() + 1)); };
   async function llamar(d) { const c = SYC(); if (!c || !c.url) return { ok: false, error: "Primero conecta HWF con el script (Menú → Datos)." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
   let E = null, ocupado = false, tPoll = null;
   function texto() { if (!E) return ["Revisando…", ""]; if (!E.ok) return [E.error || "No se pudo leer el estado.", "ba"];
     const n = (E.archivos || []).length;
@@ -10453,7 +10453,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   const conf = () => { try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión a internet." }; } }
   const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -10949,7 +10949,7 @@ body.m-b2b #crmMeta{display:none!important}
   const conf = () => { try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión a internet." }; } }
   const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -11107,7 +11107,7 @@ body.m-b2b #crmMeta{display:none!important}
   const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function" || typeof eval(f) === "function") { const c = eval(f)(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
     catch (e) { return { ok: false, red: true }; } }
   const ST = { L: [], R: null, t: 0, cargando: false };
   const pend = () => ST.L.filter(a => !a.resuelto);
@@ -11236,7 +11236,7 @@ body.m-b2b #crmMeta{display:none!important}
   const conf = () => { try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión a internet." }; } }
   const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -12373,7 +12373,7 @@ const FCN = (function () {
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function") { const c = window[f](); if (c && c.url) return c; } } catch (e) {} }
     try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conn(); if (!c) return null;
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const vend = () => { try { return (typeof SES !== "undefined" && SES && SES.vendedor) || null; } catch (e) { return null; } };
   const habiles = (y, m, hasta) => { let n = 0; const fin = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(fin, hasta || fin); d++) { const w = new Date(y, m - 1, d).getDay(), k = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); if (w && w < 6 && !FER.has(k)) n++; } return n; };
   const tabla = L => (t, cab, filas) => { if (!filas.length) return; L.push("", "## " + t, cab.join(" | ")); filas.forEach(f => L.push(f.map(limpio).join(" | "))); };
@@ -12672,7 +12672,7 @@ const FCN = (function () {
   const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
   const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = eval(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conf(); if (!c) return null;
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const umbral = () => { try { const v = Math.round(Number(localStorage.getItem(UK))); return v >= 1 && v <= 180 ? v : 21; } catch (e) { return 21; } };
   const setUmbral = v => { try { localStorage.setItem(UK, String(v)); } catch (e) {} };
   const PROV_OTRO = "Otros / proveedor inactivo";   /* etiqueta de HWF_PROV_OTRO (script/Codigo.gs) */
@@ -14115,7 +14115,7 @@ const DEMN = (function () {
 
   /* ---------- conexión con el script ---------- */
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
-  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   let IA = null;
   async function responder(q, hist, usu) { const X = calc();
     if (!X) return { ok: true, local: true, respuesta: "Todavía no hay datos de ventas y stock para calcular la demanda." };
@@ -14211,7 +14211,7 @@ const DEMN = (function () {
 <script>/* patch_monitorweb: estado de hwf.cl en Gerencia (franja roja, detalle, «Para hoy», aviso al volver) */
 (function () {
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
-  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const LSg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const LSs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -14792,7 +14792,7 @@ const CDX = (function () {
   const K = "hwf-cd";
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
       try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
   const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
@@ -16334,5 +16334,17 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
 })();
 </script>
 <script>/* patch_piqueo_admin */</script>
+<script>/* patch_piqueo_icono */
+(function () {
+  const SEL = ['[data-m="piq"]', '[data-sm="piq"]'], HTML = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-piq" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2A65A"/><stop offset="1" stop-color="#D9772B"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-piq)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/></g></svg>';
+  const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; SEL.forEach(s => p.querySelectorAll(s + " .sn-e").forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = HTML; e.dataset.ic = "1"; } })); };
+  const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true }); }, 300);
+})();
+</script>
+<script>/* patch_pedidos_timeout */
+window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
+  let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
+  try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
+</script>
 </body>
 </html>

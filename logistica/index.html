@@ -198,7 +198,7 @@ const COMUNAS = {"linares": [-35.8467, -71.5931], "rancagua": [-34.1708, -70.744
 
 /* ===== conexión (misma que las otras apps) ===== */
 const cfg = () => lsGet("cfg", null);
-async function syLlamar(c, d) { try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); const o = JSON.parse(await r.text());
+async function syLlamar(c, d) { try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); const o = JSON.parse(await r.text());
     if (o && o.ok === false && (o.clave === false || /clave no coincide/i.test(o.error || ""))) { localStorage.removeItem("hwf-log:cfg"); alert("La clave guardada ya no es la del script de Google. Vuelve a conectar."); location.reload(); }
     return o; } catch (e) { return { ok: false, red: true, error: "Sin conexión a internet o el script no respondió." }; } }
 function dec(t) { t = String(t || "").replace(/\s+/g, ""); try { t = decodeURIComponent(t); } catch (e) {} const m = t.match(/HWF1:([A-Za-z0-9+\/=_-]+)/); if (!m) return null;
@@ -550,7 +550,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203174420";
+const HWF_VER = "20261203180115";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2385,7 +2385,7 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
   const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
   const conf = () => { try { if (typeof SYC === "function") return SYC(); } catch (e) {} try { if (typeof syCfg === "function") return syCfg(); } catch (e) {} try { if (typeof cfg === "function") return cfg(); } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c || !c.url) return { ok: false, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google aún no tiene esta función: espera unos minutos y vuelve a intentar." }; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google aún no tiene esta función: espera unos minutos y vuelve a intentar." }; } }
     catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
   const ST = { L: null, dias: 30, o: "todos", v: "", q: "", cargando: false, err: "", t: 0 };
   /* 27-11-2026 (gerencia: «carga de pedidos muy lenta»): la última lista queda guardada en el equipo y se muestra al instante;
@@ -2655,7 +2655,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   const conf = () => { try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google." };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión a internet." }; } }
   const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -3048,7 +3048,7 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
   const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function" || typeof eval(f) === "function") { const c = eval(f)(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
     catch (e) { return { ok: false, red: true }; } }
   const ST = { L: [], R: null, t: 0, cargando: false };
   const pend = () => ST.L.filter(a => !a.resuelto);
@@ -3393,7 +3393,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function") { const c = window[f](); if (c && c.url) return c; } } catch (e) {} }
     try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conn(); if (!c) return null;
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const vend = () => { try { return (typeof SES !== "undefined" && SES && SES.vendedor) || null; } catch (e) { return null; } };
   const habiles = (y, m, hasta) => { let n = 0; const fin = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(fin, hasta || fin); d++) { const w = new Date(y, m - 1, d).getDay(), k = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); if (w && w < 6 && !FER.has(k)) n++; } return n; };
   const tabla = L => (t, cab, filas) => { if (!filas.length) return; L.push("", "## " + t, cab.join(" | ")); filas.forEach(f => L.push(f.map(limpio).join(" | "))); };
@@ -3569,7 +3569,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
   const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = eval(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conf(); if (!c) return null;
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const umbral = () => { try { const v = Math.round(Number(localStorage.getItem(UK))); return v >= 1 && v <= 180 ? v : 21; } catch (e) { return 21; } };
   const setUmbral = v => { try { localStorage.setItem(UK, String(v)); } catch (e) {} };
   const PROV_OTRO = "Otros / proveedor inactivo";   /* etiqueta de HWF_PROV_OTRO (script/Codigo.gs) */
@@ -3953,7 +3953,7 @@ const DEMN = (function () {
 
   /* ---------- conexión con el script ---------- */
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
-  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   let IA = null;
   async function responder(q, hist, usu) { const X = calc();
     if (!X) return { ok: true, local: true, respuesta: "Todavía no hay datos de ventas y stock para calcular la demanda." };
@@ -4603,7 +4603,7 @@ const CDX = (function () {
   const K = "hwf-cd";
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
       try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
   const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
@@ -6420,5 +6420,10 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   if (!envolver()) { let n = 0; const t = setInterval(() => { if (envolver() || ++n > 120) clearInterval(t); }, 500); }
   window.hwfPiqueoNP = { pendientes: npPend };
 })();
+</script>
+<script>/* patch_pedidos_timeout */
+window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
+  let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
+  try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
 </script>
 </body></html>

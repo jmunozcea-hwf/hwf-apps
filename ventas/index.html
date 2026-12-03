@@ -282,7 +282,7 @@ function npRitmo(cots, Y, M, n, real, lim, ant) {
   return { np, tot };
 }
 </script>
-<script>/* hwfAutoAct (liviano): revisa version.json y recarga sola al volver a la app si hay versión nueva */(function(){var t0=0,oc=0;function raiz(){return location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/,"/")}function ocupado(){var a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}function chk(){if(Date.now()-t0<60000||!navigator.onLine)return;t0=Date.now();fetch(raiz()+"version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){var v=typeof HWF_VER!=="undefined"?String(HWF_VER):"";if(!j||!j.v||!v||String(j.v)<=v||ocupado())return;var k="hwf-autoact-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){return}location.reload()}).catch(function(){})}document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){oc=Date.now();return}if(oc&&Date.now()-oc>=600000)chk();oc=0})})();</script>
+<script>/* hwfAutoAct (liviano): revisa version.json y recarga sola al volver a la app si hay versión nueva */(function(){var t0=0,oc=0;function raiz(){return location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/,"/")}function ocupado(){var a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}function chk(){if(Date.now()-t0<60000||!navigator.onLine)return;t0=Date.now();fetch(raiz()+"version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){var v=typeof HWF_VER!=="undefined"?String(HWF_VER):"";if(!j||!j.v||!v||String(j.v)<=v||ocupado())return;var k="hwf-autoact-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){return}/* patch_autoact_suave */ var enInicio=false;try{enInicio=(typeof MODO!=="undefined"&&MODO==="inicio")}catch(e){}if(enInicio){location.reload();return}if(document.getElementById("hwfNvBan"))return;var d=document.createElement("div");d.id="hwfNvBan";d.setAttribute("role","status");d.style.cssText="position:fixed;left:12px;right:12px;bottom:76px;z-index:99999;background:#0B3147;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)";d.innerHTML="<span>Hay una versión nueva de la app</span><button type=\"button\" style=\"background:#fff;color:#0B3147;border:0;border-radius:8px;padding:7px 12px;font-weight:700\">Actualizar</button>";d.querySelector("button").onclick=function(){location.reload()};document.body.appendChild(d)}).catch(function(){})}document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){oc=Date.now();return}if(oc&&Date.now()-oc>=600000)chk();oc=0})})();</script>
 <style>.cli-fant{display:block;font-weight:600;color:var(--muted,#5B6874);font-size:.86em;margin-top:2px}.cli-top .cli-fant{display:inline;font-size:.82em}</style><style>.p14t td,.p14t th{white-space:nowrap;padding:6px 8px}.p14t td:first-child{white-space:normal;min-width:110px}</style><style>/* patch_cardvar */:root{--card:var(--surface)}</style>
 <script>/* patch_notasflujo:head (29-11-2026): grupo de cada nota/pedido en el flujo; lo usan el avance de meta, Pedidos y Notas de la app */
 window.nfGrupoEtapa = e => ({ validado: "def", en_preparacion: "def", despachado: "fac", en_ruta: "fac", entregado: "fac", incidencia: "fac", anulado: "anu" })[e] || "pen";
@@ -7362,7 +7362,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203174420";
+const HWF_VER = "20261203180115";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10715,7 +10715,7 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
   const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
   const conf = () => { try { if (typeof SYC === "function") return SYC(); } catch (e) {} try { if (typeof syCfg === "function") return syCfg(); } catch (e) {} try { if (typeof cfg === "function") return cfg(); } catch (e) {} return null; };
   async function llamar(d) { const c = conf(); if (!c || !c.url) return { ok: false, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google aún no tiene esta función: espera unos minutos y vuelve a intentar." }; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google aún no tiene esta función: espera unos minutos y vuelve a intentar." }; } }
     catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
   const ST = { L: null, dias: 30, o: "todos", v: "", q: "", cargando: false, err: "", t: 0 };
   /* 27-11-2026 (gerencia: «carga de pedidos muy lenta»): la última lista queda guardada en el equipo y se muestra al instante;
@@ -11598,7 +11598,7 @@ body.m-b2b #crmMeta{display:none!important}
   const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function" || typeof eval(f) === "function") { const c = eval(f)(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true };
     try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
-      const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); }
     catch (e) { return { ok: false, red: true }; } }
   const ST = { L: [], R: null, t: 0, cargando: false };
   const pend = () => ST.L.filter(a => !a.resuelto);
@@ -12128,7 +12128,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { if (typeof window[f] === "function") { const c = window[f](); if (c && c.url) return c; } } catch (e) {} }
     try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
   async function llamar(d) { const c = conn(); if (!c) return null;
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const vend = () => { try { return (typeof SES !== "undefined" && SES && SES.vendedor) || null; } catch (e) { return null; } };
   const habiles = (y, m, hasta) => { let n = 0; const fin = new Date(y, m, 0).getDate(); for (let d = 1; d <= Math.min(fin, hasta || fin); d++) { const w = new Date(y, m - 1, d).getDay(), k = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); if (w && w < 6 && !FER.has(k)) n++; } return n; };
   const tabla = L => (t, cab, filas) => { if (!filas.length) return; L.push("", "## " + t, cab.join(" | ")); filas.forEach(f => L.push(f.map(limpio).join(" | "))); };
@@ -12304,7 +12304,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
   const conf = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = eval(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conf(); if (!c) return null;
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const umbral = () => { try { const v = Math.round(Number(localStorage.getItem(UK))); return v >= 1 && v <= 180 ? v : 21; } catch (e) { return 21; } };
   const setUmbral = v => { try { localStorage.setItem(UK, String(v)); } catch (e) {} };
   const PROV_OTRO = "Otros / proveedor inactivo";   /* etiqueta de HWF_PROV_OTRO (script/Codigo.gs) */
@@ -12526,7 +12526,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
 <script>/* patch_monitorweb: aviso discreto en Ventas si el portal B2B está caído */
 (function () {
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
-  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
+  async function llamar(d) { const c = conn(); if (!c) return null; try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return null; } }
   const LSg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
   const LSs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -12899,7 +12899,7 @@ const CDX = (function () {
   const K = "hwf-cd";
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
   async function llamar(d) { const c = conn(); if (!c) return { ok: false, sinConexion: true, error: "Esta app no está conectada al script de Google." };
-    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
+    try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text();
       try { return JSON.parse(t); } catch (e) { return { ok: false, red: true, error: "El script de Google no respondió bien." }; } }
     catch (e) { return { ok: false, red: true, error: "Sin conexión." }; } }
   const lg = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
@@ -13811,6 +13811,11 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   document.head.insertAdjacentHTML("beforeend", "<style>body.m-int #crmMeta{display:none!important}</style>");
   try { const jb = NAV_ORDEN.findIndex(x => x[0] === "bi"); if (jb >= 0) NAV_ORDEN.splice(jb, 1); } catch (e) { }   /* patch_inteligencia_solo: BI fuera del menú y del deslizar */ /* patch_inteligencia_solo */
 })();
+</script>
+<script>/* patch_pedidos_timeout */
+window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
+  let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
+  try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
 </script>
 </body>
 </html>
