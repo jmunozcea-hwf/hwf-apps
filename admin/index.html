@@ -1470,7 +1470,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
   <section class="sec" id="s-mas" hidden>
     <div class="seg" id="masSeg">
       <button type="button" data-m="plan" aria-pressed="true">Plan de ventas</button>
-      <button type="button" data-m="actividades" aria-pressed="false">Calendario del equipo</button>
+      <button type="button" data-m="actividades" aria-pressed="false">Actividades</button>
       <button type="button" data-m="abast" aria-pressed="false">Abastecimiento</button>
       <button type="button" data-m="provee" aria-pressed="false">Pago a proveedores</button>
       <button type="button" data-m="catalogo" aria-pressed="false">Documentos</button>
@@ -4604,6 +4604,7 @@ function calLeer(cambios) {
     if (!o || !o.ev || !o.id) return; if (o.tipo === "Activación de producto") o.tipo = "Activación"; const a = E[o.id]; if (!a || String(o.t || "") >= String(a.t || "")) E[o.id] = o; });
   return E;
 }
+const calLink = s => calEsc(s).replace(/(https?:\/\/[^\s<"]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');   /* patch_calendario_links */
 let calOcup = false;
 async function calBajar() {
   if (calOcup) return false; calOcup = true;
@@ -4638,8 +4639,8 @@ function calCardHtml() {
   const it = e => { const [y, m, d] = e.fecha.split("-"), propio = CAL_admin || e.por === CAL_quien();
     return `<li class="cal-it${e.fecha === hoy ? " hoy" : ""}"><div class="cal-f"><b>${Number(d)}</b><span>${CAL_MES[Number(m) - 1]}</span></div>
       <div class="cal-tx"><span class="cal-tp t${CAL_TIPOS.indexOf(e.tipo)}">${calEsc(e.tipo)}</span><b>${calEsc(e.titulo)}</b>
-        <small>${[e.hora ? e.hora + " h" : "todo el día", e.lugar, e.cliente].filter(Boolean).map(calEsc).join(" · ")}</small>
-        ${e.nota ? `<small>${calEsc(e.nota)}</small>` : ""}<small class="cal-por">${calEsc(e.por || "")}</small></div>
+        <small>${[e.hora ? e.hora + " h" : "todo el día", e.lugar, e.cliente].filter(Boolean).map(calLink).join(" · ")}</small>
+        ${e.nota ? `<small>${calLink(e.nota)}</small>` : ""}<small class="cal-por">${calEsc(e.por || "")}</small></div>
       <div class="cal-ac"><a href="${calEsc(calGcal(e))}" target="_blank" rel="noopener" title="Agregar a mi Google Calendar">+ Google</a>
         ${propio ? `<button type="button" data-cal-ed="${calEsc(e.id)}">Editar</button>` : ""}</div></li>`; };
   return `<div class="cal-top"><div><h3>📅 Calendario del equipo</h3><small>Ferias, activaciones, capacitaciones y otras actividades</small></div>
@@ -5317,7 +5318,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203150140";
+const HWF_VER = "20261203154942";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9512,7 +9513,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 <script>/* patch_actividades: Admin → Más → Actividades */
 (function () {
   if (typeof calMontar !== "function" || typeof pintarMas !== "function") return;
-  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.actividades = "Calendario del equipo"; } catch (e) {}
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.actividades = "Actividades"; } catch (e) {}
   const pintar = () => { const mb = document.getElementById("masBody"); if (!mb || (typeof vistaMas !== "undefined" && vistaMas !== "actividades")) return;
     mb.innerHTML = '<div class="cal-card act" id="calAct"></div>'; calMontar(document.getElementById("calAct"), pintar); };
   const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "actividades") return pintar(); return _pm.apply(this, arguments); };
@@ -11380,7 +11381,7 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero"]], ["Equipo", ["m:actividades", "m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:cubo", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -11629,7 +11630,6 @@ body.m-b2b #crmMeta{display:none!important}
 .dp-tabs button{flex:1 0 auto;white-space:nowrap;border:0;background:none;border-radius:10px;padding:9px 12px;font:inherit;font-weight:800;font-size:.86rem;color:var(--muted,#5B6874);cursor:pointer}
 .dp-tabs button[aria-pressed="true"]{background:var(--surface,#fff);color:#0B3146;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .dp-oc,.sn-g.dp-vacio{display:none!important}
-#snPanel [data-m="actividades"],#masSeg [data-m="actividades"],#sideSub [data-sm="actividades"],
 #snPanel [data-m="mail"],#masSeg [data-m="mail"],#sideSub [data-sm="mail"],.mg-tabs [data-mg="m:mail"],
 #snPanel [data-m="instagram"],#masSeg [data-m="instagram"],#sideSub [data-sm="instagram"],.mg-tabs [data-mg="m:instagram"],
 #snPanel [data-m="linkedin"],#masSeg [data-m="linkedin"],#sideSub [data-sm="linkedin"],
@@ -11691,7 +11691,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   if (APP === "admin" || APP === "administracion") {
     /* 29-11-2026: entradas quitadas en la depuración. Además de la regla CSS (ver ADM_MENU), se marcan hidden y display:none inline
        (gana a cualquier hoja) en la grilla «Más», el submenú lateral y el menú ☰, en cualquier ancho y aunque otro código las vuelva a crear. */
-    const QUITADAS = APP === "admin" ? ["actividades", "mail", "instagram", "linkedin", "roi", "invita", "ranking", "plan"] : ["actividades", "mail", "instagram", "linkedin", "roi", "invita"];
+    const QUITADAS = APP === "admin" ? ["mail", "instagram", "linkedin", "roi", "invita", "ranking", "plan"] : ["mail", "instagram", "linkedin", "roi", "invita"];
     extra.push(() => QUITADAS.forEach(k => document.querySelectorAll('#masSeg [data-m="' + k + '"], #snPanel [data-m="' + k + '"], #sideSub [data-sm="' + k + '"]').forEach(b => {
       if (!b.hidden) b.hidden = true; if (b.style.getPropertyValue("display") !== "none" || b.style.getPropertyPriority("display") !== "important") b.style.setProperty("display", "none", "important"); })));
   }

@@ -4629,6 +4629,7 @@ function calLeer(cambios) {
     if (!o || !o.ev || !o.id) return; if (o.tipo === "Activación de producto") o.tipo = "Activación"; const a = E[o.id]; if (!a || String(o.t || "") >= String(a.t || "")) E[o.id] = o; });
   return E;
 }
+const calLink = s => calEsc(s).replace(/(https?:\/\/[^\s<"]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');   /* patch_calendario_links */
 let calOcup = false;
 async function calBajar() {
   if (calOcup) return false; calOcup = true;
@@ -4663,8 +4664,8 @@ function calCardHtml() {
   const it = e => { const [y, m, d] = e.fecha.split("-"), propio = CAL_admin || e.por === CAL_quien();
     return `<li class="cal-it${e.fecha === hoy ? " hoy" : ""}"><div class="cal-f"><b>${Number(d)}</b><span>${CAL_MES[Number(m) - 1]}</span></div>
       <div class="cal-tx"><span class="cal-tp t${CAL_TIPOS.indexOf(e.tipo)}">${calEsc(e.tipo)}</span><b>${calEsc(e.titulo)}</b>
-        <small>${[e.hora ? e.hora + " h" : "todo el día", e.lugar, e.cliente].filter(Boolean).map(calEsc).join(" · ")}</small>
-        ${e.nota ? `<small>${calEsc(e.nota)}</small>` : ""}<small class="cal-por">${calEsc(e.por || "")}</small></div>
+        <small>${[e.hora ? e.hora + " h" : "todo el día", e.lugar, e.cliente].filter(Boolean).map(calLink).join(" · ")}</small>
+        ${e.nota ? `<small>${calLink(e.nota)}</small>` : ""}<small class="cal-por">${calEsc(e.por || "")}</small></div>
       <div class="cal-ac"><a href="${calEsc(calGcal(e))}" target="_blank" rel="noopener" title="Agregar a mi Google Calendar">+ Google</a>
         ${propio ? `<button type="button" data-cal-ed="${calEsc(e.id)}">Editar</button>` : ""}</div></li>`; };
   return `<div class="cal-top"><div><h3>📅 Calendario del equipo</h3><small>Ferias, activaciones, capacitaciones y otras actividades</small></div>
@@ -8982,7 +8983,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203150140";
+const HWF_VER = "20261203154942";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
