@@ -4673,7 +4673,7 @@ function calForm(o, alGuardar) {
     else { const p = w.querySelector(".cal-err"); p.hidden = false; p.textContent = "No se pudo guardar: " + ((r && r.error) || "sin conexión"); b.disabled = false; b.textContent = "Guardar"; } };
   if (!nuevo) w.querySelector(".cal-del").onclick = () => { if (confirm("¿Eliminar esta actividad del calendario del equipo?")) enviar(Object.assign({}, o, { borrado: true })); };
   f.onsubmit = e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f).entries());
-    if (!v.fecha) return; const tit = [v.tipo, v.cliente.trim() || v.lugar.trim()].filter(Boolean).join(" · ");   /* sin campo «Título» (pedido de gerencia 08-11-2026) */
+    if (!v.fecha) return; const tit = [v.tipo, v.cliente.trim() || (v.marca || "").trim() || v.lugar.trim()].filter(Boolean).join(" · ");   /* patch_calendario_titulo */   /* sin campo «Título» (pedido de gerencia 08-11-2026) */
     enviar(Object.assign({}, o, { tipo: v.tipo, titulo: tit, fecha: v.fecha, hora: v.hora, lugar: v.lugar.trim(), cliente: v.cliente.trim(), nota: v.nota.trim(), proveedor: (v.proveedor || "").trim(), marca: (v.marca || "").trim(), dirigida: v.tipo === "Capacitación" ? (v.dirigida || "") : "", borrado: false })); };
   { const dl = f.querySelector(".cal-dir"), sync = () => { const c = f.tipo.value === "Capacitación"; dl.hidden = !c; f.dirigida.required = c; }; f.tipo.addEventListener("change", sync); sync(); }
   setTimeout(() => f.fecha.focus(), 50);
@@ -5324,7 +5324,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203160238";
+const HWF_VER = "20261203161742";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
