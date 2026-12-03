@@ -1745,8 +1745,9 @@ function anotarVenta() {
 }
 
 /* ================= dashboard comparativo (diario, semanal, mensual, anual, YTD, YTG) ================= */
-let dashVista = "mensual", dashCat = "", dashProd = "";
-const pasaFiltro = (D, r) => (!dashCat || (D.productos[r[0]] || [])[1] === dashCat) && (!dashProd || String(r[0]) === dashProd);
+let dashVista = "mensual", dashCat = "", dashProd = "", dashMarca = "";   /* patch_marca_tienda */
+const mkProd = p => { try { return window.hwfMarcaDe ? window.hwfMarcaDe((p || [])[2]) : ""; } catch (e) { return ""; } };
+const pasaFiltro = (D, r) => (!dashCat || (D.productos[r[0]] || [])[1] === dashCat) && (!dashProd || String(r[0]) === dashProd) && (!dashMarca || mkProd(D.productos[r[0]]) === dashMarca);
 function ventaPorDia() { const D = DATA(), V = {}; if (!D) return V; D.rows.forEach(r => { if (!pasaFiltro(D, r)) return; const f = `${r[6]}-${String(r[1]).padStart(2, "0")}-${String(r[2]).padStart(2, "0")}`; V[f] = (V[f] || 0) + r[4]; }); return V; }
 const sumaRango = (V, a, b) => { let s = 0; for (const f in V) if (f >= a && f <= b) s += V[f]; return s; };
 const menos1 = f => `${Number(f.slice(0, 4)) - 1}${f.slice(4)}`;
@@ -1773,7 +1774,7 @@ function pintarDash() {
   const yt = filas[0] && filas[0].ytg ? filas[0] : null;
   box.innerHTML = `<div class="t-card"><h2>Dashboard de ventas Hellywoof <small>datos de Defontana al ${esc(corte.split("-").reverse().join("-"))}</small></h2>
       <div class="t-seg">${[["diario", "Diario"], ["semanal", "Semanal"], ["mensual", "Mensual"], ["anual", "Anual"], ["ytd", "YTD"], ["ytg", "YTG"]].map(([k, t]) => `<button type="button" data-dv="${k}" aria-pressed="${dashVista === k}">${t}</button>`).join("")}</div>
-      <div class="t-row"><select id="dProd" style="flex:2;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:9px"><option value="">Todos los productos</option>${D.productos.map((p, i) => [p, i]).sort((a, b) => a[0][0].localeCompare(b[0][0], "es")).map(([p, i]) => `<option value="${i}" ${String(i) === dashProd ? "selected" : ""}>${esc(p[0])}</option>`).join("")}</select></div>
+      <div class="t-row">${(() => { const MK = [...new Set(D.productos.map(mkProd).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")); return MK.length ? `<select id="dMarca" aria-label="Marca" style="flex:1;min-width:140px;border:1px solid var(--line);border-radius:10px;padding:9px"><option value="">Todas las marcas</option>${MK.map(m => `<option${m === dashMarca ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : ""; })()}<select id="dProd" style="flex:2;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:9px"><option value="">Todos los productos</option>${D.productos.map((p, i) => [p, i]).filter(x => !dashMarca || mkProd(x[0]) === dashMarca).sort((a, b) => a[0][0].localeCompare(b[0][0], "es")).map(([p, i]) => `<option value="${i}" ${String(i) === dashProd ? "selected" : ""}>${esc(p[0])}</option>`).join("")}</select></div>
       ${yt ? `<div class="t-kpis"><div class="t-kpi"><span>Meta por vender (plan)</span><b>${mm(yt.mt)}</b><small>${esc(yt.a.split("-").reverse().join("-"))} al 31-12</small></div>
         <div class="t-kpi"><span>Mismo período ${Y - 1}</span><b>${mm(yt.ly)}</b><small>${yt.ly ? (yt.mt >= yt.ly ? "+" : "") + Math.round((yt.mt / yt.ly - 1) * 100) + "% para cumplir" : ""}</small></div>
         <div class="t-kpi"><span>Necesario por día</span><b>${mm(yt.dias ? yt.mt / yt.dias : 0)}</b><small>${yt.dias} días de tienda</small></div>
@@ -1801,6 +1802,7 @@ function pintarDash() {
       ${tP.map(o => `<tr><td>${esc(o.n)}</td><td>${esc(o.c)}</td><td>${mm(o.v)}</td><td>${mm(o.ly)}</td><td>${pc(o.v, o.ly)}</td><td>${Math.round(o.q)}</td></tr>`).join("") || '<tr><td colspan="6" class="t-vacio">Sin ventas.</td></tr>'}</tbody></table></div></div>`);
   box.querySelectorAll("[data-dv]").forEach(b => b.onclick = () => { dashVista = b.dataset.dv; pintarDash(); });
   $("dProd").onchange = e => { dashProd = e.target.value; pintarDash(); };
+  if ($("dMarca")) $("dMarca").onchange = e => { dashMarca = e.target.value; dashProd = ""; pintarDash(); };
 }
 
 /* ================= paso a paso para una venta efectiva ================= */
@@ -2373,7 +2375,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203180926";
+const HWF_VER = "20261203181816";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -2574,7 +2576,7 @@ body.log-sn main{padding-bottom:0!important}
     const tam = cen.reduce((t, x) => t + x.length, 0);
     return new Blob(partes.concat(cen, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(arch.length), u16(arch.length), u32(tam), u32(off), u16(0)))]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); }
   /* ---------- filas → .xlsx ---------- */
-  function xlsx(filas, hoja) { const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+  function xlsx(filas, hoja) { filas = window.hwfMarcaCol ? window.hwfMarcaCol(filas) : filas; const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
     const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
     const cab = filas.findIndex(r => r.filter(v => v !== "" && v != null).length >= 2), anchos = [];
     const sd = filas.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => { if (v === "" || v == null) return ""; const ref = col(ci) + (ri + 1), st = ri === cab ? ' s="1"' : "";
@@ -4203,5 +4205,23 @@ html body .bar{bottom:0!important}
   if (document.body) ini(); else document.addEventListener("DOMContentLoaded", ini);
   window.hwfMesSinVentas = mesSin;
 })();
+</script>
+<script>/* patch_marca_excel */
+/* patch_marca_gerencia */
+window.hwfMarcaDe = (function () { const HM = {}, K = "hwf-marcas", bonito = m => m ? m.charAt(0) + m.slice(1).toLowerCase() : "";
+  const cargar = L => { (L || []).forEach(p => { if (p && p.m) { HM[String(p.i)] = String(p.m); HM[String(p.s || p.i)] = String(p.m); } }); };
+  cargar((window.__PUB && window.__PUB.prods) || []);
+  if (!Object.keys(HM).length) { try { const c = JSON.parse(localStorage.getItem(K) || "{}"); Object.keys(c).forEach(i => { HM[i] = c[i]; }); } catch (e) {} }
+  try { fetch("../datos/publicos.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.prods) return; const a = JSON.stringify(HM); cargar(j.prods); if (JSON.stringify(HM) === a) return;
+    try { localStorage.setItem(K, JSON.stringify(HM)); } catch (e) {} try { if (document.getElementById("proM") && typeof pintarProductos === "function") pintarProductos(); } catch (e) {} }).catch(() => {}); } catch (e) {}
+  const f = cod => bonito(HM[String(cod == null ? "" : cod).replace(/'/g, "").trim()] || ""); f.lista = () => [...new Set(Object.values(HM))].map(bonito).sort((a, b) => a.localeCompare(b, "es")); return f; })();
+
+window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window.hwfMarcaDe !== "function") return F;
+  const cab = F.findIndex(r => Array.isArray(r) && r.filter(v => v !== "" && v != null).length >= 2); if (cab < 0) return F;
+  const H = F[cab].map(v => String(v == null ? "" : v).trim().toLowerCase()); if (H.some(h => h === "marca")) return F;
+  const ic = H.findIndex(h => /^(c[oó]digo|sku|cod\.?|c[oó]d\.? producto|c[oó]digo producto)$/.test(h)), ip = H.findIndex(h => /^(producto|descripci[oó]n|nombre|nombre producto|art[ií]culo)$/.test(h));
+  if (ic < 0 || ip < 0) return F; if (F.slice(cab + 1).some(r => !Array.isArray(r) || !r.length || r.every(v => v === "" || v == null))) return F;   /* hoja de varios bloques: no se toca */
+  let n = 0; const O = F.map((r, i) => { if (i < cab || !Array.isArray(r)) return r; const m = i === cab ? "Marca" : (r[ic] != null && r[ic] !== "" ? window.hwfMarcaDe(r[ic]) : ""); if (i > cab && m) n++; const c = r.slice(); c.splice(ip + 1, 0, m); return c; });
+  return n ? O : F; } catch (e) { return F; } };
 </script>
 </body></html>

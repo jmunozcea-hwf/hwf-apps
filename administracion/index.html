@@ -7467,7 +7467,7 @@ function npVer(n) {
     const tam = cen.reduce((t, x) => t + x.length, 0);
     return new Blob(partes.concat(cen, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(arch.length), u16(arch.length), u32(tam), u32(off), u16(0)))]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); }
   /* ---------- filas → .xlsx ---------- */
-  function xlsx(filas, hoja) { const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+  function xlsx(filas, hoja) { filas = window.hwfMarcaCol ? window.hwfMarcaCol(filas) : filas; const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
     const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
     const cab = filas.findIndex(r => r.filter(v => v !== "" && v != null).length >= 2), anchos = [];
     const sd = filas.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => { if (v === "" || v == null) return ""; const ref = col(ci) + (ri + 1), st = ri === cab ? ' s="1"' : "";
@@ -8998,7 +8998,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203180926";
+const HWF_VER = "20261203181816";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10228,6 +10228,15 @@ function mnMetaV(v) { try { const B = typeof D !== "undefined" ? D : null, k = Y
       return _pc.call(this, Dd, o2); } catch (e) { return _pc.apply(this, arguments); } };
     planCalc.__mora = 1; }
 })();
+</script>
+<script>/* patch_marca_excel */
+window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window.hwfMarcaDe !== "function") return F;
+  const cab = F.findIndex(r => Array.isArray(r) && r.filter(v => v !== "" && v != null).length >= 2); if (cab < 0) return F;
+  const H = F[cab].map(v => String(v == null ? "" : v).trim().toLowerCase()); if (H.some(h => h === "marca")) return F;
+  const ic = H.findIndex(h => /^(c[oó]digo|sku|cod\.?|c[oó]d\.? producto|c[oó]digo producto)$/.test(h)), ip = H.findIndex(h => /^(producto|descripci[oó]n|nombre|nombre producto|art[ií]culo)$/.test(h));
+  if (ic < 0 || ip < 0) return F; if (F.slice(cab + 1).some(r => !Array.isArray(r) || !r.length || r.every(v => v === "" || v == null))) return F;   /* hoja de varios bloques: no se toca */
+  let n = 0; const O = F.map((r, i) => { if (i < cab || !Array.isArray(r)) return r; const m = i === cab ? "Marca" : (r[ic] != null && r[ic] !== "" ? window.hwfMarcaDe(r[ic]) : ""); if (i > cab && m) n++; const c = r.slice(); c.splice(ip + 1, 0, m); return c; });
+  return n ? O : F; } catch (e) { return F; } };
 </script>
 </body>
 </html>

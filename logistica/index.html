@@ -550,7 +550,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203180926";
+const HWF_VER = "20261203181816";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1564,7 +1564,7 @@ body.log-sn main{padding-bottom:0!important}
     const tam = cen.reduce((t, x) => t + x.length, 0);
     return new Blob(partes.concat(cen, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(arch.length), u16(arch.length), u32(tam), u32(off), u16(0)))]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); }
   /* ---------- filas → .xlsx ---------- */
-  function xlsx(filas, hoja) { const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+  function xlsx(filas, hoja) { filas = window.hwfMarcaCol ? window.hwfMarcaCol(filas) : filas; const x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
     const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
     const cab = filas.findIndex(r => r.filter(v => v !== "" && v != null).length >= 2), anchos = [];
     const sd = filas.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => { if (v === "" || v == null) return ""; const ref = col(ci) + (ri + 1), st = ri === cab ? ' s="1"' : "";
@@ -6425,5 +6425,23 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
 window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
   let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
   try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
+</script>
+<script>/* patch_marca_excel */
+/* patch_marca_gerencia */
+window.hwfMarcaDe = (function () { const HM = {}, K = "hwf-marcas", bonito = m => m ? m.charAt(0) + m.slice(1).toLowerCase() : "";
+  const cargar = L => { (L || []).forEach(p => { if (p && p.m) { HM[String(p.i)] = String(p.m); HM[String(p.s || p.i)] = String(p.m); } }); };
+  cargar((window.__PUB && window.__PUB.prods) || []);
+  if (!Object.keys(HM).length) { try { const c = JSON.parse(localStorage.getItem(K) || "{}"); Object.keys(c).forEach(i => { HM[i] = c[i]; }); } catch (e) {} }
+  try { fetch("../datos/publicos.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.prods) return; const a = JSON.stringify(HM); cargar(j.prods); if (JSON.stringify(HM) === a) return;
+    try { localStorage.setItem(K, JSON.stringify(HM)); } catch (e) {} try { if (document.getElementById("proM") && typeof pintarProductos === "function") pintarProductos(); } catch (e) {} }).catch(() => {}); } catch (e) {}
+  const f = cod => bonito(HM[String(cod == null ? "" : cod).replace(/'/g, "").trim()] || ""); f.lista = () => [...new Set(Object.values(HM))].map(bonito).sort((a, b) => a.localeCompare(b, "es")); return f; })();
+
+window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window.hwfMarcaDe !== "function") return F;
+  const cab = F.findIndex(r => Array.isArray(r) && r.filter(v => v !== "" && v != null).length >= 2); if (cab < 0) return F;
+  const H = F[cab].map(v => String(v == null ? "" : v).trim().toLowerCase()); if (H.some(h => h === "marca")) return F;
+  const ic = H.findIndex(h => /^(c[oó]digo|sku|cod\.?|c[oó]d\.? producto|c[oó]digo producto)$/.test(h)), ip = H.findIndex(h => /^(producto|descripci[oó]n|nombre|nombre producto|art[ií]culo)$/.test(h));
+  if (ic < 0 || ip < 0) return F; if (F.slice(cab + 1).some(r => !Array.isArray(r) || !r.length || r.every(v => v === "" || v == null))) return F;   /* hoja de varios bloques: no se toca */
+  let n = 0; const O = F.map((r, i) => { if (i < cab || !Array.isArray(r)) return r; const m = i === cab ? "Marca" : (r[ic] != null && r[ic] !== "" ? window.hwfMarcaDe(r[ic]) : ""); if (i > cab && m) n++; const c = r.slice(); c.splice(ip + 1, 0, m); return c; });
+  return n ? O : F; } catch (e) { return F; } };
 </script>
 </body></html>
