@@ -7363,7 +7363,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203191137";
+const HWF_VER = "20261203192306";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -13336,7 +13336,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
      Siempre se guarda primero en el equipo y se sincroniza en segundo plano (cola con reintento). El servidor fusiona por línea (gana la de t mayor).
      Ventas es de solo lectura (su clave no puede escribir): ve el estado y puede imprimir. */
   let permisoNo = false;
-  const SOLO = () => VEN || permisoNo;
+  const SOLO = () => permisoNo;   /* patch_piqueo_ventas_igual */
   const SY = { vuelo: {}, sinSrv: false, err: "", ult: 0, leyendo: false, okT: 0 };
   const esPermiso = e => /permiso|solo lectura|no autoriz|no tienes|sin acceso|no puede/i.test(String(e || ""));
   const sinFn = e => /a[uú]n no tiene esta funci|acci[oó]n (desconocida|no v[aá]lida)|no existe/i.test(String(e || ""));
@@ -13360,7 +13360,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   async function enviarRec(k) {
     const r = bd()[k]; if (!r || !r.pend || SOLO() || SY.vuelo[k]) return; SY.vuelo[k] = 1; const t0 = r.t;
     const lineas_ = Object.values(r.l).filter(l => l[5]).slice(0, 100).map(l => ({ k: l[5], ok: !!l[1], cant: l[2] != null ? l[2] : l[1] ? pedidaDe(l[0]) : null, motivo: String(l[3] || "").slice(0, 120), t: l[4] || 0 }));
-    const res = await H.llamar({ accion: "piqueoGuardar", app: LOG ? "logistica" : "admin", id: r.id || "", pedido: r.n, estado: r.es || "pendiente", lineas: lineas_, piqueadoPor: String(r.por || "").slice(0, 60), revisadoPor: String(r.rev || "").slice(0, 60), horaInicio: r.ini || "", horaFin: r.cerr ? (r.fin || "") : "", por: H.yo() || "" });
+    const res = await H.llamar({ accion: "piqueoGuardar", app: "ventas", id: r.id || "", pedido: r.n, estado: r.es || "pendiente", lineas: lineas_, piqueadoPor: String(r.por || "").slice(0, 60), revisadoPor: String(r.rev || "").slice(0, 60), horaInicio: r.ini || "", horaFin: r.cerr ? (r.fin || "") : "", por: H.yo() || "" });
     SY.vuelo[k] = 0;
     if (res && res.ocupado) { SY.err = "El servidor está ocupado: se reintenta solo."; setTimeout(() => enviarRec(k), 3000); }   /* ocupado: sigue en la cola y se reintenta */
     else if (res && res.ok && res.piqueo) { const p = porLlave(k); if (p) fusionar(p, res.piqueo); if (r.t === t0) r.pend = 0; SY.err = ""; SY.sinSrv = false; SY.okT = Date.now(); guardar(); repintarSeguro(); if (p && /^(piqueado|diferencias)$/.test(res.piqueo.estado || "")) enviarVictor(p, k, res.piqueo, 0); }   /* patch_piqueo_victor */
@@ -13369,7 +13369,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   async function enviarVictor(p, k, o, n) {   /* patch_piqueo_victor: hoja para facturar (PDF) → correo a Víctor, una vez por cierre */
     const r = bd()[k]; if (!r || SOLO()) return; const clave = String(o.horaFin || o.actualizado || "x").slice(0, 40); if (r.vic === clave || SY["v" + k]) return; SY["v" + k] = 1;
     try { const P = armarPdf([p], "fac"), by = P.bytes; let s = ""; for (let i = 0; i < by.length; i += 8192) s += String.fromCharCode.apply(null, Array.prototype.slice.call(by, i, i + 8192));
-      const res = await H.llamar({ accion: "piqueoPdf", app: LOG ? "logistica" : "admin", pedido: r.n || p.num || "", cliente: String(nomP(p.cliente) || "").slice(0, 80), diferencias: o.estado === "diferencias" ? 1 : 0, piqueadoPor: String(r.por || "").slice(0, 60), nombre: P.nombre, clave, pdf: btoa(s) });
+      const res = await H.llamar({ accion: "piqueoPdf", app: "ventas", pedido: r.n || p.num || "", cliente: String(nomP(p.cliente) || "").slice(0, 80), diferencias: o.estado === "diferencias" ? 1 : 0, piqueadoPor: String(r.por || "").slice(0, 60), nombre: P.nombre, clave, pdf: btoa(s) });
       if (res && res.ok) { r.vic = clave; guardar(); try { aviso("Hoja para facturar enviada a Víctor para imprimir."); } catch (e) {} }
       else if ((n || 0) < 5 && !(res && res.permiso === false)) setTimeout(() => enviarVictor(p, k, o, (n || 0) + 1), 30000); }
     catch (e) { if ((n || 0) < 5) setTimeout(() => enviarVictor(p, k, o, (n || 0) + 1), 30000); }
@@ -13382,7 +13382,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
     else if (res) { const e = String(res.error || ""); if (sinFn(e)) SY.sinSrv = true; else if (!esPermiso(e)) SY.err = e; }
     pintarSync(); }
   function pintarSync() { const e = host && host.querySelector("#pqSync"); if (!e) return; const n = nPend();
-    const t = VEN ? "Solo lectura: el avance lo marca Logística. Aquí ves el estado y puedes imprimir." : permisoNo ? "Solo lectura: esta clave no permite marcar el piqueo. Pide a Logística que lo marque." : SY.sinSrv ? "Guardado solo en este equipo (el servidor aún no tiene el piqueo compartido)."
+    const t = permisoNo ? "Solo lectura: esta clave no permite marcar el piqueo. Pide a Logística que lo marque." : SY.sinSrv ? "Guardado solo en este equipo (el servidor aún no tiene el piqueo compartido)."
       : n ? "⏳ " + n + (n === 1 ? " pedido pendiente" : " pedidos pendientes") + " de enviar" + (navigator.onLine === false || SY.err ? " (sin señal: se envía solo al volver)" : "") : "✓ Sincronizado";
     e.textContent = t; e.dataset.est = SOLO() ? "ro" : n ? "pend" : "ok"; }
   const libre = () => !(document.activeElement && host && host.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName));
