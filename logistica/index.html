@@ -549,7 +549,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203133608";
+const HWF_VER = "20261203144220";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -6279,7 +6279,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   /* ---------------------------------------------------------------- pantalla: lista de pedidos y piqueo de uno */
   const UI = { vista: "lista", id: null, f: "por", q: "" }; let host = null;
   const grupo = p => typeof window.nfGrupoEtapa === "function" ? window.nfGrupoEtapa(p.etapa) : "pen";
-  function candidatos() { const L = H.lista() || [], desde = hoyCL(-14); return L.filter(p => H.mio(p) && grupo(p) !== "anu" && (!["entregado", "despachado", "en_ruta"].includes(p.etapa) || !!reg(p)) /* patch_piqueo_entregado */ && (String(p.emision || "").slice(0, 10) >= desde || !!reg(p))).sort((a, b) => String(b.recibido || b.emision).localeCompare(String(a.recibido || a.emision))); }
+  function candidatos() { const L = H.lista() || [], desde = hoyCL(-14); return L.filter(p => H.mio(p) && grupo(p) !== "anu" && (!["entregado", "despachado", "en_ruta"].includes(p.etapa) || !!reg(p)) /* patch_piqueo_entregado */ && (String(p.emision || "").slice(0, 10) >= desde || !!reg(p) || !!p.np)).sort((a, b) => String(b.recibido || b.emision).localeCompare(String(a.recibido || a.emision))); }
   function pintarLista() {
     const L = H.lista(), todos = candidatos(), q = UI.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     const con = todos.map(p => ({ p, r: resumen(p) })), cuenta = { por: 0, ok: 0, todos: con.length };
@@ -6389,6 +6389,27 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   }
   window.hwfPiqueo = { pdf: p => generar("PDF de piqueo", [p], "piq"), pdfVarios: L => generar("PDF de piqueo de varios pedidos", L, "piq"), pdfFacturar: p => imprimirFactura(p), armar: armarPdf,
     pesoDeProducto, ordenPiqueo, lineas, totales, resumen, estado: resumen, sincronizar: () => leerRemotos(true), pendientes: nPend, soloLectura: SOLO, abrir: id => { UI.vista = "det"; UI.id = id; pintarPiq(); } };
+})();
+</script>
+<script>/* patch_piqueo_np */
+(function () {
+  const iso = s => { const m = /(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/.exec(String(s || "")); return m ? m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2) : String(s || "").slice(0, 10); };
+  const nrm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+  function npPend() {
+    let D = {}; try { D = (typeof DATA === "function" && DATA()) || {}; } catch (e) {}
+    const G = {}, ord = [];
+    (D.cots || []).forEach(c => { const k = String(c[0] == null ? "" : c[0]).trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(k)) return;
+      const o = G[k] = G[k] || (ord.push(k), { id: "np" + k, num: k, np: 1, emision: iso(c[1]), recibido: iso(c[1]), cliente: String(c[2] || ""), vend: String(c[4] || c[3] || ""), cart: String(c[4] || ""), comuna: "", entrega: "", despacho: "", etapa: "", estado: "NP Defontana pendiente de facturar", obs: "", items: [] });
+      o.items.push(["", String(c[6] == null ? "" : c[6]), Number(c[5]) || 0, 0]); });
+    const cl = {}; (D.clientes || []).forEach(c => { cl[nrm(c[0])] = c; });
+    return ord.map(k => { const o = G[k], c = cl[nrm(o.cliente)]; if (c && c[1]) o.comuna = String(c[1]); return o; });
+  }
+  function envolver() { const H = window.hwfPed; if (!H || H.__np || typeof H.lista !== "function") return false; const base = H.lista; H.__np = 1;
+    H.lista = function () { const L = base.apply(this, arguments); if (!L) return L; let N; try { N = npPend(); } catch (e) { return L; }
+      if (!N.length) return L; const ya = new Set(L.map(p => String(p.num || "").trim())); return L.concat(N.filter(p => !ya.has(p.num))); };
+    try { if (typeof window.hwfPedCb === "function") window.hwfPedCb(); } catch (e) {} return true; }
+  if (!envolver()) { let n = 0; const t = setInterval(() => { if (envolver() || ++n > 120) clearInterval(t); }, 500); }
+  window.hwfPiqueoNP = { pendientes: npPend };
 })();
 </script>
 </body></html>
