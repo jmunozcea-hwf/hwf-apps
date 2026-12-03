@@ -5338,7 +5338,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203181816";
+const HWF_VER = "20261203182333";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -16318,7 +16318,10 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
 (function () {
   const iso = s => { const m = /(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/.exec(String(s || "")); return m ? m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2) : String(s || "").slice(0, 10); };
   const nrm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
-  function npPend() {
+  function npPend() {   /* patch_piqueo_np_admin */
+    if (typeof npLista === "function") { let L = []; try { L = npLista(); } catch (e) {}
+      return L.filter(q => q.est === "pen" || q.est === "mod").map(q => ({ id: "np" + q.n, num: String(q.n), np: 1, emision: iso(q.f), recibido: iso(q.f), cliente: String(q.cl || ""), vend: String(q.cart || q.vd || ""), cart: String(q.cart || ""), comuna: "", entrega: "", despacho: "", etapa: "", estado: "NP Defontana pendiente de facturar", obs: "",
+        items: (q.lin || []).map(x => ["", String(x.d == null ? "" : x.d), Number(x.q) || 0, 0]) })); }
     let D = {}; try { D = (typeof DATA === "function" && DATA()) || {}; } catch (e) {}
     const G = {}, ord = [];
     (D.cots || []).forEach(c => { const k = String(c[0] == null ? "" : c[0]).trim(); if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(k)) return;
