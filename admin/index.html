@@ -1500,6 +1500,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="embudo" aria-pressed="false">Prospectos</button>
       <button type="button" data-m="cambios" aria-pressed="false">Cambios clientes</button>
       <button type="button" data-m="datos" aria-pressed="false">Datos</button>
+      <button type="button" data-m="uso" aria-pressed="false">Uso de las apps</button>
     </div>
     <div id="masBody" class="sec"></div>
   </section>
@@ -3191,8 +3192,9 @@ pintarAvance = function () {
 const NAV_TABS = ["res", "av", "ven", "cli", "pro", "inv", "mas"].filter(t => document.querySelector(`nav.bottom [data-t="${t}"]`));
 const NAV_TNOM = { res: "Resumen", av: "Avance", ven: "Vendedores", cli: "Clientes", pro: "Productos", mas: "Más" };
 const NAV_MAS = [...$("masSeg").querySelectorAll("[data-m]")].map(b => b.dataset.m);
-const NAV_MNOM = { plan: "Plan de ventas", ranking: "Ranking", zonas: "Zonas", terreno: "Terreno", cots: "NP Defontana", napp: "NP App", bonif: "Bonificados", piq: "Piqueo", cobranza: "Cobranza", embudo: "Prospectos", cambios: "Cambios clientes", datos: "Datos" };
+const NAV_MNOM = { plan: "Plan de ventas", ranking: "Ranking", zonas: "Zonas", terreno: "Terreno", cots: "NP Defontana", napp: "NP App", bonif: "Bonificados", piq: "Piqueo", cobranza: "Cobranza", embudo: "Prospectos", cambios: "Cambios clientes", datos: "Datos", uso: "Uso de las apps" };
 const NAV_MICO = {
+  uso: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
   piq: '<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
   ranking: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
   plan: '<path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/>',
@@ -5336,7 +5338,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203180115";
+const HWF_VER = "20261203180926";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11405,7 +11407,7 @@ body.m-b2b #crmMeta{display:none!important}
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
   const GA = [["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
-    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:cubo", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
+    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:cubo", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
     ord(); setTimeout(ord, 0); setTimeout(ord, 1500);   /* BI, Catálogos y Técnicas se agregan al cargar */ }
@@ -16345,6 +16347,30 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
 window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
   let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
   try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
+</script>
+<script>/* patch_uso_apps */
+(function () {
+  const conf = () => { try { if (typeof SYC === "function") return SYC(); } catch (e) {} try { if (typeof syCfg === "function") return syCfg(); } catch (e) {} return null; };
+  const ST = { dias: 14, R: null, err: "", cargando: false }, esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  async function cargar() { const c = conf(); ST.cargando = true; ST.err = ""; pintar(); if (!c || !c.url) { ST.cargando = false; ST.err = "Esta app no está conectada al script de Google."; return pintar(); }
+    try { const r = await fetch(c.url, { method: "POST", body: JSON.stringify({ clave: c.clave, accion: "usoVer", dias: ST.dias }) }), j = JSON.parse(await r.text()); if (j.ok) ST.R = j; else ST.err = j.error || "No se pudo consultar."; } catch (e) { ST.err = "No se pudo consultar (¿el script ya tiene esta función? espera unos minutos)."; }
+    ST.cargando = false; pintar(); }
+  const hm = m => m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min";
+  function pintar() { const mb = document.getElementById("masBody"); if (!mb || typeof vistaMas === "undefined" || vistaMas !== "uso") return; const R = ST.R;
+    const filas = R ? R.resumen.map(x => `<tr><td><b>${esc(x.vendedor)}</b></td><td class="num">${hm(x.minutos)}</td><td class="num">${x.aperturas}</td><td class="num">${x.diasConUso}</td><td>${esc((x.ultimo || "").replace(/^\d{4}-(\d\d)-(\d\d) /, "$2-$1 "))}</td><td>${x.vistas.map(v => esc(v.vista) + " " + v.minutos + "'").join(" · ")}</td></tr>`).join("") : "";
+    const dias = R ? R.porDia.slice(0, 7).map(d => `<details><summary><b>${esc(d.dia.slice(8, 10) + "-" + d.dia.slice(5, 7))}</b> · ${d.vendedores.length} vendedor(es) con uso</summary>${d.vendedores.map(x => `<div class="muted">${esc(x.vendedor)}: ${hm(x.minutos)} · abrió ${x.aperturas} vez/veces</div>`).join("")}</details>`).join("") : "";
+    mb.innerHTML = `<div class="card"><h2>Uso de la app de Ventas <span class="muted">últimos ${ST.dias} días</span></h2>
+      <div class="seg" id="usoSeg">${[7, 14, 30].map(n => `<button type="button" data-d="${n}" aria-pressed="${ST.dias === n}">${n} días</button>`).join("")}<button type="button" data-r="1">${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
+      ${ST.err ? `<p style="color:#B3261E;font-weight:700">${esc(ST.err)}</p>` : ""}
+      ${R ? `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Vendedor</th><th>Tiempo</th><th>Aperturas</th><th>Días</th><th>Última vez</th><th>Pantallas más usadas</th></tr></thead><tbody>${filas || '<tr><td colspan="6">Sin uso registrado en el período.</td></tr>'}</tbody></table></div>
+      ${R.sinUso.length ? `<p><b>No la abrieron en el período:</b> ${R.sinUso.map(esc).join(", ")}</p>` : ""}${dias}` : (ST.cargando ? "" : "")}
+      <p class="muted">Se mide solo la pantalla abierta y el tiempo, sin ubicación ni contenido. El informe diario llega por Telegram a las 8:20.</p></div>`;
+    const sg = document.getElementById("usoSeg"); if (sg) sg.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.d) { ST.dias = +b.dataset.d; cargar(); } else if (b.dataset.r) cargar(); }; }
+  const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "uso") { if (!ST.R && !ST.cargando) cargar(); else pintar(); return; } return _pm.apply(this, arguments); };
+  const SVG = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-uso" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7C6CF0"/><stop offset="1" stop-color="#4A3BC4"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-uso)"/><g fill="#fff"><rect x="7" y="17" width="4.5" height="8" rx="1.2"/><rect x="13.75" y="11" width="4.5" height="14" rx="1.2"/><rect x="20.5" y="7" width="4.5" height="18" rx="1.2"/></g></svg>';
+  const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="uso"] .sn-e, [data-sm="uso"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = SVG; e.dataset.ic = "1"; } }); };
+  const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true }); }, 300);
+})();
 </script>
 </body>
 </html>

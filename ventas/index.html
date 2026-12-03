@@ -7362,7 +7362,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203180115";
+const HWF_VER = "20261203180926";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -13816,6 +13816,21 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
 window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
   let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
   try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
+</script>
+<script>/* patch_uso_apps */
+(function () {
+  const AC = {}, D = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "m" : "c"; let abierto = false;
+  const cfg = () => { try { return typeof syCfg === "function" ? syCfg() : null; } catch (e) { return null; } };
+  const vend = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
+  const vista = () => { try { return MODO || "?"; } catch (e) { return "?"; } };
+  function marca(seg, v) { const n = vend(); if (!n) return; const k = n + "\u0001" + v; AC[k] = (AC[k] || 0) + seg; }
+  function tick() { if (document.hidden) return; if (!abierto && vend()) { abierto = true; marca(0, "abrio"); } marca(20, vista()); }
+  function flush() { const c = cfg(); if (!c || !c.url) return; const L = Object.keys(AC).map(k => { const p = k.split("\u0001"); return { vend: p[0], vista: p[1], seg: AC[k] }; }); if (!L.length) return;
+    const copia = Object.assign({}, AC); Object.keys(AC).forEach(k => delete AC[k]);
+    try { fetch(c.url, { method: "POST", keepalive: true, body: JSON.stringify({ clave: c.clave, accion: "usoApp", app: "ventas", d: D, ev: L }) }).then(r => r.text()).then(t => { try { if (!JSON.parse(t).ok) throw 0; } catch (e) { Object.keys(copia).forEach(k => AC[k] = (AC[k] || 0) + copia[k]); } }).catch(() => { Object.keys(copia).forEach(k => AC[k] = (AC[k] || 0) + copia[k]); }); } catch (e) {} }
+  setInterval(tick, 20000); setInterval(flush, 300000); setTimeout(tick, 4000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); else abierto = false; });
+})();
 </script>
 </body>
 </html>
