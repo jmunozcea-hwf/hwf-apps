@@ -5317,7 +5317,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203005614";
+const HWF_VER = "20261203021044";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -15829,6 +15829,19 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       var o2 = Object.assign({}, o, { cartDe: function (r) { var k = r[0], m = memo[k]; if (m === undefined) m = memo[k] = W.moraGrande((Dd.clientes || [])[k] || ""); return m ? X0 : cd(r); }, incluye: function (c) { return c !== X0 && inc(c); } });
       return _pc.call(this, Dd, o2); } catch (e) { return _pc.apply(this, arguments); } };
     planCalc.__mora = 1; }
+})();
+</script>
+<script>/* patch_cerrados_icono: «Clientes cerrados» con su ícono de color en «Más», en el panel Menú y en el submenú */
+(function () {
+  const ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-cerr\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FF8A6B\"/><stop offset=\"1\" stop-color=\"#D9483B\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-cerr)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9l2-5h14l2 5z\"/><path d=\"M5 9v11h14V9\"/><path d=\"M10 20v-5h4v5\"/></g></svg>"; let n = 0, raf = 0;
+  const poner = (e) => { if (!e || e.dataset.hic === "cerrados") return; const t = document.createElement("template"); t.innerHTML = ICO.replace(/hic-([a-z0-9]+)/g, "hic-$1-ce" + (++n));
+    const nuevo = t.content.firstChild; if (e.tagName.toLowerCase() === "svg" || e.classList.contains("sn-e") || e.classList.contains("emo")) { if (e.tagName.toLowerCase() === "svg") { e.replaceWith(nuevo); nuevo.dataset.hic = "cerrados"; } else { e.innerHTML = ""; e.appendChild(nuevo); e.dataset.hic = "cerrados"; } } };
+  const paso = () => { raf = 0; try {
+    document.querySelectorAll('#masSeg [data-m="cerrados"]').forEach(b => { if (!b.querySelector("svg.hic")) poner(b.querySelector(":scope > svg")); });
+    document.querySelectorAll('#snPanel [data-m="cerrados"] .sn-e, #snPanel [data-sm="cerrados"] .sn-e').forEach(poner);
+    document.querySelectorAll('#sideSub [data-sm="cerrados"]').forEach(b => { if (!b.querySelector("svg.hic")) { const a = b.querySelector(":scope > svg, :scope > .emo, :scope > .sn-e"); if (a) poner(a); } }); } catch (e) {} };
+  const pide = () => { if (!raf) raf = requestAnimationFrame(paso); };
+  new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); setInterval(pide, 1500); pide();
 })();
 </script>
 <script>/* patch_mora180 · pantalla «Clientes cerrados» (Gerencia) */

@@ -7354,7 +7354,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203005614";
+const HWF_VER = "20261203021044";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -13427,7 +13427,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
   /* ---------------------------------------------------------------- pantalla: lista de pedidos y piqueo de uno */
   const UI = { vista: "lista", id: null, f: "por", q: "" }; let host = null;
   const grupo = p => typeof window.nfGrupoEtapa === "function" ? window.nfGrupoEtapa(p.etapa) : "pen";
-  function candidatos() { const L = H.lista() || [], desde = hoyCL(-14); return L.filter(p => H.mio(p) && grupo(p) !== "anu" && (String(p.emision || "").slice(0, 10) >= desde || !!reg(p))).sort((a, b) => String(b.recibido || b.emision).localeCompare(String(a.recibido || a.emision))); }
+  function candidatos() { const L = H.lista() || [], desde = hoyCL(-14); return L.filter(p => H.mio(p) && grupo(p) !== "anu" && (!["entregado", "despachado", "en_ruta"].includes(p.etapa) || !!reg(p)) /* patch_piqueo_entregado */ && (String(p.emision || "").slice(0, 10) >= desde || !!reg(p))).sort((a, b) => String(b.recibido || b.emision).localeCompare(String(a.recibido || a.emision))); }
   function pintarLista() {
     const L = H.lista(), todos = candidatos(), q = UI.q.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
     const con = todos.map(p => ({ p, r: resumen(p) })), cuenta = { por: 0, ok: 0, todos: con.length };
@@ -13440,7 +13440,7 @@ html.sl-entra #rows,html.sl-entra .sections,html.sl-entra .filters{display:none!
       <input class="pq-q" id="pqBus" type="search" placeholder="Buscar cliente, N° o comuna" value="${es(UI.q)}">
       ${H.error() ? `<p style="color:#B3261E;font-weight:700;margin:0">${es(H.error())}</p>` : ""}
       ${!L ? `<p class="pq-sub">Cargando pedidos…</p>` : F.length ? F.map(({ p, r }) => { const T = totales(lineas(p)), pt = parteDe(p);
-        return `<div class="pq-c" data-pqid="${es(p.id)}"><div class="pq-t"><b>${es(nomP(p.cliente) || "Sin cliente")}</b><span class="pq-b ${r.est}">${es(r.txt)}</span></div>
+        return `<div class="pq-c" data-pqid="${es(p.id)}"><div class="pq-t"><b>${es(nomP(p.cliente) || "Sin cliente")}</b><span class="pq-b ${p.etapa === "entregado" && !r.cerr && r.est === "pen" ? "ok" : r.est}">${es(p.etapa === "entregado" && !r.cerr && r.est === "pen" ? "Entregado" : r.txt)}</span></div>
         <small>N° ${es(p.num)}${pt ? " (parte " + pt.i + " de " + pt.n + ")" : ""}${p.entrega ? " · entrega " + fdia(p.entrega) : ""}${p.comuna ? " · " + es(p.comuna) : ""}${(p.vend || p.cart) && !VEN ? " · " + es(p.vend || p.cart) : ""}</small>
         <small>${T.lineas} línea${T.lineas === 1 ? "" : "s"} · ${num(T.unidades, 2)} unidades · ${num(T.kg, 1)} kg estimados</small>
         <div class="pq-bt"><button type="button" class="pq-p" data-pqabrir="${es(p.id)}">${r.cerr || SOLO() ? "Ver piqueo" : "Piquear en pantalla"}</button><button type="button" data-pqpdf="${es(p.id)}">PDF de piqueo</button></div></div>`; }).join("") : `<p class="pq-sub">No hay pedidos en este filtro.</p>`}</div>`; pintarSync(); }
