@@ -2255,6 +2255,7 @@ function validate(t){
   
   return e;
 }
+const _mkNP = p => { try { return p && p.m ? String(p.m).charAt(0) + String(p.m).slice(1).toLowerCase() : ""; } catch (e) { return ""; } };   /* patch_marca_np_excel */
 function buildWorkbook(t){
   const c=S.cli, dd=s=>{if(!s)return "";const[y,m,d]=s.split("-");return `${d}-${m}-${y}`};
   const rows=[
@@ -2267,10 +2268,10 @@ function buildWorkbook(t){
     ["Fecha entrega",dd(c.entrega),"","Despacho",c.tipo||""],
     ["Dirección entrega",c.tipo==="Retiro en bodega"?"Retiro en bodega":(c.dirdesp||""),"","Vendedor",(SES&&SES.vendedor&&SES.vendedor.nombre)||""],
     [],
-    ["Código","Descripción","Categoría","Formato","Promoción","UMV","Cantidad","Precio neto","Desc. %","PU neto","Valor neto"]
+    ["Código","Descripción","Categoría","Formato","Promoción","UMV","Cantidad","Precio neto","Desc. %","PU neto","Valor neto","Marca"]
   ];
   const head=rows.length;
-  t.items.sort((a,b)=>a.p.d.localeCompare(b.p.d,"es")).forEach(({p,L,u,v})=>rows.push([p.s,p.d,p.g,p.o,p.pr||"",p.u,L.q,p.p,L.d/100,Math.round(u*100)/100,Math.round(v)]));
+  t.items.sort((a,b)=>a.p.d.localeCompare(b.p.d,"es")).forEach(({p,L,u,v})=>rows.push([p.s,p.d,p.g,p.o,p.pr||"",p.u,L.q,p.p,L.d/100,Math.round(u*100)/100,Math.round(v),_mkNP(p)]));
   rows.push([]);
   const tr=rows.length;
   rows.push(["","","","","","Unidades",t.uni,"","","Neto",t.neto]);
@@ -2279,7 +2280,7 @@ function buildWorkbook(t){
   rows.push(["","","","","","","","","","Envío",t.neto>=ENVIO_GRATIS?"Gratis":"Según tarifa"]);
   rows.push([]); rows.push(["Observaciones"]); rows.push([c.obs||""]);
   const ws=XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"]=[{wch:10},{wch:52},{wch:24},{wch:9},{wch:16},{wch:6},{wch:9},{wch:11},{wch:8},{wch:11},{wch:13}];
+  ws["!cols"]=[{wch:10},{wch:52},{wch:24},{wch:9},{wch:16},{wch:6},{wch:9},{wch:11},{wch:8},{wch:11},{wch:13},{wch:16}];
   const money="$#,##0", pct="0.0%";
   for(let r=head;r<head+t.items.length;r++){
     [7,10].forEach(col=>{const a=XLSX.utils.encode_cell({r,c:col}); if(ws[a]) ws[a].z=money});
@@ -3545,7 +3546,7 @@ async function syLlamar(cfg, datos) {
 function iniciales(n) { return String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase(); }
 function syPayload() {
   const t = calc(), c = S.cli, cp = clientePedido(), [y, m, d] = S.emision.split("-").map(Number);
-  const items = t.items.map(({ p, L, u, v }) => ({ cod: p.s, desc: p.d, cat: p.g, fmt: p.o, promo: p.pr || "", umv: p.u, q: L.q, pl: p.p, dsc: L.d / 100, pu: Math.round(u * 100) / 100, v: Math.round(v), gratis: !!L.gratis, bx: L.bx || 0, by: L.by || 0, ap: L.ap || "" }));
+  const items = t.items.map(({ p, L, u, v }) => ({ cod: p.s, desc: p.d, cat: p.g, mar: _mkNP(p), fmt: p.o, promo: p.pr || "", umv: p.u, q: L.q, pl: p.p, dsc: L.d / 100, pu: Math.round(u * 100) / 100, v: Math.round(v), gratis: !!L.gratis, bx: L.bx || 0, by: L.by || 0, ap: L.ap || "" }));
   return { id: S.id, num: S.num, emision: S.emision, y, m, d, vend: SES ? SES.vendedor.nombre : "", cart: SES ? SES.vendedor.cartera : "", codCliente: cp ? cp.codigo : (S.cliCodigo || ""),
     cliente: c.razon || "", rut: c.rut || "", giro: c.giro || "", contacto: c.contacto || "", fono: c.fono || "", mail: c.mail || "", dir: c.dir || "", comuna: c.comuna || "",
     entrega: c.entrega || "", despacho: c.tipo || "", dirEnt: c.tipo === "Retiro en bodega" ? "Retiro en bodega" : (c.dirdesp || ""), obs: c.obs || "",
@@ -7362,7 +7363,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203184218";
+const HWF_VER = "20261203185011";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;

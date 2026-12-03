@@ -2294,6 +2294,7 @@ function naPintar() {
   box.querySelector(".x").onclick = () => { cerrarSheet(); refrescar(); };
 }
 /* Excel de una nota (formato de la app de vendedores, con los cambios y el estado) */
+const _mkNP = x => { try { return (typeof window.hwfMarcaDe === "function" && window.hwfMarcaDe(x && x.cod)) || String((x && x.mar) || ""); } catch (e) { return ""; } };   /* patch_marca_np_excel */
 function naDescargarUna(p) {
   if (!window.XLSX) { toast("No se pudo cargar el generador de Excel."); return; }
   const it = naItems(p).filter(x => x.q > 0), neto = it.reduce((s, x) => s + x.v, 0), iva = Math.round(neto * 0.19), r = NAREV()[p.num] || {};
@@ -2301,16 +2302,16 @@ function naDescargarUna(p) {
     ["Giro", p.giro || "", "", "Contacto", p.contacto || ""], ["Teléfono", p.fono || "", "", "Correo", p.mail || ""], ["Dirección facturación", p.dir || "", "", "Comuna / Ciudad", p.comuna || ""],
     ["Fecha entrega", naFISO(p.entrega), "", "Despacho", p.despacho || ""], ["Dirección entrega", p.dirEnt || "", "", "Vendedor", p.vend],
     ["Estado revisión", NA_EST[naEst(p.num)], "", "Fecha revisión", r.fecha ? new Date(r.fecha).toLocaleString("es-CL") : ""], [],
-    ["Código", "Descripción", "Categoría", "Formato", "Promoción", "UMV", "Cantidad", "Precio neto", "Desc. %", "PU neto", "Valor neto"]];
+    ["Código", "Descripción", "Categoría", "Formato", "Promoción", "UMV", "Cantidad", "Precio neto", "Desc. %", "PU neto", "Valor neto", "Marca"]];
   const h = rows.length;
-  it.forEach(x => rows.push([x.cod, x.desc, x.cat, x.fmt, x.promo, x.umv, x.q, x.pl, x.dsc, x.pu, x.v]));
+  it.forEach(x => rows.push([x.cod, x.desc, x.cat, x.fmt, x.promo, x.umv, x.q, x.pl, x.dsc, x.pu, x.v, _mkNP(x)]));
   rows.push([]); const tr = rows.length;
   rows.push(["", "", "", "", "", "Unidades", it.reduce((s, x) => s + x.q, 0), "", "", "Neto", neto], ["", "", "", "", "", "", "", "", "", "IVA 19%", iva], ["", "", "", "", "", "", "", "", "", "TOTAL", neto + iva],
     ["", "", "", "", "", "", "", "", "", "Envío", neto >= 200000 ? "Gratis" : "Según tarifa"]);
   rows.push([], ["Observaciones"], [p.obs || ""]);
   if (r.nota) rows.push([], ["Comentario de revisión"], [r.nota]);
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [10, 52, 24, 9, 16, 6, 9, 11, 8, 11, 13].map(w => ({ wch: w }));
+  ws["!cols"] = [10, 52, 24, 9, 16, 6, 9, 11, 8, 11, 13, 16].map(w => ({ wch: w }));
   for (let k = h; k < h + it.length; k++) { [7, 9, 10].forEach(c => { const a = XLSX.utils.encode_cell({ r: k, c }); if (ws[a]) ws[a].z = "$#,##0"; }); const a = XLSX.utils.encode_cell({ r: k, c: 8 }); if (ws[a]) ws[a].z = "0.0%"; }
   for (let k = tr; k < tr + 3; k++) { const a = XLSX.utils.encode_cell({ r: k, c: 10 }); if (ws[a]) ws[a].z = "$#,##0"; }
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Pedido");
@@ -2500,12 +2501,12 @@ naDescargarUna = async function (p) {
     if (a === "Estado") { rw.getCell(2).fill = fill(C1); rw.getCell(2).font = { bold: true, color: { argb: "FFFFFFFF" } }; }
     fila++; });
   fila++;
-  const hdr = ws.getRow(fila); ["Código", "Descripción", "Categoría", "Formato", "Promoción", "UMV", "Cantidad", "Precio neto", "Desc. %", "PU neto", "Valor neto"].forEach((v, k) => {
+  ws.getColumn(12).width = 16; const hdr = ws.getRow(fila); ["Código", "Descripción", "Categoría", "Formato", "Promoción", "UMV", "Cantidad", "Precio neto", "Desc. %", "PU neto", "Valor neto", "Marca"].forEach((v, k) => {
     const c = hdr.getCell(k + 1); c.value = v; c.fill = fill(C1); c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.alignment = { horizontal: k > 4 ? "right" : "left" }; });
   fila++;
-  it.forEach((x, k) => { const rw = ws.getRow(fila++); [x.cod, x.desc, x.cat, x.fmt, x.promo, x.umv, x.q, x.pl, x.dsc, x.pu, x.v].forEach((v, j) => rw.getCell(j + 1).value = v);
+  it.forEach((x, k) => { const rw = ws.getRow(fila++); [x.cod, x.desc, x.cat, x.fmt, x.promo, x.umv, x.q, x.pl, x.dsc, x.pu, x.v, _mkNP(x)].forEach((v, j) => rw.getCell(j + 1).value = v);
     [8, 10, 11].forEach(j => rw.getCell(j).numFmt = '"$"#,##0'); rw.getCell(9).numFmt = "0.0%";
-    if (k % 2) for (let j = 1; j <= 11; j++) rw.getCell(j).fill = fill("F5F7F9"); });
+    if (k % 2) for (let j = 1; j <= 12; j++) rw.getCell(j).fill = fill("F5F7F9"); });
   fila++;
   [["Unidades", it.reduce((s, x) => s + x.q, 0), false], ["Neto", neto, true], ["IVA 19%", iva, true], ["TOTAL", tot, true], ["Envío", neto >= 200000 ? "Gratis" : "Según tarifa", false]].forEach(([a, v, m]) => {
     const rw = ws.getRow(fila++); rw.getCell(10).value = a; rw.getCell(11).value = v; rw.getCell(10).font = { bold: true }; if (m) rw.getCell(11).numFmt = '"$"#,##0';
@@ -8998,7 +8999,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261203184218";
+const HWF_VER = "20261203185011";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
