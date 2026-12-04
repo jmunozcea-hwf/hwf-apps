@@ -4295,9 +4295,9 @@ function margenNota(lineas) {
   lineas.forEach(x => {
     if (!(x.q > 0)) return;
     const k = COSTO[x.cod];
-    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q; else { costo += k * x.q; bonProp += k * x.q; } return; }
+    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q / (x.um || 1); else { costo += k * x.q / (x.um || 1); bonProp += k * x.q / (x.um || 1); } return; }
     if (k == null) { sin++; return; }
-    venta += x.v; costo += k * x.q;
+    venta += x.v; costo += k * x.q / (x.um || 1);
   });
   return { venta, costo, mg: venta ? 1 - costo / venta : null, util: venta - costo, sin, bonProp, bonProv };
 }
@@ -4311,7 +4311,7 @@ function mgTitulo(r) {
 }
 
 function margenActual() {
-  return margenNota(calc().items.map(({ p, L, u }) => ({ cod: p.i, q: L.q, v: L.gratis ? 0 : u * L.q, gratis: !!L.gratis, ap: L.ap || "propio" })));
+  return margenNota(calc().items.map(({ p, L, u }) => ({ cod: p.i, q: L.q, v: L.gratis ? 0 : u * L.q, gratis: !!L.gratis, ap: L.ap || "propio", um: p.u || 1 })));
 }
 const _totalsMg = totals;
 totals = function () {
@@ -7363,7 +7363,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204134116";
+const HWF_VER = "20261204162110";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;

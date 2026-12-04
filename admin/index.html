@@ -2721,9 +2721,9 @@ function margenNota(lineas) {
   lineas.forEach(x => {
     if (!(x.q > 0)) return;
     const k = COSTO[x.cod];
-    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q; else { costo += k * x.q; bonProp += k * x.q; } return; }
+    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q / (x.um || 1); else { costo += k * x.q / (x.um || 1); bonProp += k * x.q / (x.um || 1); } return; }
     if (k == null) { sin++; return; }
-    venta += x.v; costo += k * x.q;
+    venta += x.v; costo += k * x.q / (x.um || 1);
   });
   return { venta, costo, mg: venta ? 1 - costo / venta : null, util: venta - costo, sin, bonProp, bonProv };
 }
@@ -2736,7 +2736,7 @@ function mgTitulo(r) {
     (r.sin ? ` ${r.sin} ${r.sin === 1 ? "producto" : "productos"} sin costo en Defontana quedan fuera del cálculo.` : "") + ` Costo al ${COSTO_FECHA}.`;
 }
 
-const mgDe = items => margenNota((items || []).map(x => ({ cod: x.cod, q: x.q, v: x.gratis ? 0 : x.v, gratis: !!x.gratis || (!x.pu && /GRATIS/i.test(x.desc || "")), ap: x.ap || (/proveedor/i.test(`${x.desc} ${x.promo || ""}`) ? "proveedor" : "propio") })));
+const mgDe = items => margenNota((items || []).map(x => ({ cod: x.cod, q: x.q, um: x.umv || 1, v: x.gratis ? 0 : x.v, gratis: !!x.gratis || (!x.pu && /GRATIS/i.test(x.desc || "")), ap: x.ap || (/proveedor/i.test(`${x.desc} ${x.promo || ""}`) ? "proveedor" : "propio") })));
 const mgCol = m => ({ ok: "var(--ok)", warn: "#9A5B00", bad: "var(--bad)" })[mgNivel(m)] || "inherit";
 
 /* ================================================================
@@ -5339,7 +5339,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204134116";
+const HWF_VER = "20261204162110";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -6169,7 +6169,7 @@ function naAlertas(p) {
   const its = naItems(p).filter(x => x.q > 0), neto = naNeto(p), al = [], mmx = v => mm(v);
   let cv = 0, cc = 0; const bajo = [], dsc = [];
   its.forEach(x => { const cu = Number(COSTO[naCod(x.cod)]) || 0, v = x.gratis ? 0 : x.v;
-    if (cu > 0) { cc += x.q * cu; cv += v; if (!x.gratis && v > 0 && v / x.q < cu) bajo.push(x); }
+    if (cu > 0) { cc += x.q * cu / (x.umv || 1); cv += v; if (!x.gratis && v > 0 && v / x.q < cu / (x.umv || 1)) bajo.push(x); }
     if (!x.gratis && ((x.dsc || 0) >= NA_DSC_MAX || (x.pl > 0 && x.pu > 0 && x.pu < x.pl * (1 - NA_DSC_MAX / 100)))) dsc.push(x); });
   const mg = cv > 0 ? 1 - cc / cv : null;
   if (neto < NA_DROP_MIN) al.push(["drop", `${mmx(neto)} neto · mínimo sugerido ${mmx(NA_DROP_MIN)}`]);
@@ -6229,7 +6229,7 @@ function naVer(num) {
       <div class="na-res">${r.al.length ? r.al.map(a => `<div class="${NA_AL[a[0]][2]}"><i>${NA_AL[a[0]][0]}</i><div><b>${NA_AL[a[0]][1]}</b><small>${esc(a[1])}</small></div></div>`).join("") : '<div class="inf"><i>✅</i><div><b>Sin alertas</b><small>Monto, margen, precios y cliente dentro de lo normal.</small></div></div>'}</div>
       ${p.obs ? `<p style="margin:6px 0 0"><b>Observaciones:</b> ${esc(p.obs)}</p>` : ""}</div>
     <div class="card"><h2>Productos <span class="muted">${its.length}</span></h2><div class="na-pl">
-      ${its.map(x => { const cu = Number(COSTO[naCod(x.cod)]) || 0, v = x.gratis ? 0 : x.v, m = cu > 0 && v > 0 ? 1 - x.q * cu / v : null;
+      ${its.map(x => { const cu = Number(COSTO[naCod(x.cod)]) || 0, v = x.gratis ? 0 : x.v, m = cu > 0 && v > 0 ? 1 - x.q * cu / (x.umv || 1) / v : null;
         return `<div><span><b>${esc(tc(x.desc || x.cod))}</b><small>${x.q} × ${mm(x.q ? v / x.q : 0)}${x.gratis ? ' · <span class="na-b inf">regalo</span>' : ""}${x.dsc ? ` · <span class="na-b med">−${x.dsc}%</span>` : ""}${m == null ? "" : ` · <span class="${m < NA_MG_MIN ? "bajo" : ""}">margen ${Math.round(m * 100)}%</span>`}</small></span><b class="num">${mm(v)}</b></div>`; }).join("")}
     </div><div class="np-top" style="margin-top:10px"><button class="btn" type="button" id="naUnoX">Descargar Excel</button></div></div>`;
   $("naVolver").onclick = () => { pintarNApp(); window.scrollTo({ top: 0 }); };
