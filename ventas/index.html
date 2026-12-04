@@ -7366,7 +7366,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204171126";
+const HWF_VER = "20261204192516";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11001,12 +11001,25 @@ html,body{max-width:100%;overflow-x:clip}
     if (b.parentNode.querySelector('[data-cod="' + CSS.escape(b.dataset.id) + '"]')) return;
     const x = document.createElement("button"); x.type = "button"; x.className = "b2-b b2-cod"; x.dataset.cod = b.dataset.id; x.textContent = "🔑 Enviar código de clave";
     x.title = "Envía al correo del cliente un código para crear una nueva clave del portal"; b.before(x); });
+  /* patch_b2bcodigo_dialogo */
+  const dlg = (tit, txt, ok, no) => new Promise(res => {
+    const o = document.createElement("div"); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
+    o.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(11,49,70,.55);display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit";
+    const c = document.createElement("div"); c.style.cssText = "background:#fff;color:#0B3146;border-radius:20px;max-width:420px;width:100%;max-height:88vh;overflow:auto;padding:22px 20px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35)";
+    const h = document.createElement("div"); h.style.cssText = "font-weight:800;font-size:1.15rem;line-height:1.3;margin-bottom:10px"; h.textContent = tit;
+    const p = document.createElement("div"); p.style.cssText = "font-size:1rem;line-height:1.5;color:#33414D;white-space:pre-line;margin-bottom:18px"; p.textContent = txt;
+    const f = document.createElement("div"); f.style.cssText = "display:flex;gap:10px;flex-wrap:wrap";
+    const cerrar = v => { o.remove(); res(v); };
+    const mk = (t, pri, v) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+      b.style.cssText = "flex:1 1 140px;min-height:48px;border-radius:14px;font:inherit;font-weight:800;font-size:1rem;cursor:pointer;" + (pri ? "border:0;background:#1C7A4E;color:#fff" : "border:1.5px solid #B9C7D0;background:#fff;color:#0B3146"); b.onclick = () => cerrar(v); return b; };
+    if (no) f.appendChild(mk(no, false, false)); f.appendChild(mk(ok, true, true));
+    c.append(h, p, f); o.appendChild(c); o.addEventListener("click", e => { if (e.target === o && no) cerrar(false); }); document.body.appendChild(o); });
   document.addEventListener("click", async ev => { const x = ev.target.closest("[data-cod]"); if (!x) return; ev.stopPropagation();
     const card = x.closest(".b2-c") || x.parentNode, nom = ((card.querySelector("b") || {}).textContent || "el cliente").trim();
-    if (!confirm("¿Enviar a " + nom + " un código para crear una nueva clave del portal?\n\nLe llega a su correo registrado; vence en 15 minutos. Su clave actual sigue igual hasta que la cambie.")) return;
+    if (!(await dlg("Nueva clave del portal", "¿Enviar a " + nom + " un código para crear una nueva clave del portal?\n\nLe llega a su correo registrado y vence en 15 minutos. Su clave actual sigue igual hasta que la cambie.", "Enviar código", "Cancelar"))) return;
     x.disabled = true; const t = x.textContent; x.textContent = "Enviando…";
     let r; try { r = await llamar({ accion: "b2bEnviarCodigo", id: x.dataset.cod }); } catch (e) { r = { ok: false, error: "Sin conexión." }; }
-    x.disabled = false; x.textContent = t; alert(r && r.ok ? "✅ " + (r.mensaje || "Código enviado.") : "No se pudo enviar: " + ((r && r.error) || "error")); }, true);
+    x.disabled = false; x.textContent = t; await dlg(r && r.ok ? "Código enviado" : "No se pudo enviar", r && r.ok ? (r.mensaje || "Código enviado.") : ((r && r.error) || "error"), "Entendido"); }, true);
   setInterval(poner, 800);
 })();
 </script>
