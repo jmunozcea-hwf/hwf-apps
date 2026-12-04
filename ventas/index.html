@@ -4290,14 +4290,17 @@ var COSTO = __dvGet("COSTO") || {}, COSTO_FECHA = __dvGet("COSTO_FECHA") || "";
 /* ---------- Margen de la nota (costo PMP del Mayor Auxiliar de Inventario de Defontana) ----------
    Venta neta y costo de las líneas con costo conocido. Las unidades gratis con aporte del proveedor no suman
    costo (el margen real se mantiene); las de aporte propio sí lo suman y bajan el margen. */
+/* patch_costo_pack2 */
+const COSTO_POR_UNIDAD = new Set(["24", "859", "860", "861", "862", "863", "864", "865", "866", "867", "868"]);
+function umCosto(cod, um) { return COSTO_POR_UNIDAD.has(String(cod)) ? 1 : (um || 1); }
 function margenNota(lineas) {
   let venta = 0, costo = 0, sin = 0, bonProp = 0, bonProv = 0;
   lineas.forEach(x => {
     if (!(x.q > 0)) return;
     const k = COSTO[x.cod];
-    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q / (x.um || 1); else { costo += k * x.q / (x.um || 1); bonProp += k * x.q / (x.um || 1); } return; }
+    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q / umCosto(x.cod, x.um); else { costo += k * x.q / umCosto(x.cod, x.um); bonProp += k * x.q / umCosto(x.cod, x.um); } return; }
     if (k == null) { sin++; return; }
-    venta += x.v; costo += k * x.q / (x.um || 1);
+    venta += x.v; costo += k * x.q / umCosto(x.cod, x.um);
   });
   return { venta, costo, mg: venta ? 1 - costo / venta : null, util: venta - costo, sin, bonProp, bonProv };
 }
@@ -7363,7 +7366,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204162110";
+const HWF_VER = "20261204171126";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;

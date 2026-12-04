@@ -2716,14 +2716,17 @@ const COSTO = __dvGet("COSTO") || {}, COSTO_FECHA = __dvGet("COSTO_FECHA") || ""
 /* ---------- Margen de la nota (costo PMP del Mayor Auxiliar de Inventario de Defontana) ----------
    Venta neta y costo de las líneas con costo conocido. Las unidades gratis con aporte del proveedor no suman
    costo (el margen real se mantiene); las de aporte propio sí lo suman y bajan el margen. */
+/* patch_costo_pack2 */
+const COSTO_POR_UNIDAD = new Set(["24", "859", "860", "861", "862", "863", "864", "865", "866", "867", "868"]);
+function umCosto(cod, um) { return COSTO_POR_UNIDAD.has(String(cod)) ? 1 : (um || 1); }
 function margenNota(lineas) {
   let venta = 0, costo = 0, sin = 0, bonProp = 0, bonProv = 0;
   lineas.forEach(x => {
     if (!(x.q > 0)) return;
     const k = COSTO[x.cod];
-    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q / (x.um || 1); else { costo += k * x.q / (x.um || 1); bonProp += k * x.q / (x.um || 1); } return; }
+    if (x.gratis) { if (k == null) return; if (x.ap === "proveedor") bonProv += k * x.q / umCosto(x.cod, x.um); else { costo += k * x.q / umCosto(x.cod, x.um); bonProp += k * x.q / umCosto(x.cod, x.um); } return; }
     if (k == null) { sin++; return; }
-    venta += x.v; costo += k * x.q / (x.um || 1);
+    venta += x.v; costo += k * x.q / umCosto(x.cod, x.um);
   });
   return { venta, costo, mg: venta ? 1 - costo / venta : null, util: venta - costo, sin, bonProp, bonProv };
 }
@@ -5339,7 +5342,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204162110";
+const HWF_VER = "20261204171126";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -6169,7 +6172,7 @@ function naAlertas(p) {
   const its = naItems(p).filter(x => x.q > 0), neto = naNeto(p), al = [], mmx = v => mm(v);
   let cv = 0, cc = 0; const bajo = [], dsc = [];
   its.forEach(x => { const cu = Number(COSTO[naCod(x.cod)]) || 0, v = x.gratis ? 0 : x.v;
-    if (cu > 0) { cc += x.q * cu / (x.umv || 1); cv += v; if (!x.gratis && v > 0 && v / x.q < cu / (x.umv || 1)) bajo.push(x); }
+    if (cu > 0) { cc += x.q * cu / umCosto(naCod(x.cod), x.umv); cv += v; if (!x.gratis && v > 0 && v / x.q < cu / umCosto(naCod(x.cod), x.umv)) bajo.push(x); }
     if (!x.gratis && ((x.dsc || 0) >= NA_DSC_MAX || (x.pl > 0 && x.pu > 0 && x.pu < x.pl * (1 - NA_DSC_MAX / 100)))) dsc.push(x); });
   const mg = cv > 0 ? 1 - cc / cv : null;
   if (neto < NA_DROP_MIN) al.push(["drop", `${mmx(neto)} neto · mínimo sugerido ${mmx(NA_DROP_MIN)}`]);
@@ -6229,7 +6232,7 @@ function naVer(num) {
       <div class="na-res">${r.al.length ? r.al.map(a => `<div class="${NA_AL[a[0]][2]}"><i>${NA_AL[a[0]][0]}</i><div><b>${NA_AL[a[0]][1]}</b><small>${esc(a[1])}</small></div></div>`).join("") : '<div class="inf"><i>✅</i><div><b>Sin alertas</b><small>Monto, margen, precios y cliente dentro de lo normal.</small></div></div>'}</div>
       ${p.obs ? `<p style="margin:6px 0 0"><b>Observaciones:</b> ${esc(p.obs)}</p>` : ""}</div>
     <div class="card"><h2>Productos <span class="muted">${its.length}</span></h2><div class="na-pl">
-      ${its.map(x => { const cu = Number(COSTO[naCod(x.cod)]) || 0, v = x.gratis ? 0 : x.v, m = cu > 0 && v > 0 ? 1 - x.q * cu / (x.umv || 1) / v : null;
+      ${its.map(x => { const cu = Number(COSTO[naCod(x.cod)]) || 0, v = x.gratis ? 0 : x.v, m = cu > 0 && v > 0 ? 1 - x.q * cu / umCosto(naCod(x.cod), x.umv) / v : null;
         return `<div><span><b>${esc(tc(x.desc || x.cod))}</b><small>${x.q} × ${mm(x.q ? v / x.q : 0)}${x.gratis ? ' · <span class="na-b inf">regalo</span>' : ""}${x.dsc ? ` · <span class="na-b med">−${x.dsc}%</span>` : ""}${m == null ? "" : ` · <span class="${m < NA_MG_MIN ? "bajo" : ""}">margen ${Math.round(m * 100)}%</span>`}</small></span><b class="num">${mm(v)}</b></div>`; }).join("")}
     </div><div class="np-top" style="margin-top:10px"><button class="btn" type="button" id="naUnoX">Descargar Excel</button></div></div>`;
   $("naVolver").onclick = () => { pintarNApp(); window.scrollTo({ top: 0 }); };
