@@ -5348,7 +5348,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261206122652";
+const HWF_VER = "20261206133726";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -16486,6 +16486,25 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     addEventListener("resize", () => setTimeout(pintar, 100));
     setInterval(() => { if (esPC() && fijo() && !document.hidden) { const p = document.getElementById("snPanel"); if (p && !p.contains(document.activeElement)) { p.classList.remove("on"); pintar(); } } }, 60000);   /* contadores al día */ };
   setTimeout(ini, 1200);
+})();
+</script>
+<script>/* patch_copiaguardada */
+(function(){
+  var cae=0,mon=null;
+  function fecha(){var m="";["hwf-dv-app","hwf-dv-dash","hwf-dv-admin","hwf-log:datos"].forEach(function(k){try{var o=JSON.parse(localStorage.getItem(k)||"null");if(o&&typeof o.v==="string"&&o.v>m)m=o.v}catch(e){}});
+    var r=/^(\d{4})-(\d\d)-(\d\d)/.exec(m);return r?r[3]+"-"+r[2]+"-"+r[1]:""}
+  function pintar(){var sin=navigator.onLine===false||Date.now()<cae,e=document.getElementById("hwfCopia");
+    if(!sin){if(e)e.remove();return}
+    if(!e){e=document.createElement("div");e.id="hwfCopia";e.setAttribute("role","status");e.setAttribute("aria-live","polite");
+      e.style.cssText="position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2147483000;max-width:94vw;box-sizing:border-box;padding:5px 12px;border-radius:999px;background:#7A4B00;color:#fff;font:600 12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;text-align:center";
+      (document.body||document.documentElement).appendChild(e)}
+    var f=fecha();e.textContent="📴 Sin conexión · mostrando copia guardada"+(f?" (datos del "+f+")":"")}
+  function marcar(ok){cae=ok?0:Date.now()+120000;pintar();clearTimeout(mon);if(!ok)mon=setTimeout(pintar,121000)}
+  addEventListener("online",function(){cae=0;pintar()});addEventListener("offline",pintar);
+  var F=window.fetch;
+  if(F)window.fetch=function(u){var s=String(u&&u.url||u||""),sc=/script\.google(usercontent)?\.com/.test(s),p=F.apply(this,arguments);
+    if(sc)p.then(function(r){marcar(!!r&&r.status<500)},function(){marcar(false)});return p};
+  window.hwfCopiaPintar=pintar;setTimeout(pintar,800);
 })();
 </script>
 </body>
