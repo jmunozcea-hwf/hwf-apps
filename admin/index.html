@@ -5348,7 +5348,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261206150239";
+const HWF_VER = "20261206162200";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -16505,6 +16505,36 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   if(F)window.fetch=function(u){var s=String(u&&u.url||u||""),sc=/script\.google(usercontent)?\.com/.test(s),p=F.apply(this,arguments);
     if(sc)p.then(function(r){marcar(!!r&&r.status<500)},function(){marcar(false)});return p};
   window.hwfCopiaPintar=pintar;setTimeout(pintar,800);
+})();
+</script>
+<style>/* patch_limpiezab2b */
+#dfB2b{margin:0 0 10px;font-size:.84rem;line-height:1.35;color:var(--muted,#5B6874);overflow-wrap:anywhere}
+#dfB2b.ba{color:#B3261E;font-weight:600}#dfB2b.wa{color:#8A5300}
+</style>
+<script>/* patch_limpiezab2b: línea «Limpieza B2B» en Datos */
+(function () {
+  var L, hay = false;
+  function chile(iso) { var d = new Date(iso); if (isNaN(d)) return "";
+    var p = {}; try { new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).forEach(function (x) { p[x.type] = x.value; }); } catch (e) { return ""; }
+    return p.day + "-" + p.month + "-" + p.year + " " + p.hour + ":" + p.minute; }
+  function texto() { if (!hay) return null;
+    if (L === null || typeof L !== "object") return ["Limpieza B2B: aún no corre (corre una vez por semana)", ""];
+    if (L.ocupado) return ["Limpieza B2B: el script estaba ocupado, se reintentará", "wa"];
+    if (L.ok === false || L.error) return ["Limpieza B2B: la última corrida falló", "ba"];
+    var f = chile(L.al); if (!f) return ["Limpieza B2B: la última corrida falló", "ba"];
+    var c = +L.cuentas || 0, i = +L.idem || 0;
+    return ["Limpieza B2B: última corrida " + f + " · " + c + (c === 1 ? " cuenta" : " cuentas") + " · " + i + (i === 1 ? " clave de pedido" : " claves de pedido"), "ok"]; }
+  function enDatos() { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } }
+  function pintar() { var e = document.getElementById("dfB2b"), t = enDatos() ? texto() : null, d = document.getElementById("defAct");
+    if (!t || !d || !d.parentNode) { if (e) e.remove(); return; }
+    if (!e) { e = document.createElement("div"); e.id = "dfB2b"; e.setAttribute("role", "status"); }
+    if (e.previousSibling !== d) d.after(e);
+    var c = t[1]; if (e.className !== c) e.className = c; if (e.textContent !== t[0]) e.textContent = t[0]; }
+  var F = window.fetch;
+  if (F) window.fetch = function (u) { var s = String(u && u.url || u || ""), p = F.apply(this, arguments);
+    if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Object.prototype.hasOwnProperty.call(j, "limpiezaB2B")) { L = j.limpiezaB2B; hay = true; pintar(); } }, function () {}); } catch (e) {} }, function () {});
+    return p; };
+  setInterval(pintar, 700);
 })();
 </script>
 </body>
