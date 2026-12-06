@@ -5125,7 +5125,9 @@ function dbCalc() {
   const dia = new Array(dm + 1).fill(0), diaP = new Array(dmP + 1).fill(0);
   const porMes = {}, cli = {}, pro = {}, cat = {}, vend = {};
   let fa = 0, costo = 0, prevHasta = 0, faT = 0;
+  let __enAnt = false;
   D.rows.forEach(r => {
+    /* patch_enero */ if (M <= 3 && anio(r) === Y - 1 && r[2] >= 10) { const c0 = cart(r); if (c0 === "Tienda Hellywoof" || (yo && c0 !== yo)) return; const k0 = r[2] - 12, o0 = cli[r[0]] = cli[r[0]] || { ci: r[0], h: {}, ult: 0 }; o0.h[k0] = (o0.h[k0] || 0) + r[5]; const p0 = pro[r[1]] = pro[r[1]] || { pi: r[1], h: {} }, x0 = p0.h[k0] = p0.h[k0] || { v: 0, q: 0, c: 0 }; x0.v += r[5]; x0.q += r[4]; x0.c += r[4] * r[6]; __enAnt = true; return; }
     if (anio(r) !== Y) return; const c = cart(r), esT = c === "Tienda Hellywoof"; if (esT && yo) return;
     const [ci, pi, m, d, q, neto, cu] = r, cs = q * cu;
     const pm = porMes[m] = porMes[m] || {}; pm[c] = (pm[c] || 0) + neto;
@@ -5136,7 +5138,7 @@ function dbCalc() {
     if (m === M) { fa += neto; costo += cs; if (esT) faT += neto; dia[d] += neto; const ca = D.cats[D.productos[pi][1]] || "Sin categoría"; cat[ca] = (cat[ca] || 0) + neto; }
     else if (m === M - 1) { diaP[d] += neto; if (d <= CD) prevHasta += neto; }
   });
-  const prev3 = [M - 3, M - 2, M - 1].filter(x => x >= 1), hab = o => prev3.reduce((t, m) => t + (o.h[m] || 0), 0) / Math.max(1, prev3.length);
+  const prev3 = [M - 3, M - 2, M - 1].filter(x => x >= 1 || __enAnt), hab = o => prev3.reduce((t, m) => t + (o.h[m] || 0), 0) / Math.max(1, prev3.length);
   const clientes = Object.values(cli).map(o => ({ ci: o.ci, nombre: D.clientes[o.ci][0], comuna: D.clientes[o.ci][1], cart: D.clientes[o.ci][2], mes: o.h[M] || 0, hab: hab(o), ult: o.ult }));
   const productos = Object.values(pro).map(o => { const t = o.h[M] || { v: 0, q: 0, c: 0 };
     return { pi: o.pi, nombre: D.productos[o.pi][0], cod: String(D.productos[o.pi][2]), mes: t.v, mesQ: t.q, mesC: t.c, q3: prev3.reduce((s, m) => s + (o.h[m] ? o.h[m].q : 0), 0) / Math.max(1, prev3.length) }; });
@@ -7195,7 +7197,7 @@ function plan14Html(B) {
   return `<div class="card"><h2>Plan de ventas 2027 <span class="muted">venta neta mensual de la distribuidora (sin la tienda): 60,4 → 73,9 → 79,9 MM</span></h2>
     <div style="overflow-x:auto"><table class="p14t" style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr><th style="text-align:left">Mes</th><th>Objetivo</th><th title="lo que se vendería sin cambios, según el pronóstico">Pronóstico base</th><th>Real</th><th>Cumplimiento</th><th>Diferencia</th></tr></thead><tbody>
     ${PLAN14.map(p => { const v = real[p.ym] || 0, fut = p.ym > cur; return `<tr${p.ym === cur ? ' style="background:#FFF8E6"' : ""}><td style="text-align:left${p.hito ? ";font-weight:800" : ""}">${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][p.m - 1]} ${p.y}${p.hito ? " · hito " + p.hito + " MM" : ""}${p.ym === cur ? " · en curso" : ""}</td>
-      <td style="text-align:right">${pmm(p.meta)}</td><td style="text-align:right;color:#5B6874">${p.fc ? pmm(p.fc) : ""}</td><td style="text-align:right">${fut ? "" : pmm(v)}</td><td style="text-align:right">${fut ? "" : Math.round(v / p.meta * 100) + "%"}</td><td style="text-align:right;color:${v >= p.meta ? "#1C7A4E" : "#B42318"}">${fut ? "" : (v >= p.meta ? "+" : "") + pmm(v - p.meta)}</td></tr>`; }).join("")}</tbody></table></div><p class="muted" style="font-size:.78rem;margin:8px 0 0">Cómo se calculó: la venta mensual es irregular (venta que se corre de un mes al siguiente, p. ej. may-26 $41 MM y jun-26 $69 MM), por eso se <b>suaviza</b> con promedio móvil de 3 meses sobre la venta por día hábil (ene-2025 a oct-2026, feriados de Chile). El <b>pronóstico base</b> (lo que se vendería sin cambios, ≈$55,6 MM al mes) combina Holt amortiguado, ARIMA y regresión; frente a la venta mensual real se equivoca en promedio ±12%. El <b>objetivo</b> sube con la tendencia y la estacionalidad de cada mes: 60,4 (ene-27) → 73,9 (jun-27) → 79,9 MM (dic-27). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). La diferencia entre ambos es el crecimiento que hay que lograr.</p></div>`;
+      <td style="text-align:right">${pmm(p.meta)}</td><td style="text-align:right;color:#5B6874">${p.fc ? pmm(p.fc) : ""}</td><td style="text-align:right">${fut ? "" : pmm(v)}</td><td style="text-align:right">${fut ? "" : Math.round(v / p.meta * 100) + "%"}</td><td style="text-align:right;color:${v >= p.meta ? "#1C7A4E" : "#B42318"}">${fut ? "" : (v >= p.meta ? "+" : "") + pmm(v - p.meta)}</td></tr>`; }).join("")}</tbody></table></div><p class="muted" style="font-size:.78rem;margin:8px 0 0">Cómo se calculó: la venta mensual es irregular (venta que se corre de un mes al siguiente, p. ej. may-26 $41 MM y jun-26 $69 MM), por eso se <b>suaviza</b> con promedio móvil de 3 meses sobre la venta por día hábil (ene-2025 a oct-2026, feriados de Chile). El <b>pronóstico base</b> (lo que se vendería sin cambios, ≈$55,6 MM al mes) combina Holt amortiguado, ARIMA y regresión; frente a la venta mensual real se equivoca en promedio ±12%. El <b>objetivo</b> sube con la tendencia y la estacionalidad de cada mes: 60,4 (ene-27) → 73,9 (jun-27) → 79,9 MM (dic-27). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). La diferencia entre ambos es el crecimiento que hay que lograr.</p></div>`;
 }
 document.head.insertAdjacentHTML("beforeend", "<style>.rkd-t th,.rkd-t td{padding:7px 8px;border-bottom:1px solid var(--line,#DAE1E7);text-align:right;white-space:nowrap}.rkd-t th{font-size:.74rem;color:var(--muted,#5B6874)}</style>");
 
@@ -7366,7 +7368,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204192516";
+const HWF_VER = "20261206113509";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -8488,7 +8490,7 @@ function prUnifV(l) {
     const MENU = MENU_F();   /* patch_ventasacceso */
     document.body.classList.add("locked"); $("auth").hidden = false;
     let ult = ""; try { ult = localStorage.getItem(ULT) || ""; } catch (e) {}
-    const opts = MENU.map(n => `<option value="${n}"${n === ult ? " selected" : ""}>${n}</option>`).join("");
+    const opts = MENU.map(n => `<option value="${esc(n)}"${n === ult ? " selected" : ""}>${esc(n)}</option>`).join("");
     const q = $("quien");
     q.innerHTML = `<div class="pv-in"><label for="pvNom">¿Quién eres?</label>
       ${MENU.length ? `<select id="pvNom"><option value="">— elige tu nombre —</option>${opts}</select>` : `<div class="pv-e" style="color:#fff;opacity:.9">Cargando la lista de vendedores de la distribuidora… (necesita conexión la primera vez)</div><input id="pvNom" type="hidden" value="">`}

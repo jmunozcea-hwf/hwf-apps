@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
+<script>/* patch_auditoria_front: tema claro fijo */document.documentElement.setAttribute("data-theme","light")</script><style>:root{color-scheme:light}@media (prefers-color-scheme: dark){html .mj-av{background:#FFF6F5;color:#8A1C12;border-color:#F1B8B3}html .mj-vr{background:#FFF1DC;color:#6B4100}html .mj-vr b{color:#8A1C12}}</style>
 <script>/* patch_nombres: mayúscula inicial en nombres del portal B2B, solo al mostrar (igual que nomProp_ del script) */
 function nomProp(x) { var mi = { de: 1, del: 1, la: 1, las: 1, los: 1, el: 1, y: 1, e: 1, en: 1, al: 1 };
   return String(x == null ? "" : x).replace(/\S+/g, function (w, i) { return (w === w.toLowerCase() && /[a-záéíóúñü]/.test(w) && (i === 0 || !mi[w])) ? w.charAt(0).toUpperCase() + w.slice(1) : w; }); }
@@ -119,7 +120,7 @@ function npDeVend(B, v) { return (B && B.cots || []).filter(c => npNorm(c[4]) ==
 <script>/* patch_congruencia: venta de la distribuidora (sin tienda) por producto y mes, para inventario */
 let __iDH = null;
 function invDistH(p, m) { if (!__iDH) { __iDH = {}; const tv = D.vend.indexOf("Tienda Hellywoof"), Y = Number(String(D.corte || "").slice(0, 4)) || D.anio;
-    D.rows.forEach(r => { if (r[7] === tv || (r[8] || D.anio) !== Y) return; const o = (__iDH[r[1]] = __iDH[r[1]] || {}), x = (o[r[2]] = o[r[2]] || { q: 0, c: 0 }); x.q += r[4] || 0; x.c += (r[4] || 0) * (r[6] || 0); }); }
+    D.rows.forEach(r => { const yy = r[8] || D.anio, k = yy === Y ? r[2] : yy === Y - 1 && r[2] >= 10 ? r[2] - 12 : null; if (r[7] === tv || k === null) return; const o = (__iDH[r[1]] = __iDH[r[1]] || {}), x = (o[k] = o[k] || { q: 0, c: 0 }); x.q += r[4] || 0; x.c += (r[4] || 0) * (r[6] || 0); }); }
   return ((__iDH[p.pi] || {})[m]) || { q: 0, c: 0 }; }
 </script>
 <script>/* espacio de almacenamiento: liberar respaldos re-descargables antes de perder datos nuevos */
@@ -1656,9 +1657,9 @@ function calcular() {
   const anio = r => r[8] || D.anio;
   const incl = ci => OPC.tienda || cartDe(ci) !== "Tienda Hellywoof";
   const inclR = r => OPC.tienda || cartRow(r) !== "Tienda Hellywoof";
-  const porMes = {}, cliMes = {}, proMes = {}, comMes = {}, catMes = {}, cliUlt = {}, cliPrimera = {};
+  const porMes = {}, cliMes = {}, proMes = {}, comMes = {}, catMes = {}, cliUlt = {}, cliPrimera = {}; let __enAnt = false;
   rows.forEach(r => {
-    const [ci, pi, m, d, q, neto, cu] = r; if (anio(r) !== Y || !inclR(r)) return;
+    const [ci, pi, m, d, q, neto, cu] = r; /* patch_enero */ if (M <= 3 && anio(r) === Y - 1 && m >= 10 && inclR(r)) { const k0 = m - 12; (cliMes[ci] = cliMes[ci] || {})[k0] = (cliMes[ci][k0] || 0) + neto; const pa = (proMes[pi] = proMes[pi] || {}); pa[k0] = pa[k0] || { v: 0, q: 0, c: 0 }; pa[k0].v += neto; pa[k0].q += q; pa[k0].c += q * cu; const coA = cl[ci][1] || "Sin comuna"; (comMes[coA] = comMes[coA] || {})[k0] = (comMes[coA][k0] || 0) + neto; __enAnt = true; return; } if (anio(r) !== Y || !inclR(r)) return;
     const c = cartRow(r), costo = q * cu;
     const k = m;
     porMes[k] = porMes[k] || { venta: 0, costo: 0, uni: 0, cart: {} };
@@ -1671,7 +1672,7 @@ function calcular() {
     if (neto > 0) { const f = m * 100 + d; if (!cliUlt[ci] || f > cliUlt[ci]) cliUlt[ci] = f; if (!cliPrimera[ci] || f < cliPrimera[ci]) cliPrimera[ci] = f; }
   });
   const sum = (o, ms) => ms.reduce((s, m) => s + (o && o[m] ? (typeof o[m] === "object" ? o[m].v : o[m]) : 0), 0);
-  const prev3 = [M - 3, M - 2, M - 1].filter(x => x >= 1);
+  const prev3 = [M - 3, M - 2, M - 1].filter(x => x >= 1 || __enAnt);
   const ytd = Array.from({ length: M }, (_, i) => i + 1);
   // clientes
   const clientes = cl.map((c, ci) => ({ ci, nombre: c[0], comuna: c[1], cart: /CLIENTE BOLETA/i.test(c[0]) ? "Tienda Hellywoof" : c[2], dir: c[3] || "",
@@ -1704,7 +1705,7 @@ function calcular() {
   }).filter(x => x.meta || x.venta || x.ncli);
   const meta = vend.reduce((s, x) => s + x.meta, 0), app = vend.reduce((s, x) => s + x.app, 0);
   A = { porMes, clientes, productos, comMes, catMes, pm, vend, meta, app, avance: pm.venta + app, enCorte, transcurridos, totales,
-        restantes: Math.max(0, totales - transcurridos), proy: vend.reduce((s, x) => s + x.proy, 0) + Math.max(0, pm.venta - vend.reduce((s, x) => s + x.venta, 0)),
+        restantes: Math.max(0, totales - transcurridos), proy: vend.reduce((s, x) => s + x.proy, 0) + Math.max(0, pm.venta - vend.reduce((s, x) => s + x.venta, 0)) * (enCorte && transcurridos ? totales / transcurridos : 1),
         prev3, ytd, metaOk, pedApp };
 }
 
@@ -1813,7 +1814,7 @@ function detalleVendedor(v) {
   abrirSheet(`<div class="hd"><div><span class="muted">${MESES[M]} ${Y}</span><h2>${esc(v)}</h2></div><button class="x" type="button" aria-label="Cerrar">×</button></div>
     <div class="kpis num"><div class="kpi"><span>Avance</span><b>${mm(x.avance)}</b><small>${x.meta ? pct(x.avance / x.meta) + " de " + mm(x.meta) : ""}</small></div>
       <div class="kpi"><span>Proyección</span><b>${mm(x.proy)}</b><small>${x.meta ? pct(x.proy / x.meta) : ""}</small></div>
-      <div class="kpi"><span>Compra habitual cartera</span><b>${mm(x.habTot)}</b><small>promedio de ${A.prev3.map(m => MC[m]).join("-")}</small></div>
+      <div class="kpi"><span>Compra habitual cartera</span><b>${mm(x.habTot)}</b><small>promedio de ${A.prev3.map(m => MC[m > 0 ? m : m + 12]).join("-")}</small></div>
       <div class="kpi"><span>Margen</span><b>${pct(x.margen)}</b></div></div>
     <div class="card"><h2>Oportunidades: habituales sin compra este mes <span class="muted">${moraNo(x.sinCompra).length} clientes</span></h2><div class="lst">${opor.map(c => itemCli(c, mm(c.hab) + "<small>compra habitual</small>", esc(c.comuna) + (c.ult ? ` · última ${String(c.ult % 100).padStart(2, "0")}-${MC[Math.floor(c.ult / 100)]}` : ""))).join("") || '<p class="muted">Todos sus clientes habituales ya compraron.</p>'}</div></div>
     ${bajo.length ? `<div class="card"><h2>Comprando bajo su habitual</h2><div class="lst">${bajo.map(c => itemCli(c, mm(c.mes) + `<small>de ${mm(c.hab)}</small>`)).join("")}</div></div>` : ""}
@@ -1866,7 +1867,7 @@ function detalleCliente(ci) {
   const cots = COTS().filter(q => norm(q[2]) === norm(c.nombre));
   const acts = IMP.acts.filter(a => norm(a.cliente) === norm(c.nombre)).sort((a, b) => b.t - a.t).slice(0, 10);
   abrirSheet(`<div class="hd"><div><span class="muted">${esc(c.cart)} · ${esc(c.comuna)}</span><h2>${esc(tc(c.nombre))}</h2>${D.clientes[ci][3] ? `<span class="muted" style="font-size:.85rem">${esc(D.clientes[ci][3])}</span>` : ""}${cliContacto(ci)}</div><button class="x" type="button" aria-label="Cerrar">×</button></div>
-    <div class="kpis num"><div class="kpi"><span>${MESES[M]}</span><b>${mm(c.mes)}</b></div><div class="kpi"><span>Habitual</span><b>${mm(c.hab)}</b><small>${A.prev3.map(m => MC[m]).join("-")}</small></div><div class="kpi"><span>Año ${Y}</span><b>${mm(c.ytd)}</b></div></div>
+    <div class="kpis num"><div class="kpi"><span>${MESES[M]}</span><b>${mm(c.mes)}</b></div><div class="kpi"><span>Habitual</span><b>${mm(c.hab)}</b><small>${A.prev3.map(m => MC[m > 0 ? m : m + 12]).join("-")}</small></div><div class="kpi"><span>Año ${Y}</span><b>${mm(c.ytd)}</b></div></div>
     <div class="card"><h2>Compras por mes</h2><div class="chartbox" style="height:190px"><canvas id="sCli"></canvas></div></div>
     <div class="card"><h2>Productos que compra <span class="muted">año</span></h2><div class="lst">${lp.map(([pi, p]) => `<div class="it"><span class="n"><b>${esc(D.productos[pi][0])}</b><small>${nf(p.q)} unidades · última ${String(p.ult % 100).padStart(2, "0")}-${MC[Math.floor(p.ult / 100)]}</small></span><span class="v num">${mm(p.v)}</span></div>`).join("")}</div></div>
     ${cots.length ? `<div class="card"><h2>Nota de pedido Defontana por revisar</h2><div class="lst">${cots.map(q => `<div class="it"><span class="n"><b>${esc(q[6])}</b><small>N° ${esc(q[0])} · ${esc(q[1])} · ${nf(q[5])} un.</small></span><span class="v num">${mm(q[7])}</span></div>`).join("")}</div></div>` : ""}
@@ -3943,7 +3944,7 @@ function pintarInventario() {
     return { k, l, v: l.reduce((t, x) => t + x.v, 0), dias: dia > 0 ? st / dia : Infinity, urg: l.filter(x => x.comprar > 0), monto: l.reduce((t, x) => t + x.monto, 0) }; })
     .sort((a, b) => a.v - b.v || a.k.localeCompare(b.k, "es"));
   const fecha = D.stockFecha || BASE.stockFecha || "";
-  s.innerHTML = `<div class="card"><h2>Inventario <span class="muted">stock ${esc(fecha || "sin fecha")} · venta promedio de ${A.prev3.map(m => MC[m]).join(", ") || MC[M]}</span></h2>
+  s.innerHTML = `<div class="card"><h2>Inventario <span class="muted">stock ${esc(fecha || "sin fecha")} · venta promedio de ${A.prev3.map(m => MC[m > 0 ? m : m + 12]).join(", ") || MC[M]}</span></h2>
     <div class="kpis">
       <div class="kpi"><span>Comprar ya (menos de 7 días)</span><b class="num" style="color:var(--bad)">${urg.length}</b><small>${urg.length ? "estimado " + mm(compraTot) + " a costo" : "ningún producto bajo 7 días"}</small></div>
       <div class="kpi"><span>Sin stock y con venta</span><b class="num">${sin.length}</b><small>productos</small></div>
@@ -5129,7 +5130,7 @@ function plan14Html(B) {
   return `<div class="card"><h2>Plan de ventas 2027 <span class="muted">venta neta mensual de la distribuidora (sin la tienda): 60,4 → 73,9 → 79,9 MM</span></h2>
     <div style="overflow-x:auto"><table class="p14t" style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr><th style="text-align:left">Mes</th><th>Objetivo</th><th title="lo que se vendería sin cambios, según el pronóstico">Pronóstico base</th><th>Real</th><th>Cumplimiento</th><th>Diferencia</th></tr></thead><tbody>
     ${PLAN14.map(p => { const v = real[p.ym] || 0, fut = p.ym > cur; return `<tr${p.ym === cur ? ' style="background:#FFF8E6"' : ""}><td style="text-align:left${p.hito ? ";font-weight:800" : ""}">${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][p.m - 1]} ${p.y}${p.hito ? " · hito " + p.hito + " MM" : ""}${p.ym === cur ? " · en curso" : ""}</td>
-      <td style="text-align:right">${pmm(p.meta)}</td><td style="text-align:right;color:#5B6874">${p.fc ? pmm(p.fc) : ""}</td><td style="text-align:right">${fut ? "" : pmm(v)}</td><td style="text-align:right">${fut ? "" : Math.round(v / p.meta * 100) + "%"}</td><td style="text-align:right;color:${v >= p.meta ? "#1C7A4E" : "#B42318"}">${fut ? "" : (v >= p.meta ? "+" : "") + pmm(v - p.meta)}</td></tr>`; }).join("")}</tbody></table></div><p class="muted" style="font-size:.78rem;margin:8px 0 0">Cómo se calculó: la venta mensual es irregular (venta que se corre de un mes al siguiente, p. ej. may-26 $41 MM y jun-26 $69 MM), por eso se <b>suaviza</b> con promedio móvil de 3 meses sobre la venta por día hábil (ene-2025 a oct-2026, feriados de Chile). El <b>pronóstico base</b> (lo que se vendería sin cambios, ≈$55,6 MM al mes) combina Holt amortiguado, ARIMA y regresión; frente a la venta mensual real se equivoca en promedio ±12%. El <b>objetivo</b> sube con la tendencia y la estacionalidad de cada mes: 60,4 (ene-27) → 73,9 (jun-27) → 79,9 MM (dic-27). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). La diferencia entre ambos es el crecimiento que hay que lograr.</p></div>`;
+      <td style="text-align:right">${pmm(p.meta)}</td><td style="text-align:right;color:#5B6874">${p.fc ? pmm(p.fc) : ""}</td><td style="text-align:right">${fut ? "" : pmm(v)}</td><td style="text-align:right">${fut ? "" : Math.round(v / p.meta * 100) + "%"}</td><td style="text-align:right;color:${v >= p.meta ? "#1C7A4E" : "#B42318"}">${fut ? "" : (v >= p.meta ? "+" : "") + pmm(v - p.meta)}</td></tr>`; }).join("")}</tbody></table></div><p class="muted" style="font-size:.78rem;margin:8px 0 0">Cómo se calculó: la venta mensual es irregular (venta que se corre de un mes al siguiente, p. ej. may-26 $41 MM y jun-26 $69 MM), por eso se <b>suaviza</b> con promedio móvil de 3 meses sobre la venta por día hábil (ene-2025 a oct-2026, feriados de Chile). El <b>pronóstico base</b> (lo que se vendería sin cambios, ≈$55,6 MM al mes) combina Holt amortiguado, ARIMA y regresión; frente a la venta mensual real se equivoca en promedio ±12%. El <b>objetivo</b> sube con la tendencia y la estacionalidad de cada mes: 60,4 (ene-27) → 73,9 (jun-27) → 79,9 MM (dic-27). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). La diferencia entre ambos es el crecimiento que hay que lograr.</p></div>`;
 }
 document.head.insertAdjacentHTML("beforeend", "<style>.rkd-t th,.rkd-t td{padding:7px 8px;border-bottom:1px solid var(--line,#DAE1E7);text-align:right;white-space:nowrap}.rkd-t th{font-size:.74rem;color:var(--muted,#5B6874)}</style>");
 
@@ -5342,7 +5343,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204192516";
+const HWF_VER = "20261206113509";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -5549,7 +5550,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
       <p class="muted" style="margin:0;font-size:.88rem"><b>Planet Pet:</b> pasar de comprar a crédito a comprar al contado. <b>Montaraz:</b> bajar las cuentas por pagar un ${Math.round(X.red * 100)} %. Todo con IVA.</p>
       <div class="pp-par"><label>Planet: cuentas por pagar hoy ($)<input id="ppP" inputmode="numeric" value="${X.estP ? "" : Math.round(P.cxpP).toLocaleString("es-CL")}" placeholder="${Math.round(P.cxpP).toLocaleString("es-CL")} (estimado)"></label>
         <label>Montaraz: cuentas por pagar hoy ($)<input id="ppM" inputmode="numeric" value="${P.cxpM > 0 ? Math.round(P.cxpM).toLocaleString("es-CL") : ""}" placeholder="${Math.round(X.cxpM0).toLocaleString("es-CL")} (estimado)"></label>
-        <label>Planet al contado desde<select id="ppN">${F.map((o, i) => `<option value="${i + 1}"${i + 1 === X.N ? " selected" : ""}>${lab(o.ym)} (mes ${i + 1})</option>`).join("")}</select></label>
+        <label>Planet al contado desde<select id="ppMesP">${F.map((o, i) => `<option value="${i + 1}"${i + 1 === X.N ? " selected" : ""}>${lab(o.ym)} (mes ${i + 1})</option>`).join("")}</select></label>
         <label>Montaraz: bajar la deuda en (%)<input id="ppR" type="number" min="0" max="100" step="5" value="${Math.round(X.red * 100)}"></label>
         <label>Descuento de Planet por pago contado (%)<input id="ppD" type="number" min="0" max="15" step="0.5" value="${Number(P.desc) || 0}"></label>
         <label>IVA (%)<input id="ppI" type="number" min="0" max="25" step="1" value="${Number(P.iva) || 0}"></label></div>
@@ -5574,7 +5575,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
       <p class="muted" style="margin:0;font-size:.88rem">La caja adicional (${fm(extra / F.length)} al mes) sale de tres fuentes que ya miden las apps: <b>1)</b> comprar solo lo que sugiere Abastecimiento y liquidar el sobrestock (Inventario → Inteligencia de negocio); <b>2)</b> el margen de la venta que crece con el plan; <b>3)</b> el descuento por pago contado, si Planet lo otorga${ahorro > 0 ? " (" + fm(ahorro) + " en el período)" : ": pídelo y anótalo arriba"}. Si un trimestre la deuda real queda sobre el plan, mueve el mes de llegada al contado en vez de frenar compras de productos clave.</p></div>`;
     const re = c => { const p = leer(); c(p); guardar(p); pintarProvee(); };
     document.getElementById("ppP").onchange = e => re(p => p.cxpP = ent(e.target.value)); document.getElementById("ppM").onchange = e => re(p => p.cxpM = ent(e.target.value));
-    document.getElementById("ppN").onchange = e => re(p => p.mesP = Number(e.target.value)); document.getElementById("ppR").onchange = e => re(p => p.redM = Number(e.target.value));
+    document.getElementById("ppMesP").onchange = e => re(p => p.mesP = Number(e.target.value)); document.getElementById("ppR").onchange = e => re(p => p.redM = Number(e.target.value));
     document.getElementById("ppD").onchange = e => re(p => p.desc = Number(e.target.value)); document.getElementById("ppI").onchange = e => re(p => p.iva = Number(e.target.value));
     box.querySelectorAll(".pp-t input").forEach(i => i.onchange = () => re(p => { p.real = p.real || {}; const o = p.real[i.dataset.ym] = p.real[i.dataset.ym] || {}; if (String(i.value).trim() === "") delete o[i.dataset.k]; else o[i.dataset.k] = ent(i.value); }));
     document.getElementById("ppRe").onclick = () => { if (confirm("¿Borrar los saldos y lo anotado, y volver a los valores iniciales?")) { try { localStorage.removeItem(LS); } catch (e) {} pintarProvee(); } };
@@ -11423,8 +11424,8 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:tavance", "m:ptienda", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["", ["m:info"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
-    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:cubo", "m:abast", "m:provee"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
+  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
     ord(); setTimeout(ord, 0); setTimeout(ord, 1500);   /* BI, Catálogos y Técnicas se agregan al cargar */ }
@@ -16379,13 +16380,13 @@ window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueo
     ST.cargando = false; pintar(); }
   const hm = m => m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min";
   function pintar() { const mb = document.getElementById("masBody"); if (!mb || typeof vistaMas === "undefined" || vistaMas !== "uso") return; const R = ST.R;
-    const filas = R ? R.resumen.map(x => `<tr><td><b>${esc(x.vendedor)}</b></td><td class="num">${hm(x.minutos)}</td><td class="num">${x.aperturas}</td><td class="num">${x.diasConUso}</td><td>${esc((x.ultimo || "").replace(/^\d{4}-(\d\d)-(\d\d) /, "$2-$1 "))}</td><td>${x.vistas.map(v => esc(v.vista) + " " + v.minutos + "'").join(" · ")}</td></tr>`).join("") : "";
-    const dias = R ? R.porDia.slice(0, 7).map(d => `<details><summary><b>${esc(d.dia.slice(8, 10) + "-" + d.dia.slice(5, 7))}</b> · ${d.vendedores.length} vendedor(es) con uso</summary>${d.vendedores.map(x => `<div class="muted">${esc(x.vendedor)}: ${hm(x.minutos)} · abrió ${x.aperturas} vez/veces</div>`).join("")}</details>`).join("") : "";
+    const filas = R ? (R.resumen || []).map(x => `<tr><td><b>${esc(x.vendedor)}</b></td><td class="num">${hm(x.minutos)}</td><td class="num">${x.aperturas}</td><td class="num">${x.diasConUso}</td><td>${esc((x.ultimo || "").replace(/^\d{4}-(\d\d)-(\d\d) /, "$2-$1 "))}</td><td>${x.vistas.map(v => esc(v.vista) + " " + v.minutos + "'").join(" · ")}</td></tr>`).join("") : "";
+    const dias = R ? (R.porDia || []).slice(0, 7).map(d => `<details><summary><b>${esc(d.dia.slice(8, 10) + "-" + d.dia.slice(5, 7))}</b> · ${d.vendedores.length} vendedor(es) con uso</summary>${d.vendedores.map(x => `<div class="muted">${esc(x.vendedor)}: ${hm(x.minutos)} · abrió ${x.aperturas} vez/veces</div>`).join("")}</details>`).join("") : "";
     mb.innerHTML = `<div class="card"><h2>Uso de la app de Ventas <span class="muted">últimos ${ST.dias} días</span></h2>
       <div class="seg" id="usoSeg">${[7, 14, 30].map(n => `<button type="button" data-d="${n}" aria-pressed="${ST.dias === n}">${n} días</button>`).join("")}<button type="button" data-r="1">${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
       ${ST.err ? `<p style="color:#B3261E;font-weight:700">${esc(ST.err)}</p>` : ""}
       ${R ? `<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Vendedor</th><th>Tiempo</th><th>Aperturas</th><th>Días</th><th>Última vez</th><th>Pantallas más usadas</th></tr></thead><tbody>${filas || '<tr><td colspan="6">Sin uso registrado en el período.</td></tr>'}</tbody></table></div>
-      ${R.sinUso.length ? `<p><b>No la abrieron en el período:</b> ${R.sinUso.map(esc).join(", ")}</p>` : ""}${dias}` : (ST.cargando ? "" : "")}
+      ${(R.sinUso || []).length ? `<p><b>No la abrieron en el período:</b> ${R.sinUso.map(esc).join(", ")}</p>` : ""}${dias}` : (ST.cargando ? "" : "")}
       <p class="muted">Se mide solo la pantalla abierta y el tiempo, sin ubicación ni contenido. El informe diario llega por correo a las 8:20 (solo a Gerencia).</p></div>`;
     const sg = document.getElementById("usoSeg"); if (sg) sg.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.d) { ST.dias = +b.dataset.d; cargar(); } else if (b.dataset.r) cargar(); }; }
   const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "uso") { if (!ST.R && !ST.cargando) cargar(); else pintar(); return; } return _pm.apply(this, arguments); };
@@ -16432,6 +16433,59 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     H.lista = function () { return aplicar(base.apply(this, arguments)); }; try { if (typeof window.hwfPedCb === "function") window.hwfPedCb(); } catch (e) {} return true; }
   if (!envolver()) { let n = 0; const t = setInterval(() => { if (envolver() || ++n > 240) clearInterval(t); }, 500); }
   window.hwfCodigoNP = codigoDe;
+})();
+</script>
+<script>/* patch_menutienda: sin Cubo de ventas, INFO ni Pago a proveedores; grupo «Tienda» (06-12-2026) */
+(function () {
+  const QUITA = ["cubo", "info", "provee"], NOM = { tavance: "Avances", ptienda: "Precios" };
+  const run = () => { try {
+    QUITA.forEach(k => document.querySelectorAll(`#masSeg [data-m="${k}"], #sideSub [data-sm="${k}"], #snPanel [data-m="${k}"]`).forEach(b => b.remove()));
+    Object.keys(NOM).forEach(k => { if (typeof NAV_MNOM !== "undefined") NAV_MNOM[k] = NOM[k];
+      const b = document.querySelector(`#masSeg [data-m="${k}"]`); if (b) { b.title = NOM[k]; [...b.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = NOM[k]; }); }
+      const s = document.querySelector(`#sideSub [data-sm="${k}"] span`); if (s) s.textContent = NOM[k]; });
+    if (typeof vistaMas !== "undefined" && QUITA.indexOf(vistaMas) >= 0 && typeof navIrMas === "function") navIrMas("tavance");
+  } catch (e) {} };
+  run(); setTimeout(run, 0); setTimeout(run, 800); setTimeout(run, 2500);
+})();
+</script>
+<style>/* patch_escritorio: computador y monitor */
+#snPanel .sn-pin{display:none}
+@media (min-width:1000px){
+  #snPanel .sn-pin{display:inline-flex;align-items:center;gap:6px;margin-left:auto;margin-right:6px;border:1px solid var(--line,#DAE1E7);background:var(--surface,#fff);color:var(--ink,#0F1E29);border-radius:10px;padding:5px 10px;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}
+  #snPanel .sn-pin[aria-pressed="true"]{background:#0B3146;border-color:#0B3146;color:#fff}
+  html.sn-fijo #snPanel{top:var(--topH,70px)!important;width:240px!important;transform:none!important;box-shadow:none!important;border-right:1px solid var(--line,#DAE1E7);z-index:40!important;padding-top:6px!important}
+  html.sn-fijo #snPanel .sn-x{display:none!important}
+  html.sn-fijo #snPanel .sn-top{border-bottom:0;padding:2px 4px 4px}
+  html.sn-fijo #snPanel .sn-top b{display:none}
+  #snPanel button.sn-i{padding:7px 10px;font-size:.9rem;gap:10px}
+  #snPanel .sn-i .sn-e{width:28px!important;min-width:28px!important;flex:0 0 28px}#snPanel .sn-i .sn-e:has(svg){height:28px}#snPanel .sn-i .sn-e svg{width:28px;height:28px}
+  #snPanel .sn-g{padding:10px 10px 3px}
+  html.sn-fijo #snBtn,html.sn-fijo #snVelo{display:none!important}
+  main{margin-right:0!important;max-width:none!important;padding-left:max(28px,calc((100vw - var(--snW,0px) - 1500px) / 2))!important;padding-right:max(28px,calc((100vw - var(--snW,0px) - 1500px) / 2))!important}
+  html.sn-fijo main{margin-left:240px!important;--snW:240px}
+  html:not(.sn-fijo) main{margin-left:0!important}
+}
+</style>
+<script>/* patch_escritorio: menú fijo o suelto en pantalla grande */
+(function () {
+  const LS = "hwf-menu-fijo", esPC = () => matchMedia("(min-width:1000px)").matches;
+  const fijo = () => { try { return localStorage.getItem(LS) !== "no"; } catch (e) { return true; } };
+  const clase = () => document.documentElement.classList.toggle("sn-fijo", fijo());
+  const pin = () => { const top = document.querySelector("#snPanel .sn-top"); if (!top) return; let b = top.querySelector(".sn-pin");
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "sn-pin"; top.insertBefore(b, top.querySelector(".sn-x")); }
+    const f = fijo(); b.setAttribute("aria-pressed", f); b.title = f ? "Soltar el menú (se esconde y se abre con «Menú»)" : "Dejar fijo el menú a la izquierda"; b.textContent = f ? "📌 Fijo" : "📌 Fijar"; };
+  const pintar = () => { clase(); const pan = document.getElementById("snPanel"), btn = document.getElementById("snBtn"); if (!pan || !btn) return;
+    if (esPC() && fijo()) { if (!pan.classList.contains("on")) btn.click(); const v = document.getElementById("snVelo"); if (v) v.classList.remove("on"); } pin(); };
+  clase();
+  const ini = () => { const pan = document.getElementById("snPanel"); if (!pan) return setTimeout(ini, 300); pintar();
+    new MutationObserver(() => { if (!pan.querySelector(".sn-top .sn-pin")) pin(); }).observe(pan, { childList: true });
+    pan.addEventListener("click", e => {
+      if (e.target.closest(".sn-pin")) { e.stopPropagation(); try { localStorage.setItem(LS, fijo() ? "no" : "si"); } catch (x) {} clase();
+        if (fijo()) pintar(); else { pan.classList.remove("on"); const v = document.getElementById("snVelo"); if (v) v.classList.remove("on"); } pin(); return; }
+      setTimeout(pintar, 60); }, true);
+    addEventListener("resize", () => setTimeout(pintar, 100));
+    setInterval(() => { if (esPC() && fijo() && !document.hidden) { const p = document.getElementById("snPanel"); if (p && !p.contains(document.activeElement)) { p.classList.remove("on"); pintar(); } } }, 60000);   /* contadores al día */ };
+  setTimeout(ini, 1200);
 })();
 </script>
 </body>

@@ -550,7 +550,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261204192516";
+const HWF_VER = "20261206113509";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1748,7 +1748,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     const mk = {}; R.forEach(r => { const k = (r[6] || D.anio) * 100 + r[1], o = mk[k] = mk[k] || { v: 0, u: 0, docs: new Set() }; o.v += Number(r[4]) || 0; o.u += Number(r[3]) || 0; if (r[7] && Number(r[4]) > 0) o.docs.add(r[7]); });
     tab("Venta neta mensual de la tienda", ["Mes", "Venta $", "Unidades", "Tickets", "Ticket promedio $"], Object.keys(mk).map(Number).sort().map(k => { const o = mk[k], n = o.docs.size; return [MES[k % 100 - 1] + "-" + Math.floor(k / 100), pz(o.v), n0(o.u), n || "s/d", n ? pz(o.v / n) : "s/d"]; }));
     let PL = []; try { PL = typeof PLAN !== "undefined" ? PLAN : []; } catch (e) {} tab("Meta mensual de la tienda (plan)", ["Mes", "Meta $"], PL.map(x => [MES[x.m - 1] + "-" + x.y, pz(x.meta)]));
-    const o = mk[cy * 100 + cm] || { v: 0, u: 0, docs: new Set() }, mt = (PL.find(x => x.ym === cy * 100 + cm) || {}).meta || 0, proy = cd ? o.v / cd * dim : 0;
+    const o = mk[cy * 100 + cm] || { v: 0, u: 0, docs: new Set() }, mt = (PL.find(x => x.ym === cy * 100 + cm) || {}).meta || 0, proy = cd ? o.v / __apT(cd) * __apT(dim) : 0; /* días de apertura de la tienda (todos salvo irrenunciables) */ function __apT(n) { let k = 0; for (let d = 1; d <= n; d++) if (["1-1", "1-5", "18-9", "19-9", "25-12"].indexOf(d + "-" + cm) < 0) k++; return k || 1; }
     L.push("", "## Avance de " + MES[cm - 1] + " " + cy, "Vendido: " + pz(o.v) + " · meta: " + (mt ? pz(mt) + " · avance " + pc(o.v / mt) : "sin dato") + " · días " + cd + " de " + dim + " · proyección de cierre al ritmo: " + pz(proy) + (mt ? " (" + pc(proy / mt) + " de la meta)" : ""));
     const dd = {}; R.forEach(r => { if ((r[6] || D.anio) === cy && r[1] === cm) dd[r[2]] = (dd[r[2]] || 0) + (Number(r[4]) || 0); }); tab("Venta por día de " + MES[cm - 1], ["Día", "Venta $"], Object.keys(dd).map(Number).sort((a, b) => a - b).map(d => [d, pz(dd[d])]));
     const ST = {}; (Array.isArray(D.stock) ? D.stock : []).forEach(x => { ST[String(x[0])] = Number(x[2]) || 0; });
@@ -1910,7 +1910,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (has("estado de resultado", "eerr", "resultado", "utilidad", "ganancia", "perdida")) { try { const X = window.hwfEerr && hwfEerr.calc && hwfEerr.calc(); if (X) { const F = (hwfEerr.filas(X) || []).slice(1, 16);
       return "**Estado de resultados** (" + (hwfEerr.periodo() || "período actual") + ")\n" + F.map(r => "- " + r[0] + ": " + (typeof r[1] === "number" ? (Number.isInteger(r[1]) && Math.abs(r[1]) >= 1000 ? "$" + r[1].toLocaleString("es-CL") : String(r[1]).replace(".", ",") + " %") : r[1])).join("\n") +
         "\n\nGastos de operación estimados con los supuestos editables. Detalle en Gerencia › Estado de resultados."; } } catch (e) {} }
-    if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { const docs = cxTodos(), rs = cxResumen(docs), cart = {};
+    if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { if (typeof cxTodos !== "function") return "La cobranza se revisa en Gerencia o en Ventas (Cobranza)."; const docs = cxTodos(), rs = cxResumen(docs), cart = {};
         docs.forEach(d => { const o = cart[d.cart || "Sin cartera"] = cart[d.cart || "Sin cartera"] || { t: 0, v: 0, n: 0 }; o.t += d.saldo || 0; if (d.dias > 0) { o.v += d.saldo || 0; o.n++; } });
         const cl = {}; docs.forEach(d => { if (!(d.dias > 0)) return; const o = cl[d.cli] = cl[d.cli] || { v: 0, d: 0, cart: d.cart }; o.v += d.saldo || 0; o.d = Math.max(o.d, d.dias); });
         return "**Cobranza de HWF**: por cobrar " + MM(rs.total) + ", vencido **" + MM(rs.venc) + "** (" + rs.nVenc + " documentos), más de 30 días " + MM(rs.v30) + ", vence esta semana " + MM(rs.sem) + ".\n\nPor cartera:\n\n" +
