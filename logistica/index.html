@@ -1,4 +1,9 @@
 <!doctype html><html lang="es-CL"><head>
+<script>/* patch_pedidos_timeout */
+window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
+  let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
+  try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
+</script>
 <script>/* patch_nombres: mayúscula inicial en nombres del portal B2B, solo al mostrar (igual que nomProp_ del script) */
 function nomProp(x) { var mi = { de: 1, del: 1, la: 1, las: 1, los: 1, el: 1, y: 1, e: 1, en: 1, al: 1 };
   return String(x == null ? "" : x).replace(/\S+/g, function (w, i) { return (w === w.toLowerCase() && /[a-záéíóúñü]/.test(w) && (i === 0 || !mi[w])) ? w.charAt(0).toUpperCase() + w.slice(1) : w; }); }
@@ -550,7 +555,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); bajar(true).then(n
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261206113509";
+const HWF_VER = "20261206122652";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -6422,11 +6427,6 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   if (!envolver()) { let n = 0; const t = setInterval(() => { if (envolver() || ++n > 120) clearInterval(t); }, 500); }
   window.hwfPiqueoNP = { pendientes: npPend };
 })();
-</script>
-<script>/* patch_pedidos_timeout */
-window.hwfFetchT = async function (url, op) { if (!/"accion":"(pedidosVer|piqueoLeer|rutaLeer)"/.test(String((op && op.body) || ""))) return fetch(url, op);   /* solo lecturas: escribir no se reintenta ni se corta (evita duplicar) */
-  let ult; for (let i = 0; i < 2; i++) { const ac = typeof AbortController === "function" ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), window.HWF_FETCH_MS || 70000) : 0;
-  try { const r = await fetch(url, Object.assign({}, op, ac ? { signal: ac.signal } : {})); if (tm) clearTimeout(tm); return r; } catch (e) { if (tm) clearTimeout(tm); ult = e; } } throw ult; };
 </script>
 <script>/* patch_marca_excel */
 /* patch_marca_gerencia */
