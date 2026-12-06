@@ -5348,7 +5348,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261206200434";
+const HWF_VER = "20261206202954";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -16580,6 +16580,30 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Array.isArray(j.cuentas)) { var m = {}; j.cuentas.forEach(function (c) { if (c && c.id != null) m[String(c.id)] = c; }); M = m; hay = true; pintar(); } }, function () {}); } catch (e) {} }, function () {});
     return p; };
   setInterval(pintar, 700);
+})();
+</script>
+<script>/* patch_paraHoyB2b: «Para hoy» · cuentas B2B pendientes con más de 2 días (lee la respuesta de b2bSolicitudes, sin llamadas nuevas) */
+(function () {
+  var N = 0, MAX = 0;
+  function dias(f) { var t = Date.parse(f); return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 864e5)); }
+  function prueba(c) { return /^'?bprueba/i.test(String(c.id || "")) || /\[PRUEBA\]/i.test(String(c.notas || "")); }
+  function leer(j) { var n = 0, mx = 0;
+    j.cuentas.forEach(function (c) { if (!c || c.estado !== "pendiente" || prueba(c)) return; var d = dias(c.fecha); if (d !== null && d > 2) { n++; if (d > mx) mx = d; } });
+    N = n; MAX = mx; }
+  var F = window.fetch;
+  if (F) window.fetch = function (u) { var s = String(u && u.url || u || ""), p = F.apply(this, arguments);
+    if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Array.isArray(j.cuentas)) leer(j); }, function () {}); } catch (e) {} }, function () {});
+    return p; };
+  function enlazar() {
+    if (!window.urExtra || !window.urExtra.__b2h) { var pe = window.urExtra;
+      var fe = function () { var L = []; try { L = typeof pe === "function" ? pe() || [] : []; } catch (e) {}
+        if (N > 0 && !L.some(function (x) { return x && x[0] === "x:b2bant"; })) L = L.concat([["x:b2bant", N, N === 1 ? "Cuenta B2B pendiente con más de 2 días" : "Cuentas B2B pendientes con más de 2 días", "sin aprobar · la más antigua, hace " + MAX + " días"]]);
+        return L; };
+      fe.__b2h = 1; window.urExtra = fe; }
+    if (!window.urIr || !window.urIr.__b2h) { var pi = window.urIr;
+      var fi = function (k) { if (k === "x:b2bant") { try { if (TAB !== "mas") navIrTab("mas"); navIrMas("b2b"); } catch (e) {} return; } if (typeof pi === "function") return pi.apply(this, arguments); };
+      fi.__b2h = 1; window.urIr = fi; } }
+  enlazar(); setInterval(enlazar, 700);
 })();
 </script>
 </body>
