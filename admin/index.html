@@ -2096,6 +2096,7 @@ function npGuardar(est) {
 function npPintar() {
   const S = NPACT, q = S.q, i = S.orden.indexOf(S.n), n = S.orden.length;
   const tot = S.lin.reduce((s, x) => s + x.q * x.pu, 0), costo = S.lin.reduce((s, x) => { const inf = npInfo(x.d); return s + (inf && inf.cu ? inf.cu * x.q : 0); }, 0);
+  const vcon = S.lin.reduce((s, x) => { const inf = npInfo(x.d); return s + (inf && inf.cu ? x.q * x.pu : 0); }, 0);   /* venta de las líneas con costo conocido (denominador del margen) */
   const conCosto = S.lin.filter(x => x.q > 0).every(x => { const inf = npInfo(x.d); return inf && inf.cu; });
   const est = (NPREV()[q.n] || {}).est || "pen";
   const origQ = x => x.o != null && q.orig[x.o] ? q.orig[x.o].q : 0;
@@ -2114,7 +2115,7 @@ function npPintar() {
       <div><span>Diferencia</span><b style="color:${tot - q.tOrig < 0 ? "var(--bad)" : "var(--ok)"}">${tot - q.tOrig >= 0 ? "+" : "−"}${fmt(Math.abs(tot - q.tOrig))}</b></div>
       <div class="big"><span>Neto revisado</span><b>${fmt(tot)}</b></div>
       <div><span>IVA 19%</span><b>${fmt(tot * 0.19)}</b></div><div><span>Total</span><b>${fmt(tot * 1.19)}</b></div>
-      ${costo && tot ? `<div><span>Margen${conCosto ? "" : " (productos con costo conocido)"}</span><b>${pct(1 - costo / tot)}</b></div>` : ""}</div>
+      ${costo && vcon ? `<div><span>Margen${conCosto ? "" : " (productos con costo conocido)"}</span><b>${pct(1 - costo / vcon)}</b></div>` : ""}</div>
     <div class="card"><h2>Comentario</h2><textarea class="np-nota" id="npNota" placeholder="Motivo del rechazo, cambios conversados con el cliente…">${esc(S.nota)}</textarea>
       <div class="np-top"><button class="btn" type="button" id="npUno">Excel de esta nota</button><button class="btn" type="button" id="npDeshacer">Volver al original</button></div></div>
     <div class="np-acc"><button class="btn no" type="button" id="npRec">Rechazar</button><button class="btn ok" type="button" id="npApr">Aprobar</button></div>`);
@@ -5413,7 +5414,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261207224915";
+const HWF_VER = "20261207234011";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
