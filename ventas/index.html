@@ -51,6 +51,58 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
 })();
 </script>
 <head>
+<script>/* patch_errfront: APP=ventas */
+(function () {
+  var APP = "ventas", MAX = 5, vistos = {}, cola = [], enviados = 0, programado = false, dentro = false;
+  function conf() {
+    var c = null, k, v;
+    try { if (typeof syCfg === "function") c = syCfg(); } catch (e) {}
+    if (!(c && c.url && c.clave)) { try { if (typeof SYC === "function") c = SYC(); } catch (e) {} }
+    if (!(c && c.url && c.clave)) { try { if (typeof cfg === "function") c = cfg(); } catch (e) {} }
+    if (!(c && c.url && c.clave)) { c = null; var ks = ["hwf-sync-cfg", "adm-sync", "hwf-cho:cfg", "hwf-log:cfg", "hwf-tda:cfg"];
+      for (k = 0; k < ks.length && !c; k++) { try { v = JSON.parse(localStorage.getItem(ks[k]) || "null"); if (v && v.url && v.clave) c = v; } catch (e) {} } }
+    return c && c.url && c.clave ? c : null; }
+  function limpia(s, n) {
+    s = String(s == null ? "" : s).slice(0, 1500).replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/[\w.+\-]+@[\w\-]+(\.[\w\-]+)+/g, "[correo]")
+      .replace(/https?:\/\/[^\s'"<>)]+/gi, function (u) { return u.replace(/[?#].*$/, "").split("/").filter(Boolean).pop() || "[url]"; })
+      .replace(/"[^"]{3,}"/g, '"…"')
+      .replace(/\b\d{1,2}\.?\d{3}\.?\d{3}\s?-\s?[\dkK]\b/g, "[rut]")
+      .replace(/\+?\d[\d .\-()]{4,}\d/g, function (m) { return m.replace(/\D/g, "").length >= 6 ? "[num]" : m; })
+      .replace(/\s+/g, " ").trim();
+    return s.slice(0, n); }
+  function ua() { var u = "", b, o, m; try { u = navigator.userAgent || ""; } catch (e) {}
+    b = (m = /Edg\/(\d+)/.exec(u)) ? "Edge " + m[1] : (m = /OPR\/(\d+)/.exec(u)) ? "Opera " + m[1] : (m = /(?:Chrome|CriOS)\/(\d+)/.exec(u)) ? "Chrome " + m[1] : (m = /(?:Firefox|FxiOS)\/(\d+)/.exec(u)) ? "Firefox " + m[1] : (m = /Version\/(\d+).*Safari/.exec(u)) ? "Safari " + m[1] : "otro";
+    o = /Android/.test(u) ? "Android" : /iPhone|iPad|iPod/.test(u) ? "iOS" : /Windows/.test(u) ? "Windows" : /Mac OS X|Macintosh/.test(u) ? "macOS" : /Linux/.test(u) ? "Linux" : "otro";
+    return b + " " + o; }
+  function ver() { try { return typeof HWF_VER !== "undefined" ? String(HWF_VER).replace(/[^\w.\-]/g, "").slice(0, 30) : ""; } catch (e) { return ""; } }
+  function pantalla() { var h = ""; try { h = String(location.hash || ""); } catch (e) {} return h.split(/[?&]/)[0].replace(/\d{3,}/g, ":n").slice(0, 60); }
+  function origen(f, l, c) { var a = String(f || "").replace(/[?#].*$/, "").split("/").filter(Boolean).pop() || ""; return a ? a.slice(0, 60) + ":" + (l | 0) + ":" + (c | 0) : ""; }
+  function enviar() { programado = false; if (dentro) return; dentro = true;
+    try { var c = conf(); if (!c || navigator.onLine === false) { cola.length = 0; return; }
+      while (cola.length) { var e = cola.shift(); try { fetch(c.url, { method: "POST", keepalive: true, body: JSON.stringify({ clave: c.clave, accion: "errFront", app: APP, ver: ver(), pantalla: e.p, msg: e.m, src: e.s, ua: e.u }) }).catch(function () {}); } catch (x) {} }
+    } catch (e) {} finally { dentro = false; } }
+  function programar() { if (programado) return; programado = true;
+    try { if (window.requestIdleCallback) requestIdleCallback(enviar, { timeout: 5000 }); else setTimeout(enviar, 3000); } catch (e) { programado = false; } }
+  function anotar(msg, f, l, c) { if (dentro) return;
+    try { msg = limpia(String(msg == null ? "" : msg).replace(/^Uncaught\s+/, ""), 200); if (!msg || enviados >= MAX || vistos[msg]) return; if (navigator.onLine === false || !conf()) return;
+      vistos[msg] = 1; enviados++; cola.push({ m: msg, s: limpia(origen(f, l, c), 80), p: pantalla(), u: ua().slice(0, 80) }); programar(); } catch (e) {} }
+  try {
+    window.addEventListener("error", function (ev) { try {
+      var t = ev && ev.target;
+      if (t && t !== window && t.nodeType === 1) {   /* falla de carga de un recurso crítico propio (script o estilos del mismo sitio): ni imágenes ni fuentes/CDN externas */
+        var u = String(t.src || t.href || ""), tg = String(t.tagName || "").toUpperCase();
+        if (u.indexOf(location.origin + "/") === 0 && (tg === "SCRIPT" || (tg === "LINK" && /stylesheet/i.test(t.rel || "")))) anotar("No cargó el recurso (" + tg.toLowerCase() + ") " + (u.replace(/[?#].*$/, "").split("/").filter(Boolean).pop() || ""), u, 0, 0);
+        return; }
+      anotar((ev && (ev.message || (ev.error && ev.error.message))) || "Error", ev && ev.filename, ev && ev.lineno, ev && ev.colno); } catch (e) {} }, true);
+    window.addEventListener("unhandledrejection", function (ev) { try {
+      var r = ev && ev.reason, m = r && (r.message || (typeof r === "string" ? r : "")) || "Promesa rechazada", n = r && r.name && r.name !== "Error" ? r.name + ": " : "";
+      var st = r && r.stack ? /([\w.\-]+\.\w+):(\d+):(\d+)\)?\s*$/m.exec(String(r.stack).split("\n").slice(0, 4).join("\n")) : null;
+      anotar("Promesa rechazada: " + n + m, st && st[1], st && st[2], st && st[3]); } catch (e) {} });
+  } catch (e) {}
+})();
+</script>
+
 <script>/* patch_acciones_h */try{var m=/[#&]pedido=([^&]+)/.exec(location.hash);if(m)sessionStorage.setItem("hwf-ir-pedido",decodeURIComponent(m[1]))}catch(e){}</script>
 <script>/* patch_congruencia_cat: contenido público (promos, ofertas, novedades, sin stock) y precio final único (publicos/FUENTES.md) */
 (function(){var W=window,K="hwf-b2bcont",KP="hwf-prods-min",NEEDPUB=false;
@@ -394,6 +446,11 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", css); else css();
 })();
 </script>
+<style id="hwf-fondoauth">
+/* fondo de «¿Quién eres?»: cubre siempre toda la pantalla (07-12-2026) */
+body.locked{background:#80C8CD;padding-bottom:0!important;overflow:hidden}
+body.locked .auth:not([hidden]){position:fixed;top:0;right:0;bottom:0;left:0;min-height:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+</style>
 </head>
 <body>
 <title>VENTAS HWF</title>
@@ -7373,7 +7430,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261206202954";
+const HWF_VER = "20261207110325";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
