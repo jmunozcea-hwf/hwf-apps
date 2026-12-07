@@ -5407,7 +5407,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261207165951";
+const HWF_VER = "20261207172245";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -16735,6 +16735,77 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   var F = window.fetch;
   if (F) window.fetch = function (u) { var s = String(u && u.url || u || ""), p = F.apply(this, arguments);
     if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Array.isArray(j.cuentas)) { var m = {}; j.cuentas.forEach(function (c) { if (c && c.id != null) m[String(c.id)] = c; }); M = m; hay = true; pintar(); } }, function () {}); } catch (e) {} }, function () {});
+    return p; };
+  setInterval(pintar, 700);
+})();
+</script>
+<style>/* patch_aprobar_todas */
+.b2-todas{margin:0 0 10px;padding:10px 12px;border:1px solid #1F7A4D;border-radius:10px;background:#EAF6EF;color:#0B5D3B;font-size:.85rem;overflow-wrap:anywhere}
+.b2-todas button{display:block;width:100%;margin:0;padding:10px 12px;font-size:.9rem;font-weight:700;color:#fff;background:#1F7A4D;border:1px solid #1F7A4D;border-radius:8px;cursor:pointer}
+.b2-todas button[disabled]{opacity:.65;cursor:default}
+.b2-todas .b2-tdp{margin:6px 0 0;font-weight:600}
+.b2-todas .b2-tdr{margin:6px 0 0}
+.b2-todas .b2-tdr ul{margin:4px 0 0;padding-left:18px}
+.b2-todas .b2-tdx{margin-top:6px;font-size:.8rem;background:transparent;color:inherit;border-color:currentColor;width:auto;padding:4px 10px;font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .b2-todas{background:#12301F;color:#8FE0B5;border-color:#2F8F5C}}
+:root[data-theme="dark"] .b2-todas{background:#12301F;color:#8FE0B5;border-color:#2F8F5C}
+</style>
+<script>/* patch_aprobar_todas: aprobar de una vez, una por una, las solicitudes B2B que coinciden con Defontana */
+(function () {
+  var M = {}, hay = false, lote = false, res = null, prog = "";
+  function rk(s) { return String(s || "").replace(/[^0-9kK]/g, "").toUpperCase(); }
+  function enB2b() { try { return TAB === "mas" && vistaMas === "b2b"; } catch (e) { return false; } }
+  function filas() { try { if (typeof D !== "undefined" && D && Array.isArray(D.clientes)) return D.clientes; } catch (e) {} try { return BASE.clientes || []; } catch (e) { return []; } }
+  function ficha(c) {
+    var rn = rk(c.rut), mail = String(c.correo || "").trim().toLowerCase(); if (rn.length < 7 || !mail) return null;
+    var f = filas().find(function (x) { return rk(x && x[4]) === rn; }); if (!f) return null;
+    var ms = String(f[6] || "").toLowerCase().split(/[\s,;\/]+/).filter(Boolean);
+    return ms.indexOf(mail) >= 0 ? { nombre: String(f[0] || "").trim(), cartera: String(f[2] || "").trim() } : null; }
+  function aviso(m) { try { (typeof toast === "function" ? toast : alert)(m); } catch (e) {} }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  /* mismas reglas que el boton individual: vendedor = el elegido en la tarjeta o el de la cuenta o la cartera de la ficha; cliente = el elegido o el de la ficha */
+  function coinciden() {
+    var cont = document.getElementById("masBody"), out = []; if (!hay || !cont) return out;
+    cont.querySelectorAll(".b2-c.pend[data-id]").forEach(function (t) {
+      var c = M[t.getAttribute("data-id")]; if (!c || c.estado !== "pendiente") return; var f = ficha(c); if (!f) return;
+      var sel = t.querySelector("select[data-v]"), bc = t.querySelector("button[data-cl]");
+      var vend = (sel && sel.value) || c.vendedor || f.cartera || "", cli = bc && !/^Elegir cliente/.test(bc.textContent.trim()) ? bc.textContent.trim() : (c.cliente || f.nombre);
+      out.push({ id: c.id, nombre: c.razon || c.rut, rut: c.rut, vend: vend, cli: cli }); });
+    return out; }
+  function pintar() {
+    var cont = document.getElementById("masBody"); if (!enB2b() || !cont) return;
+    var lista = lote ? null : coinciden(), box = document.getElementById("b2Todas");
+    if (!lote && lista.length < 2 && !res) { if (box) box.remove(); return; }
+    if (lote) return;
+    var h = "";
+    if (lista.length >= 2) h += '<button type="button" id="b2TodasBtn">✓ Aprobar las ' + lista.length + ' que coinciden</button>';
+    if (res) h += '<div class="b2-tdr"><b>' + esc(res.ok) + ' aprobada' + (res.ok === 1 ? "" : "s") + (res.err.length ? ", " + res.err.length + " con error" : "") + '.</b>' +
+      (res.err.length ? '<ul>' + res.err.map(function (e) { return "<li>" + esc(e.nombre) + " — " + esc(e.msg) + "</li>"; }).join("") + "</ul>" : "") + '<button type="button" class="b2-tdx" id="b2TodasX">Cerrar resumen</button></div>';
+    var clave = lista.length + "|" + h;
+    if (box && box.getAttribute("data-k") === clave) return;
+    if (!box) { box = document.createElement("div"); box.id = "b2Todas"; box.className = "b2-todas"; cont.insertBefore(box, cont.firstChild); }
+    box.setAttribute("data-k", clave); box.innerHTML = h; }
+  async function todas() {
+    if (lote) return; var lista = coinciden(); if (lista.length < 2) return;
+    var cf; try { cf = SYC(); } catch (e) { cf = null; } if (!cf || !cf.url) return aviso("Esta app no está conectada al script de Google.");
+    if (!confirm("¿Aprobar las " + lista.length + " solicitudes que coinciden con Defontana?\n\n" + lista.map(function (x) { return "• " + x.nombre + " (" + x.rut + ")"; }).join("\n"))) return;
+    lote = true; res = null; var ok = 0, err = [], box = document.getElementById("b2Todas");
+    document.querySelectorAll("#masBody .b2-1tb").forEach(function (b) { b.disabled = true; });
+    for (var i = 0; i < lista.length; i++) {
+      var x = lista[i];
+      if (box) box.innerHTML = '<button type="button" disabled>⏳ Aprobando…</button><div class="b2-tdp">Aprobando ' + (i + 1) + " de " + lista.length + " · " + esc(x.nombre) + "</div>";
+      var r; try { r = await syCall(cf, { accion: "b2bAprobar", id: x.id, estado: "activo", vendedor: x.vend, cliente: x.cli, por: "Admin" }); } catch (e) { r = null; }
+      if (r && r.ok) ok++; else err.push({ nombre: x.nombre, msg: (r && r.error) || "No se pudo aprobar." }); }
+    lote = false; res = { ok: ok, err: err };
+    aviso(ok + " aprobada" + (ok === 1 ? "" : "s") + (err.length ? ", " + err.length + " con error." : "."));
+    var rf = document.getElementById("b2Ref"); if (rf) rf.click(); pintar(); }
+  document.addEventListener("click", function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    if (t.closest("#b2TodasBtn")) { e.preventDefault(); todas(); }
+    else if (t.closest("#b2TodasX")) { res = null; var b = document.getElementById("b2Todas"); if (b) b.remove(); pintar(); } }, true);
+  var F = window.fetch;
+  if (F) window.fetch = function (u) { var s = String(u && u.url || u || ""), p = F.apply(this, arguments);
+    if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Array.isArray(j.cuentas)) { var m = {}; j.cuentas.forEach(function (c) { if (c && c.id != null) m[String(c.id)] = c; }); M = m; hay = true; setTimeout(pintar, 300); } }, function () {}); } catch (e) {} }, function () {});
     return p; };
   setInterval(pintar, 700);
 })();
