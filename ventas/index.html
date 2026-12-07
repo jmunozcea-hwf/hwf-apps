@@ -4152,7 +4152,7 @@ applyFilter();
    Los días de atraso se calculan con la fecha del equipo: el estado cambia solo cada día.
    ================================================================ */
 const CXC_VEND_BASE = ["Genérico"];
-function cxcVendLista() { return [...new Set([...(D.vend || []).filter(v => v && !/tienda|hellyw/i.test(v)), ...CXC_VEND_BASE])]; }
+function cxcVendLista() { return [...new Set([...(((typeof D !== "undefined" && D) || (typeof DB !== "undefined" && DB && DB.d) || {}).vend || []).filter(v => v && !/tienda|hellyw/i.test(v)), ...CXC_VEND_BASE])]; }
 const cxNorm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 const cx2 = s => cxNorm(s).split(" ").slice(0, 2).join(" ");
 function cxCart0_(cob) { const v = cxcVendLista().find(v => cx2(v) === cx2(cob)); return v || (cob ? String(cob).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()) : "Sin cobrador"); }
@@ -7058,7 +7058,7 @@ setTimeout(cartBajar, 4000);
 
 <script>/* carteras: fuera del ranking los vendedores eliminados */
 const RK_FUERA_BASE = /^gen[eé]rico$|\(tienda\)\s*$/i;
-function rkFueraTest(s) { const p = String(s || "").toLowerCase().split(/\s+/)[0]; return RK_FUERA_BASE.test(String(s || "")) || (D.rkFuera || []).some(n => String(n).toLowerCase() === p); }   /* fuera: vendedores eliminados y los de la Tienda Hellywoof (tienen su propio ranking) */
+function rkFueraTest(s) { const p = String(s || "").toLowerCase().split(/\s+/)[0]; return RK_FUERA_BASE.test(String(s || "")) || (((typeof D !== "undefined" && D) || (typeof DB !== "undefined" && DB && DB.d) || {}).rkFuera || []).some(n => String(n).toLowerCase() === p); }   /* fuera: vendedores eliminados y los de la Tienda Hellywoof (tienen su propio ranking) */
 { const _ptFilasSA = ptFilas; ptFilas = function () { return _ptFilasSA.apply(this, arguments).filter(r => !rkFueraTest(String(r.v || ""))); }; }
 </script>
 
@@ -7430,7 +7430,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261207210902";
+const HWF_VER = "20261207221212";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
