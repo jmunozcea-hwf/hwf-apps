@@ -5407,7 +5407,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261207145251";
+const HWF_VER = "20261207165951";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -16685,6 +16685,56 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   var F = window.fetch;
   if (F) window.fetch = function (u) { var s = String(u && u.url || u || ""), p = F.apply(this, arguments);
     if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Object.prototype.hasOwnProperty.call(j, "erroresFront") && j.erroresFront && typeof j.erroresFront === "object") { R = j.erroresFront; hay = true; pintar(); } }, function () {}); } catch (e) {} }, function () {});
+    return p; };
+  setInterval(pintar, 700);
+})();
+</script>
+<style>/* patch_aprobar1toque */
+.b2-1t{display:block;width:100%;margin:2px 0 0;font-size:.8rem;font-weight:600;color:#0B5D3B;overflow-wrap:anywhere}
+.b2-b.b2-1tb{background:#1F7A4D;color:#fff;border-color:#1F7A4D;font-weight:700}
+.b2-b.b2-1tb[disabled]{opacity:.6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .b2-1t{color:#8FE0B5}}
+:root[data-theme="dark"] .b2-1t{color:#8FE0B5}
+</style>
+<script>/* patch_aprobar1toque: aprobar con un toque las solicitudes B2B cuyo RUT y correo coinciden con Defontana */
+(function () {
+  var M = {}, hay = false, ocup = false;
+  function rk(s) { return String(s || "").replace(/[^0-9kK]/g, "").toUpperCase(); }
+  function enB2b() { try { return TAB === "mas" && vistaMas === "b2b"; } catch (e) { return false; } }
+  function filas() { try { if (typeof D !== "undefined" && D && Array.isArray(D.clientes)) return D.clientes; } catch (e) {} try { return BASE.clientes || []; } catch (e) { return []; } }
+  /* misma regla que b2bAltaFlujo_ del script: ficha por RUT (la primera) y correo entre los de la ficha (separados por espacio, coma, punto y coma o /) */
+  function ficha(c) {
+    var rn = rk(c.rut), mail = String(c.correo || "").trim().toLowerCase(); if (rn.length < 7 || !mail) return null;
+    var f = filas().find(function (x) { return rk(x && x[4]) === rn; }); if (!f) return null;
+    var ms = String(f[6] || "").toLowerCase().split(/[\s,;\/]+/).filter(Boolean);
+    return ms.indexOf(mail) >= 0 ? { nombre: String(f[0] || "").trim(), cartera: String(f[2] || "").trim() } : null; }
+  function aviso(m) { try { (typeof toast === "function" ? toast : alert)(m); } catch (e) {} }
+  function pintar() {
+    var cont = document.getElementById("masBody"); if (!hay || !enB2b() || !cont) return;
+    cont.querySelectorAll(".b2-c.pend[data-id]").forEach(function (t) {
+      var c = M[t.getAttribute("data-id")], bt = t.querySelector(".b2-bt"); if (!c || c.estado !== "pendiente" || !bt) return;
+      var f = ficha(c), ya = t.querySelector(".b2-1tb");
+      if (!f) { if (ya) ya.remove(); var n = t.querySelector(".b2-1t"); if (n) n.remove(); return; }
+      if (ya) return;
+      var s = document.createElement("small"); s.className = "b2-1t"; s.textContent = "✓ RUT y correo coinciden con Defontana (" + f.nombre + (f.cartera ? " · " + f.cartera : "") + ")";
+      t.insertBefore(s, bt);
+      var b = document.createElement("button"); b.type = "button"; b.className = "b2-b b2-1tb"; b.setAttribute("data-id", c.id); b.textContent = "✓ Aprobar con un toque";
+      bt.insertBefore(b, bt.firstChild); }); }
+  async function aprobar(btn) {
+    if (ocup) return; var c = M[btn.getAttribute("data-id")]; if (!c || c.estado !== "pendiente") return; var f = ficha(c); if (!f) return;
+    var t = btn.closest(".b2-c"), sel = t && t.querySelector("select[data-v]"), bc = t && t.querySelector("button[data-cl]");
+    var vend = (sel && sel.value) || c.vendedor || f.cartera || "", cli = bc && !/^Elegir cliente/.test(bc.textContent.trim()) ? bc.textContent.trim() : (c.cliente || f.nombre);
+    if (!confirm("¿Aprobar a " + (c.razon || c.rut) + "?\nCliente HWF: " + cli + (vend ? "\nVendedor: " + vend : ""))) return;
+    var cf; try { cf = SYC(); } catch (e) { cf = null; } if (!cf || !cf.url) return aviso("Esta app no está conectada al script de Google.");
+    ocup = true; btn.disabled = true; btn.textContent = "⏳ Aprobando…"; var r;
+    try { r = await syCall(cf, { accion: "b2bAprobar", id: c.id, estado: "activo", vendedor: vend, cliente: cli, por: "Admin" }); } catch (e) { r = null; }
+    ocup = false;
+    if (r && r.ok) { aviso("Aprobada. El cliente recibirá su correo de bienvenida."); var rf = document.getElementById("b2Ref"); if (rf) rf.click(); }
+    else { btn.disabled = false; btn.textContent = "✓ Aprobar con un toque"; aviso((r && r.error) || "No se pudo aprobar."); } }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".b2-1tb"); if (b && enB2b()) { e.preventDefault(); e.stopPropagation(); aprobar(b); } }, true);
+  var F = window.fetch;
+  if (F) window.fetch = function (u) { var s = String(u && u.url || u || ""), p = F.apply(this, arguments);
+    if (/script\.google(usercontent)?\.com/.test(s)) p.then(function (r) { try { r.clone().json().then(function (j) { if (j && j.ok !== false && Array.isArray(j.cuentas)) { var m = {}; j.cuentas.forEach(function (c) { if (c && c.id != null) m[String(c.id)] = c; }); M = m; hay = true; pintar(); } }, function () {}); } catch (e) {} }, function () {});
     return p; };
   setInterval(pintar, 700);
 })();
