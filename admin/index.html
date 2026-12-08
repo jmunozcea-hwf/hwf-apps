@@ -5414,7 +5414,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261207234011";
+const HWF_VER = "20261208021721";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -10305,8 +10305,8 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
 <script>/* patch_mineria (Admin): inteligencia de datos */
 (function () {
   if (!window.hwfBi || typeof pintarMas !== "function" || !document.getElementById("masSeg") || document.querySelector('#masSeg [data-m="intel"]')) return;
-  const ST = { vend: "", seg: "riesgo" }; try { Object.assign(ST, JSON.parse(localStorage.getItem("hwf-intel") || "{}")); } catch (e) { }
-  const guardar = () => { try { localStorage.setItem("hwf-intel", JSON.stringify(ST)); } catch (e) { } };
+  const ST = { vend: "", seg: "riesgo", alc: "dist" }; /* patch_inteligencia_tienda */ try { Object.assign(ST, JSON.parse(localStorage.getItem("hwf-intel") || "{}")); } catch (e) { }
+  const guardar = () => { try { localStorage.setItem("hwf-intel", JSON.stringify(Object.assign({}, ST, { alc: "dist" }))); } catch (e) { } };
   const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const $ = n => "$" + Math.round(n || 0).toLocaleString("es-CL");
   const MM = n => { const a = Math.abs(n || 0); return (n < 0 ? "−" : "") + (a >= 1e6 ? "$" + (a / 1e6).toFixed(1).replace(".", ",") + " MM" : "$" + Math.round(a / 1e3).toLocaleString("es-CL") + " mil"); };
@@ -10316,20 +10316,22 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   const DIA = 864e5, MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const fch = t => { const d = new Date(t); return String(d.getDate()).padStart(2, "0") + "-" + MESES[d.getMonth()] + "-" + String(d.getFullYear()).slice(2); };
   let CACHE = null;
+  document.head.insertAdjacentHTML("beforeend", "<style>.mi-sc{display:flex;gap:6px;margin:0 0 8px}.mi-sc button{flex:1;border:1px solid #C9D3DB;background:#fff;color:#0B3146;border-radius:10px;padding:8px 6px;font:inherit;font-weight:700;font-size:.85rem;cursor:pointer}.mi-sc button[aria-pressed=true]{background:#0B3146;color:#fff;border-color:#0B3146}.mi-tienda .mi-cli{display:none}</style>");
+  const alcSel = () => `<div class="mi-sc" role="group" aria-label="Alcance"><button type="button" data-a="alc" data-v="dist" aria-pressed="${ST.alc !== "tienda"}">Distribuidora</button><button type="button" data-a="alc" data-v="tienda" aria-pressed="${ST.alc === "tienda"}">Tienda</button></div>`;
 
   function calcular() {
     const B = window.hwfBi.base() || {}, R = B.rows || [], CL = B.clientes || [], PR = B.productos || [], CA = B.cats || [], VE = B.vend || [];
-    const clave = (B.corte || "") + "|" + R.length + "|" + ST.vend + "|" + moraFirma(); if (CACHE && CACHE.k === clave) return CACHE.r;
+    const clave = (B.corte || "") + "|" + R.length + "|" + ST.vend + "|" + ST.alc + "|" + moraFirma(); if (CACHE && CACHE.k === clave) return CACHE.r;
     const tv = VE.indexOf("Tienda Hellywoof"), boleta = new Set(); CL.forEach((c, i) => { if (/CLIENTE\s+BOLETA/i.test((c && c[0]) || "")) boleta.add(i); });
     let tienda = new Set(); try { if (typeof window.esClienteTienda === "function") CL.forEach((c, i) => { if (window.esClienteTienda(c[0])) tienda.add(i); }); } catch (e) { }
     /* 27-11-2026: fecha de referencia = última venta de TODA la distribuidora (no del vendedor elegido); en el filtro solo
        vendedores con venta en los últimos 12 meses y sin «Genérico» */
     const A = []; let ref = 0;
-    R.forEach(r => { if (r[7] === tv || boleta.has(r[0]) || tienda.has(r[0])) return;
+    R.forEach(r => { const esT = r[7] === tv || boleta.has(r[0]) || tienda.has(r[0]); if (ST.alc === "tienda" ? !esT : esT) return;
       const y = r[8] || B.anio, t = Date.UTC(y, (r[2] || 1) - 1, r[3] || 1); const q = +r[4] || 0, v = +r[5] || 0; A.push([r[0], r[1], t, q, v, q * (+r[6] || 0), r[7]]); if (t > ref && v) ref = t; });
     const vAct = new Set(); A.forEach(x => { if (x[4] > 0 && x[2] > ref - 365 * DIA && VE[x[6]] && !/gen[eé]rico|^sin cartera$/i.test(VE[x[6]])) vAct.add(VE[x[6]]); });
-    const vendedores = VE.filter(v => vAct.has(v)); if (ST.vend && !vAct.has(ST.vend)) ST.vend = "";
-    const L = ST.vend ? A.filter(x => VE[x[6]] === ST.vend) : A;
+    const vendedores = ST.alc === "tienda" ? [] : VE.filter(v => vAct.has(v)); if (ST.alc !== "tienda" && ST.vend && !vAct.has(ST.vend)) ST.vend = "";
+    const L = ST.vend && ST.alc !== "tienda" ? A.filter(x => VE[x[6]] === ST.vend) : A;
     if (!L.length || !ref) { const o = { vacio: true, vendedores }; CACHE = { k: clave, r: o }; return o; }
     const d12 = ref - 365 * DIA, d24 = ref - 730 * DIA, d90 = ref - 90 * DIA, d180 = ref - 180 * DIA, R0 = new Date(ref), Y = R0.getUTCFullYear();
     const ini = L.reduce((m, x) => Math.min(m, x[2]), Infinity), cubre12 = ini <= d12 + 31 * DIA, cubre24 = ini <= d24 + 31 * DIA;
@@ -10405,10 +10407,10 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
   function hallazgos(X) { const h = [];
     if (X.cubre24 && X.v12a) h.push(`Venta de los últimos 12 meses: <b>${MM(X.v12)}</b> (${vr(X.v12 / X.v12a - 1)} vs los 12 anteriores).`);
     if (X.ytdA) h.push(`Año ${X.Y} a la fecha: <b>${MM(X.ytd)}</b>, ${vr(X.ytd / X.ytdA - 1)} vs el mismo tramo de ${X.Y - 1}.`);
-    if (X.SEG.riesgo.length) h.push(`<b>${X.SEG.riesgo.length} clientes en riesgo</b> (atrasados respecto de su ritmo habitual) que compran en promedio <b>${MM(X.riesgoMes)} al mes</b>. Son la prioridad de llamadas.`);
-    if (X.caida.length) h.push(`${X.caida.length} clientes compraron menos de la mitad en los últimos 90 días que en los 90 anteriores (−${MM(X.caida.reduce((s, o) => s + o.v90a - o.v90, 0)).replace("−", "")}).`);
-    h.push(`Los 10 mayores clientes son el <b>${pc(X.top10)}</b> de la venta (HHI ${Math.round(X.hhi).toLocaleString("es-CL")}: ${X.hhi > 2500 ? "concentración alta, riesgo si se pierde uno" : X.hhi > 1500 ? "concentración moderada" : "cartera diversificada"}).`);
-    if (X.reglas[0]) { const g = X.reglas[0]; h.push(`Mejor venta cruzada: <b>${g.sinY.length} clientes</b> compran ${es(g.x)} y aún no ${es(g.y)} (el ${pc(g.conf)} de quienes compran ${es(g.x)} sí lo hace); potencial ≈ <b>${MM(g.pot)} al año</b>.`); }
+    if (!(ST.alc === "tienda") && X.SEG.riesgo.length) h.push(`<b>${X.SEG.riesgo.length} clientes en riesgo</b> (atrasados respecto de su ritmo habitual) que compran en promedio <b>${MM(X.riesgoMes)} al mes</b>. Son la prioridad de llamadas.`);
+    if (!(ST.alc === "tienda") && X.caida.length) h.push(`${X.caida.length} clientes compraron menos de la mitad en los últimos 90 días que en los 90 anteriores (−${MM(X.caida.reduce((s, o) => s + o.v90a - o.v90, 0)).replace("−", "")}).`);
+    if (!(ST.alc === "tienda")) h.push(`Los 10 mayores clientes son el <b>${pc(X.top10)}</b> de la venta (HHI ${Math.round(X.hhi).toLocaleString("es-CL")}: ${X.hhi > 2500 ? "concentración alta, riesgo si se pierde uno" : X.hhi > 1500 ? "concentración moderada" : "cartera diversificada"}).`);
+    if (!(ST.alc === "tienda") && X.reglas[0]) { const g = X.reglas[0]; h.push(`Mejor venta cruzada: <b>${g.sinY.length} clientes</b> compran ${es(g.x)} y aún no ${es(g.y)} (el ${pc(g.conf)} de quienes compran ${es(g.x)} sí lo hace); potencial ≈ <b>${MM(g.pot)} al año</b>.`); }
     const bajoM = X.lineas.filter(l => l.v > X.v12 * .05 && X.mg != null && (l.v - l.c) / l.v < X.mg - .05)[0];
     if (bajoM) h.push(`${es(bajoM.n)} vende ${MM(bajoM.v)} con margen ${pc((bajoM.v - bajoM.c) / bajoM.v, 1)}, bajo el promedio (${pc(X.mg, 1)}): revisar precio o costo.`);
     const az = X.MX.AZ; if (az.n) h.push(`${az.n} productos A (los que más venden) tienen demanda errática (Z): conviene stock de seguridad mayor o compras más frecuentes.`);
@@ -10416,12 +10418,13 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
 
   function html() { const X = calcular();
     const opts = [""].concat(X.vendedores || []);
-    const filtro = `<div class="mi-fl"><label for="miVend" style="font-size:.8rem;font-weight:700;color:#5B6874">Vendedor</label><select id="miVend" data-s="vend">${opts.map(v => `<option value="${es(v)}"${v === ST.vend ? " selected" : ""}>${v ? es(v) : "Toda la distribuidora"}</option>`).join("")}</select></div>`;
-    if (X.vacio) return `<div class="mi"><div class="mi-c"><h3>Inteligencia de datos</h3>${filtro}<p class="mi-s">Aún no hay ventas de la distribuidora en la base de la app.</p></div></div>`;
+    const filtroV = `<div class="mi-fl"><label for="miVend" style="font-size:.8rem;font-weight:700;color:#5B6874">Vendedor</label><select id="miVend" data-s="vend">${opts.map(v => `<option value="${es(v)}"${v === ST.vend ? " selected" : ""}>${v ? es(v) : "Toda la distribuidora"}</option>`).join("")}</select></div>`;
+    const filtro = alcSel() + (ST.alc === "tienda" ? "" : filtroV);
+    if (X.vacio) return `<div class="mi"><div class="mi-c"><h3>Inteligencia de datos</h3>${filtro}<p class="mi-s">Aún no hay ventas de ${ST.alc === "tienda" ? "la tienda" : "la distribuidora"} en la base de la app.</p></div></div>`;
     const S = X.SEG, sel = S[ST.seg] ? ST.seg : "riesgo", ls = S[sel];
     const avisoCob = X.cubre12 ? "" : `<div class="mi-av">La base empieza el ${fch(X.ini)}: hay menos de 12 meses de historia, así que algunas comparaciones quedan parciales.</div>`;
     const kpi = `<div class="mi-k"><div>Venta 12 meses<b>${MM(X.v12)}</b>${X.cubre24 && X.v12a ? vr(X.v12 / X.v12a - 1) : ""}</div><div>Año ${X.Y} a la fecha<b>${MM(X.ytd)}</b>${X.ytdA ? vr(X.ytd / X.ytdA - 1) : ""}</div>
-      <div>Margen bruto 12 m<b>${pc(X.mg, 1)}</b>${MM(X.v12 - X.c12)}</div><div>Clientes activos (90 días)<b>${X.act90}</b>${X.compran.length} con compra en 12 m</div></div>`;
+      <div>Margen bruto 12 m<b>${pc(X.mg, 1)}</b>${MM(X.v12 - X.c12)}</div>${ST.alc === "tienda" ? `<div>Productos con venta (12 m)<b>${X.pl.length}</b>de la tienda</div>` : `<div>Clientes activos (90 días)<b>${X.act90}</b>${X.compran.length} con compra en 12 m</div>`}</div>`;
     const segs = `<div class="mi-seg">${Object.keys(SEGI).map(k => { const [t, bg, fg, d] = SEGI[k], a = S[k]; return `<button type="button" class="mi-sg" data-a="seg" data-v="${k}" aria-pressed="${k === sel}" style="background:${bg};color:${fg}"><b>${a.length}</b>${t}<span>${d}</span></button>`; }).join("")}</div>`;
     const tSeg = ls.length ? `<table class="mi-t"><thead><tr><th>${SEGI[sel][0]}</th><th>Última compra</th><th>Ritmo</th><th>Venta 12 m</th></tr></thead><tbody>${ls.slice(0, 15).map(o => `<tr><td>${nomC(X, o)}<small>${venC(X, o)}</small></td><td>hace ${o.dias} d<small>${fch(o.ult)}</small></td><td>${o.ciclo ? "cada " + Math.round(o.ciclo) + " d" : "—"}</td><td>${MM(o.v12)}<small>${MM(o.mens)}/mes</small></td></tr>`).join("")}</tbody></table>${ls.length > 15 ? `<p class="mi-s">… y ${ls.length - 15} más.</p>` : ""}` : `<p class="mi-s">Sin clientes en este grupo.</p>`;
     const tCaida = X.caida.length ? `<table class="mi-t"><thead><tr><th>Cliente</th><th>90 días ant.</th><th>Últimos 90</th><th>Cambio</th></tr></thead><tbody>${X.caida.slice(0, 10).map(o => `<tr><td>${nomC(X, o)}<small>${venC(X, o)}</small></td><td>${MM(o.v90a)}</td><td>${MM(o.v90)}</td><td>${vr(o.v90 / o.v90a - 1)}</td></tr>`).join("")}</tbody></table>` : `<p class="mi-s">Ningún cliente relevante bajó a menos de la mitad.</p>`;
@@ -10436,15 +10439,15 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
       <p class="mi-s" style="margin-top:6px">AX: nunca deben faltar (stock fijo). AZ: venden mucho pero irregular (stock de seguridad). CZ: candidatos a sacar del catálogo o vender a pedido.</p>`;
     const tProd = (a, t) => a.length ? `<table class="mi-t"><thead><tr><th>${t}</th><th>90 d ant.</th><th>Últ. 90 d</th><th>Cambio</th></tr></thead><tbody>${a.map(p => `<tr><td>${nomP(X, p)}<small>${p.abc || ""}${p.xyz || ""}</small></td><td>${MM(p.v90a)}</td><td>${MM(p.v90)}</td><td>${p.v90a ? vr(p.v90 / p.v90a - 1) : "nuevo"}</td></tr>`).join("")}</tbody></table>` : `<p class="mi-s">Sin cambios relevantes.</p>`;
     const tLin = `<table class="mi-t"><thead><tr><th>Línea</th><th>Venta 12 m</th><th>Participación</th><th>Margen</th></tr></thead><tbody>${X.lineas.slice(0, 14).map(l => { const m = (l.v - l.c) / l.v; return `<tr><td>${es(l.n)}</td><td>${MM(l.v)}</td><td>${pc(l.v / (X.v12 || 1), 1)}</td><td class="${X.mg != null && m < X.mg - .05 ? "neg" : m > X.mg + .05 ? "pos" : ""}">${pc(m, 1)}</td></tr>`; }).join("")}</tbody></table>`;
-    return `<div class="mi">
-      <div class="mi-c"><h3>Inteligencia de datos · distribuidora</h3><p class="mi-s">Calculado con las ventas de la app hasta el ${fch(X.ref)} (neto sin IVA, sin la tienda).</p>${filtro}</div>${avisoCob}${moraNota({ irA: "Ver y editar clientes cerrados" })}
+    return `<div class="mi${ST.alc === "tienda" ? " mi-tienda" : ""}">
+      <div class="mi-c"><h3>Inteligencia de datos · ${ST.alc === "tienda" ? "tienda" : "distribuidora"}</h3><p class="mi-s">Calculado con las ventas de la app hasta el ${fch(X.ref)} (neto sin IVA, ${ST.alc === "tienda" ? "solo la tienda Hellywoof: boletas y clientes de la tienda; sin segmentos de clientes porque el comprador es el consumidor final" : "sin la tienda"}).</p>${filtro}</div>${avisoCob}${ST.alc === "tienda" ? "" : moraNota({ irA: "Ver y editar clientes cerrados" })}
       <div class="mi-c"><h3>Lo más importante</h3><ul class="mi-hz">${hallazgos(X).map(x => `<li>${x}</li>`).join("")}</ul></div>
       <div class="mi-c">${kpi}</div>
       <div class="mi-c"><h3>Tendencia mensual</h3>${grafico(X)}</div>
-      <div class="mi-c"><h3>Segmentos de clientes</h3><p class="mi-s">Según cuándo compraron por última vez comparado con su ritmo habitual (mediana de días entre compras). Toca un grupo para ver la lista.</p>${segs}<div style="margin-top:10px">${tSeg}</div></div>
-      <div class="mi-2"><div class="mi-c"><h3>Clientes en caída</h3><p class="mi-s">Compraron menos de la mitad en los últimos 90 días que en los 90 anteriores.</p>${tCaida}</div>
+      <div class="mi-c mi-cli"><h3>Segmentos de clientes</h3><p class="mi-s">Según cuándo compraron por última vez comparado con su ritmo habitual (mediana de días entre compras). Toca un grupo para ver la lista.</p>${segs}<div style="margin-top:10px">${tSeg}</div></div>
+      <div class="mi-2 mi-cli"><div class="mi-c"><h3>Clientes en caída</h3><p class="mi-s">Compraron menos de la mitad en los últimos 90 días que en los 90 anteriores.</p>${tCaida}</div>
       <div class="mi-c"><h3>Concentración (Pareto)</h3>${pareto}</div></div>
-      <div class="mi-c"><h3>Oportunidades de venta cruzada</h3><p class="mi-s">Reglas de asociación entre líneas en los últimos 12 meses: qué líneas suelen comprarse juntas y quién aún no compra la segunda.</p>${cruz}</div>
+      <div class="mi-c mi-cli"><h3>Oportunidades de venta cruzada</h3><p class="mi-s">Reglas de asociación entre líneas en los últimos 12 meses: qué líneas suelen comprarse juntas y quién aún no compra la segunda.</p>${cruz}</div>
       <div class="mi-c"><h3>Productos ABC-XYZ</h3><p class="mi-s">A/B/C = 80/15/5 % de la venta 12 m · X/Y/Z = qué tan estable es la demanda mensual. Cantidad de productos y venta.</p>${mx}</div>
       <div class="mi-2"><div class="mi-c"><h3>Productos en alza</h3>${tProd(X.alza, "Producto")}</div><div class="mi-c"><h3>Productos en declive</h3>${tProd(X.baja, "Producto")}</div></div>
       <div class="mi-c"><h3>Margen por línea (12 meses)</h3><p class="mi-s">En rojo: margen más de 5 puntos bajo el promedio (${pc(X.mg, 1)}).</p>${tLin}</div>
@@ -10452,7 +10455,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
 
   function pintar() { if (typeof vistaMas !== "undefined" && vistaMas === "intel") { const mb = document.getElementById("masBody"); if (mb) mb.innerHTML = html(); } }
   const mb0 = document.getElementById("masBody");
-  if (mb0) { mb0.addEventListener("click", ev => { const b = ev.target.closest(".mi [data-a]"); if (!b) return; if (b.dataset.a === "seg") { ST.seg = b.dataset.v; guardar(); pintar(); } });
+  if (mb0) { mb0.addEventListener("click", ev => { const b = ev.target.closest(".mi [data-a]"); if (!b) return; if (b.dataset.a === "seg") { ST.seg = b.dataset.v; guardar(); pintar(); } else if (b.dataset.a === "alc") { ST.alc = b.dataset.v === "tienda" ? "tienda" : "dist"; pintar(); } });
     mb0.addEventListener("change", ev => { const s = ev.target.closest(".mi [data-s]"); if (s && s.dataset.s === "vend") { ST.vend = s.value; guardar(); pintar(); } }); }
   const seg = document.getElementById("masSeg"), b = document.createElement("button"); b.type = "button"; b.dataset.m = "intel"; b.setAttribute("aria-pressed", "false");
   b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.6"/></svg><span>Inteligencia</span>`;
