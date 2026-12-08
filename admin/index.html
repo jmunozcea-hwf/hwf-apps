@@ -5419,7 +5419,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261208212729", HWF_APP = "admin";
+const HWF_VER = "20261208235200", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9713,6 +9713,7 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
 .pd-i .c{font-weight:800;overflow-wrap:anywhere}.pd-i .n{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}.pd-i small{color:var(--muted,#5B6874);font-size:.78rem}
 .pd-o{display:inline-block;font-size:.66rem;font-weight:900;border-radius:999px;padding:2px 8px;margin-right:4px;vertical-align:1px}.pd-o.b{background:#D8F2EF;color:#0F6E73}.pd-o.a{background:#E6EEF3;color:#0B3146}
 .pd-e{font-size:.7rem;font-weight:800;color:#8A5300}.pd-t{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:8px}.pd-t td{padding:4px 2px;border-top:1px solid var(--line,#EEF2F5)}.pd-t td:last-child,.pd-t td:nth-child(2){text-align:right;white-space:nowrap}
+.pd-dal{height:1.5em;line-height:1.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:2px 0 0;font-size:.72rem;color:var(--muted,#5B6874)}.pd-mot{grid-column:1/-1;font-size:.74rem;color:#8A5300;overflow-wrap:anywhere}/* patch_pedidomotivo */
 .pd-ob{font-size:.78rem;color:var(--muted,#5B6874);margin-top:6px;white-space:pre-line}
 .pd-del{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px}.pd-del button.pd-wa{border-color:#9BE3B5;background:#E7F8EE;color:#14753C}.pd-del button{border:1px solid #F1B8B3;background:#FDECEA;color:#B3261E;border-radius:10px;padding:7px 12px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}.pd-del button:disabled{opacity:.6;cursor:default}
 </style>
@@ -9735,11 +9736,11 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
   /* 27-11-2026 (gerencia: «carga de pedidos muy lenta»): la última lista queda guardada en el equipo y se muestra al instante;
      la consulta al script (varios segundos) corre de fondo y además se adelanta unos segundos después de abrir la app. */
   const CK = () => "hwf-pd-cache|" + (VEN ? yo() : "todos") + "|" + ST.dias;
-  try { const c = JSON.parse(localStorage.getItem(CK()) || "null"); if (c && Array.isArray(c.L)) { ST.L = c.L; ST.tc = c.t; } } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem(CK()) || "null"); if (c && Array.isArray(c.L)) { ST.L = c.L; ST.tc = c.t; ST.defAl = c.defAl || ""; } } catch (e) {}
   let caja = null;
   async function cargar(box) { if (box) caja = box; if (ST.cargando) return; ST.cargando = true; ST.err = ""; if (caja) pintarP(caja);
     const r = await llamar(Object.assign({ accion: "pedidosVer", dias: ST.dias }, VEN ? { vend: yo() } : {})); ST.cargando = false; ST.t = Date.now();
-    if (r && r.ok) { ST.L = r.pedidos || []; ST.tc = Date.now(); try { localStorage.setItem(CK(), JSON.stringify({ t: ST.tc, L: ST.L })); } catch (e) {} }
+    if (r && r.ok) { ST.L = r.pedidos || []; ST.tc = Date.now(); ST.defAl = typeof r.defAl === "string" ? r.defAl : ""; try { localStorage.setItem(CK(), JSON.stringify({ t: ST.tc, L: ST.L, defAl: ST.defAl })); } catch (e) {} }
     else ST.err = (r && r.error) || "No se pudieron leer los pedidos.";
     try { if (typeof window.hwfPedCb === "function") window.hwfPedCb(); } catch (e) {}
     const vis = caja && caja.isConnected && caja.querySelector(".pd-w"); if (vis) pintarP(caja); }
@@ -9759,12 +9760,12 @@ table.pd-t{table-layout:fixed;min-width:0}table.pd-t td:nth-child(1){width:2.1em
       <div class="pd-f">${[7, 30, 90].map(d => `<button type="button" data-pdd="${d}" aria-pressed="${ST.dias === d}">${d} días</button>`).join("")}<button type="button" data-pda="1">${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
       ${typeof window.nfPedBar === "function" ? window.nfPedBar(L, VEN, LOG) : ""}<div class="pd-f">${[["todos", "Todos"], ["b2b", "Portal B2B"], ["app", "App ventas"]].map(([k, t]) => `<button type="button" data-pdo="${k}" aria-pressed="${ST.o === k}">${t}</button>`).join("")}</div>
       ${vends.length > 1 ? `<div class="pd-f"><button type="button" data-pdv="" aria-pressed="${!ST.v}">Todos</button>${vends.filter(v => String(v || "").trim()).map(v => `<button type="button" data-pdv="${es(v)}" aria-pressed="${ST.v === v}">${es(v)}</button>`).join("")}</div>` : ""}
-      <input class="pd-q" id="pdQ" type="search" placeholder="Buscar cliente, N°, comuna o RUT" value="${es(ST.q)}">
+      ${ADM ? `<p class="pd-dal" id="pdDal">${ST.defAl ? "Datos de Defontana al " + es(ST.defAl) : ""}</p>` : ""}<input class="pd-q" id="pdQ" type="search" placeholder="Buscar cliente, N°, comuna o RUT" value="${es(ST.q)}">
       ${ST.err ? `<p style="color:#B3261E;font-weight:600">${es(ST.err)}</p>` : ""}
       ${ST.L ? `<div class="pd-k"><div>Pedidos<b>${F.length}</b>${nf(F.reduce((t, p) => t + p.neto, 0))} neto</div><div>Del portal B2B<b>${nB}</b>${nHoy} hoy</div><div>De la app<b>${F.length - nB}</b>${Object.keys(g).length} vendedor${Object.keys(g).length === 1 ? "" : "es"}</div></div>` : ""}
       ${Object.keys(g).sort().map(v => `<div class="pd-v"><h3><span>${es(v)}</span><small>${g[v].length} · ${nf(g[v].reduce((t, p) => t + p.neto, 0))}</small></h3>${g[v].map(p => `<details class="pd-i ${p.b2b ? "b2b" : ""}"><summary>
         <span class="c"><span class="pd-o ${p.b2b ? "b" : "a"}">${p.b2b ? "B2B" : "APP"}</span>${es(nomProp(p.cliente))}</span><span class="n">${nf(p.neto)}</span>
-        <small>${es(p.num)} · ${fch(p.emision)}${p.comuna ? " · " + es(p.comuna) : ""}${p.entrega ? " · entrega " + fch(p.entrega) : ""}</small><span class="pd-e">${es(p.estado)}</span></summary>
+        <small>${es(p.num)} · ${fch(p.emision)}${p.comuna ? " · " + es(p.comuna) : ""}${p.entrega ? " · entrega " + fch(p.entrega) : ""}</small><span class="pd-e">${es(p.estado)}</span>${ADM && p.motivo ? `<small class="pd-mot">${es(p.motivo)}</small>` : ""}</summary>
         <table class="pd-t">${(p.items || []).map((x, i) => `<tr${i && i % PD_LF === 0 ? ' class="pd-sep"' : ""}><td class="pd-n">${(i % PD_LF) + 1}</td><td>${es(x[1])} <small>${es(x[0])}</small></td><td>${Number(x[2]).toLocaleString("es-CL")} u.</td><td>${nf(x[3])}</td></tr>`).join("")}</table>
         <div class="pd-ln">${pdLineas((p.items || []).length)}</div>
         ${p.obs ? `<div class="pd-ob">${es(p.obs)}</div>` : ""}<small>Total con IVA ${nf(p.total)}${p.despacho ? " · " + es(p.despacho) : ""}${p.rut ? " · RUT " + es(p.rut) : ""}</small><div class="pd-del">${!VEN && window.hwfEntregadoPuede && window.hwfEntregadoPuede(p.etapa) ? `<button type="button" class="pd-ent" data-pdent="${es(p.id)}">✓ Marcar entregado</button>` : ""}<button type="button" class="pd-wa" data-pdw="${es(p.id)}">📲 Imagen para WhatsApp</button><button type="button" class="pd-wa" data-pdq="${es(p.id)}">📋 PDF de piqueo</button>${puede(p) ? `<button type="button" data-pdx="${es(p.id)}">🗑 Eliminar pedido</button>` : ""}</div></details>`).join("")}</div>`).join("")
