@@ -51,6 +51,8 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
 })();
 </script>
 <head>
+<script>/* patch_fluidez2: insertar/quitar tarjetas sin mover lo que el usuario está viendo */(function(){var W=window;W.hwfSinMover=function(fn,ref){var y=W.scrollY||0,toco=W.hwfQuieto?!W.hwfQuieto(0):false;if(!(y>4||toco)||!ref||!ref.isConnected||!ref.getClientRects().length||Date.now()-(W.__hwfClic||0)<4000)return fn();var de=document.documentElement,oa=de.style.overflowAnchor,t0=ref.getBoundingClientRect().top;de.style.overflowAnchor="none";try{fn()}finally{var d=ref.getBoundingClientRect().top-t0;if(d&&Math.abs(d)<5000)W.scrollBy(0,d);requestAnimationFrame(function(){requestAnimationFrame(function(){de.style.overflowAnchor=oa})})}}})();</script>
+
 <script>/* patch_fluidez: último toque del usuario (para no recargar ni redibujar mientras se usa la app) */(function(){var W=window;W.__hwfToco=0;W.__hwfVis=Date.now();function t(){W.__hwfToco=Date.now()}["pointerdown","touchstart","wheel","keydown"].forEach(function(k){addEventListener(k,t,{capture:true,passive:true})});addEventListener("scroll",function(){if((W.scrollY||0)>4)t()},{passive:true});document.addEventListener("visibilitychange",function(){if(!document.hidden)W.__hwfVis=Date.now()});W.hwfQuieto=function(desde){return !(W.__hwfToco>(desde==null?W.__hwfVis:desde))};var ios=/iP(hone|od|ad)/.test(navigator.platform||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);function vp(){var m=document.querySelector("meta[name=viewport]");if(m&&!/maximum-scale/.test(m.content))m.content+=",maximum-scale=1";return !!m}if(ios&&!vp())document.addEventListener("DOMContentLoaded",vp)})();</script><style>/* patch_fluidez: sin «tirar para recargar» accidental en el navegador (recargaba y sacaba de la pantalla) */html{overscroll-behavior-y:contain}</style>
 
 <script>/* patch_errfront: APP=ventas */
@@ -7432,7 +7434,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261208191913", HWF_APP = "ventas";
+const HWF_VER = "20261208212729", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11692,7 +11694,7 @@ body.m-b2b #crmMeta{display:none!important}
   /* ---------- carga ---------- */
   async function cargar() { if (ST.cargando || !conf()) return; const d = { accion: "accionesVer", app: APP }; if (VEN) { const n = yo(); if (!n) return; d.vendedor = n; }
     ST.cargando = true; const r = await llamar(d); ST.cargando = false; ST.t = Date.now();
-    if (r && r.ok && Array.isArray(r.acciones)) { ST.L = r.acciones; ST.R = r.resumen || null; pintar(); } }
+    if (r && r.ok && Array.isArray(r.acciones)) { ST.L = r.acciones; ST.R = r.resumen || null; ST.cc = 1; cacheGuardar(); pintar(); } }
 
   /* ---------- abrir un pedido (#pedido=<id>) en Trazabilidad / Seguimiento ---------- */
   function irPedido(id) { if (!id) return; cerrarDlg();
@@ -11712,13 +11714,13 @@ body.m-b2b #crmMeta{display:none!important}
   window.addEventListener("hashchange", deHash);
 
   /* ---------- marcar hecha ---------- */
-  async function hecha(id, b) { if (b) { b.disabled = true; b.textContent = "Guardando…"; }
+  async function hecha(id, b) { window.__hwfClic = Date.now(); if (b) { b.disabled = true; b.textContent = "Guardando…"; }
     const d = { accion: "accionHecha", id, app: APP }; if (VEN) d.vendedor = yo(); const r = await llamar(d);
     if (r && r.ok) { const a = ST.L.find(x => x.id === id); if (a) a.resuelto = new Date().toISOString(); toast(VEN ? "Listo: quedó confirmado con el cliente." : "Acción marcada como hecha."); pintar(); if (dlg) pintarDlg(); cargar(); }
     else { if (b) { b.disabled = false; b.textContent = VEN ? "Ya confirmé con el cliente" : "Marcar hecha"; } toast((r && r.error) || "No se pudo guardar. Revisa la conexión."); } }
 
   /* ---------- validar una asociación por similitud (confirmar / rechazar) ---------- */
-  async function resolver(id, dec, b) { const a = ST.L.find(x => x.id === id), s = a && a.asoc; if (!s) return toast("Falta el detalle de la propuesta: actualiza el script.");
+  async function resolver(id, dec, b) { window.__hwfClic = Date.now(); const a = ST.L.find(x => x.id === id), s = a && a.asoc; if (!s) return toast("Falta el detalle de la propuesta: actualiza el script.");
     const bs = b ? b.closest(".ac-bs").querySelectorAll("button") : []; bs.forEach(x => x.disabled = true); if (b) b.textContent = "Guardando…";
     const r = await llamar({ accion: "asociacionResolver", id: s.id, decision: dec, app: APP });
     if (r && r.ok) { a.resuelto = new Date().toISOString(); toast(r.ya ? "Esa propuesta ya estaba resuelta." : dec === "confirmar" ? "Confirmada: el pedido " + (a.num || "") + " quedó despachado con " + (s.guia || "el documento") + "." : "Rechazada: ese documento no se volverá a proponer para este pedido.");
@@ -11744,7 +11746,7 @@ body.m-b2b #crmMeta{display:none!important}
     dlg.onclick = e => { if (e.target === dlg) return cerrarDlg(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.acx) cerrarDlg(); else if (b.dataset.acv) resolver(b.dataset.acv, b.dataset.dec, b); else if (b.dataset.acp) irPedido(b.dataset.acp); else if (b.dataset.ach) hecha(b.dataset.ach, b); };
     dlg.onkeydown = e => { if (e.key === "Escape") cerrarDlg(); }; document.body.appendChild(dlg); pintarDlg(); cargar(); }
   if (ADM) {
-    window.urExtra = () => { const R = ST.R; if (!R || !R.pendientes) return [];
+    window.urExtra = () => { cacheLeer(); const R = ST.R; if (!R || !R.pendientes) return [];
       const p = [["administracion", "Administración"], ["vendedor", "Vendedor"], ["logistica", "Logística"], ["validacion", "Facturas por validar"]].filter(([k]) => R[k]).map(([k, t]) => t + " " + R[k]).join(" · ");
       return [["x:acc", R.pendientes, "Acciones pendientes", p + (R.vencidas ? ` · <b class="ac-venc">${R.vencidas} vencida${R.vencidas > 1 ? "s" : ""}</b>` : "")]]; };
     window.urIr = k => { if (k === "x:acc") abrirDlg(); };
@@ -11755,7 +11757,7 @@ body.m-b2b #crmMeta{display:none!important}
     if (!L.length) { if (c) c.remove(); return; }
     if (!c) { c = document.createElement("section"); c.id = "acVen"; c.className = "ac-card"; c.setAttribute("aria-live", "polite");
       c.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.acp) irPedido(b.dataset.acp); else if (b.dataset.ach) hecha(b.dataset.ach, b); }; }
-    if (ini.firstElementChild !== c) ini.prepend(c);
+    if (c.parentNode !== ini) ini.prepend(c);
     const h = `<h3>🔔 Tus acciones <small>pedidos del portal B2B por confirmar</small></h3><p class="s" style="margin:0;font-size:.8rem;color:var(--muted,#5B6874)">Confirma con el cliente stock, despacho y condiciones (plazo 1 hora hábil).</p>
       <div class="ac-l">${L.map(a => item(a, x => `<button type="button" class="ac-b p" data-ach="${es(x.id)}">Ya confirmé con el cliente</button><button type="button" class="ac-b" data-acp="${es(x.pedido)}">Ver pedido</button>`)).join("")}</div>`;
     if (c.dataset.h !== h) { c.innerHTML = h; c.dataset.h = h; } }
@@ -11777,11 +11779,17 @@ body.m-b2b #crmMeta{display:none!important}
   /* HWF Administración: tarjeta «Validar facturas» arriba de cada pantalla (sin «Abrir pedido»: esta app no tiene Trazabilidad) */
   function pintarAdm2() { const V = pendVal(); tarjeta("acVal", V.length ? hVal(V, false).replace("factura" + (V.length > 1 ? "s" : "") + " por validar", "Validar facturas · " + V.length) : ""); }
 
-  function pintar() { try { if (VEN) pintarVen(); else if (LOG) pintarLog(); else if (ADM2) pintarAdm2(); } catch (e) {} }
+  const CK = () => "hwf-acc:" + APP + (VEN ? ":" + yo() : "");   /* patch_fluidez2: se recuerda la última lista para que la tarjeta salga en su sitio desde el primer pintado */
+  function cacheLeer() { if (ST.cc || ST.t || ST.L.length || (VEN && !yo())) return; ST.cc = 1; try { const c = JSON.parse(localStorage.getItem(CK()) || "null"); if (c && Array.isArray(c.L) && Date.now() - c.t < 43200000) { ST.L = c.L; ST.R = c.R || null; } } catch (e) {} }
+  function cacheGuardar() { try { localStorage.setItem(CK(), JSON.stringify({ t: Date.now(), L: ST.L, R: ST.R })); } catch (e) {} }
+  function pintar() { try { cacheLeer(); const par = VEN ? document.getElementById("crmInicio") : (LOG || ADM2) ? document.querySelector("main") : null; if (!par) return;
+    const f = () => { if (VEN) pintarVen(); else if (LOG) pintarLog(); else if (ADM2) pintarAdm2(); }, ref = [...par.children].find(x => !x.classList.contains("ac-card") && x.getClientRects().length);
+    if (window.hwfSinMover) hwfSinMover(f, ref); else f(); } catch (e) {} }
   setTimeout(cargar, 4000); setInterval(() => { if (document.visibilityState !== "hidden") cargar(); }, 5 * 60000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - ST.t > 60000) cargar(); });
   if (VEN) { const _sm = setModo; setModo = function (m) { const r = _sm.apply(this, arguments); if (m === "inicio") { pintar(); if (Date.now() - ST.t > 60000) cargar(); } return r; }; }
   window.hwfAcciones = { cargar, irPedido, resolver, estado: () => ST };
+  pintar();   /* con la lista recordada: la tarjeta ya está en el primer pintado */
   deHash();
 })();
 </script>
