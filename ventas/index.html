@@ -4448,7 +4448,7 @@ const prMovil = o => { const w = prNum(o.whatsapp) || prNum(o.telefono); return 
 const prMapa = o => { const la = String(o.latitud).replace(",", "."), lo = String(o.longitud).replace(",", ".");
   return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(la && lo ? la + "," + lo : o.nombre + " " + o.comuna) + (o.place_id ? "&query_place_id=" + encodeURIComponent(o.place_id) : ""); };
 const prWeb = o => { let u = String(o.web || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; return u; };
-const prIG = o => { const u = String(o.instagram || "").replace(/^@/, "").trim(); return u ? "https://instagram.com/" + encodeURIComponent(u) : ""; };
+/* patch_ventas_sininstagram: botones y campo Instagram quitados de Prospectos (el dato guardado se conserva) */
 const prFecha = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
 function prHoyISO() { const d = new Date(), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
 /* conteo por etapa (Descartado aparte) */
@@ -4548,7 +4548,6 @@ function pintarEmbudo() {
           ${tel ? `<button class="btn" type="button" data-pr-tel="${esc(o.id)}">${ICO.tel}Llamar</button>` : ""}
           <button class="btn" type="button" data-pr-map="${esc(o.id)}">Mapa</button>
           ${prWeb(o) ? `<button class="btn" type="button" data-pr-web="${esc(o.id)}">Web</button>` : `<button class="btn" type="button" data-pr-bweb="${esc(o.id)}">Buscar web</button>`}
-          ${prIG(o) ? `<button class="btn" type="button" data-pr-ig="${esc(o.id)}">Instagram</button>` : `<button class="btn" type="button" data-pr-big="${esc(o.id)}">Buscar Instagram</button>`}
           ${i < 3 || i === 7 || prCliDe(o) ? `<button class="btn" type="button" data-pr-np="${esc(o.id)}">Hacer nota de pedido</button>` : ""}
         </div></div>`; }).join("") || `<p class="hint">${todos.length ? "No hay prospectos con ese filtro." : "No tienes prospectos asignados."}</p>`}`;
   const by = id => prTodos().find(o => o.id === id);
@@ -4561,10 +4560,8 @@ function pintarEmbudo() {
   box.querySelectorAll("[data-pr-wa]").forEach(b => b.onclick = () => { const o = by(b.dataset.prWa); abrirExterno("https://wa.me/" + prMovil(o) + "?text=" + encodeURIComponent(`Hola, le escribo de HWF Mascotas, distribuidora de alimentos y accesorios para mascotas (Poema, Agility, Ownat, Pura Natura y más). ¿Le puedo enviar nuestro catálogo y lista de precios para ${o.nombre}?`)); });
   box.querySelectorAll("[data-pr-tel]").forEach(b => b.onclick = () => { const o = by(b.dataset.prTel); abrirExterno("tel:+" + (prNum(o.telefono) || prNum(o.whatsapp))); });
   box.querySelectorAll("[data-pr-map]").forEach(b => b.onclick = () => abrirExterno(prMapa(by(b.dataset.prMap))));
-  box.querySelectorAll("[data-pr-ig]").forEach(b => b.onclick = () => abrirExterno(prIG(by(b.dataset.prIg))));
   box.querySelectorAll("[data-pr-web]").forEach(b => b.onclick = () => abrirExterno(prWeb(by(b.dataset.prWeb))));
   box.querySelectorAll("[data-pr-bweb]").forEach(b => b.onclick = () => { const o = by(b.dataset.prBweb); abrirExterno("https://www.google.com/search?q=" + encodeURIComponent([o.nombre, o.comuna, "Chile"].join(" "))); });
-  box.querySelectorAll("[data-pr-big]").forEach(b => b.onclick = () => { const o = by(b.dataset.prBig); abrirExterno("https://www.google.com/search?q=" + encodeURIComponent("site:instagram.com " + [o.nombre, o.comuna].join(" "))); });
   box.querySelectorAll("[data-pr-np]").forEach(b => b.onclick = () => prNota(by(b.dataset.prNp)));
   box.querySelectorAll("[data-pr-vin]").forEach(b => b.onclick = () => prVincular(by(b.dataset.prVin)));
   box.querySelectorAll("[data-pr-fi]").forEach(b => b.onclick = () => { const c = prCliDe(by(b.dataset.prFi)); if (c) abrirFicha(c.codigo); });
@@ -4725,7 +4722,7 @@ function prCrear() {
       <div class="f"><label for="pnD">Dirección</label><input id="pnD" type="text" autocomplete="off" placeholder="Calle y número"></div>
       <div class="pr-row2">
         <div class="f"><label for="pnT">WhatsApp o teléfono</label><input id="pnT" type="tel" inputmode="tel" placeholder="9 1234 5678"></div>
-        <div class="f"><label for="pnI">Instagram</label><input id="pnI" type="text" autocomplete="off" placeholder="@local"></div></div>
+        </div>
       <div class="pr-row2">
         <div class="f"><label for="pnE">Etapa</label><select id="pnE">${PR_ETAPAS.slice(0, 4).map((e, i) => `<option ${i === 0 ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></div>
         <div class="f"><label for="pnP">Próximo contacto</label><input id="pnP" type="date"></div></div>
@@ -4742,7 +4739,7 @@ function prCrear() {
       const tel = prNum($("pnT").value), yo = SES.vendedor.nombre, primero = String(yo).split(" ")[0];
       const ref = prTodos().find(x => prN(x.comuna) === prN(comuna) && x.region);
       const o = { nuevo: true, nombre, comuna: ref ? ref.comuna : comuna, direccion: $("pnD").value.trim(), telefono: tel, whatsapp: /^569\d{8}$/.test(tel) ? tel : "",
-        instagram: $("pnI").value.trim().replace(/^@/, ""), segmento: $("pnS").value, etapa: $("pnE").value, proximo_contacto: $("pnP").value, notas: $("pnO").value.trim(),
+        instagram: "", segmento: $("pnS").value, etapa: $("pnE").value, proximo_contacto: $("pnP").value, notas: $("pnO").value.trim(),
         region: ref ? ref.region : (PR_OHIG.has(prN(comuna)) ? "O'Higgins" : "Maule"), zona: ref ? ref.zona : "", vendedor: primero, vendedor_email: PR_MAIL[prPrimer(primero)] || "",
         latitud: "", longitud: "", creado_por: yo, actualizado: prHoyISO() };
       if ($("pnG").checked) {
@@ -7472,7 +7469,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209145423", HWF_APP = "ventas";
+const HWF_VER = "20261209210530", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -12588,6 +12585,10 @@ const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.ge
 /* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
 const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
 const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
+const cdTieneC = k => !!(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length));
+const cdTieneN = k => !!(k && k.notas && Object.keys(k.notas).some(i => String(k.notas[i] || "").trim()));
+const cdProg = k => cdTieneC(k) || cdTieneN(k);   /* «programada» = alguna comuna O alguna nota (Logística a veces solo escribe la nota del día) */
+const cdVacio = cal => cal === undefined ? "Aún no se ha leído la programación de esta semana." : cal && cal.en ? "Logística guardó la semana el " + cdHora(cal.en).slice(0, 5) + " sin comunas." : "Logística aún no programa los despachos de esta semana.";
 /* /calendario:puro */
 const CDX = (function () {
   const K = "hwf-cd";
@@ -12612,12 +12613,12 @@ const CDX = (function () {
 })();
 
   /* vista de solo lectura de una semana */
-  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cal && cal.dias && Object.keys(cal.dias).some(i => (cal.dias[i] || []).length);
+  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cdProg(cal);
     const fil = D.filter(d => !op.desdeHoy || d.f >= cdISO(new Date()));
-    if (!tiene) return `<p class="cd-vac">${cal === undefined ? "Aún no se ha leído la programación de esta semana." : "Logística aún no programa los despachos de esta semana."}</p>`;
+    if (!tiene) return `<p class="cd-vac">${cdVacio(cal)}</p>`;
     return `<div class="cd-dias">${fil.map(d => { const L = cal.dias[d.i] || [], n = cal.notas && cal.notas[d.i];
       return `<div class="cd-dia${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}"><div class="cd-dh"><b>${d.n}</b><span class="cd-f">${d.dd}</span>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}</div>
-        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`}${n ? `<p class="cd-ntx">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
+        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : (n ? "" : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`)}${n ? `<p class="cd-ntx cd-ntp">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
   function pie(cal, r) { const p = [];
     if (r && !r.ok) p.push(r.sinAccion ? CDX.MSG_SIN : (r.red || r.error) ? "Sin conexión: se muestra la última programación guardada en este equipo" + (r.leido ? " (leída " + cdHora(r.leido) + ")" : "") + "." : "");
     if (cal && cal.en) p.push("Actualizado " + cdHora(cal.en) + (cal.por ? " por " + cal.por : "") + ".");
@@ -12627,22 +12628,26 @@ const CDX = (function () {
   const $c = id => document.getElementById(id), hoyL = () => { const d = new Date(); return cdLunes(d.getDay() === 0 ? cdMas(d, 1) : d); };
   let R = null, cargando = false, ult = 0;
   const cal = () => { const C = CDX.cache().sems, s = cdSem(hoyL()); return s in C ? C[s] : undefined; };
-  async function cargar() { if (cargando) return; cargando = true; ult = Date.now(); R = await CDX.leer([cdSem(hoyL())]); cargando = false; pintarIni(); pintarMod(); pintarCli(); pintarPed(); }
+  async function cargar() { if (cargando) return; cargando = true; ult = Date.now(); R = await CDX.leer([cdSem(hoyL()), cdSem(cdMas(hoyL(), 7))]); cargando = false; pintarIni(); pintarMod(); pintarCli(); pintarPed(); }
   /* tarjeta compacta en Inicio › Mi día: desde hoy hasta el sábado */
   function pintarIni() { const ini = $c("crmInicio"); if (!ini) return; let c = $c("cdIni");
     if (!c) { c = document.createElement("div"); c.id = "cdIni"; c.className = "cd cd-ini"; c.setAttribute("aria-label", "Despachos de la semana"); }
     const rd = $c("rdIn"); if (rd && rd.parentNode === ini) { if (rd.nextSibling !== c) rd.after(c); } else if (c.parentNode !== ini) ini.appendChild(c);
-    const k = cal(), D = cdDias(hoyL()).filter(d => d.f >= cdISO(new Date())), tiene = k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length);
+    const k = cal(), D = cdDias(hoyL()).filter(d => d.f >= cdISO(new Date())), tiene = cdProg(k);
     const html = `<div class="cd-ih"><b>🚚 Despachos</b><button type="button" class="cd-bt" data-cdv="sem">Ver semana</button></div>` +
-      (!tiene ? `<p class="cd-vac">${k === undefined ? "Leyendo la programación…" : "Logística aún no programa los despachos de esta semana."}</p>` :
-      `<ul>${D.map(d => { const L = k.dias[d.i] || []; return `<li class="${d.hoy ? "hoy" : ""}"><span class="cd-dn">${d.hoy ? "Hoy" : d.c + " " + d.dd.slice(0, 2)}</span><span>${d.fer ? "Feriado" : L.length ? cdEsc(L.join(" · ")) : "—"}</span></li>`; }).join("")}</ul>`) +
+      (!tiene ? `<p class="cd-vac">${k === undefined ? "Leyendo la programación…" : cdVacio(k)}</p>` :
+      `<ul>${D.map(d => { const L = k.dias[d.i] || []; return `<li class="${d.hoy ? "hoy" : ""}"><span class="cd-dn">${d.hoy ? "Hoy" : d.c + " " + d.dd.slice(0, 2)}</span><span>${d.fer ? "Feriado" : L.length ? cdEsc(L.join(" · ")) : (k.notas && String(k.notas[d.i] || "").trim()) ? "📝 " + cdEsc(k.notas[d.i]) : "—"}</span></li>`; }).join("")}</ul>`) +
       (R && !R.ok ? pie(null, R) : "");
     if (c.innerHTML !== html) c.innerHTML = html; }
+  /* cd2: la semana siguiente, aparte, solo si Logística ya la programó */
+  function sigHtml() { const l2 = cdMas(hoyL(), 7), s = cdSem(l2), C = CDX.cache().sems, k = s in C ? C[s] : undefined;
+    if (!cdProg(k)) return "";
+    return `<div class="cd-sig" id="cdSig"><div class="cd-sem cd-semv"><b>Semana siguiente · ${cdRango(l2)}</b><small>Ya programada por Logística</small></div>${semHtml(l2, k)}${k.en ? `<p class="cd-est">Actualizado ${cdHora(k.en)}${k.por ? " por " + k.por : ""}.</p>` : ""}</div>`; }
   /* vista de la semana (hoja) desde el menú o la tarjeta */
   function pintarMod() { const m = $c("cdMod"); if (!m) return; const l = hoyL(), k = cal();
     m.querySelector(".cd-mb").innerHTML = `<div class="cd-pt"><h3 id="cdMt">Despachos de la semana</h3><button type="button" class="cd-x" data-cdv="x" aria-label="Cerrar">✕</button></div>
       <div class="cd-sem cd-semv"><b>${cdRango(l)}</b><small>Semana en curso</small></div>
-      ${semHtml(l, k)}${pie(k, R)}<p class="cd-vac">Programa: Logística. Consulta con Logística si necesitas un despacho fuera de estos días.</p>`; }
+      ${semHtml(l, k)}${pie(k, R)}${sigHtml()}<p class="cd-vac">Programa: Logística. Consulta con Logística si necesitas un despacho fuera de estos días.</p>`; }
   function abrirMod() { let m = $c("cdMod"); if (!m) { m = document.createElement("div"); m.id = "cdMod"; m.className = "cd"; m.innerHTML = '<div class="cd-mb" role="dialog" aria-modal="true" aria-labelledby="cdMt"></div>'; document.body.appendChild(m);
       m.addEventListener("click", e => { if (e.target === m || e.target.closest('[data-cdv="x"]')) return cerrarMod(); });
  }
@@ -12650,26 +12655,28 @@ const CDX = (function () {
   function cerrarMod() { const m = $c("cdMod"); if (m) m.remove(); }
   /* ficha del cliente: «🚚 Despacho a <comuna>: martes y jueves» */
   function pintarCli() { const box = $c("crmFicha"); if (!box || box.hidden) return; const c = window.__cdCli; if (!c || !c.comuna) return; const k = cal(); if (!k || !k.dias) return;
-    const tiene = Object.keys(k.dias).some(i => (k.dias[i] || []).length); if (!tiene) return; const L = cdDiasDe(k, c.comuna).map(i => CD_DIAS[i - 1].toLowerCase());
-    const t = L.length ? "🚚 Despacho a " + cdBonito(c.comuna) + " esta semana: " + cdLista(L) : "🚚 " + cdBonito(c.comuna) + ": sin despacho programado esta semana";
+    const tiene = Object.keys(k.dias).some(i => (k.dias[i] || []).length); if (!tiene && !cdTieneN(k)) return; const L = cdDiasDe(k, c.comuna).map(i => CD_DIAS[i - 1].toLowerCase());
+    const t = !tiene ? "🚚 Esta semana Logística programó con notas; revisa «Despachos de la semana»" : L.length ? "🚚 Despacho a " + cdBonito(c.comuna) + " esta semana: " + cdLista(L) : "🚚 " + cdBonito(c.comuna) + ": sin despacho programado esta semana";
     let p = box.querySelector(".cd-cli"); if (!p) { const h = box.querySelector(".f-head"); if (!h) return; p = document.createElement("p"); p.className = "cd cd-cli"; h.appendChild(p); } if (p.textContent !== t) p.textContent = t; }
   try { if (typeof pintarFicha === "function" && typeof cliente === "function") { const _pf = pintarFicha; pintarFicha = function (cod) { const r = _pf.apply(this, arguments); try { window.__cdCli = cliente(cod); pintarCli(); } catch (e) {} return r; }; } } catch (e) {}
   /* aviso al armar el pedido (bajo el cliente elegido): días de despacho a su comuna en la semana en curso (desde hoy).
      Usa lo que ya está guardado en el equipo (sin llamadas nuevas) y no toca el pedido: solo lee S.cli.comuna */
   const tieneCal = k => !!(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length));
   /* estado de despacho de una comuna en la semana en curso: { d: [días desde hoy] } · { sin: 1 } (no tiene) · { ya: 1 } (ya no quedan) · null */
-  function despInfo(comuna) { const k0 = cal(); if (!comuna || !tieneCal(k0)) return null; const hoy = cdISO(new Date());
+  function despInfo(comuna) { const k0 = cal(); if (!comuna) return null; if (!tieneCal(k0)) return cdTieneN(k0) ? { notas: 1 } : null; const hoy = cdISO(new Date());
     const D0 = cdDias(hoyL()), pend = cdDiasDe(k0, comuna).filter(i => { const d = D0[i - 1]; return d.f >= hoy && !d.fer; });
     if (pend.length) return { d: pend.map(i => D0[i - 1].hoy ? "hoy" : CD_DIAS[i - 1].toLowerCase()) };
     return cdDiasDe(k0, comuna).length ? { ya: 1 } : { sin: 1 }; }
   /* texto de siempre (una sola comuna) */
   function avisoPedido(comuna) { const x = despInfo(comuna); if (!x) return ""; const nom = cdBonito(comuna);
     if (x.d) return "🚚 Despacho a " + nom + (x.d[0] === "hoy" ? ": " : " esta semana: ") + cdLista(x.d);   /* 01-12-2026: si es hoy, sin «esta semana» */
+    if (x.notas) return "🚚 Esta semana Logística programó con notas; revisa «Despachos de la semana»";
     if (x.sin) return "🚚 Sin despacho programado a " + nom + " esta semana";
     return "🚚 Sin más despachos programados a " + nom + " esta semana"; }
   /* con etiqueta, cuando facturación y entrega van a comunas distintas: «🚚 Entrega · Machalí: esta semana martes»; hoy: «🚚 Entrega · Rengo: hoy» (01-12-2026) */
   function lineaEt(et, comuna) { const x = despInfo(comuna); if (!x) return ""; const nom = "🚚 " + et + " · " + cdBonito(comuna) + ": ";
     if (x.d) return nom + (x.d[0] === "hoy" ? "" : "esta semana ") + cdLista(x.d);
+    if (x.notas) return nom + "esta semana Logística programó con notas; revisa «Despachos de la semana»";
     if (x.sin) return nom + "sin despacho programado esta semana";
     return nom + "sin más despachos programados esta semana"; }
   /* comuna de la «Nueva dirección de entrega» (texto libre): se busca en el texto, como palabras completas, cada comuna conocida
@@ -13426,5 +13433,9 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   setInterval(limpiar, 1500);   /* BI, Catálogos, Técnicas y el portal se agregan al cargar los datos */
 })();
 </script>
+<style>/* patch_caldespacho2 */
+.cd-sig{margin-top:16px;padding-top:10px;border-top:2px dashed var(--cd-ln,#DAE1E7)}
+.cd-ntp{font-size:.95rem;font-weight:600;color:var(--cd-tx,#0F1E29)}
+</style>
 </body>
 </html>

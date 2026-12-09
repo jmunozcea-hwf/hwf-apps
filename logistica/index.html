@@ -400,8 +400,9 @@ function pintarAbast() { const D = DATA(), bods = Object.keys(D.bodegas || {}).f
       <label${X.N ? ' style="display:none"' : ""}>Días de seguridad<input id="aSeg" type="number" min="0" max="60" value="${X.A.seg}" style="width:90px"></label>
       <label>Plazo del proveedor (días)<input id="aLead" type="number" min="0" max="60" value="${X.A.lead}" style="width:90px"></label><button type="button" class="btn ver" id="aCsv">⬇ Orden sugerida (Excel)</button></div>
     <p class="nota">Compra = lo que falta vender este mes + venta durante el plazo del proveedor (con la meta del mes siguiente) + stock de seguridad − stock. ${X.conFc ? "Venta de cada producto = pronóstico (distribuidora: promedio de 6 meses cerrados; tienda: suavizamiento exponencial), elegido por prueba sobre 2026," : "Venta de cada producto = promedio de los 3 meses cerrados de esa bodega,"} escalado a la meta del plan (distribuidora, con estacionalidad, 60,4 → 73,9 → 79,9 MM; tienda 11,2 → 14,4 → 18,6 MM; total $1.000 MM en 2027). ${X.N ? "Stock de seguridad según el error real del pronóstico de cada producto y su clase (A = 80 % de la venta, B = 15 %, C = 5 %), servicio " + X.N.t + ", revisión semanal." : "Stock de seguridad: " + X.A.seg + " días de venta."} ${X.nDesc ? " Sin compra: " + X.nDesc + " productos descontinuados (hoja «Descontinuados» de la planilla)." : ""} Mismo método que Admin → Abastecimiento.</p></div>
-  ${GP.map(g => `<div class="card"><h2>${esc(g.k)} <small>${g.l.length} productos · ${mm(g.t)}</small></h2><div class="tw"><table class="t"><thead><tr><th>Producto</th><th>Stock</th><th>Venta/mes</th><th>Seguridad</th><th>Días</th><th>Comprar</th><th>Monto</th></tr></thead><tbody>
+  ${GP.map(g => `<div class="card"><h2>${esc(g.k)} <small>${g.l.length} productos · ${mm(g.t)}</small></h2><div class="ab-xp-w"><button type="button" class="btn ab-xp" data-k="${encodeURIComponent(g.k)}">⬇ Exportar a Excel · ${esc(g.k)}</button></div><div class="tw"><table class="t"><thead><tr><th>Producto</th><th>Stock</th><th>Venta/mes</th><th>Seguridad</th><th>Días</th><th>Comprar</th><th>Monto</th></tr></thead><tbody>
     ${g.l.map(x => `<tr><td><div class="st-f">${hwfFotoHtml(x.cod, true, "", "st-th")}<div style="min-width:0">${esc(x.nombre)}<small>${esc(x.cod)}${x.cls ? " · clase " + x.cls : ""}</small></div></div></td><td class="${x.s <= 0 ? "bad" : ""}">${nf(x.s)}</td><td>${nf(x.q, x.q < 10 ? 1 : 0)}</td><td>${nf(x.ss, x.ss < 10 ? 1 : 0)}</td><td><span class="pill ${x.urg ? "p-bad" : "p-wa"}">${isFinite(x.dias) ? nf(x.dias) : "—"}</span></td><td><b>${nf(x.compra)} u</b></td><td>${mm(x.monto)}</td></tr>`).join("")}</tbody></table></div></div>`).join("") || '<div class="card"><p class="muted">No hay compras sugeridas con estos parámetros.</p></div>'}`;
+  window.abLog = { X, GP, b: abB };
   $("abB").onclick = e => { const b = e.target.closest("[data-b]"); if (b) { abB = b.dataset.b; pintarAbast(); } };
   const g = () => { lsSet("abast", Object.assign(parA(), { seg: +$("aSeg").value || 0, lead: +$("aLead").value || 0, modo: $("aModo").value })); pintarAbast(); }; ["aSeg", "aLead", "aModo"].forEach(i => $(i).onchange = g);
   $("aCsv").onclick = () => { const f = [["Bodega", "Proveedor", "Código", "Producto", "Clase", "Stock", "Venta/mes", "Stock de seguridad", "Días", "Comprar (u)", "Costo unitario", "Monto"]];
@@ -631,7 +632,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); const t0 = Date.no
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209121123", HWF_APP = "logistica";
+const HWF_VER = "20261209210530", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1650,7 +1651,7 @@ body.log-sn main{padding-bottom:0!important}
     const cab = filas.findIndex(r => r.filter(v => v !== "" && v != null).length >= 2), anchos = [];
     const sd = filas.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => { if (v === "" || v == null) return ""; const ref = col(ci) + (ri + 1), st = ri === cab ? ' s="1"' : "";
       anchos[ci] = Math.max(anchos[ci] || 8, Math.min(60, String(v).length + 2));
-      return typeof v === "number" && isFinite(v) ? '<c r="' + ref + '"' + st + "><v>" + v + "</v></c>" : '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + x(v) + "</t></is></c>"; }).join("") + "</row>").join("");
+      return v && typeof v === "object" && typeof v.f === "string" ? '<c r="' + ref + '"' + st + "><f>" + x(v.f) + "</f><v>" + (Number(v.v) || 0) + "</v></c>" : typeof v === "number" && isFinite(v) ? '<c r="' + ref + '"' + st + "><v>" + v + "</v></c>" : '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + x(v) + "</t></is></c>"; }).join("") + "</row>").join("");
     const cols = anchos.length ? "<cols>" + anchos.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (w || 8) + '" customWidth="1"/>').join("") + "</cols>" : "";
     const nom = x(String(hoja || "Datos").replace(/[\\\/\?\*\[\]:]/g, " ").slice(0, 31) || "Datos");
     return zip([
@@ -4754,7 +4755,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const otras = lunesMes().filter(l => cdSem(l) !== x.s);
     return `<div class="cd-dia cd-ed${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}" data-sem="${x.s}" data-dia="${x.i}" data-f="${ST.sel}"><div class="cd-dh"><b>${d.n} ${dt.getDate()} de ${CD_MESES[dt.getMonth()].toLowerCase()}</b>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}<span class="cd-n">${L.length ? L.length + (L.length === 1 ? " comuna" : " comunas") : ""}</span></div>
       <div class="cd-chips">${L.map(c => `<button type="button" class="cd-chip" data-quitar="${cdEsc(c)}" aria-label="Quitar ${cdEsc(c)} del ${dn}">${cdEsc(c)}<span aria-hidden="true">×</span></button>`).join("")}<button type="button" class="cd-add" data-cd="add" aria-label="Agregar comuna al ${dn} ${d.dd}">+ Comuna</button></div>
-      <input class="cd-nota" type="text" maxlength="140" data-nota="${x.i}" value="${cdEsc(o.notas[x.i] || "")}" placeholder="Nota del ${dn} (opcional)" aria-label="Nota del ${dn} ${d.dd}">
+      <input class="cd-nota" type="text" maxlength="140" data-nota="${x.i}" value="${cdEsc(o.notas[x.i] || "")}" placeholder="Nota del ${dn} (opcional)" aria-label="Nota del ${dn} ${d.dd}"><p class="cd-ayu">Agrega las comunas con + Comuna para que Ventas avise a cada cliente su día de despacho.</p>
       <div class="cd-herr"><p class="cd-ht">Armar el mes rápido</p>
         <button type="button" class="cd-bt" data-cd="rep">Repetir los ${PL[dn] || dn} en todo el mes</button>
         ${otras.length ? `<div class="cd-cop"><label for="cdDest">Copiar la semana del ${cdRango(cdLunes(dt))} a</label><div class="cd-cop2"><select id="cdDest">${otras.map(l => `<option value="${cdSem(l)}">${cdRango(l)}</option>`).join("")}${otras.length > 1 ? '<option value="*">todas las demás</option>' : ""}</select><button type="button" class="cd-bt" data-cd="copsem">Copiar semana</button></div></div>` : ""}
@@ -4784,14 +4785,22 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   const espera = ms => new Promise(r => setTimeout(r, ms));
   /* Guardar: las semanas del mes con cambios, una por una (con un reintento si falla la red) */
   async function guardar() { const L = sucias(); if (!L.length) { toast("No hay cambios por guardar en este mes."); return; } if (ST.guardando) return;
-    ST.guardando = true; ST.estC = "suc"; let n = 0, r = null;
+    for (const s0 of L) { const o0 = actual(s0); if (hay(o0) || Object.keys(o0.notas || {}).some(i => String(o0.notas[i] || "").trim())) continue; const l0 = lunesMes().find(l => cdSem(l) === s0) || cdLunes(cdFD(ST.sel)), pv = CDX.cache().sems[s0], tenia = !!(pv && pv.dias && Object.keys(pv.dias).some(i => (pv.dias[i] || []).length));
+      if (!(await cdConfirma("Vas a guardar la semana " + cdRango(l0) + " sin comunas. Ventas y Gerencia la verán vacía." + (tenia ? " Hoy esa semana tiene comunas guardadas y se borrarán." : ""), "Guardar vacía"))) { ST.est = "No se guardó la semana " + cdRango(l0) + " (sin comunas): el borrador sigue en este equipo."; ST.estC = "suc"; pintarCal(); pintarBan(); return; } }
+    ST.guardando = true; ST.estC = "suc"; let n = 0, r = null; const desc = [], noConf = [];   /* cd2: confirmación de semana vacía */
     for (const s of L) { ST.est = (n ? "Guardado " + n + " de " + L.length + " semanas… " : "") + "Guardando " + (n + 1) + " de " + L.length + (L.length === 1 ? " semana…" : " semanas…"); pintarEst();
       const o = actual(s), dias = {}, notas = {};
       for (let i = 1; i <= 6; i++) { dias[i] = (o.dias[i] || []).slice(); const t = String(o.notas[i] || "").trim(); if (t) notas[i] = t; }
       for (let t = 0; t < 2; t++) { r = await CDX.llamar({ accion: "calGuardar", app: "logistica", sem: s, dias, notas }); if ((r && r.ok && r.cal) || !(r && r.red)) break; await espera(1500); }
       if (!(r && r.ok && r.cal)) break;
+      { const v = await CDX.llamar({ accion: "calLeer", sems: [s] }), k = v && v.ok && v.semanas ? v.semanas[s] : undefined;   /* cd2: se relee del servidor y se compara */
+        if (k === undefined) noConf.push(s);
+        else if (!k || cdFirma(k) !== cdFirma(r.cal)) { desc.push(s); CDX.guardaCache({ [s]: k }); continue; } }
       CDX.guardaCache({ [s]: r.cal }); CDX.ls(BK + s, null); n++; ST.est = "Guardado " + n + " de " + L.length + (L.length === 1 ? " semana…" : " semanas…"); pintarEst(); }
     ST.guardando = false;
+    if (desc.length) { ST.estC = "mal"; ST.est = (n ? "Se guardaron " + n + " de " + L.length + " semanas. " : "") + "Al releer del servidor, " + (desc.length === 1 ? "la semana " : "las semanas ") + desc.join(", ") + " no quedó como se envió. Los cambios siguen en este equipo: toca «Guardar» otra vez."; pintarCal(); pintarBan(); toast(ST.est); return; }
+    if (n === L.length && noConf.length) { ST.est = "Guardado, pero no se pudo releer del servidor para confirmarlo."; ST.estC = "suc"; pintarCal(); pintarBan(); toast(ST.est); return; }
+    pintarBan();
     if (n === L.length) { ST.est = ""; pintarCal(); toast(n === 1 ? "Calendario guardado: Ventas y Gerencia ya lo ven." : "Calendario guardado (" + n + " semanas): Ventas y Gerencia ya lo ven."); return; }
     ST.estC = "mal"; const pre = n ? "Se guardaron " + n + " de " + L.length + " semanas. " : "";
     ST.est = pre + (CDX.desconocida(r) ? CDX.MSG_SIN + " Tus cambios quedan en este equipo." : r && r.permiso === false ? "No se pudo guardar: " + (r.error || "sin permiso") + "." : r && (r.red || r.sinConexion) ? "No se pudo guardar (" + String(r.error || "sin conexión").replace(/\.$/, "").toLowerCase() + "). Los cambios quedan en este equipo: vuelve a tocar «Guardar» con conexión." : "No se pudo guardar: " + ((r && r.error) || "error") + ". Los cambios quedan en este equipo.");
@@ -4904,6 +4913,27 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   document.addEventListener("change", e => { if (e.target && e.target.id === "cdPlR") { ST.plRemp = !!e.target.checked; plRes(); } });
   document.addEventListener("toggle", e => { if (e.target && e.target.id === "cdPl") CDX.ls(PKA, e.target.open ? 1 : 0); }, true);
   window.hwfCalPl = { leer: plLeer, calc: plCalc, resumen: plResumen, aplicar: plAplicar };
+  /* cd2: confirmar guardado de semana vacía (Cancelar enfocado) */
+  function cdConfirma(txt, okTxt) { return new Promise(res => { const v = document.createElement("div"); v.id = "cdConf"; v.className = "cd";
+    v.innerHTML = `<div class="cd-mb" role="alertdialog" aria-modal="true" aria-labelledby="cdCft"><div class="cd-pt"><h3 id="cdCft">Guardar semana sin comunas</h3></div><p>${cdEsc(txt)}</p><div class="cd-acc"><button type="button" class="cd-pri" data-cf="no">Cancelar</button><button type="button" data-cf="si">${cdEsc(okTxt)}</button></div></div>`;
+    document.body.appendChild(v); const fin = x => { v.remove(); res(x); };
+    v.addEventListener("click", e => { const b = e.target.closest("[data-cf]"); if (b) fin(b.dataset.cf === "si"); else if (e.target === v) fin(false); });
+    v.addEventListener("keydown", e => { if (e.key === "Escape") fin(false); });
+    setTimeout(() => { const b = v.querySelector('[data-cf="no"]'); if (b) b.focus(); }, 30); }); }
+  const cdFirma = c => [1, 2, 3, 4, 5, 6].map(i => ((c.dias && c.dias[i]) || []).join("|")).join("/") + "#" + [1, 2, 3, 4, 5, 6].map(i => (c.notas && c.notas[i]) || "").join("/");
+  /* cd2: aviso fijo mientras haya borradores sin guardar (en cualquier pantalla de la app) */
+  const BKP = "hwf-cd-borr:";
+  function borrSucios() { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(BKP) === 0) { try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.sucio) o.push(k.slice(BKP.length)); } catch (e) {} } } } catch (e) {} return o.sort(); }
+  const cdLunesDeSem = s => { const m = /^(\d{4})-W(\d\d)$/.exec(s); return m ? cdMas(cdLunes(new Date(+m[1], 0, 4)), (+m[2] - 1) * 7) : null; };
+  function pintarBan() { const S0 = borrSucios(); let b = $c("cdBan"); if (!S0.length || (typeof SEC !== "undefined" && SEC === "cal")) { if (b) b.remove(); return; }
+    const t = "Hay " + S0.length + (S0.length === 1 ? " semana" : " semanas") + " del calendario sin guardar: Ventas y Gerencia aún no las ven.";
+    if (!b) { const m = document.querySelector("main"); if (!m) return; b = document.createElement("div"); b.id = "cdBan"; b.className = "cd cd-ban"; b.setAttribute("role", "status");
+      b.innerHTML = '<span></span><button type="button" class="cd-pri" data-cdb="ir">Ir a Calendario</button><button type="button" data-cdb="gu">Guardar ahora</button>'; m.insertBefore(b, m.firstChild); }
+    const sp = b.querySelector("span"); if (sp.textContent !== t) sp.textContent = t; }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#cdBan [data-cdb]"); if (!b) return; const S0 = borrSucios(), l = S0.length ? cdLunesDeSem(S0[0]) : null;
+    if (l) { ST.mes = cdMesIni(l); ST.sel = cdISO(l); } ST.est = ""; ir("cal"); if (b.dataset.cdb === "gu") setTimeout(guardar, 120); });
+  try { const _ir = ir; ir = function () { const r = _ir.apply(this, arguments); setTimeout(pintarBan, 0); return r; }; } catch (e) {}
+  setInterval(pintarBan, 1500); setTimeout(pintarBan, 600);
   window.hwfCal = { pintar: pintarCal, cargar, comunas, ST, irMes, elegir };
   if (typeof SEC !== "undefined" && SEC === "cal") ir("cal");
 })();
@@ -6799,6 +6829,40 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   contador();
   try { if (typeof SEC !== "undefined" && SEC === "auditor") ir("auditor"); } catch (e) {}
   window.hwfAuditor = { filtrar, excel, marcar, cargar, ST };
+})();
+</script>
+<style>/* patch_caldespacho2 */
+.cd-ayu{margin:4px 0 0;font-size:.78rem;color:var(--cd-mu,#5B6874)}
+#cdConf{position:fixed;inset:0;z-index:9900;background:rgba(11,27,38,.55);display:flex;align-items:flex-end;justify-content:center}
+#cdConf .cd-mb{width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:var(--cd-sf,#fff);color:var(--cd-tx,#0F1E29);box-shadow:0 -8px 30px rgba(0,0,0,.3)}
+#cdConf p{margin:0 0 12px;font-size:.95rem;line-height:1.4}
+#cdConf .cd-acc{display:grid;grid-template-columns:1fr 1fr;gap:8px}#cdConf button{font:inherit;font-weight:800;min-height:48px;border-radius:12px;border:1.5px solid var(--cd-ln,#DAE1E7);background:var(--cd-sk,#EEF2F5);color:inherit;cursor:pointer}
+#cdConf button.cd-pri{background:var(--cd-nv,#0B3146);color:#fff;border-color:var(--cd-nv,#0B3146)}#cdConf button:focus-visible{outline:3px solid var(--oro,#F0A818);outline-offset:2px}
+.cd-ban{margin:8px 12px;padding:10px 12px;border-radius:12px;background:var(--cd-hoy,#FFF4D6);border:1.5px solid var(--cd-hoyb,#E0B040);color:var(--cd-tx,#5B3A00);font-weight:700;font-size:.88rem;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cd-ban span{flex:1 1 200px;min-width:0}.cd-ban button{font:inherit;font-weight:800;font-size:.86rem;min-height:44px;padding:6px 12px;border-radius:12px;border:1.5px solid var(--cd-ln,#DAE1E7);background:var(--cd-sf,#fff);color:inherit;cursor:pointer}
+.cd-ban button.cd-pri{background:var(--cd-nv,#0B3146);color:#fff;border-color:var(--cd-nv,#0B3146)}
+</style>
+<style>/* patch_abast_xls_logistica */.ab-xp-w{margin:2px 0 8px;text-align:right}</style>
+<script id="abXlsLog">/* patch_abast_xls_logistica: Excel por proveedor en Abastecimiento (cantidad ajustable + totales con fórmula) */
+(function () {
+  const sano = s => String(s || "x").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "x";
+  const col = i => String.fromCharCode(65 + i);
+  window.abExportarProvLog = function (nombre) {
+    const U = window.abLog; if (!U) return; const g = U.GP.find(o => o.k === nombre); if (!g) return;
+    if (typeof window.hwfXlsx !== "function") { alert("Falta el generador de Excel en esta app."); return; }
+    const corte = String((DATA() || {}).corte || ""), hoy = /^\d{4}-\d{2}-\d{2}$/.test(corte) ? corte : new Date().toISOString().slice(0, 10);
+    const r1 = n => Math.round(n * (n < 10 ? 10 : 1)) / (n < 10 ? 10 : 1);   /* como la pantalla: 1 decimal bajo 10 */
+    const cab = ["Producto", "Código", "Clase", "Stock", "Venta/mes", "Seguridad", "Días", "Comprar", "Monto", "A pedir (ajustable)", "Costo unitario", "Total a pedir"];
+    const F = [["Qué comprar · " + g.k + " · bodega " + U.b], ["Datos al " + hoy + " · cambia «A pedir (ajustable)» y el total se recalcula"], [], cab], r0 = 5, n = g.l.length;
+    g.l.forEach((x, i) => { const f = r0 + i;
+      F.push([x.nombre, x.cod, x.cls || "", Math.round(x.s), r1(x.q), r1(x.ss), isFinite(x.dias) ? Math.round(x.dias) : "", x.compra, Math.round(x.monto), x.compra, x.cu || 0, { f: "J" + f + "*K" + f, v: Math.round(x.compra * (x.cu || 0)) }]); });
+    F.push([]);   /* fila en blanco: el total queda aparte y la app no agrega columnas al Excel */
+    const ult = r0 + n - 1, tot = ["Total", "", "", "", "", "", "", 0, 0, 0, "", 0];
+    [7, 8, 9, 11].forEach(c => { tot[c] = { f: n ? "SUM(" + col(c) + r0 + ":" + col(c) + ult + ")" : "0", v: F.slice(4, 4 + n).reduce((s, r) => s + (typeof r[c] === "object" ? r[c].v : Number(r[c]) || 0), 0) }; });
+    F.push(tot);
+    try { const bl = window.hwfXlsx(F, "Que comprar"), u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = "Que_comprar_" + sano(g.k) + "_" + sano(U.b) + "_" + hoy + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+    catch (e) { alert("No se pudo generar el Excel: " + e.message); } };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ab-xp"); if (b && window.abLog) { e.preventDefault(); window.abExportarProvLog(decodeURIComponent(b.dataset.k)); } });
 })();
 </script>
 </body></html>

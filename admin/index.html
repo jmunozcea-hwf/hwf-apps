@@ -5399,7 +5399,7 @@ function pintarAbast() {
   const qn = abQ.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const PV = Object.values(prov).map(p => Object.assign(p, { t: p.m.reduce((a, b) => a + b, 0), l: p.l.filter(o => !qn || (o.nombre + " " + o.cod + " " + p.k).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(qn)).sort((a, b) => b.compras.slice(0, nM).reduce((s, c) => s + c.monto, 0) - a.compras.slice(0, nM).reduce((s, c) => s + c.monto, 0)) }))
     .filter(p => p.l.length && p.t > 0).sort((a, b) => b.t - a.t);
-  const mlab = t => MES[t.m - 1] + (t.y !== X.cy ? " " + String(t.y).slice(2) : "");
+  const mlab = t => MES[t.m - 1] + (t.y !== X.cy ? " " + String(t.y).slice(2) : ""); window.abUlt = { X, nM, PV, mlab };
   box.innerHTML = `<div class="card"><h2>Plan de abastecimiento <span class="muted">compras para cumplir el plan de ventas de la distribuidora (sin tienda)</span></h2>
     <div class="kpis">
       <div class="kpi"><span>Comprar este mes</span><b class="num">${pm(X.tot[0].compra)}</b><small>${X.tot[0].n} productos · a costo</small></div>
@@ -5422,6 +5422,7 @@ function pintarAbast() {
   <div class="card"><h2>Qué comprar <span class="muted">por proveedor · ${X.tot.slice(0, nM).map(mlab).join(", ")}</span></h2>
     <input id="abQ" type="search" placeholder="Buscar producto, código o proveedor" value="${esc(abQ)}" style="width:100%;margin-bottom:6px">
     ${PV.map(p => `<details class="ab-prov"${qn ? " open" : ""}><summary>${esc(p.k)} <small>${p.l.filter(o => o.compras.slice(0, nM).some(c => c.q > 0)).length} productos</small><span class="ab-m">${p.m.map(pm).join(" · ")}</span></summary>
+      <div class="ab-xp-w"><button type="button" class="btn ab-xp" data-k="${encodeURIComponent(p.k)}">⬇ Exportar a Excel · ${esc(p.k)}</button></div>
       <div class="tbl"><table class="ab-t"><thead><tr><th>Producto</th><th class="r">Stock</th><th class="r">Venta/mes plan</th>${X.tot.slice(0, nM).map(t => `<th class="r">${mlab(t)}</th>`).join("")}</tr></thead><tbody>
       ${p.l.filter(o => o.compras.slice(0, nM).some(c => c.q > 0)).map(o => `<tr><td><b>${esc(o.nombre)}</b><div class="muted" style="font-size:.72rem">${esc(o.cod)}${o.cls ? " · clase " + o.cls + " · seguridad " + nf(Math.round(o.ss || 0)) + " u" : ""}${o.sinDato ? " · sin dato de stock" : ""}</div></td><td class="r ${o.stock <= 0 ? "ab-warn" : ""}">${nf(o.stock)}</td><td class="r">${nf(Math.round(o.qm * X.tot[Math.min(1, X.tot.length - 1)].meta / X.base))}</td>
         ${o.compras.slice(0, nM).map(c => `<td class="r">${c.q ? `<b>${nf(c.q)} u</b><div class="muted" style="font-size:.72rem">${pm(c.monto)}</div>` : "—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`).join("") || `<p class="muted">No hay compras sugeridas${qn ? " con esa búsqueda" : ""}.</p>`}</div>`;
@@ -5483,7 +5484,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209183845", HWF_APP = "admin";
+const HWF_VER = "20261209210530", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -14957,6 +14958,10 @@ const cdHora = iso => { const d = new Date(iso); return isNaN(d) ? "" : cdZ(d.ge
 /* días (1–6) en que se despacha a una comuna en una programación { dias: { "1": [...] } } */
 const cdDiasDe = (cal, comuna) => { const k = cdNorm(comuna); if (!cal || !cal.dias || !k) return []; return [1, 2, 3, 4, 5, 6].filter(i => (cal.dias[i] || []).some(c => cdNorm(c) === k)); };
 const cdLista = L => L.length <= 1 ? L.join("") : L.slice(0, -1).join(", ") + " y " + L[L.length - 1];
+const cdTieneC = k => !!(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length));
+const cdTieneN = k => !!(k && k.notas && Object.keys(k.notas).some(i => String(k.notas[i] || "").trim()));
+const cdProg = k => cdTieneC(k) || cdTieneN(k);   /* «programada» = alguna comuna O alguna nota (Logística a veces solo escribe la nota del día) */
+const cdVacio = cal => cal === undefined ? "Aún no se ha leído la programación de esta semana." : cal && cal.en ? "Logística guardó la semana el " + cdHora(cal.en).slice(0, 5) + " sin comunas." : "Logística aún no programa los despachos de esta semana.";
 /* /calendario:puro */
 const CDX = (function () {
   const K = "hwf-cd";
@@ -14981,12 +14986,12 @@ const CDX = (function () {
 })();
 
   /* vista de solo lectura de una semana */
-  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cal && cal.dias && Object.keys(cal.dias).some(i => (cal.dias[i] || []).length);
+  function semHtml(l, cal, op) { op = op || {}; const D = cdDias(l), tiene = cdProg(cal);
     const fil = D.filter(d => !op.desdeHoy || d.f >= cdISO(new Date()));
-    if (!tiene) return `<p class="cd-vac">${cal === undefined ? "Aún no se ha leído la programación de esta semana." : "Logística aún no programa los despachos de esta semana."}</p>`;
+    if (!tiene) return `<p class="cd-vac">${cdVacio(cal)}</p>`;
     return `<div class="cd-dias">${fil.map(d => { const L = cal.dias[d.i] || [], n = cal.notas && cal.notas[d.i];
       return `<div class="cd-dia${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}"><div class="cd-dh"><b>${d.n}</b><span class="cd-f">${d.dd}</span>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}</div>
-        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`}${n ? `<p class="cd-ntx">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
+        ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : (n ? "" : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : "Sin despachos programados"}</p>`)}${n ? `<p class="cd-ntx cd-ntp">📝 ${cdEsc(n)}</p>` : ""}</div>`; }).join("")}</div>`; }
   function pie(cal, r) { const p = [];
     if (r && !r.ok) p.push(r.sinAccion ? CDX.MSG_SIN : (r.red || r.error) ? "Sin conexión: se muestra la última programación guardada en este equipo" + (r.leido ? " (leída " + cdHora(r.leido) + ")" : "") + "." : "");
     if (cal && cal.en) p.push("Actualizado " + cdHora(cal.en) + (cal.por ? " por " + cal.por : "") + ".");
@@ -15016,12 +15021,12 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   const esteMes = () => cdMesIni(cdFD(hoyF())).getTime() === mes.getTime();
   function detalle() { if (!sel) return ""; const x = cdDiaDe(sel), k = ver(x.s), L = (k && k.dias && k.dias[x.i]) || [], n = k && k.notas && k.notas[x.i], d = x.d, dt = cdFD(sel);
     return `<div class="cd-dia cd-ed${d.hoy ? " hoy" : ""}${d.fer ? " fer" : ""}" data-f="${sel}"><div class="cd-dh"><b>${d.n} ${dt.getDate()} de ${CD_MESES[dt.getMonth()].toLowerCase()}</b>${d.hoy ? '<em class="cd-tag">Hoy</em>' : ""}${d.fer ? '<em class="cd-tag fer">Feriado</em>' : ""}</div>
-      ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : k === undefined ? "Aún no se ha leído la programación de esta semana." : "Sin despachos programados"}</p>`}${n ? `<p class="cd-ntx">📝 ${cdEsc(n)}</p>` : ""}</div>`; }
+      ${L.length ? `<div class="cd-chips">${L.map(c => `<span class="cd-chip">${cdEsc(c)}</span>`).join("")}</div>` : (n ? "" : `<p class="cd-vac">${d.fer ? "Feriado: sin despachos" : k === undefined ? "Aún no se ha leído la programación de esta semana." : "Sin despachos programados"}</p>`)}${n ? `<p class="cd-ntx cd-ntp">📝 ${cdEsc(n)}</p>` : ""}</div>`; }
   function pintarV() { const box = $c("masBody"); if (!box || !activa()) return; const S0 = cdMesSems(mes).map(cdSem), en = S0.map(ver).filter(c => c && c.en).sort((a, b) => a.en.localeCompare(b.en)).pop();
-    const nada = !cargando && S0.every(s => { const k = ver(s); return k !== undefined && !(k && k.dias && Object.keys(k.dias).some(i => (k.dias[i] || []).length)); });
+    const nada = !cargando && S0.every(s => { const k = ver(s); return k !== undefined && !cdProg(k); });
     box.innerHTML = `<div class="card cd"><h2>Despachos <small>comunas por día · programa Logística</small></h2>
       <div class="cd-nav"><button type="button" data-cdg="-1" aria-label="Mes anterior">◀</button><div class="cd-sem"><b>${CD_MESES[mes.getMonth()]} ${mes.getFullYear()}</b><small>${esteMes() ? "este mes" : mes > cdMesIni(new Date()) ? "mes siguiente" : "mes pasado"} · lunes a sábado</small></div><button type="button" data-cdg="1" aria-label="Mes siguiente">▶</button></div>
-      ${cargando ? '<p class="cd-vac">Leyendo la programación…</p>' : nada ? '<p class="cd-vac">Logística aún no programa los despachos de este mes.</p>' : ""}
+      ${cargando ? '<p class="cd-vac">Leyendo la programación…</p>' : nada ? '<p class="cd-vac">' + (en ? "Logística guardó la semana el " + cdHora(en.en).slice(0, 5) + " sin comunas." : "Logística aún no programa los despachos de este mes.") + '</p>' : ""}
       ${cdMesHtml(mes, ver, sel)}${detalle()}${pie(en, R)}
       ${!esteMes() ? '<div class="cd-acc"><button type="button" class="cd-hoyb" data-cdg="0">Volver a este mes</button></div>' : ""}</div>`; }
   async function cargar() { cargando = true; pintarV(); const k = mes.getTime(), S0 = cdMesSems(mes).map(cdSem); let r = await CDX.leer(S0);
@@ -17118,6 +17123,38 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   contador();
   try { if (typeof SEC !== "undefined" && SEC === "auditor") ir("auditor"); } catch (e) {}
   window.hwfAuditor = { filtrar, excel, marcar, cargar, ST };
+})();
+</script>
+<style>/* patch_caldespacho2 */
+.cd-ntp{font-size:.95rem;font-weight:600;color:var(--cd-tx,#0F1E29)}
+</style>
+<style>/* patch_abast_xls_prov */.ab-xp-w{margin:8px 0 4px;text-align:right}</style>
+<script id="abXlsProv">/* patch_abast_xls_prov: Excel por proveedor de «Qué comprar» (cantidad ajustable + totales con fórmula) */
+(function () {
+  function sano(s) { return String(s || "Proveedor").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "Proveedor"; }
+  window.abExportarProv = function (nombre) {
+    const U = window.abUlt; if (!U) return;
+    if (!window.XLSX || !XLSX.utils || !XLSX.writeFile) { if (typeof toast === "function") toast("No se pudo cargar el generador de Excel."); return; }
+    const X = U.X, nM = U.nM, mlab = U.mlab, p = U.PV.find(o => o.k === nombre); if (!p) return;
+    const L = p.l.filter(o => o.compras.slice(0, nM).some(c => c.q > 0)), meses = X.tot.slice(0, nM).map(mlab);
+    const corte = String((typeof D !== "undefined" && D.corte) || ""), hoy = /^\d{4}-\d{2}-\d{2}$/.test(corte) ? corte : new Date().toISOString().slice(0, 10), q = (typeof abQ === "string" ? abQ : "").trim();
+    const venta = o => Math.round(o.qm * X.tot[Math.min(1, X.tot.length - 1)].meta / X.base);
+    const cab = ["Producto", "Código", "Stock", "Venta/mes plan"].concat(...meses.map(m => [m + " unidades", m + " $ costo"])).concat(["A pedir (ajustable)", "Costo unitario", "Total a pedir"]);
+    const nC = cab.length, cA = nC - 3, cCu = nC - 2, cT = nC - 1, r0 = 4;   /* fila 4 (índice 3) = encabezado */
+    const filas = [["Qué comprar · " + p.k + " · " + meses.join(", ")], ["Datos al " + hoy + (q ? " · filtrado por «" + q + "»" : "") + " · cambia «A pedir (ajustable)» y el total se recalcula"], [], cab];
+    L.forEach(o => { const cs = o.compras.slice(0, nM); filas.push([o.nombre, o.cod, Math.round(o.stock), venta(o)].concat(...cs.map(c => [c.q || 0, Math.round(c.monto || 0)])).concat([cs.reduce((s, c) => s + (c.q || 0), 0), o.cu || 0, 0])); });
+    const ws = XLSX.utils.aoa_to_sheet(filas), col = XLSX.utils.encode_col, ult = r0 + L.length;   /* filas de datos: r0+1 … ult (1-based) */
+    L.forEach((o, i) => { const f = r0 + 1 + i, a = ws[col(cA) + f], cu = ws[col(cCu) + f]; const v = Math.round((a.v || 0) * (cu.v || 0));
+      ws[col(cT) + f] = { t: "n", f: col(cA) + f + "*" + col(cCu) + f, v: v, z: "#,##0" }; a.z = "#,##0"; cu.z = "#,##0.##"; });
+    const tot = [["Total"]]; for (let c = 1; c < nC; c++) tot[0].push(null);
+    const fT = ult + 1; ws[col(0) + fT] = { t: "s", v: "Total" };
+    for (let c = 4; c < nC; c++) { if (c === cCu) continue; let s = 0; for (let r = r0 + 1; r <= ult; r++) { const x = ws[col(c) + r]; s += x && typeof x.v === "number" ? x.v : 0; }
+      ws[col(c) + fT] = { t: "n", f: L.length ? "SUM(" + col(c) + (r0 + 1) + ":" + col(c) + ult + ")" : "0", v: s, z: "#,##0" }; }
+    ws["!ref"] = "A1:" + col(nC - 1) + fT; ws["!cols"] = cab.map((t, i) => ({ wch: i === 0 ? 44 : i === 1 ? 14 : Math.max(12, Math.min(22, t.length + 2)) }));
+    ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.min(nC - 1, 6) } }, { s: { r: 1, c: 0 }, e: { r: 1, c: Math.min(nC - 1, 9) } }];
+    try { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Que comprar"); XLSX.writeFile(wb, "Que_comprar_" + sano(p.k) + "_" + hoy + ".xlsx"); }
+    catch (e) { alert("No se pudo generar el Excel: " + e.message); } };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ab-xp"); if (b) { e.preventDefault(); window.abExportarProv(decodeURIComponent(b.dataset.k)); } });
 })();
 </script>
 </body>
