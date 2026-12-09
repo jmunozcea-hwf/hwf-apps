@@ -56,7 +56,18 @@
 </script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chofer HWF</title><meta name="theme-color" content="#0B3146"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192-nv.png">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<!-- HWF-LF:HEAD --><script>/* patch_chofer_mapa: Leaflet bajo demanda (?sinmapadif=1 = como antes; ?sinmapadif=0 lo quita) */(function(){var U="https://unpkg.com/leaflet@1.9.4/dist/leaflet.",on=true,pc=null,pj=null;
+try{var q=location.search,S=localStorage,k="hwf-cho:sinmapadif";if(/[?&]sinmapadif=1/.test(q))S.setItem(k,"1");else if(/[?&]sinmapadif=0/.test(q))S.removeItem(k);on=S.getItem(k)!=="1"}catch(e){}
+function una(t,a){return new Promise(function(ok,mal){var e=document.createElement(t),n;for(n in a)e.setAttribute(n,a[n]);e.onload=function(){ok()};e.onerror=function(){try{e.remove()}catch(x){}mal(new Error("leaflet"))};(document.head||document.documentElement).appendChild(e)})}
+function cargar(){if(window.L)return Promise.resolve();
+if(!pc)pc=una("link",{rel:"stylesheet",href:U+"css",crossorigin:""}).catch(function(e){pc=null;throw e});
+if(!pj)pj=una("script",{src:U+"js",crossorigin:""}).catch(function(e){pj=null;throw e});
+var p=Promise.all([pc,pj]).then(function(){if(!window.L)throw new Error("leaflet")});
+return new Promise(function(ok,mal){var t=setTimeout(function(){mal(new Error("tarda"))},15000);p.then(function(){clearTimeout(t);ok()},function(e){clearTimeout(t);mal(e)})})}
+window.hwfLF={on:on,cargar:cargar,get listo(){return !!window.L}};
+if(!on){document.write('<link rel="stylesheet" href="'+U+'css" crossorigin="">')}
+else{var pre=function(){try{if(window.L||pc||pj||navigator.onLine===false)return;var c=navigator.connection;if(c&&c.saveData)return;cargar().catch(function(){})}catch(e){}};
+addEventListener("load",function(){setTimeout(function(){try{if(window.requestIdleCallback)requestIdleCallback(pre,{timeout:5000});else pre()}catch(e){}},3000)})}})();</script><!-- HWF-LF:HEAD-FIN -->
 <style>
 :root{--navy:#0B3146;--oro:#F0A818;--verde:#1C7A4E;--rojo:#B42318;--bg:#F2F5F7;--ink:#0F1E29;--muted:#5B6874;--line:#DAE1E7;--sunk:#EEF2F5}
 *{box-sizing:border-box}html,body{margin:0}body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(78px + env(safe-area-inset-bottom))}
@@ -293,7 +304,7 @@ try{if(window.hwfPaso)window.hwfPaso()}catch(e){}}
 window.hwfUV={get on(){return on},get listo(){return listo},dif:function(p){if(!on||listo)return false;if(p)pend=true;return true},fin:fin};
 document.addEventListener("DOMContentLoaded",fin);tm=setTimeout(fin,4000)})();</script><!-- HWF-UV:INICIO-FIN -->
 <nav class="bn" id="nav"><button type="button" data-s="ruta"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-cruta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F5673"/><stop offset="1" stop-color="#0B3146"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-cruta)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></g></svg></span>Ruta</button><button type="button" data-s="mapa"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-cmapa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A6B"/><stop offset="1" stop-color="#D9483B"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-cmapa)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></g></svg></span>Mapa</button><button type="button" data-s="resumen"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-cresumen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FBF7F"/><stop offset="1" stop-color="#1C7A4E"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-cresumen)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v1.5M12 16v1.5"/></g></svg></span>Resumen</button><button type="button" data-s="misrutas"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><rect width="32" height="32" rx="9" fill="#C8820A"/><path d="M8 10h11M8 16h8M8 22h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M23.5 13v9m-3.5-3.5 3.5 3.5 3.5-3.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>Mis rutas</button><button type="button" data-s="planilla" id="nP"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-cplanilla" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2E9E6A"/><stop offset="1" stop-color="#1C7A4E"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-cplanilla)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 3.5v-1h6v1M8.5 9.5h7M8.5 13h7M8.5 16.5h4"/></g></svg></span><span class="jl">Planilla de ruta</span></button><button type="button" data-s="jornada" id="nJ"><span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-cjornada" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F5673"/><stop offset="1" stop-color="#0B3146"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-cjornada)"/><path d="M4 4h24v10C20 9 11 9 4 13z" fill="#fff" opacity=".12"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.2l5.8 3.8-5.8 3.8z" fill="#fff"/></g></svg></span><span class="jl">Comenzar jornada</span></button></nav><div class="toast" id="toast" hidden></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<!-- HWF-LF:CUERPO --><script>/* patch_chofer_mapa: con ?sinmapadif=1 el script de Leaflet vuelve a bloquear el arranque */try{if(window.hwfLF&&!window.hwfLF.on)document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>')}catch(e){}</script><!-- HWF-LF:CUERPO-FIN -->
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -616,7 +627,7 @@ function arrancar() { if (!cfg()) return puerta(); let P = perfil();
 if (!cfg()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script><script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209101233", HWF_APP = "chofer";
+const HWF_VER = "20261209104527", HWF_APP = "chofer";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -1833,4 +1844,12 @@ try{var s=document.getElementById("s-ruta");if(s)new MutationObserver(function()
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")guardar()});
 if(window.hwfUV&&window.hwfUV.on)q();else if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",q);else q();
 setTimeout(function(){ya=1;H.classList.remove("hwf-pre","hwf-snap");var h=document.getElementById("hwfSnap");if(h)h.remove()},12000)})();</script><!-- HWF-PP:FIN-CUERPO-FIN -->
+<!-- HWF-LF:ENVOLTURA --><script>/* patch_chofer_mapa: la pantalla Mapa espera a Leaflet («Cargando mapa…») y avisa con «Reintentar» si no hay conexión */(function(){var F=window.hwfLF;if(!F||!F.on||typeof pintarMapa!=="function")return;
+var _pm=pintarMapa,n=0;
+pintarMapa=function(){var a=arguments,me=this,el=document.getElementById("mapa");
+if(window.L||!el){try{if(el&&window.L&&typeof mapa!=="undefined"&&!mapa)el.innerHTML=""}catch(e){}return _pm.apply(me,a)}
+var t=++n;el.innerHTML='<p class="nota" style="padding:12px" role="status" id="mapaCarga">Cargando mapa…</p>';
+F.cargar().then(function(){if(t!==n)return;try{if(typeof SEC!=="undefined"&&SEC!=="mapa")return}catch(e){}el.innerHTML="";_pm.apply(me,a)},
+function(){if(t!==n)return;el.innerHTML='<div class="nota" style="padding:12px" role="alert" id="mapaFalla"><p style="margin:0 0 10px">No se pudo cargar el mapa. Revisa tu conexión: el resto de la app sigue funcionando.</p><button type="button" class="btn" id="mapaReint">Reintentar</button></div>';
+var b=document.getElementById("mapaReint");if(b)b.onclick=function(){pintarMapa()}})}})();</script><!-- HWF-LF:ENVOLTURA-FIN -->
 </body></html>
