@@ -632,7 +632,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); const t0 = Date.no
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209212856", HWF_APP = "logistica";
+const HWF_VER = "20261209221326", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -4951,28 +4951,32 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       if (r.indexOf(p) >= 0) { out.push(c.n); r = r.split(p).join(" "); } });
     return out.sort((a, b) => t.indexOf(" " + cdNorm(a) + " ") - t.indexOf(" " + cdNorm(b) + " ")); }
   /* lo aprendido para el día de la semana i (1–6) con las semanas guardadas anteriores a la semana ref → { lista, N } */
-  function sgBase(i, ref) { const A = aprLeer().sems, C = CDX.cache().sems, S = {}, cat = sgCatalogo(), Aj = aj(), P = plLeer(), M = {}, brr = Aj.borrar[i] || [], lr = sgLunes(ref), hoyL = cdLunes(new Date()); let N = 0;
+  function sgBase(i, ref) { const A = aprLeer().sems, C = CDX.cache().sems, S = {}, cat = sgCatalogo(), Aj = aj(), P = plLeer(), RU = rutLeer(), M = {}, brr = Aj.borrar[i] || [], lr = sgLunes(ref), hoyL = cdLunes(new Date()), sem = {}, obs = {}; let nR = 0;
+    const edad = l => Math.min(12, Math.max(1, Math.round((lr - l) / 6048e5))), lejos = l => (hoyL - l) / 6048e5 > 12.5;
     [A, C].forEach(F => Object.keys(F).forEach(s => { const c = F[s]; if (c && (c.dias || c.notas)) S[s] = { dias: c.dias || {}, notas: c.notas || {} }; }));
     const nuevo = (k, n) => M[k] = M[k] || { k, n: cdBonito(n), veces: 0, peso: 0, fija: false };
-    Object.keys(S).filter(s => s < ref).forEach(s => { const l = sgLunes(s), c = S[s]; if (!l || !lr || (hoyL - l) / 6048e5 > 12.5) return;
+    Object.keys(S).filter(s => s < ref).forEach(s => { const l = sgLunes(s), c = S[s]; if (!l || !lr || lejos(l)) return;
       if (![1, 2, 3, 4, 5, 6].some(j => (c.dias[j] || []).length || String(c.notas[j] || "").trim())) return;
-      N++; const w = 1 / (1 + Math.min(12, Math.max(1, Math.round((lr - l) / 6048e5))) / 4), vistas = {};
-      (c.dias[i] || []).forEach(n => { const k = cdNorm(n); if (k && !vistas[k]) vistas[k] = n; });
-      sgNotaCom(c.notas[i] || "", cat).forEach(n => { const k = cdNorm(n); if (!vistas[k]) vistas[k] = n; });
-      Object.keys(vistas).forEach(k => { const o = nuevo(k, vistas[k]); o.veces++; o.peso += w; }); });
+      sem[s] = 1; const v = obs[s] = obs[s] || {};
+      (c.dias[i] || []).forEach(n => { const k = cdNorm(n); if (k && !v[k]) v[k] = { n, cal: 1 }; });
+      sgNotaCom(c.notas[i] || "", cat).forEach(n => { const k = cdNorm(n); if (!v[k]) v[k] = { n, cal: 1 }; }); });
+    /* rutas reales enviadas (fecha → comunas de sus paradas): suman a la semana y al día de esa fecha */
+    Object.keys(RU).forEach(f => { const L = RU[f] || [], x = cdDiaDe(f), l = sgLunes(x.s); if (!L.length || !l || !lr || x.s >= ref || lejos(l)) return; sem[x.s] = 1; if (x.i !== i) return;
+      nR++; const v = obs[x.s] = obs[x.s] || {}; L.forEach(n => { const k = cdNorm(n); if (k && !v[k]) v[k] = { n, cal: 0 }; }); });
+    Object.keys(obs).forEach(s => { const w = 1 / (1 + edad(sgLunes(s)) / 4), v = obs[s]; Object.keys(v).forEach(k => { const o = nuevo(k, v[k].n); o.veces++; o.peso += v[k].cal ? w : 0.6 * w; }); });
     (P.dias[i] || []).forEach(n => { const k = cdNorm(n); if (!k) return; const o = nuevo(k, n); o.veces++; o.peso += 1; });
     (Aj.fijar[i] || []).forEach(n => { const k = cdNorm(n); if (!k) return; nuevo(k, n).fija = true; });
-    const umbral = N < 3 ? 1 : 2;
-    return { N, lista: Object.values(M).filter(o => (o.fija || (o.veces >= umbral && brr.indexOf(o.k) < 0)) && !(brr.indexOf(o.k) >= 0 && !o.fija))
+    const N = Object.keys(sem).length, umbral = N < 3 ? 1 : 2;
+    return { N, R: nR, lista: Object.values(M).filter(o => (o.fija || (o.veces >= umbral && brr.indexOf(o.k) < 0)) && !(brr.indexOf(o.k) >= 0 && !o.fija))
       .sort((a, b) => (b.fija ? 1 : 0) - (a.fija ? 1 : 0) || b.peso - a.peso || b.veces - a.veces || a.n.localeCompare(b.n, "es")) }; }
   /* lo que se sugiere para un día concreto: sin las que ya tiene, sin las descartadas (esa fecha, o 2 fechas distintas), máx. 6 */
   function sugerir(x, o, f) { if (x.d.fer) return { vis: [], N: 0 }; const B = sgBase(x.i, x.s), en = (o.dias[x.i] || []).map(cdNorm), ds = aj().desc[x.i] || {};
-    return { N: B.N, vis: B.lista.filter(e => en.indexOf(e.k) < 0 && !(((ds[e.k] || {}).f || []).indexOf(f) >= 0) && (e.fija || ((ds[e.k] || {}).n || 0) < 2)).slice(0, 6) }; }
+    return { N: B.N, R: B.R, vis: B.lista.filter(e => en.indexOf(e.k) < 0 && !(((ds[e.k] || {}).f || []).indexOf(f) >= 0) && (e.fija || ((ds[e.k] || {}).n || 0) < 2)).slice(0, 6) }; }
   function sugHtml(x, o) { try { const R = sugerir(x, o, ST.sel), dn = x.d.n.toLowerCase(), pl = PL[dn] || dn;
       if (!R.vis.length) return '<div id="cdSug" class="cd-sug"></div>';
       return `<div id="cdSug" class="cd-sug"><p class="cd-sgt">Sugeridas para los ${pl}:</p><div class="cd-chips">${R.vis.map(e => `<span class="cd-sgc"><button type="button" class="cd-sg" data-sg="${cdEsc(e.n)}" aria-label="Agregar ${cdEsc(e.n)} al ${dn}">+ ${cdEsc(e.n)}</button><button type="button" class="cd-sgx" data-sgno="${cdEsc(e.k)}" aria-label="No sugerir ${cdEsc(e.n)} los ${pl}">×</button></span>`).join("")}</div>
         ${R.vis.length > 1 ? '<div class="cd-sgb"><button type="button" class="cd-bt" data-sgall="1">Agregar todas</button></div>' : ""}
-        <p class="cd-ayu">${R.N ? "Sugerencias según lo que se ha despachado los " + pl + " en las últimas " + R.N + (R.N === 1 ? " semana" : " semanas") : "Sugerencias de la plantilla y de lo fijado a mano para los " + pl}. Toca × para no sugerir esa comuna este día; no se agrega nada sola.</p></div>`; } catch (e) { return ""; } }
+        <p class="cd-ayu">${R.N ? "Sugerencias según lo que se ha despachado los " + pl + " en las últimas " + R.N + (R.N === 1 ? " semana" : " semanas") + " (calendario, notas" + (R.R ? " y " + R.R + (R.R === 1 ? " ruta real enviada" : " rutas reales enviadas") : "") + ")" : "Sugerencias de la plantilla y de lo fijado a mano para los " + pl}. Toca × para no sugerir esa comuna este día; no se agrega nada sola.</p></div>`; } catch (e) { return ""; } }
   function sugNotaHtml(x, o) { try { const t = String(o.notas[x.i] || ""), vac = '<div id="cdSugN" class="cd-sug"></div>'; if (!t.trim()) return vac;
       const en = (o.dias[x.i] || []).map(cdNorm), L = sgNotaCom(t, sgCatalogo()).filter(n => en.indexOf(cdNorm(n)) < 0); if (!L.length) return vac;
       return `<div id="cdSugN" class="cd-sug"><button type="button" class="cd-bt cd-sgn" data-sgn="1">¿Agregar como comunas: ${L.map(cdEsc).join(" · ")}?</button></div>`; } catch (e) { return ""; } }
@@ -4982,10 +4986,9 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
         return `<div class="cd-dia" data-ad="${i}"><div class="cd-dh"><b>${n}</b><span class="cd-n">${B.lista.length ? nDias(B.lista.length, "comuna", "comunas") : ""}</span></div>
         <div class="cd-chips">${B.lista.map(e => `<button type="button" class="cd-chip" data-apq="${cdEsc(e.k)}" aria-label="Borrar ${cdEsc(e.n)} de lo aprendido para los ${pl}">${e.fija ? "📌 " : ""}${cdEsc(e.n)}${e.veces ? ` <small>${e.veces}×</small>` : ""}<span aria-hidden="true">×</span></button>`).join("")}<button type="button" class="cd-add" data-cda="add" aria-label="Agregar una comuna fija a los ${pl}">+ Comuna</button></div></div>`; }).join("");
       return `<details class="card cd cd-pl" id="cdAp"${ab ? " open" : ""}><summary><b>Lo aprendido por día</b><small>comunas que se sugieren cada día de la semana</small></summary>
-      <p class="cd-vac">Se aprende de las semanas guardadas (últimas 12), de la plantilla y de las notas. Borra una comuna para que no se sugiera ese día o agrega una a mano (📌 fija): tus correcciones mandan sobre lo aprendido. Quedan en este equipo.</p>
+      <p class="cd-vac">Se aprende de las semanas guardadas (últimas 12), de la plantilla y de las notas. Borra una comuna para que no se sugiera ese día o agrega una a mano (📌 fija): tus correcciones mandan sobre lo aprendido. ${apEstadoTxt()}</p>
       <div class="cd-dias">${filas}</div><div class="cd-herr"><button type="button" class="cd-bt" data-cda="reset">Restablecer lo aprendido</button></div></details>`; } catch (e) { return ""; } }
-  function apFijar(i, c, on) { const A = aj(), k = cdNorm(c), F = A.fijar[i] = (A.fijar[i] || []).filter(n => cdNorm(n) !== k);
-    if (on) { F.push(cdBonito(c)); A.borrar[i] = (A.borrar[i] || []).filter(n => n !== k); if (A.desc[i]) delete A.desc[i][k]; } ajPon(A); }
+  function apFijar(i, c, on) { opHaz({ t: "f", i, n: c, on: !!on }); }
   function sgRefrescar() { try { if (typeof SEC === "undefined" || SEC !== "cal" || !$c("s-cal")) return; const d = $c("s-cal").querySelector(".cd-ed");
       if (d && ST.sel) { const x = cdDiaDe(ST.sel), o = actual(x.s), p = $c("cdSug"); if (p) p.outerHTML = sugHtml(x, o); }
       const a = $c("cdAp"); if (a) a.outerHTML = apHtml(); } catch (e) {} }
@@ -5002,9 +5005,9 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   document.addEventListener("click", e => { const box = $c("s-cal"); if (!box || !e.target.closest || !box.contains(e.target)) return;
     const ap = e.target.closest("#cdAp [data-apq],#cdAp [data-cda]");
     if (ap) { const A = aj();
-      if (ap.dataset.apq !== undefined) { const i = +ap.closest("[data-ad]").dataset.ad, k = ap.dataset.apq; A.borrar[i] = (A.borrar[i] || []).filter(n => n !== k).concat([k]); A.fijar[i] = (A.fijar[i] || []).filter(n => cdNorm(n) !== k); ajPon(A); pintarCal(); toast("Listo: ya no se sugiere ese día."); return; }
+      if (ap.dataset.apq !== undefined) { const i = +ap.closest("[data-ad]").dataset.ad, k = ap.dataset.apq; opHaz({ t: "b", i, k }); pintarCal(); toast("Listo: ya no se sugiere ese día."); return; }
       if (ap.dataset.cda === "add") { const i = +ap.closest("[data-ad]").dataset.ad; abrirPick(null, i, null, { t: "Lo aprendido · " + CD_DIAS[i - 1].toLowerCase() + " (fijas)", get: () => aj().fijar[i] || [], set: (c, on) => apFijar(i, c, on), foco: `#cdAp [data-ad="${i}"] .cd-add` }); return; }
-      if (ap.dataset.cda === "reset") { if (!confirm("¿Borrar tus correcciones (comunas borradas y fijas) y los descartes? Se vuelve a aprender de lo guardado.")) return; ajPon(null); CDX.ls(APK, null); pintarCal(); aprCargar(); toast("Lo aprendido se restableció."); return; } }
+      if (ap.dataset.cda === "reset") { if (!confirm("¿Borrar tus correcciones (comunas borradas y fijas) y los descartes? Se vuelve a aprender de lo guardado.")) return; opHaz({ t: "r" }); CDX.ls(APK, null); pintarCal(); aprCargar(); toast("Lo aprendido se restableció."); return; } }
     const b = e.target.closest("[data-sg],[data-sgall],[data-sgno],[data-sgn]"); if (!b) return; const d = box.querySelector(".cd-ed"); if (!d) return; const s = d.dataset.sem, i = +d.dataset.dia, f = d.dataset.f, x = cdDiaDe(f);
     if (b.hasAttribute("data-sg")) poner(s, i, b.dataset.sg, true);
     else if (b.hasAttribute("data-sgall")) sugerir(x, actual(s), f).vis.forEach(v => poner(s, i, v.n, true));
@@ -5017,6 +5020,56 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   document.addEventListener("input", e => { const n = e.target.closest && e.target.closest("[data-nota]"); if (!n || !$c("s-cal") || !$c("s-cal").contains(n)) return; clearTimeout(sgT);
     sgT = setTimeout(() => { const d = n.closest("[data-sem]"), p = $c("cdSugN"); if (d && p) p.outerHTML = sugNotaHtml(cdDiaDe(d.dataset.f), actual(d.dataset.sem)); }, 300); });
   window.hwfSug = { base: sgBase, sugerir, notas: sgNotaCom, cargar: aprCargar, ajustes: aj };
+  /* cd4: «Lo aprendido por día» compartido entre equipos (calAprLeer / calAprGuardar) y rutas reales como señal */
+  const APM = "hwf-cd-aprs", RUK = "hwf-cd-rut", D7 = [1, 2, 3, 4, 5, 6, 7];
+  const apm = () => { const o = CDX.lg(APM, null) || {}; return { v: o.v || 0, ts: o.ts || "", por: o.por || "", ops: Array.isArray(o.ops) ? o.ops : [], mig: o.mig ? 1 : 0 }; };
+  const apmPon = o => CDX.ls(APM, o);
+  let sgSinAcc = false, sgSyncing = false, sgRev = false, sgT2 = 0, rutCarg = false;
+  /* una corrección = una operación: b (borrar), f (fijar / quitar fija), r (restablecer); se aplican igual sobre lo local y sobre lo del servidor */
+  function opAplica(A, op) { if (op.t === "r") { A.borrar = {}; A.fijar = {}; return A; } const i = op.i;
+    if (op.t === "b") { A.borrar[i] = (A.borrar[i] || []).filter(n => n !== op.k).concat([op.k]); A.fijar[i] = (A.fijar[i] || []).filter(n => cdNorm(n) !== op.k); }
+    else if (op.t === "f") { const k = cdNorm(op.n), F = A.fijar[i] = (A.fijar[i] || []).filter(n => cdNorm(n) !== k);
+      if (op.on) { F.push(cdBonito(op.n)); A.borrar[i] = (A.borrar[i] || []).filter(n => n !== k); if (A.desc[i]) delete A.desc[i][k]; } }
+    return A; }
+  function opHaz(op) { const A = aj(); opAplica(A, op); if (op.t === "r") A.desc = {}; ajPon(A);
+    if (!sgSinAcc) { const m = apm(); m.ops.push(op); apmPon(m); clearTimeout(sgT2); sgT2 = setTimeout(sgSync, 400); } }
+  const dSrv = S => { const b = {}, f = {}; D7.forEach(i => { const d = ((S && S.dias) || {})[i] || {}, bb = (d.borradas || []).map(cdNorm).filter(Boolean), ff = (d.fijas || []).map(cdBonito).filter(Boolean); if (bb.length) b[i] = bb; if (ff.length) f[i] = ff; }); return { borrar: b, fijar: f }; };
+  const dEnv = A => { const o = {}; D7.forEach(i => { o[i] = { fijas: (A.fijar[i] || []).slice(), borradas: (A.borrar[i] || []).slice() }; }); return o; };
+  const tieneAj = A => D7.some(i => (A.fijar[i] || []).length || (A.borrar[i] || []).length);
+  /* lo del servidor pasa a ser lo local (los descartes por fecha siguen locales) y se reaplican las operaciones que quedaron en cola */
+  function adoptar(S, quitar) { const A = aj(), b = dSrv(S), m = apm(); m.ops = m.ops.slice(quitar || 0); m.v = S.v || 0; m.ts = S.ts || ""; m.por = S.por || ""; m.mig = 1;
+    const T = { borrar: b.borrar, fijar: b.fijar, desc: A.desc }; m.ops.forEach(op => opAplica(T, op)); ajPon(T); apmPon(m); if (m.ops.length) sgRev = true; }
+  async function sgSync1() { const n0 = apm().ops.length, r = await CDX.llamar({ accion: "calAprLeer", app: "logistica" });
+    if (CDX.desconocida(r)) { sgSinAcc = true; const m = apm(); m.ops = []; apmPon(m); return; }
+    if (!(r && r.ok && r.apr)) return;   /* sin conexión o error: queda lo local y las operaciones pendientes */
+    sgSinAcc = false; let S = r.apr; const A = aj(), m = apm(), ops = m.ops.slice(0, n0); let T = null;
+    if (ops.length) { const b = dSrv(S); T = { borrar: b.borrar, fijar: b.fijar, desc: A.desc }; ops.forEach(op => opAplica(T, op)); }
+    else if (!(S.v > 0) && !m.mig && tieneAj(A)) T = { borrar: A.borrar, fijar: A.fijar, desc: A.desc };   /* migración: solo si el servidor está vacío */
+    else { adoptar(S, 0); return; }
+    for (let t = 0; t < 2; t++) { const g = await CDX.llamar({ accion: "calAprGuardar", app: "logistica", v: S.v || 0, dias: dEnv(T), por: "Logística" });
+      if (g && g.ok && g.apr) { adoptar(g.apr, n0); return; }
+      if (CDX.desconocida(g)) { sgSinAcc = true; const m2 = apm(); m2.ops = []; apmPon(m2); return; }
+      if (g && g.conflicto && g.apr) { S = g.apr; if (!ops.length) { adoptar(S, 0); return; } const b = dSrv(S); T = { borrar: b.borrar, fijar: b.fijar, desc: A.desc }; ops.forEach(op => opAplica(T, op)); continue; }
+      return; }
+    const m3 = apm(); m3.v = S.v || 0; apmPon(m3); ajPon(T); }   /* 2.º conflicto: se ve servidor + cambios del usuario y las operaciones siguen pendientes */
+  async function sgSync() { if (sgSyncing) { sgRev = true; return; } sgSyncing = true;
+    try { do { sgRev = false; await sgSync1(); } while (sgRev); } catch (e) {} finally { sgSyncing = false; sgRefrescar(); } }
+  function apEstadoTxt() { const m = apm(); if (sgSinAcc || !(m.v || m.mig)) return "Quedan en este equipo.";
+    if (m.ops.length) return "Pendiente de enviar (" + m.ops.length + (m.ops.length === 1 ? " cambio" : " cambios") + "): se mandará al tener conexión y quedará compartido entre equipos.";
+    return "Compartido entre todos los equipos" + (m.ts ? " · actualizado " + cdHora(m.ts) + (m.por ? " · " + m.por : "") : "") + "."; }
+  /* rutas reales: comunas de las paradas de cada fecha con ruta enviada desde este equipo (rtProg), una sola vez por fecha, hasta 8 por apertura */
+  const rutLeer = () => { const o = CDX.lg(RUK, null); return o && typeof o === "object" ? o : {}; };
+  async function rutCargar() { if (rutCarg) return; let P = {}; try { P = typeof rtProg === "function" ? rtProg() : {}; } catch (e) {}
+    const R = rutLeer(), hoy = cdISO(new Date()), lim = cdISO(cdMas(cdLunes(new Date()), -84));
+    const F = Object.keys(P || {}).filter(f => /^\d{4}-\d\d-\d\d$/.test(f) && f >= lim && f < hoy && !(f in R)).sort().reverse().slice(0, 8); if (!F.length) return; rutCarg = true;
+    try { for (const f of F) { const r = await CDX.llamar({ accion: "rutaLeer", fecha: f, app: "logistica" }); if (!(r && r.ok)) break;   /* sin conexión: se reintenta en la próxima apertura */
+        const L = [], v = {}; (((r.ruta || {}).rutas) || []).forEach(x => (x.paradas || []).forEach(p => { const k = cdNorm(p.comuna); if (k && k !== "sin comuna" && !v[k]) { v[k] = 1; L.push(cdBonito(p.comuna)); } }));
+        const O = rutLeer(); O[f] = L; CDX.ls(RUK, O); }
+      sgRefrescar(); } catch (e) {} finally { rutCarg = false; } }
+  try { const _pb = pintar; pintar = function (s) { const r = _pb.apply(this, arguments); if (s === "cal") setTimeout(() => { rutCargar(); sgSync(); }, 150); return r; }; } catch (e) {}
+  window.addEventListener("online", () => { sgSync(); });
+  setInterval(() => { if (apm().ops.length) sgSync(); }, 60000);
+  Object.assign(window.hwfSug, { sync: sgSync, meta: apm, rutas: rutCargar });
   window.hwfCal = { pintar: pintarCal, cargar, comunas, ST, irMes, elegir };
   if (typeof SEC !== "undefined" && SEC === "cal") ir("cal");
 })();
