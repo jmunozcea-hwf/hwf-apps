@@ -87,8 +87,28 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
   var esCuota = function (e) { return e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014); };
   var comp = function (v) { if (v.length > 100000) { try { var c = LZString.compressToUTF16(v); if (c && c.length < v.length * 0.8) return MK + c; } catch (e) {} } return v; };
   /* 1) lo que otras apps ya guardaron SIN comprimir (antes de este parche) se comprime una vez: libera el espacio compartido */
-  var migrar = function (st) { var n = 0; try { for (var i = 0; i < st.length; i++) { var k = st.key(i), v = get.call(st, k); if (v && v.length > 100000 && v.slice(0, 4) !== MK) { var c = comp(v); if (c !== v) { try { st.removeItem(k); set.call(st, k, c); n++; } catch (e) { try { set.call(st, k, v); } catch (e2) {} } } } } } catch (e) {} return n; };
-  try { migrar(localStorage); } catch (e) {}
+  /* 04-12-2026 (09-12): sin removeItem previo (si el proceso muere entre borrar y guardar se perdía el valor): setItem sobre la misma clave reemplaza en una sola operación; el valor comprimido se comprueba (descomprime y compara) y se vuelve a leer la clave justo antes de reemplazar: si otra pestaña/app la cambió mientras tanto (misma origen, almacenamiento compartido) no se pisa */
+  var verif = function (c, v) { try { return LZString.decompressFromUTF16(c.slice(4)) === v; } catch (e) { return false; } };
+  var uno = function (st, k) { try { var v = get.call(st, k); if (v && v.length > 100000 && v.slice(0, 4) !== MK) { var c = comp(v); if (c !== v && verif(c, v) && get.call(st, k) === v) { try { set.call(st, k, c); return 1; } catch (e) {} } } } catch (e) {} return 0; };
+  var migrar = function (st) { var n = 0; try { var ks = []; for (var i = 0; i < st.length; i++) ks.push(st.key(i)); for (var j = 0; j < ks.length; j++) n += uno(st, ks[j]); } catch (e) {} return n; };
+  /* 09-12-2026: la recompresión de lo viejo ya NO frena el arranque (~330 ms con CPU 4× en la 1.ª apertura tras actualizar): corre en reposo, UNA clave por turno, después del primer pintado.
+     Lecturas: getItem entiende los dos formatos (comprimido y sin comprimir) y cada clave se reemplaza de una vez, así que cerrar la app a medias no pierde nada y la siguiente apertura sigue donde quedó.
+     No corre mientras el usuario escribe o toca la pantalla ni mientras hay un envío (fetch) en curso. Si el almacenamiento se llena, setItem sigue comprimiendo lo viejo al instante (más abajo).
+     Interruptor: ?sinreposo=1 en el enlace vuelve a migrar en el arranque (queda guardado; ?sinreposo=0 lo quita). */
+  var SINR = false; try { var q = location.search; if (/[?&]sinreposo=1/.test(q)) { set.call(localStorage, "hwf-lz:sinreposo", "1"); SINR = true; } else if (/[?&]sinreposo=0/.test(q)) localStorage.removeItem("hwf-lz:sinreposo"); else SINR = get.call(localStorage, "hwf-lz:sinreposo") === "1"; } catch (e) {}
+  var env = 0, tTec = 0, tTq = 0; try { var F0 = window.fetch; if (F0) window.fetch = function () { env++; var p; try { p = F0.apply(this, arguments); } catch (e) { env--; throw e; } var f = function () { env > 0 && env--; }; try { p.then(f, f); } catch (e) { f(); } return p; }; } catch (e) {}
+  try { var ev = function (e) { var t = performance.now(); if (e.type === "keydown" || e.type === "input" || e.type === "compositionstart") tTec = t; else tTq = t; }; ["keydown", "input", "compositionstart", "pointerdown", "touchstart", "touchmove", "wheel", "scroll"].forEach(function (n) { addEventListener(n, ev, { capture: true, passive: true }); }); } catch (e) {}
+  var ocupado = function () { var t = performance.now(), a = document.activeElement; if (env > 0) return true; if (t - tTq < 1500) return true;
+      return !!(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && t - tTec < 8000); };
+  var reposo = function (f, ms) { try { if (window.requestIdleCallback) return requestIdleCallback(f, { timeout: ms || 4000 }); } catch (e) {} return setTimeout(f, ms ? Math.min(ms, 1500) : 1500); };
+  var porHacer = function () { var L = null, i = 0; window.hwfLZ = { pend: function () { return L ? L.length - i : -1; }, hecho: 0 };
+      var paso = function () { try { if (ocupado()) return setTimeout(function () { reposo(paso); }, 1500);
+          if (!L) { L = []; for (var k = 0; k < localStorage.length; k++) L.push(localStorage.key(k)); }
+          while (i < L.length) { var r = uno(localStorage, L[i++]); if (r) { window.hwfLZ.hecho++; break; } } if (i < L.length) reposo(paso); } catch (e) {} };
+      reposo(paso); };
+  var iniciar = function () { try { if (SINR) migrar(localStorage); else { var go = function () { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(porHacer, 0); }); }); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go(); } } catch (e) {} };
+  iniciar();
   /* 3) último recurso: copias que se vuelven a bajar solas (nunca colas de pedidos, notas ni configuración) */
   var REDESC = /^(hwf-dv-|hwf-log:(datos|osrm)$|hwf-tda:(datos|ranking)$|hwf-pd-cache\||hwf-traza-cache$|hwf-traza-v\||hwf-personal-cache$|hwf-tda-avances$|hwf-pub$|hwf-crm-v1$)/;
   S.setItem = function (k, v) { v = comp(String(v)); try { return set.call(this, k, v); } catch (e) { if (!esCuota(e)) throw e;
@@ -16893,7 +16913,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261208212729", HWF_APP = "administracion";
+const HWF_VER = "20261209121123", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
