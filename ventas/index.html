@@ -4192,7 +4192,18 @@ let cxFiltro = "todos", cxCob = "", cxQ = "";
 /* el informe más nuevo entre el que trae la app y el último bajado de HWF */
 function cxDatos() { const s = lsGet(CXKEY, null), n = s && s.cobranza; return n && cxClave(n) >= cxClave(CXC_BASE) ? n : CXC_BASE; }
 function cxTodos() { return cxDocs(cxDatos()); }
-function cxMios() { const cart = SES && SES.vendedor.cartera, l = cxTodos(); return !cart || (typeof sinCartera === "function" && sinCartera(cart)) ? l : l.filter(d => d.cart === cart); }
+/* patch_cobranza31 */
+/* Cobranza: ventana de vencimientos = HOY + 31 días (fecha de Chile), 09-12-2026 (gerencia): cobranza siempre a 31 días del día actual.
+   Funciones puras (las usa web/patch_cobranza31.py dentro de HWF Gerencia y pruebas/cobranza31.js).
+   cxHoyCl(now) → "aaaa-mm-dd" de hoy en Chile · cxHasta(now) → hoy + 31 días · cxVentana(docs, now) → documentos con vencimiento <= cxHasta.
+   Lo vencido entra siempre (sin límite hacia atrás); un documento sin vencimiento entra. No depende del selector de mes. */
+function cxHoyCl(now) { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(now || new Date()); }
+function cxSumaDias(iso, n) { const p = String(iso).split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+function cxHasta(now) { return cxSumaDias(cxHoyCl(now), 31); }
+function cxVentana(docs, now) { const h = cxHasta(now); return (docs || []).filter(d => { const v = String(d && d.fv || "").slice(0, 10); return !v || v <= h; }); }
+function cxCobr() { return cxVentana(cxTodos()); }
+function cxMiosAll() { const cart = SES && SES.vendedor.cartera, l = cxTodos(); return !cart || (typeof sinCartera === "function" && sinCartera(cart)) ? l : l.filter(d => d.cart === cart); }
+function cxMios() { return cxVentana(cxMiosAll()); }
 function cxDeCliente(c) { if (!c) return []; const k = cxNorm(c.nombre || c.razon), r = String(c.rut || "").replace(/\./g, "").toUpperCase();
   return cxTodos().filter(d => cxNorm(d.cli) === k || (r && d.rut.replace(/\./g, "") === r)); }
 function cxCodigo(nombre) { const k = cxNorm(nombre), c = clientesLocal().find(x => cxNorm(x.nombre) === k); return c ? c.codigo : ""; }
@@ -4243,7 +4254,7 @@ function pintarCobranza() {
         <button class="cx-act" type="button" id="cxAct">↻ Actualizar</button></div>
       <div class="cx-k"><div><span>Vencido</span><b>${fmt(R.venc)}</b><small>${R.nVenc} ${R.nVenc === 1 ? "cliente" : "clientes"}</small>${R.v30 ? `<small>${fmt(R.v30)} con más de 30 días</small>` : ""}</div>
         <div class="s"><span>Vence en 7 días</span><b>${fmt(R.sem)}</b><small>${R.hoy ? `${fmt(R.hoy)} vence hoy` : "incluye hoy"}</small></div></div></div>
-    <div class="cx-info"><span>Informe Defontana del ${esc(C.emision || "—")}${C.hasta ? ` · vencimientos hasta el ${cxFecha(C.hasta)}` : ""}. Los días de atraso se recalculan cada día.</span></div>
+    <div class="cx-info"><span>Informe Defontana del ${esc(C.emision || "—")} · vencen hasta el ${cxFecha(cxHasta())}. Los días de atraso se recalculan cada día.</span></div>
     ${verTodos ? `<div class="cx-chips" id="cxCobs" aria-label="Cobrador"><button type="button" data-cob="" aria-pressed="${!cxCob}">Todos</button>${cobs.map(v => `<button type="button" data-cob="${esc(v)}" aria-pressed="${cxCob === v}">${esc(v.split(" ")[0])}</button>`).join("")}</div>` : ""}
     <div class="cx-chips" id="cxFil">${[["todos", "Todos"], ["venc", "Vencidos"], ["sem", "Vencen en 7 días"], ["cheq", "Cheques"]].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${cxFiltro === k}">${t} (${nF[k]})</button>`).join("")}</div>
     <div class="search"><input id="cxQ" type="search" placeholder="Buscar cliente o RUT" aria-label="Buscar cliente en cobranza" value="${esc(cxQ)}"></div>
@@ -6568,7 +6579,7 @@ document.head.insertAdjacentHTML("beforeend", "<style>" + DC_CSS + "</style>");
     const box = $("crmCobranza"); if (!box || !SES) return r;
     const D = (typeof DB !== "undefined" && DB && DB.d) || {}, mia = SES.vendedor.cartera, sin = typeof sinCartera === "function" && sinCartera(mia);
     const cart = (typeof cxCob !== "undefined" && cxCob) || (sin ? "" : mia);
-    const R = dcCalc({ docs: cxMios(), rows: D.rows || [], clientes: D.clientes || [], anio: D.anio, corte: D.corte, pagos: (window.__dvGet && __dvGet("CXC_PAGOS")) || [], fuente: (window.__dvGet && __dvGet("CXC_PAGOS_FUENTE")) || "cobranza", cart });
+    const R = dcCalc({ docs: cxMiosAll(), rows: D.rows || [], clientes: D.clientes || [], anio: D.anio, corte: D.corte, pagos: (window.__dvGet && __dvGet("CXC_PAGOS")) || [], fuente: (window.__dvGet && __dvGet("CXC_PAGOS_FUENTE")) || "cobranza", cart });
     const html = dcHtmlVentas(R, typeof dbMM === "function" ? dbMM : fmt, esc, cart ? cart : "todo el equipo"), hero = box.querySelector(".cx-hero");
     if (hero) hero.insertAdjacentHTML("afterend", html); else box.insertAdjacentHTML("afterbegin", html);
   } catch (e) { console.error(e); }
@@ -7434,7 +7445,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261208212729", HWF_APP = "ventas";
+const HWF_VER = "20261209004947", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9278,7 +9289,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (has("estado de resultado", "eerr", "resultado", "utilidad", "ganancia", "perdida")) { try { const X = window.hwfEerr && hwfEerr.calc && hwfEerr.calc(); if (X) { const F = (hwfEerr.filas(X) || []).slice(1, 16);
       return "**Estado de resultados** (" + (hwfEerr.periodo() || "período actual") + ")\n" + F.map(r => "- " + r[0] + ": " + (typeof r[1] === "number" ? (Number.isInteger(r[1]) && Math.abs(r[1]) >= 1000 ? "$" + r[1].toLocaleString("es-CL") : String(r[1]).replace(".", ",") + " %") : r[1])).join("\n") +
         "\n\nGastos de operación estimados con los supuestos editables. Detalle en Gerencia › Estado de resultados."; } } catch (e) {} }
-    if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { const docs = cxTodos(), rs = cxResumen(docs), cart = {};
+    if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { const docs = cxCobr(), rs = cxResumen(docs), cart = {};
         docs.forEach(d => { const o = cart[d.cart || "Sin cartera"] = cart[d.cart || "Sin cartera"] || { t: 0, v: 0, n: 0 }; o.t += d.saldo || 0; if (d.dias > 0) { o.v += d.saldo || 0; o.n++; } });
         const cl = {}; docs.forEach(d => { if (!(d.dias > 0)) return; const o = cl[d.cli] = cl[d.cli] || { v: 0, d: 0, cart: d.cart }; o.v += d.saldo || 0; o.d = Math.max(o.d, d.dias); });
         return "**Cobranza de HWF**: por cobrar " + MM(rs.total) + ", vencido **" + MM(rs.venc) + "** (" + rs.nVenc + " documentos), más de 30 días " + MM(rs.v30) + ", vence esta semana " + MM(rs.sem) + ".\n\nPor cartera:\n\n" +
@@ -12321,7 +12332,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
   function extra(t, L) { const tab = tabla(L);
     secPedidos(L, PED, true);
     if (t === "admin") {
-      try { if (typeof cxTodos === "function") { const docs = cxTodos(); if (docs.length) { const rs = cxResumen(docs), cls = cxClientes(docs).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo), pc_ = {};
+      try { if (typeof cxTodos === "function") { const docs = cxCobr(); if (docs.length) { const rs = cxResumen(docs), cls = cxClientes(docs).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo), pc_ = {};
         docs.forEach(d => { const k = d.cart || d.vend || "Sin cartera", w = pc_[k] = pc_[k] || { s: 0, v: 0, v30: 0 }; w.s += d.saldo; if (d.dias > 0) w.v += d.saldo; if (d.dias > 30) w.v30 += d.saldo; });
         L.push("", "## Cobranza de toda la empresa", "Por cobrar: " + pz(rs.total) + " · vencido: " + pz(rs.venc) + " · más de 30 días: " + pz(rs.v30) + " · vence esta semana: " + pz(rs.sem) + " · clientes: " + rs.nCli + ".");
         tab("Cobranza por cartera", ["Cartera", "Saldo $", "Vencido $", "Vencido >30 días $"], Object.keys(pc_).sort((a, b) => pc_[b].s - pc_[a].s).map(k => [k, pz(pc_[k].s), pz(pc_[k].v), pz(pc_[k].v30)]));
@@ -12458,7 +12469,7 @@ body{padding-bottom:calc(var(--dp-pb,84px) + env(safe-area-inset-bottom))!import
     function vrLinea(docs) { const v = docs.filter(d => d.dias > 0), v9 = docs.filter(d => d.dias > 90), s = l => l.reduce((t, d) => t + (+d.saldo || 0), 0);
       return `<p class="mj-vr" id="mjVr">Vencido real (desde el vencimiento de cada documento): <b>${pm(s(v))}</b> · más de 90 días: <b>${pm(s(v9))}</b> en ${new Set(v9.map(d => d.rut || d.cli)).size} clientes.</p>`; }
     if (typeof pintarCobranza === "function") { const _pc = pintarCobranza; pintarCobranza = function () { const r = _pc.apply(this, arguments);
-        try { const box = document.getElementById("masBody"), h2 = box && box.querySelector(".card h2"); if (h2 && !box.querySelector("#mjVr") && typeof cxTodos === "function") h2.insertAdjacentHTML("afterend", vrLinea(cxTodos())); } catch (e) {} return r; }; }
+        try { const box = document.getElementById("masBody"), h2 = box && box.querySelector(".card h2"); if (h2 && !box.querySelector("#mjVr") && typeof cxTodos === "function") h2.insertAdjacentHTML("afterend", vrLinea(cxCobr())); } catch (e) {} return r; }; }
 
     /* «Para hoy»: pedidos de clientes con deuda +90 */
     const PD = { L: null, t: 0, cargando: false };

@@ -1860,7 +1860,7 @@ function pintarVendedores() {
         <div class="mini"><span>Habituales sin compra</span><b>${moraNo(v.sinCompra).length} · ${mm(moraNo(v.sinCompra).reduce((s, c) => s + c.hab, 0))}</b></div>
         <div class="mini"><span>NP Defontana</span><b>${mm(COTS().filter(c => c[4] === v.v).reduce((s, c) => s + c[7], 0))}</b></div>
         <div class="mini"><span>Visitas 7 días</span><b>${IMP.acts.length ? visitas : "—"}</b></div>
-        <div class="mini"><span>Cobranza vencida</span><b>${(r => r.total ? mm(r.venc) + `<small class="muted" style="font-weight:600"> de ${mm(r.total)}</small>` : "—")(cxResumen(cxTodos().filter(d => d.cart === v.v)))}</b></div>
+        <div class="mini"><span>Cobranza vencida</span><b>${(r => r.total ? mm(r.venc) + `<small class="muted" style="font-weight:600"> de ${mm(r.total)}</small>` : "—")(cxResumen(cxCobr().filter(d => d.cart === v.v)))}</b></div>
       </div></button>`; }).join("")}</div>
     <div class="card"><h2>Tendencia por vendedor <span class="muted">venta neta mensual</span></h2><div class="chartbox"><canvas id="cVen"></canvas></div></div>`;
   chart("cVen", { type: "line", data: { labels: A.ytd.map(m => MC[m]), datasets: A.vend.map(v => ({ label: v.v, data: A.ytd.map(m => v.hist[m] || 0), borderColor: colorDe(v.v), backgroundColor: colorDe(v.v), tension: .3, pointRadius: 3 })) },
@@ -2684,6 +2684,16 @@ const CXC_BASE = {"emision": "", "hasta": "", "cargado": "", "docs": []};
 let cxVend = "", cxFil = "todos", cxQ = "", cxOcup = false;
 function cxDatos() { const s = store.get("adm-cxc", null), n = s && s.cobranza; return n && cxClave(n) >= cxClave(CXC_BASE) ? n : CXC_BASE; }
 function cxTodos() { return cxDocs(cxDatos()); }
+/* patch_cobranza31 */
+/* Cobranza: ventana de vencimientos = HOY + 31 días (fecha de Chile), 09-12-2026 (gerencia): cobranza siempre a 31 días del día actual.
+   Funciones puras (las usa web/patch_cobranza31.py dentro de HWF Gerencia y pruebas/cobranza31.js).
+   cxHoyCl(now) → "aaaa-mm-dd" de hoy en Chile · cxHasta(now) → hoy + 31 días · cxVentana(docs, now) → documentos con vencimiento <= cxHasta.
+   Lo vencido entra siempre (sin límite hacia atrás); un documento sin vencimiento entra. No depende del selector de mes. */
+function cxHoyCl(now) { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(now || new Date()); }
+function cxSumaDias(iso, n) { const p = String(iso).split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+function cxHasta(now) { return cxSumaDias(cxHoyCl(now), 31); }
+function cxVentana(docs, now) { const h = cxHasta(now); return (docs || []).filter(d => { const v = String(d && d.fv || "").slice(0, 10); return !v || v <= h; }); }
+function cxCobr() { return cxVentana(cxTodos()); }
 function cxCompacto(R) { return { emision: R.emision, hasta: R.hasta, cargado: new Date().toISOString(),
   docs: R.docs.map(d => [d.cob, d.rut, d.cli, d.tel, d.tipo, d.num, d.fi, d.fv, d.debe, d.haber, d.saldo, d.vend]) }; }
 /* envía el informe al script de Google para que lo vean los vendedores */
@@ -2705,7 +2715,7 @@ async function cxBajar() {
   store.set("adm-cxc", { cobranza: r.cobranza, enviado: r.version, origen: "nube" }); return true;
 }
 function pintarCobranza() {
-  const C = cxDatos(), s = store.get("adm-cxc", null), todos = cxTodos(), vends = [...new Set(todos.map(d => d.cart))].sort();
+  const C = cxDatos(), s = store.get("adm-cxc", null), todos = cxCobr(), vends = [...new Set(todos.map(d => d.cart))].sort();
   const base = todos.filter(d => !cxVend || d.cart === cxVend), R = cxResumen(base), q = cxNorm(cxQ);
   let cl = cxClientes(base);
   cxFil = "todos";
@@ -2716,7 +2726,7 @@ function pintarCobranza() {
   if (q) cl = cl.filter(c => cxNorm(c.cli + " " + c.rut).includes(q));
   const porV = vends.map(v => { const ds = todos.filter(d => d.cart === v); return Object.assign({ v }, cxResumen(ds)); }).sort((a, b) => b.total - a.total);
   const env = !SYC() ? ["", "Sin conexión automática configurada (Menú ☰ → Datos)."] : s && s.error ? ["bad", s.error] : s && s.enviado ? ["ok", "Enviado a la app de vendedores."] : s && !s.enviado ? ["", "Pendiente de enviar a la app de vendedores."] : ["", "Los vendedores ven este informe en la pestaña Cobranza."];
-  $("masBody").innerHTML = `<div class="card"><h2>Cuentas por cobrar <span class="muted">informe del ${esc(C.emision || "—")}${C.hasta ? ` · vencen hasta el ${cxFecha(C.hasta)}` : ""}</span></h2>
+  $("masBody").innerHTML = `<div class="card"><h2>Cuentas por cobrar <span class="muted">informe del ${esc(C.emision || "—")} · vencen hasta el ${cxFecha(cxHasta())}</span></h2>
       <div class="cx-kpi num"><div><span>Por cobrar</span><b>${mm(R.total)}</b><small>${R.nCli} clientes</small></div>
         <div class="warn"><span>Vencido</span><b>${mm(R.venc)}</b><small>${R.nVenc} clientes</small></div>
         <div class="bad"><span>Vencido +30 días</span><b>${mm(R.v30)}</b><small>${pct(R.total ? R.v30 / R.total : 0)} del total</small></div>
@@ -2763,8 +2773,8 @@ function cxExportar(docs) {
 /* Resumen: alerta de cobranza vencida */
 const _alertasCx = alertas;
 alertas = function () {
-  const out = _alertasCx(), r = cxResumen(cxTodos()); if (!r.total) return out;
-  const peor = cxClientes(cxTodos()).filter(c => c.maxDias > 30).slice(0, 2);
+  const out = _alertasCx(), r = cxResumen(cxCobr()); if (!r.total) return out;
+  const peor = cxClientes(cxCobr()).filter(c => c.maxDias > 30).slice(0, 2);
   out.splice(1, 0, [r.v30 ? "bad" : r.venc ? "warn" : "info", "$", `Por cobrar <b>${mm(r.total)}</b>: <b>${mm(r.venc)} vencido</b> en ${r.nVenc} clientes${r.v30 ? `, ${mm(r.v30)} con más de 30 días${peor.length ? ` (${peor.map(c => esc(tc(c.cli))).join(", ")})` : ""}` : ""}. Vence hoy y en 7 días: ${mm(r.sem)}.`]);
   return out;
 };
@@ -5421,7 +5431,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209000500", HWF_APP = "admin";
+const HWF_VER = "20261209004947", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -7664,7 +7674,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (has("estado de resultado", "eerr", "resultado", "utilidad", "ganancia", "perdida")) { try { const X = window.hwfEerr && hwfEerr.calc && hwfEerr.calc(); if (X) { const F = (hwfEerr.filas(X) || []).slice(1, 16);
       return "**Estado de resultados** (" + (hwfEerr.periodo() || "período actual") + ")\n" + F.map(r => "- " + r[0] + ": " + (typeof r[1] === "number" ? (Number.isInteger(r[1]) && Math.abs(r[1]) >= 1000 ? "$" + r[1].toLocaleString("es-CL") : String(r[1]).replace(".", ",") + " %") : r[1])).join("\n") +
         "\n\nGastos de operación estimados con los supuestos editables. Detalle en Gerencia › Estado de resultados."; } } catch (e) {} }
-    if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { const docs = cxTodos(), rs = cxResumen(docs), cart = {};
+    if (has("cobranza", "cobrar", "vencid", "deuda", "por cobrar", "morosos", "deben")) { try { const docs = cxCobr(), rs = cxResumen(docs), cart = {};
         docs.forEach(d => { const o = cart[d.cart || "Sin cartera"] = cart[d.cart || "Sin cartera"] || { t: 0, v: 0, n: 0 }; o.t += d.saldo || 0; if (d.dias > 0) { o.v += d.saldo || 0; o.n++; } });
         const cl = {}; docs.forEach(d => { if (!(d.dias > 0)) return; const o = cl[d.cli] = cl[d.cli] || { v: 0, d: 0, cart: d.cart }; o.v += d.saldo || 0; o.d = Math.max(o.d, d.dias); });
         return "**Cobranza de HWF**: por cobrar " + MM(rs.total) + ", vencido **" + MM(rs.venc) + "** (" + rs.nVenc + " documentos), más de 30 días " + MM(rs.v30) + ", vence esta semana " + MM(rs.sem) + ".\n\nPor cartera:\n\n" +
@@ -12583,7 +12593,7 @@ const FCN = (function () {
   function extra(t, L) { const tab = tabla(L);
     secPedidos(L, PED, true);
     if (t === "admin") {
-      try { if (typeof cxTodos === "function") { const docs = cxTodos(); if (docs.length) { const rs = cxResumen(docs), cls = cxClientes(docs).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo), pc_ = {};
+      try { if (typeof cxTodos === "function") { const docs = cxCobr(); if (docs.length) { const rs = cxResumen(docs), cls = cxClientes(docs).sort((a, b) => b.venc - a.venc || b.saldo - a.saldo), pc_ = {};
         docs.forEach(d => { const k = d.cart || d.vend || "Sin cartera", w = pc_[k] = pc_[k] || { s: 0, v: 0, v30: 0 }; w.s += d.saldo; if (d.dias > 0) w.v += d.saldo; if (d.dias > 30) w.v30 += d.saldo; });
         L.push("", "## Cobranza de toda la empresa", "Por cobrar: " + pz(rs.total) + " · vencido: " + pz(rs.venc) + " · más de 30 días: " + pz(rs.v30) + " · vence esta semana: " + pz(rs.sem) + " · clientes: " + rs.nCli + ".");
         tab("Cobranza por cartera", ["Cartera", "Saldo $", "Vencido $", "Vencido >30 días $"], Object.keys(pc_).sort((a, b) => pc_[b].s - pc_[a].s).map(k => [k, pz(pc_[k].s), pz(pc_[k].v), pz(pc_[k].v30)]));
@@ -12843,7 +12853,7 @@ const FCN = (function () {
     function vrLinea(docs) { const v = docs.filter(d => d.dias > 0), v9 = docs.filter(d => d.dias > 90), s = l => l.reduce((t, d) => t + (+d.saldo || 0), 0);
       return `<p class="mj-vr" id="mjVr">Vencido real (desde el vencimiento de cada documento): <b>${pm(s(v))}</b> · más de 90 días: <b>${pm(s(v9))}</b> en ${new Set(v9.map(d => d.rut || d.cli)).size} clientes.</p>`; }
     if (typeof pintarCobranza === "function") { const _pc = pintarCobranza; pintarCobranza = function () { const r = _pc.apply(this, arguments);
-        try { const box = document.getElementById("masBody"), h2 = box && box.querySelector(".card h2"); if (h2 && !box.querySelector("#mjVr") && typeof cxTodos === "function") h2.insertAdjacentHTML("afterend", vrLinea(cxTodos())); } catch (e) {} return r; }; }
+        try { const box = document.getElementById("masBody"), h2 = box && box.querySelector(".card h2"); if (h2 && !box.querySelector("#mjVr") && typeof cxTodos === "function") h2.insertAdjacentHTML("afterend", vrLinea(cxCobr())); } catch (e) {} return r; }; }
 
     /* «Para hoy»: pedidos de clientes con deuda +90 */
     const PD = { L: null, t: 0, cargando: false };
