@@ -1587,6 +1587,7 @@ body.m-cobranza #crmMeta{display:none!important}
 .cx-k b{display:block;font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;margin:2px 0}
 .cx-k small{display:block;font-size:.76rem;color:#5B6B78;line-height:1.3}
 @media (prefers-color-scheme:dark){.cx-k div{background:#12212C;color:#E8EEF2}.cx-k small{color:#9FB0BC}}
+.cx-fuera{font-size:.78rem;color:var(--muted);min-height:1.3em;line-height:1.3em;margin:0}
 .cx-info{font-size:.8rem;color:var(--muted);display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .cx-chips{display:flex;gap:6px;flex-wrap:wrap}
 .cx-chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-weight:700;font-size:.82rem;cursor:pointer;color:var(--ink)}
@@ -4204,6 +4205,11 @@ function cxVentana(docs, now) { const h = cxHasta(now); return (docs || []).filt
 function cxCobr() { return cxVentana(cxTodos()); }
 function cxMiosAll() { const cart = SES && SES.vendedor.cartera, l = cxTodos(); return !cart || (typeof sinCartera === "function" && sinCartera(cart)) ? l : l.filter(d => d.cart === cart); }
 function cxMios() { return cxVentana(cxMiosAll()); }
+/* patch_cobranza31b */
+function cxFuera(docs, now) { const h = cxHasta(now); return (docs || []).filter(d => { const v = String(d && d.fv || "").slice(0, 10); return v && v > h; }); }
+function cxFueraHtml(ds, f) { const x = ds.reduce((t, d) => t + (d.saldo || 0), 0);
+  return `<p class="cx-fuera" id="cxFuera">${x > 0 ? `+ ${f(x)} que vence después del ${cxFecha(cxHasta())}` : ""}</p>`; }
+
 function cxDeCliente(c) { if (!c) return []; const k = cxNorm(c.nombre || c.razon), r = String(c.rut || "").replace(/\./g, "").toUpperCase();
   return cxTodos().filter(d => cxNorm(d.cli) === k || (r && d.rut.replace(/\./g, "") === r)); }
 function cxCodigo(nombre) { const k = cxNorm(nombre), c = clientesLocal().find(x => cxNorm(x.nombre) === k); return c ? c.codigo : ""; }
@@ -4254,6 +4260,7 @@ function pintarCobranza() {
         <button class="cx-act" type="button" id="cxAct">↻ Actualizar</button></div>
       <div class="cx-k"><div><span>Vencido</span><b>${fmt(R.venc)}</b><small>${R.nVenc} ${R.nVenc === 1 ? "cliente" : "clientes"}</small>${R.v30 ? `<small>${fmt(R.v30)} con más de 30 días</small>` : ""}</div>
         <div class="s"><span>Vence en 7 días</span><b>${fmt(R.sem)}</b><small>${R.hoy ? `${fmt(R.hoy)} vence hoy` : "incluye hoy"}</small></div></div></div>
+    ${cxFueraHtml(cxFuera(cxMiosAll()).filter(d => !cxCob || d.cart === cxCob), fmt)}
     <div class="cx-info"><span>Informe Defontana del ${esc(C.emision || "—")} · vencen hasta el ${cxFecha(cxHasta())}. Los días de atraso se recalculan cada día.</span></div>
     ${verTodos ? `<div class="cx-chips" id="cxCobs" aria-label="Cobrador"><button type="button" data-cob="" aria-pressed="${!cxCob}">Todos</button>${cobs.map(v => `<button type="button" data-cob="${esc(v)}" aria-pressed="${cxCob === v}">${esc(v.split(" ")[0])}</button>`).join("")}</div>` : ""}
     <div class="cx-chips" id="cxFil">${[["todos", "Todos"], ["venc", "Vencidos"], ["sem", "Vencen en 7 días"], ["cheq", "Cheques"]].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${cxFiltro === k}">${t} (${nF[k]})</button>`).join("")}</div>
@@ -7445,7 +7452,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209004947", HWF_APP = "ventas";
+const HWF_VER = "20261209094732", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;

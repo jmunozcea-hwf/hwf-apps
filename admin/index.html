@@ -1206,6 +1206,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:#F4FAFB}
 .pr-tbl td.n,.pr-tbl th.n{text-align:right;font-variant-numeric:tabular-nums}
 
 /* ===== Cobranza ===== */
+.cx-fuera{font-size:.78rem;color:var(--muted);min-height:1.3em;line-height:1.3em;margin:0}
 .cx-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 @media (max-width:620px){.cx-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cx-kpi div{border-radius:12px;padding:12px 14px;border:1px solid var(--line);background:var(--surface);min-width:0}
@@ -2694,8 +2695,10 @@ function cxSumaDias(iso, n) { const p = String(iso).split("-").map(Number); retu
 function cxHasta(now) { return cxSumaDias(cxHoyCl(now), 31); }
 function cxVentana(docs, now) { const h = cxHasta(now); return (docs || []).filter(d => { const v = String(d && d.fv || "").slice(0, 10); return !v || v <= h; }); }
 function cxCobr() { return cxVentana(cxTodos()); }
-function cxCompacto(R) { return { emision: R.emision, hasta: R.hasta, cargado: new Date().toISOString(),
-  docs: R.docs.map(d => [d.cob, d.rut, d.cli, d.tel, d.tipo, d.num, d.fi, d.fv, d.debe, d.haber, d.saldo, d.vend]) }; }
+/* patch_cobranza31b */
+function cxFuera(docs, now) { const h = cxHasta(now); return (docs || []).filter(d => { const v = String(d && d.fv || "").slice(0, 10); return v && v > h; }); }
+function cxFueraHtml(ds, f) { const x = ds.reduce((t, d) => t + (d.saldo || 0), 0);
+  return `<p class="cx-fuera" id="cxFuera">${x > 0 ? `+ ${f(x)} que vence después del ${cxFecha(cxHasta())}` : ""}</p>`; }
 /* envía el informe al script de Google para que lo vean los vendedores */
 async function cxEnviar(manual) {
   const cfg = SYC(), s = store.get("adm-cxc", null); if (!cfg || !s || s.enviado) return;
@@ -2731,6 +2734,7 @@ function pintarCobranza() {
         <div class="warn"><span>Vencido</span><b>${mm(R.venc)}</b><small>${R.nVenc} clientes</small></div>
         <div class="bad"><span>Vencido +30 días</span><b>${mm(R.v30)}</b><small>${pct(R.total ? R.v30 / R.total : 0)} del total</small></div>
         <div class="sem"><span>Hoy y 7 días</span><b>${mm(R.sem)}</b><small>${mm(R.hoy)} vence hoy</small></div></div>
+      ${cxFueraHtml(cxFuera(cxTodos()).filter(d => !cxVend || d.cart === cxVend), mm)}
       <div class="np-top"><button class="btn" type="button" id="cxXls">Exportar a Excel</button>
         ${SYC() ? `<button class="btn" type="button" id="cxEnv" ${cxOcup ? "disabled" : ""}>Enviar a vendedores</button>` : ""}</div>
       <p class="cx-env ${env[0]}" style="margin:0">${esc(env[1])} La cobranza sale del Libro Mayor de Defontana (carpeta META de Drive); los días de atraso se recalculan solos.</p></div>
@@ -5431,7 +5435,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209004947", HWF_APP = "admin";
+const HWF_VER = "20261209094732", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
