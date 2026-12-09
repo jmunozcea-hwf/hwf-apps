@@ -33,6 +33,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const sum = (a, f) => a.reduce((x, y) => x + (f ? f(y) : y), 0);
 const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : Math.round((b[m - 1] + b[m]) / 2); };
 const lunes = s => add(s, -((dow(s) + 6) % 7));
+const finde = s => okF(s) && (dow(s) === 0 || dow(s) === 6);
 const rutK = x => String(x || "").replace(/[^0-9kK]/g, "").toUpperCase().replace(/^0+/, "");
 const idOk = s => /^[cp]:[0-9A-Za-z|.\- ]{1,90}$/.test(s);   /* mismo patrón que valida el script para ajustes y cheques */
 const sano = s => String(s).replace(/[^\w:.|\- ]/g, "-").slice(0, 110);
@@ -58,7 +59,7 @@ async function api(d) {
 let DAT = (d => d && okF(d.hoy) && Array.isArray(d.porCobrar) ? d : null)(lsG(LK.datos, null)), LEER = lsG(LK.leer, null), COLA = lsG(LK.cola, []), CONFL = lsG(LK.confl, []), BOX = null, C = null, AV = [], REG = {}, ESTIM = null;
 if (!Array.isArray(COLA)) COLA = []; if (!Array.isArray(CONFL)) CONFL = [];
 const ST = { cargando: false, err: "", red: false, enviando: false, errGuardar: [], ultimaLectura: 0, bloqueo: "" };
-const UI = { sem: 0, abierto: null, verTodos: false, modoSim: false, filasChq: 1, chqFiltro: "rec", chqCp: "", chqAbierto: false, split: { fid: "", prov: "", rows: [], abierto: false, banco: "" }, verReglas: false };
+const UI = { alta: null, altaF: "", altaDir: -1, mas: false, sem: 0, abierto: null, verTodos: false, modoSim: false, filasChq: 1, chqFiltro: "rec", chqCp: "", chqAbierto: false, split: { fid: "", prov: "", rows: [], abierto: false, banco: "" }, verReglas: false };
 let HOY = "", H = 45, FIN = "", SIN_APR = false;
 /* objetos guardados + lo pendiente en la cola (lo que ve la pantalla) */
 function fusion(tipo, d0, dn) { const b = Object.assign({}, d0 || {}); Object.keys(dn || {}).forEach(k => { if (dn[k] === null && !(tipo === "parametros" && k === "saldoIni")) delete b[k]; else if (tipo === "parametros" && k === "umbrales") b.umbrales = Object.assign({}, b.umbrales || {}, dn.umbrales); else b[k] = dn[k]; }); return b; }
@@ -76,6 +77,12 @@ function P() { const def = (LEER && LEER.parametrosPorDefecto) || (DAT && DAT.su
   p.umbrales = Object.assign({}, DEF.umbrales, p.umbrales || {}); if (o && !o.eliminado) Object.keys(o.d || {}).forEach(k => { if (k === "umbrales") Object.assign(p.umbrales, o.d.umbrales); else p[k] = o.d[k]; });
   ["saldoMin", "ppmTasa", "recPct", "recDias", "chequeDisp", "f29Dia", "horizonte"].forEach(k => { if (typeof p[k] !== "number") p[k] = DEF[k]; }); if (!Array.isArray(p.diasPago) || !p.diasPago.length) p.diasPago = DEF.diasPago.slice(); return p; }
 const CFG_DEF = { protesto: 0, est: 0, ventaDia: 0, plazoCob: 30, compraDia: 0, plazoPag: 30 };
+/* Proveedores que entran al calce (pedido de Gerencia 09-12-2026): lista compartida en el servidor (regla cfg:provs, nombres en «origen»
+   separados por «|»); vacía o sin regla = por defecto. Coincidencia por nombre normalizado (sin tildes, mayúsculas, sin espacios ni signos, contenido). */
+const PROV_DEF = ["Montaraz", "Planet Pet"];
+const normP = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+function provsCalce() { const r = OBJ("regla")["cfg:provs"], t = r && !r.eliminado && r.d && typeof r.d.origen === "string" ? r.d.origen.split("|").map(x => x.trim()).filter(Boolean) : []; return t.length ? t : PROV_DEF.slice(); }
+const provIn = nom => { const n = normP(nom); return !!n && provsCalce().some(p => { const q = normP(p); return q && n.includes(q); }); };
 function CFG(k) { const r = OBJ("regla")["cfg:" + k]; return r && !r.eliminado && r.d && typeof r.d.valor === "number" ? r.d.valor : CFG_DEF[k]; }
 /* ================= cola de operaciones (sin conexión, idempotente) ================= */
 function guardarCola() { lsS(LK.cola, COLA); lsS(LK.confl, CONFL); }
@@ -144,16 +151,17 @@ async function cargar() {
   ST.red = !!(a && a.red); ST.ultimaLectura = Date.now(); render(); enviar();
 }
 /* ================= documentos reales (calceDatos) ================= */
-let CXC = [], CXP = [], CLI = {}, PROV = {}, NOMC = {}, NOMP = {};
+let CXC = [], CXP = [], CLI = {}, PROV = {}, NOMC = {}, NOMP = {}, FUERA = { n: 0, m: 0, provs: 0 }, SINP = [];
 function prepararDocs() {
-  CXC = []; CXP = []; CLI = {}; PROV = {}; NOMC = {}; NOMP = {};
+  CXC = []; CXP = []; CLI = {}; PROV = {}; NOMC = {}; NOMP = {}; FUERA = { n: 0, m: 0, provs: 0 }; SINP = []; const fp = new Set();
   if (!DAT) return;
   (DAT.porCobrar || []).forEach(d => { const k = rutK(String(d.id || "").slice(2).split("|")[0]) || rutK(d.rut);   /* misma clave que usa el script en el id y en «clientes» */ const x = { id: d.id, key: k, cli: d.cliente || ("RUT " + d.rut), tipo: d.tipo || "Factura", num: String(d.num || ""), emi: okF(d.emision) ? d.emision : "", ven: okF(d.vence) ? d.vence : "", monto: Math.round(Number(d.saldo) || 0), chq: !!d.cheque, nc: (Number(d.saldo) || 0) < 0, edit: idOk(d.id) };
     if (!x.monto) return; CXC.push(x); if (!NOMC[k]) NOMC[k] = x.cli; });
   (DAT.porPagar || []).forEach(p => { const k = String(p.rut || ""); const x = { id: p.id, key: k, prov: p.proveedor || ("RUT " + p.rut), tipo: p.tipo || "Factura", num: String(p.num || ""), int: String(p.interno || ""), emi: okF(p.emision) ? p.emision : "", ven: okF(p.vence) ? p.vence : "", monto: Math.round(Number(p.saldo) || 0), nc: (Number(p.saldo) || 0) < 0, edit: idOk(p.id) };
-    if (!x.monto) return; CXP.push(x); if (!NOMP[k]) NOMP[k] = x.prov; });
+    if (!x.monto) return; if (!provIn(x.prov)) { FUERA.n++; FUERA.m += x.monto; fp.add(k); return; } CXP.push(x); if (!NOMP[k]) NOMP[k] = x.prov; });
+  FUERA.provs = fp.size; SINP = provsCalce().filter(p => !CXP.some(x => normP(x.prov).includes(normP(p))));
   Object.keys(DAT.clientes || {}).forEach(k => { CLI[rutK(k)] = DAT.clientes[k]; });
-  Object.keys(DAT.proveedores || {}).forEach(k => { PROV[k] = DAT.proveedores[k]; if (!NOMP[k]) NOMP[k] = DAT.proveedores[k].nombre; });
+  Object.keys(DAT.proveedores || {}).forEach(k => { const v = DAT.proveedores[k]; if (!NOMP[k] && !provIn(v && v.nombre)) return; PROV[k] = v; if (!NOMP[k]) NOMP[k] = v.nombre; });
   CXC.forEach(d => { if (!CLI[d.key]) CLI[d.key] = { n: 0, casos: [], calle: null, plazo: null, atraso: null }; });
   CXP.forEach(p => { if (!PROV[p.key]) PROV[p.key] = { nombre: p.prov, n: 0, casos: [], desfase: null, plazo: null }; });
 }
@@ -289,13 +297,16 @@ function calc(ovIn, opc) {
     const fc = sigH(add(e, pc)), fp = antH(add(e, pp));
     if (vd && fc <= FIN) M.push({ k: "estc", dir: 1, id: "e:c:" + e, f: fc, m: vd, sf: fc, sm: vd, cp: "Ventas por facturar (estimado)", doc: "venta del " + dm(e), estim: true });
     if (cd && fp <= FIN && fp >= HOY) M.push({ k: "estp", dir: -1, id: "e:p:" + e, f: fp, m: cd, sf: fp, sm: cd, cp: "Compras por recibir (estimado)", doc: "compra del " + dm(e), estim: true }); } }
+  /* REGLA ÚNICA (semana laboral, 09-12-2026): lo que cae en sábado o domingo se cuenta y se muestra el día hábil siguiente (sigH: el lunes, o el
+     martes si el lunes es feriado), con su fecha original a la vista; el dato guardado no cambia. Los feriados de lunes a viernes son columna propia. */
+  M.forEach(x => { if (finde(x.f)) { x.fOrig = x.f; x.f = sigH(x.f); } });
   const byD = {}; M.forEach(x => { (byD[x.f] = byD[x.f] || []).push(x); });
   const days = []; let sal = typeof Pm.saldoIni === "number" ? Pm.saldoIni : 0;
-  for (let i = 0; i < H; i++) { const f = add(HOY, i), L2 = byD[f] || [];
+  for (let f = HOY; f <= FIN; f = add(f, 1)) { if (finde(f)) continue; const L2 = byD[f] || [];
     const g = k => sum(L2.filter(x => k.includes(x.k)), x => x.m);
-    const d = { f, ini: sal, cob: g(["cobro"]), pag: g(["pago"]), obl: g(["iva", "oblig"]), ing: g(["ingreso"]), estc: g(["estc"]), estp: g(["estp"]), chq: g(["cheque"]), chqp: g(["chequep"]), movs: L2 };
+    const d = { f, fer: FER.has(f), ini: sal, cob: g(["cobro"]), pag: g(["pago"]), obl: g(["iva", "oblig"]), ing: g(["ingreso"]), estc: g(["estc"]), estp: g(["estp"]), chq: g(["cheque"]), chqp: g(["chequep"]), movs: L2 };
     d.fin = sal + d.cob + d.ing + d.estc + d.chq - d.pag - d.obl - d.estp - d.chqp; sal = d.fin; days.push(d); }
-  let minD = days[0]; days.forEach(d => { if (d.fin < minD.fin) minD = d; });
+  let minD = days[0] || { f: HOY, fin: sal, ini: sal, movs: [] }; days.forEach(d => { if (d.fin < minD.fin) minD = d; });
   return { M, days, byD, minD, bajo: days.filter(d => d.fin < Pm.saldoMin).length, negs: days.filter(d => d.fin < 0).length };
   } finally { SIN_APR = false; }
 }
@@ -433,6 +444,7 @@ function guardarAjuste(id, c, nota) {
   encolar("guardar", "ajuste", id, d);
 }
 function setParam(d) { encolar("guardar", "parametros", "general", d); }
+function setProvs(L) { encolar("guardar", "regla", "cfg:provs", { tipo: "Configuración", clave: "provs", valor: L.length, origen: L.join("|").slice(0, 300), estado: "aceptada" }); }
 function setCfg(k, v) { encolar("guardar", "regla", "cfg:" + k, { tipo: "Configuración", clave: k, valor: v, estado: "aceptada" }); }
 function guardarRegla(id, cambio) { const r = REG[id], o = OBJ("regla")[id], b = o && !o.eliminado ? o.d : {};
   const d = Object.assign({ tipo: (r && r.tipo) || b.tipo || "Regla", clave: String((r && r.clave) || b.clave || id).slice(0, 120), valor: typeof (r && r.valor) === "number" ? r.valor : (typeof b.valor === "number" ? b.valor : 0), estado: "nueva" }, r ? { antes: typeof r.antes === "number" ? r.antes : null, casos: r.casos || 0, origen: String(r.origen || "").slice(0, 300) } : {}, cambio);
@@ -453,9 +465,11 @@ function estadoTxt() {
 }
 function pintarEstado() { const e = BOX && BOX.querySelector("#ccEstado"); if (!e) return; const [c, t] = estadoTxt(); e.className = "cc-est " + c; e.textContent = t; }
 function estadoMv(x) { return x.sim ? "simulado" : x.pe ? "por emitir" : x.estim ? "estimado" : x.k === "iva" ? "estimado" : x.mf || x.mm || x.man ? "manual" : "real"; }
+const simActiva = () => UI.modoSim || chequesVivos().some(q => q.sim) || movsVivos().some(m => m.sim);   /* la comparación va arriba solo con algo simulado */
 function haySim() { return chequesVivos().some(q => q.sim || q.estado === "por_emitir") || movsVivos().some(m => m.sim); }
 function ivaCob(K) { const m = ivaMeses()[0], x = m && K.M.find(z => z.id === "iva:" + m), d = x && K.days.find(z => z.f === x.f); return d ? d.fin - P().saldoMin : null; }
-function tagMv(x) { let t = ""; if (x.pend || x.ovPend) t += ` <span class="tag pend" title="aún no se envía al servidor">pendiente</span>`; if (x.sim) t += ` <span class="tag simt">simulado</span>`; if (x.pe) t += ` <span class="tag pe">por emitir</span>`; if (x.chq) t += ` <span class="tag chq" title="fecha del cheque ${dm(x.fechaChq)}">cheque</span>`; if (x.chqDoc) t += ` <span class="tag chq">cheque</span>`; if (x.cq) t += ` <span class="tag chq" title="${fm(x.cq)} abonado con cheque">abonado con cheque ${fm(x.cq)}</span>`; if (x.chq) {} else if (x.mf || x.mm) t += ` <span class="tag man" title="sugerido: ${dm(x.sf)} · ${fm(x.sm)}">manual</span>`; else if (x.r && REG[x.r]) t += ` <span class="tag apr" title="${esc(REG[x.r].texto(REG[x.r].valorEf))}">aprendido</span>`; if (x.estim || x.k === "iva") t += ` <span class="tag est">estimado</span>`; if (x.venc) t += ` <span class="tag ven">vencido</span>`; if (x.nc) t += ` <span class="tag est">NC</span>`; return t; }
+const tagFS = x => x.fOrig ? ` <span class="tag fs" title="cae en fin de semana: se cuenta el día hábil siguiente">fecha original ${DIAS[dow(x.fOrig)].toLowerCase()} ${+x.fOrig.slice(8)}</span>` : "";
+function tagMv(x) { let t = tagFS(x); if (x.pend || x.ovPend) t += ` <span class="tag pend" title="aún no se envía al servidor">pendiente</span>`; if (x.sim) t += ` <span class="tag simt">simulado</span>`; if (x.pe) t += ` <span class="tag pe">por emitir</span>`; if (x.chq) t += ` <span class="tag chq" title="fecha del cheque ${dm(x.fechaChq)}">cheque</span>`; if (x.chqDoc) t += ` <span class="tag chq">cheque</span>`; if (x.cq) t += ` <span class="tag chq" title="${fm(x.cq)} abonado con cheque">abonado con cheque ${fm(x.cq)}</span>`; if (x.chq) {} else if (x.mf || x.mm) t += ` <span class="tag man" title="sugerido: ${dm(x.sf)} · ${fm(x.sm)}">manual</span>`; else if (x.r && REG[x.r]) t += ` <span class="tag apr" title="${esc(REG[x.r].texto(REG[x.r].valorEf))}">aprendido</span>`; if (x.estim || x.k === "iva") t += ` <span class="tag est">estimado</span>`; if (x.venc) t += ` <span class="tag ven">vencido</span>`; if (x.nc) t += ` <span class="tag est">NC</span>`; return t; }
 function medioDe(x) { return x.chq ? (x.medio || "cheque a fecha") : x.medio || "transferencia"; }
 function CSS() { if ($("ccCss")) return; const s = document.createElement("style"); s.id = "ccCss"; s.textContent = `
 #calceApp{--man:#5B3FC4;--man-s:#EEE9FF;--apr:#0E6E8C;--apr-s:#DFF3F8;--rosa:#FAD4E2;--amar:#FFF2A8;--c-line:var(--line,#DAE1E7);--c-sur:var(--surface,#fff);--c-sunk:var(--sunk,#E9EEF2);--c-muted:var(--muted,#5B6874);--c-navy:var(--navy,#0B3146);--c-ok:var(--ok,#1C7A4E);--c-ok-s:var(--ok-s,#E3F4EA);--c-warn:var(--warn,#9A5B00);--c-warn-s:var(--warn-s,#FFF1DC);--c-bad:var(--bad,#B42318);--c-bad-s:var(--bad-s,#FDECEA);min-width:0;font-size:15px;line-height:1.45;color:var(--ink,#0F1E29)}
@@ -502,7 +516,11 @@ function CSS() { if ($("ccCss")) return; const s = document.createElement("style
 #calceApp .edit:hover{text-decoration:underline dotted}
 #calceApp .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin-top:12px}
 #calceApp .semnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-#calceApp .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#calceApp .crit .cr{margin:0 0 4px;padding:6px 10px;border-radius:8px;font-size:.86rem} #calceApp .crit .cr.r{background:#FDE7E5;color:#8A1C12;font-weight:600} #calceApp .crit .cr.d{background:#FFF1DC;color:#6A4500}
+#calceApp .btn.warn{border-color:#E3A548;background:#FFF1DC;color:#6A4500} #calceApp .alta{border:2px solid var(--c-navy,#1F3A5F)} #calceApp details.opc summary,#calceApp details.mas>summary{cursor:pointer;padding:4px 0}
+#calceApp details.mas>summary{font-size:1rem} #calceApp .fuera{font-size:.78rem;margin:8px 0 0} #calceApp .chrow details.opc{grid-column:1/-1}
+#calceApp .cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#calceApp .dia.fer .cab{background:#8A5A00} #calceApp .dia.fer{border-color:#E3B56B} #calceApp .ferx{background:#FFF1DC;color:#8A5A00;padding:3px 8px;font-size:.72rem;font-weight:700} #calceApp .fs{background:#FFF1DC;color:#8A5A00;border:1px dashed #E3A548}
 #calceApp .dia{background:var(--c-sur);border:1px solid var(--c-line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0;font-size:.78rem}
 #calceApp .dia.fuera{opacity:.5}
 #calceApp .dia .cab{background:var(--c-navy);color:#fff;padding:4px 8px;font-weight:700;display:flex;justify-content:space-between}
@@ -562,26 +580,77 @@ function render() {
   if (!conn()) { BOX.innerHTML = `<div id="calceApp"><div class="card"><h3>Calce de caja</h3><p class="para">Esta app no está conectada al script de Google. Conéctala con el código HWF1 (te lo entrega Gerencia → Datos) para ver el calce.</p></div></div>`; return; }
   if (ST.bloqueo && !DAT) { BOX.innerHTML = `<div id="calceApp"><div class="card"><h3>Calce de caja</h3><p class="para neg">${esc(ST.bloqueo)}</p><p class="para">El calce solo se abre con la clave de Administración / Gerencia.</p></div></div>`; return; }
   if (!DAT) { BOX.innerHTML = `<div id="calceApp"><div class="card cc-carga"><div>${ST.err ? '<p class="neg">' + esc(ST.err) + '</p><button class="btn" data-cc="recargar">Reintentar</button>' : "Cargando el calce de caja…"}</div></div></div>`; return; }
-  HOY = DAT.hoy; const Pm = P(); H = Math.max(7, Math.min(120, Pm.horizonte || 45)); FIN = add(HOY, H - 1);
+  HOY = DAT.hoy; const Pm = P(); H = Math.max(7, Math.min(120, Pm.horizonte || 45)); FIN = add(HOY, H - 1); while (finde(FIN)) FIN = add(FIN, 1);   /* el período termina en día de semana: lo del último fin de semana entra */
   prepararDocs(); aprender(); C = calc(); AV = avisos(C);
   const y = window.scrollY, abiertos = [...BOX.querySelectorAll("details[id]")].filter(d => d.open).map(d => d.id), foco = document.activeElement && document.activeElement.id;
   BOX.innerHTML = `<div id="calceApp" class="stack">
-    ${hTop()}${hNombre()}${hConflictos()}${hDatos()}${hParams()}<div id="ccKpis" class="kpis">${hKpis()}</div>${hSim()}
-    <section class="card" id="ccRiesgos">${hRiesgos()}</section>
+    ${hTop()}${hNombre()}${hConflictos()}${hCriticos()}${hAlta()}${hParams()}${simActiva() ? hSim() : ""}
     <section id="ccVista">${hCalendario()}</section>
+    <details id="ccMas" class="card mas" ${UI.mas ? "open" : ""}><summary><b>Más opciones</b> <small>riesgos y oportunidades, cartera de cheques, IVA F29, cuadratura, lo aprendido, supuestos, proveedores y datos</small></summary>
+    <div class="stack" style="margin-top:10px">${hOpciones()}${simActiva() ? "" : hSim()}<div id="ccKpis" class="kpis">${hKpis()}</div>${hDatos()}
+    <section class="card" id="ccRiesgos">${hRiesgos()}</section>
     <div class="grid2"><section class="card ancho" id="ccCheques">${hCheques()}</section><section class="card" id="ccIva">${hIva()}</section><section class="card" id="ccCuadra">${hCuadra()}</section>
-      <section class="card" id="ccManuales">${hManuales()}</section><section class="card" id="ccAprendido">${hAprendido()}</section><section class="card" id="ccSupuestos">${hSupuestos()}</section></div>
-    ${hDialogo()}</div>`;
+      <section class="card" id="ccManuales">${hManuales()}</section><section class="card" id="ccAprendido">${hAprendido()}</section><section class="card" id="ccSupuestos">${hSupuestos()}</section></div></div></details>
+    ${hDialogo()}</div>`; UI.mas = false;
   abiertos.forEach(id => { const d = $(id); if (d) d.open = true; }); if (foco && $(foco) && $(foco).focus) try { $(foco).focus({ preventScroll: true }); } catch (e) {}
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   enganchar(); pintarEstado();
 }
 function hTop() { const a = DAT.actualizado || {}; return `<div class="card"><div class="cc-top"><h2>Calce de caja</h2><span id="ccEstado" class="cc-est"></span></div>
-  <p class="para" style="margin-top:4px">Corte ${dmy(HOY)} · ${H} días · por cobrar al ${esc(a.cobrar || "—")} · por pagar al ${esc(a.pagar || "—")} · calculado ${esc(a.generado || "")}</p>
-  <div class="acciones"><button class="btn pri" data-cc="xls">Exportar a Excel (.xlsx)</button><button class="btn" data-cc="recargar">Actualizar datos</button><button class="btn" data-cc="restTodos">Restaurar todos los sugeridos</button>
-  <label class="muted" style="font-size:.85rem;display:flex;gap:6px;align-items:center"><input type="checkbox" id="ccModoSim" ${UI.modoSim ? "checked" : ""}> Modo simulación</label></div>
-  ${ST.err ? `<p class="nota neg">${esc(ST.err)} Se muestran los últimos datos guardados en este equipo.</p>` : ""}${ST.errGuardar.length ? `<div class="nota neg">${ST.errGuardar.slice(-3).map(esc).join("<br>")} <button class="btn lnk" data-cc="okErr">Entendido</button></div>` : ""}
-  <div class="leyenda"><span><span class="tag real">real</span> documento de Defontana (la fecha de cobro o pago es sugerida)</span><span><span class="tag est">estimado</span> IVA F29 y ventas/compras sin documento</span><span><span class="tag man">manual</span> corregido o ingresado a mano</span><span><span class="tag apr">aprendido</span> ajustado por lo aprendido</span><span><span class="tag simt">simulado</span></span><span><span class="tag pe">por emitir</span></span><span><span class="tag pend">pendiente</span> aún sin enviar</span><span><span class="tag falta">falta</span> no viene en los datos</span></div></div>`; }
+  <p class="muted" style="margin:2px 0 0;font-size:.8rem">Corte ${dmy(HOY)} · por cobrar al ${esc(a.cobrar || "—")} · por pagar al ${esc(a.pagar || "—")} · proveedores: ${esc(provsCalce().join(", "))}</p>
+  <div class="acciones"><button class="btn pri" data-cc="altaQ">+ Cheque</button><button class="btn pri" data-cc="altaP">+ Pago / movimiento</button><button class="btn" data-cc="xls">Exportar a Excel</button><button class="btn" data-cc="recargar">Actualizar datos</button></div>
+  ${ST.err ? `<p class="nota neg">${esc(ST.err)} Se muestran los últimos datos guardados en este equipo.</p>` : ""}${ST.errGuardar.length ? `<div class="nota neg">${ST.errGuardar.slice(-3).map(esc).join("<br>")} <button class="btn lnk" data-cc="okErr">Entendido</button></div>` : ""}</div>`; }
+/* Avisos críticos: siempre a la vista aunque «Más opciones» esté plegado. */
+function hCriticos() {
+  const Pm = P(), L = [], neg = C.days.find(d => d.fin < 0), ia = ivaCob(C), m0 = ivaMeses()[0], I0 = m0 ? ivaCalc(m0) : null;
+  if (typeof Pm.saldoIni !== "number") L.push(["d", "Falta el saldo inicial de caja y bancos: los saldos parten en $0. Ingrésalo abajo."]);
+  if (neg) L.push(["r", `Saldo negativo el ${dlarga(neg.f)}: ${fm(neg.fin)}${C.negs > 1 ? " (" + C.negs + " días negativos)" : ""}.`]);
+  if (ia != null && ia < 0 && I0) L.push(["r", `El F29 de ${mesTxt(I0.mes)} (${fm(I0.total)}, ${dlarga(I0.paga)}) deja la caja ${fm(-ia)} bajo el mínimo.`]);
+  if (ST.err) L.push(["d", "Datos desactualizados: no se pudo leer el script; se muestran los últimos guardados en este equipo."]);
+  SINP.forEach(p => L.push(["d", `Sin facturas de ${p} en los datos por pagar (revisa el nombre en «Más opciones → Proveedores que entran al calce»).`]));
+  const nr = AV.filter(a => a.clase === "r").length, no = AV.filter(a => a.clase === "o").length;
+  return `<div class="card crit" id="ccAlertas">${L.map(([c, t]) => `<p class="cr ${c}">${esc(t)}</p>`).join("")}
+    <div class="acciones" style="margin-top:${L.length ? 6 : 0}px"><button class="btn sm ${C.bajo ? "warn" : ""}" data-cc="verAlertas">${C.bajo ? C.bajo + " día(s) bajo el mínimo" : "Ningún día bajo el mínimo"} · ${nr} riesgo(s), ${no} oportunidad(es)</button>
+    <span class="muted" style="font-size:.78rem">Faltan datos que no vienen de Defontana (cheques, sueldos, arriendo…): agrégalos con «+ Cheque» o «+ Pago / movimiento».</span></div></div>`;
+}
+/* Ingreso corto: un solo cuadro con lo mínimo; el resto plegado. */
+function hAlta() {
+  if (!UI.alta) return ""; const nP = [...new Set(CXP.map(x => x.prov).concat(provsCalce()))].sort(), nC = [...new Set(Object.values(NOMC))].sort();
+  const dl = `<datalist id="ccDlP">${nP.map(n => `<option value="${esc(n)}">`).join("")}</datalist><datalist id="ccDlC">${nC.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+  if (UI.alta === "cheque") { const dir = UI.altaDir > 0 ? 1 : -1; return `<div class="card alta" id="ccAlta"><h3>Nuevo cheque${UI.modoSim ? " (simulación)" : ""}</h3>
+    <div class="chrow" id="altaQ"><label>Tipo<select class="cq-dir"><option value="-1" ${dir < 0 ? "selected" : ""}>Girado por HWF (pago)</option><option value="1" ${dir > 0 ? "selected" : ""}>Recibido de cliente</option></select></label>
+      <label>Fecha<input type="date" class="cq-f" value="${UI.altaF || add(HOY, 7)}"></label>
+      <label>Monto<input class="cq-m num" inputmode="numeric" placeholder="ej. 1.200.000"></label>
+      <label>${dir < 0 ? "Proveedor o beneficiario" : "Cliente"} *<input class="cq-cp" list="${dir < 0 ? "ccDlP" : "ccDlC"}" maxlength="120" placeholder="${dir < 0 ? esc(provsCalce().join(", ")) + " u otro" : "nombre del cliente"}"></label>
+      <label>Medio<select class="cq-med"><option>cheque a fecha</option><option>cheque al día</option></select></label>
+      <details class="opc ancho"><summary>Más datos (opcional)</summary><div class="chrow">
+        <label>Banco<input class="cq-b"></label><label>N.º cheque<input class="cq-n" inputmode="numeric"></label>
+        <label>Estado<select class="cq-e"><option value="cartera">En cartera (ya recibido / emitido)</option><option value="por_emitir">Por emitir (planificado)</option></select></label>
+        <label>Abona a<select class="cq-ab" multiple size="2"><option value="" disabled>elige el nombre primero</option></select></label>
+        <label>Repetir cada 30 días ×<input class="cq-rep num" type="number" min="1" max="24" value="1"></label></div></details></div>${dl}
+    <div class="acciones"><button class="btn pri" data-cc="altaOk">Guardar cheque</button><button class="btn" data-cc="altaOtro">Guardar y otro el mismo día</button><button class="btn lnk" data-cc="altaNo">Cancelar</button></div></div>`; }
+  return `<div class="card alta" id="ccAlta"><h3>Nuevo pago o movimiento${UI.modoSim ? " (simulación)" : ""}</h3>
+    <div class="params"><label>Tipo<select id="qaT"><option value="-1">Pago (egreso)</option><option value="1">Ingreso</option></select></label>
+      <label>Fecha<input type="date" id="qaF" value="${UI.altaF || add(HOY, 1)}"></label>
+      <label>Monto *<input id="qaM" class="num" inputmode="numeric"></label>
+      <label>Proveedor o beneficiario *<input id="qaB" list="ccDlP" maxlength="120" placeholder="${esc(provsCalce().join(", "))}, SII, sueldos…"></label>
+      <label>Medio de pago<select id="qaP">${MEDIOS.map(m => `<option>${m}</option>`).join("")}</select></label></div>
+    <details class="opc"><summary>Más datos (opcional)</summary><div class="params" style="margin-top:6px">
+      <label>Descripción<input id="qaD" maxlength="120" placeholder="ej. Honorarios contador"></label>
+      <label>Categoría<select id="qaC">${["Otro egreso", "Sueldos", "Previred", "Arriendo", "Crédito", "Honorarios", "Importación", "Retiro", "Otro ingreso"].map(c => `<option>${c}</option>`).join("")}</select></label>
+      <label>Repetición<select id="qaR"><option value="una">Una vez</option><option value="mensual">Mensual (mismo día)</option><option value="quincenal">Quincenal (día y día + 15)</option><option value="semanal">Semanal (mismo día de la semana)</option></select></label>
+      <label>Hasta<input type="date" id="qaH"></label>
+      <label>Si cae en día no hábil<select id="qaG"><option value="sig">día hábil siguiente</option><option value="ant">día hábil anterior</option><option value="igual">mismo día</option></select></label></div></details>${dl}
+    <p class="muted" style="font-size:.78rem;margin:6px 0 0">Para mover o cambiar una factura de ${esc(provsCalce().join(" o "))}, tócala en el calendario (así no se cuenta dos veces).</p>
+    <div class="acciones"><button class="btn pri" data-cc="qaOk">Guardar</button><button class="btn lnk" data-cc="altaNo">Cancelar</button></div></div>`;
+}
+/* Opciones generales (dentro de «Más opciones»). */
+function hOpciones() { return `<div class="card" id="ccOpc"><h3>Opciones</h3>
+  <div class="params"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="ccModoSim" ${UI.modoSim ? "checked" : ""}> Modo simulación (lo que ingreses queda como simulado)</label>
+    <label>Ventas y compras aún sin documento<select id="ccEst"><option value="0" ${CFG("est") ? "" : "selected"}>No incluir</option><option value="1" ${CFG("est") ? "selected" : ""}>Incluir estimadas</option></select></label>
+    <label>Proveedores que entran al calce <small class="muted">(separados por coma; igual para todos)</small><input id="ccProvs" maxlength="280" value="${esc(provsCalce().join(", "))}"></label></div>
+  <div class="acciones"><button class="btn sm" data-cc="provsOk">Guardar proveedores</button><button class="btn sm lnk" data-cc="provsDef">Volver a ${esc(PROV_DEF.join(" y "))}</button><button class="btn sm" data-cc="restTodos">Restaurar todos los sugeridos</button></div>
+  <div class="leyenda"><span><span class="tag real">real</span> documento de Defontana (la fecha de cobro o pago es sugerida)</span><span><span class="tag est">estimado</span> IVA F29 y ventas/compras sin documento</span><span><span class="tag man">manual</span> corregido o ingresado a mano</span><span><span class="tag apr">aprendido</span> ajustado por lo aprendido</span><span><span class="tag simt">simulado</span> no es real</span><span><span class="tag pe">por emitir</span> cheque planificado</span></div></div>`; }
 function hNombre() { if (porNombre()) return ""; return `<div class="card" id="ccNombre"><h3>¿Quién usa este equipo?</h3><p class="para">El calce es compartido entre Administración y Gerencia: cada cambio queda registrado con tu nombre. Se pide una sola vez en este equipo.</p>
   <div class="acciones"><input id="ccPor" class="inp" style="max-width:260px" maxlength="60" placeholder="Tu nombre" autocomplete="name"><button class="btn pri" data-cc="por">Guardar nombre</button></div></div>`; }
 function hConflictos() { if (!CONFL.length) return ""; return `<div class="card" style="border-color:#F1B8B3"><h3>Otra persona cambió estos datos <small>tu cambio no se aplicó</small></h3>
@@ -610,13 +679,13 @@ function hParams() { const Pm = P(), si = typeof Pm.saldoIni === "number"; retur
   <label>Saldo inicial de caja y bancos <span>${si ? '<span class="tag man">manual</span>' : '<span class="tag falta">falta</span>'}${Pm.saldoIniFecha ? " al " + dmy(Pm.saldoIniFecha) : ""}</span><input id="ccSaldo" class="num" inputmode="numeric" value="${si ? fmN(Pm.saldoIni) : ""}" placeholder="Saldo real del banco"></label>
   <label>Fecha de ese saldo<input id="ccSaldoF" type="date" value="${esc(Pm.saldoIniFecha || "")}"></label>
   <label>Saldo mínimo deseado<input id="ccMin" class="num" inputmode="numeric" value="${fmN(Pm.saldoMin)}"></label>
-  <label>Ventas y compras aún sin documento<select id="ccEst"><option value="0" ${CFG("est") ? "" : "selected"}>No incluir</option><option value="1" ${CFG("est") ? "selected" : ""}>Incluir estimadas</option></select></label>
   </div>${si ? "" : '<p class="nota">Ingresa el saldo inicial: sin él los saldos parten en $0 y los avisos de saldo bajo no sirven.</p>'}</div>`; }
 function hKpis() { const Pm = P(), I = ivaMeses()[0] ? ivaCalc(ivaMeses()[0]) : null, cob = sum(C.M.filter(x => (x.k === "cobro" || x.k === "cheque") && enH(x)), x => x.m), pag = sum(C.M.filter(x => (x.k === "pago" || x.k === "chequep") && enH(x)), x => x.m);
   const k = (t, v, s, cl) => `<div class="kpi ${cl || ""}"><span>${t}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   return k("Saldo inicial", typeof Pm.saldoIni === "number" ? fm(Pm.saldoIni) : "sin dato", typeof Pm.saldoIni === "number" ? "manual" + (Pm.saldoIniFecha ? " · " + dm(Pm.saldoIniFecha) : "") : "ingrésalo arriba", typeof Pm.saldoIni === "number" ? "" : "bad") + k("Saldo mínimo proyectado", fm(C.minD.fin), dlarga(C.minD.f), C.minD.fin < 0 ? "bad" : C.minD.fin < Pm.saldoMin ? "warn" : "ok")
-    + k("Días bajo el mínimo", C.bajo + " de " + H, C.negs ? C.negs + " con saldo negativo" : "ninguno negativo", C.negs ? "bad" : C.bajo ? "warn" : "ok") + k("Cobros en " + H + " días", fm(cob), "documentos y cheques, con IVA") + k("Pagos en " + H + " días", fm(pag), "proveedores registrados (incompleto)")
+    + k("Días bajo el mínimo", C.bajo + " de " + C.days.length + " (lun-vie)", C.negs ? C.negs + " con saldo negativo" : "ninguno negativo", C.negs ? "bad" : C.bajo ? "warn" : "ok") + k("Cobros en " + H + " días", fm(cob), "documentos y cheques, con IVA") + k("Pagos en " + H + " días", fm(pag), "proveedores registrados (incompleto)")
     + (I ? k("F29 " + mesTxt(I.mes), fm(I.total), "estimado · se paga el " + dlarga(I.paga)) : ""); }
+const ult = K => K.days[K.days.length - 1] || { fin: 0, f: HOY };
 function hSim() {
   const on = haySim() || UI.modoSim; if (!on) return "";
   const A = calc(null, { sinSim: true }), B = C, ia = ivaCob(A), ib = ivaCob(B), n = chequesVivos().filter(q => q.sim).length + movsVivos().filter(m => m.sim).length, npe = chequesVivos().filter(q => q.estado === "por_emitir").length;
@@ -626,7 +695,7 @@ function hSim() {
     <div class="tw"><table><thead><tr><th></th><th class="r">Actual (solo datos firmes)</th><th class="r">Con simulación y cheques por emitir</th><th></th></tr></thead><tbody>
     ${f("Saldo mínimo del período", fm(A.minD.fin) + " · " + dm(A.minD.f), fm(B.minD.fin) + " · " + dm(B.minD.f), B.minD.fin === A.minD.fin ? null : B.minD.fin > A.minD.fin)}
     ${f("Días bajo el mínimo (descalce)", A.bajo, B.bajo, B.bajo === A.bajo ? null : B.bajo < A.bajo)}
-    ${f("Saldo al cierre del período", fm(A.days[H - 1].fin), fm(B.days[H - 1].fin), B.days[H - 1].fin === A.days[H - 1].fin ? null : B.days[H - 1].fin > A.days[H - 1].fin)}
+    ${f("Saldo al cierre del período", fm(ult(A).fin), fm(ult(B).fin), ult(B).fin === ult(A).fin ? null : ult(B).fin > ult(A).fin)}
     ${f("Cobertura del F29" + (I0 ? " del " + dm(I0.paga) : "") + " (saldo − mínimo después de pagarlo)", ia == null ? "—" : fm(ia), ib == null ? "—" : fm(ib), ia === ib || ia == null ? null : ib > ia)}
     </tbody></table></div>
     <div class="acciones" style="margin-top:8px">${n ? `<button class="btn ok" data-cc="simOk">Confirmar simulación</button><button class="btn" data-cc="simNo">Descartar simulación</button>` : ""}${npe ? `<span class="muted" style="font-size:.8rem">Los cheques por emitir se confirman uno a uno con «Marcar emitido» en la cartera.</span>` : ""}</div></section>`;
@@ -648,17 +717,17 @@ function hRiesgos() {
 /* ---- Modelo 1: calendario semanal ---- */
 function hCalendario() {
   const Pm = P(), l0 = lunes(HOY), maxS = Math.floor(dif(lunes(FIN), l0) / 7); UI.sem = Math.max(0, Math.min(UI.sem, maxS));
-  const ini = add(l0, 7 * UI.sem), dias = [...Array(7)].map((_, i) => add(ini, i));
+  const ini = add(l0, 7 * UI.sem), dias = [...Array(5)].map((_, i) => add(ini, i));   /* semana laboral: lunes a viernes */
   let tc = 0, tp = 0, to = 0, ingS = 0, salF = null, minS = Infinity;
   const cards = dias.map(f => { const d = C.days.find(z => z.f === f);
-    if (!d) return `<div class="dia fuera"><div class="cab"><span>${DIAS[dow(f)]} ${+f.slice(8)}</span><span>${MESES[+f.slice(5, 7) - 1]}</span></div><div class="vc">VENTA CRÉDITO C/IVA <span class="r">—</span></div><ul><li class="muted">${f < HOY ? "antes del corte" : "fuera del período"}</li></ul></div>`;
+    if (!d) return `<div class="dia fuera${FER.has(f) ? " fer" : ""}"><div class="cab"><span>${DIAS[dow(f)]} ${+f.slice(8)}</span><span>${MESES[+f.slice(5, 7) - 1]}</span></div><div class="vc">VENTA CRÉDITO C/IVA <span class="r">—</span></div><ul><li class="muted">${f < HOY ? "antes del corte" : "fuera del período"}</li></ul></div>`;
     const cobs = d.movs.filter(x => x.k === "cobro").sort((a, b) => b.m - a.m), chs = d.movs.filter(x => x.k === "cheque"), pags = d.movs.filter(x => x.k === "pago" || x.k === "chequep").sort((a, b) => b.m - a.m), obls = d.movs.filter(x => ["iva", "oblig"].includes(x.k)), ings = d.movs.filter(x => x.k === "ingreso");
     const vc = d.cob + d.estc, tot = d.pag + d.obl + d.estp + d.chqp; tc += vc + d.chq; tp += d.pag + d.estp + d.chqp; to += d.obl; ingS += d.ing; salF = d.fin; minS = Math.min(minS, d.fin);
     const ab = UI.abierto === f;
-    return `<div class="dia" data-dia="${f}"><div class="cab"><span>${DIAS[dow(f)]} ${+f.slice(8)}</span><span>${MESES[+f.slice(5, 7) - 1]}</span></div>
+    return `<div class="dia${d.fer ? " fer" : ""}" data-dia="${f}"><div class="cab"><span>${DIAS[dow(f)]} ${+f.slice(8)}</span><span>${d.fer ? "feriado" : MESES[+f.slice(5, 7) - 1]}</span></div>${d.fer ? '<div class="ferx">Feriado: sin movimiento bancario</div>' : ""}${d.movs.some(x => x.fOrig) ? `<div class="ferx">Incluye ${[...new Set(d.movs.filter(x => x.fOrig).map(x => "fecha original " + DIAS[dow(x.fOrig)].toLowerCase() + " " + +x.fOrig.slice(8)))].join(" y ")}</div>` : ""}
       <div class="vc"><button class="edit" data-abrir="${f}"><span>VENTA CRÉDITO C/IVA</span><span class="num">${fm(vc)}</span></button><small class="muted" style="font-weight:400">${cobs.length} doc.${cobs.some(x => x.mf || x.mm) ? ' <span class="tag man">manual</span>' : ""}${cobs.some(x => x.r && !x.mf) ? ' <span class="tag apr">aprendido</span>' : ""}${d.estc ? ' <span class="tag est">+ estimado</span>' : ""} · ${ab ? "ocultar" : "ver detalle"}</small></div>
       ${ab ? `<div class="det">${cobs.map(x => `<div><button class="edit" data-ed="${esc(x.id)}">${esc(x.cp)} ${esc(x.doc.replace("Factura ", "F "))}${tagMv(x)}</button><span class="num">${fm(x.m)}</span></div>`).join("") || '<span class="muted">sin documentos</span>'}${d.estc ? `<div><span>Ventas por facturar <span class="tag est">estimado</span></span><span class="num">${fm(d.estc)}</span></div>` : ""}</div>` : ""}
-      ${chs.length ? `<div class="ch">CHEQUES RECIBIDOS <span class="num" style="float:right">${fm(d.chq)}</span>${chs.map(x => `<div><button class="edit" data-ed="${esc(x.id)}">${esc(x.doc)}${x.pe ? ' <span class="tag pe">por emitir</span>' : ""}${x.sim ? ' <span class="tag simt">simulado</span>' : ""}</button><span class="num">${fm(x.m)}</span></div>`).join("")}</div>` : ""}
+      ${chs.length ? `<div class="ch">CHEQUES RECIBIDOS <span class="num" style="float:right">${fm(d.chq)}</span>${chs.map(x => `<div><button class="edit" data-ed="${esc(x.id)}">${esc(x.doc)}${x.pe ? ' <span class="tag pe">por emitir</span>' : ""}${x.sim ? ' <span class="tag simt">simulado</span>' : ""}${tagFS(x)}</button><span class="num">${fm(x.m)}</span></div>`).join("")}</div>` : ""}
       <ul>${pags.map(x => `<li><button class="edit n" data-ed="${esc(x.id)}">${esc(x.chq ? x.doc.toUpperCase() : x.cp.toUpperCase() + " " + x.doc.replace("Factura ", "F "))}${tagMv(x)}<small>${x.chq ? "cheque · " + EST_Q[(chequesVivos().find(q => q.id === x.qid) || {}).estado] : (x.int ? "n.º int. " + esc(x.int) + " · " : "") + "vence " + dm(x.venEf || x.ven) + " · " + medioDe(x)}</small></button><span class="num">${fm(x.m)}</span></li>`).join("")}
         ${d.estp ? `<li><span class="n">Compras por recibir <span class="tag est">estimado</span></span><span class="num">${fm(d.estp)}</span></li>` : ""}
         ${obls.map(x => `<li class="obl"><button class="edit n" data-ed="${esc(x.id)}">${esc(x.cp)}${tagMv(x)}<small>${esc(x.benef || "")}${x.k === "iva" ? "" : " · " + medioDe(x)}</small></button><span class="num">${fm(x.m)}</span></li>`).join("")}
@@ -666,11 +735,11 @@ function hCalendario() {
         ${!pags.length && !obls.length && !d.estp && !ings.length ? '<li class="muted">sin pagos</li>' : ""}</ul>
       <div class="tot"><span>TOTAL</span><span class="num">${fm(tot)}</span></div>
       <div class="sal ${d.fin < 0 ? "neg" : d.fin < Pm.saldoMin ? "bajo" : ""}"><span>Saldo</span><span class="num">${fm(d.fin)}</span></div></div>`; }).join("");
-  return `<div class="card"><h3>Calendario semanal <small>la planilla de administración, automatizada</small></h3>
-    <p class="para">Cobros esperados arriba (rosado), facturas a pagar abajo, total amarillo y saldo del día. Toca un documento para corregir su fecha o monto (queda «manual» y se puede restaurar).</p>
-    <div class="semnav"><button class="btn sm" data-cc="semA" ${UI.sem <= 0 ? "disabled" : ""}>‹ Semana anterior</button><b>Semana del ${dm(ini)} al ${dm(add(ini, 6))}</b><button class="btn sm" data-cc="semS" ${UI.sem >= maxS ? "disabled" : ""}>Semana siguiente ›</button></div>
+  return `<div class="card"><h3>Calendario semanal <small>lunes a viernes · toca un monto para corregirlo</small></h3>
+    <div class="semnav"><button class="btn sm" data-cc="semA" ${UI.sem <= 0 ? "disabled" : ""}>‹ Semana anterior</button><b>Semana laboral del lunes ${dm(ini)} al viernes ${dm(add(ini, 4))}</b><button class="btn sm" data-cc="semS" ${UI.sem >= maxS ? "disabled" : ""}>Semana siguiente ›</button></div>
     <div class="cal">${cards}</div>
-    <div class="semtot"><div class="kpi"><span>Cobros de la semana (incl. cheques)</span><b>${fm(tc)}</b></div><div class="kpi"><span>Pagos a proveedores</span><b>${fm(tp)}</b></div><div class="kpi"><span>IVA y otras obligaciones</span><b>${fm(to)}</b></div><div class="kpi"><span>Otros ingresos</span><b>${fm(ingS)}</b></div><div class="kpi ${tc + ingS - tp - to < 0 ? "warn" : ""}"><span>Neto de la semana</span><b>${fm(tc + ingS - tp - to)}</b></div><div class="kpi ${minS < Pm.saldoMin ? "warn" : "ok"}"><span>Saldo al cierre / mínimo</span><b>${salF == null ? "—" : fm(salF)}</b><small>mínimo de la semana ${minS === Infinity ? "—" : fm(minS)}</small></div></div></div>`;
+    <div class="semtot"><div class="kpi"><span>Cobros de la semana (incl. cheques)</span><b>${fm(tc)}</b></div><div class="kpi"><span>Pagos a proveedores</span><b>${fm(tp)}</b></div><div class="kpi"><span>IVA y otras obligaciones</span><b>${fm(to)}</b></div><div class="kpi"><span>Otros ingresos</span><b>${fm(ingS)}</b></div><div class="kpi ${tc + ingS - tp - to < 0 ? "warn" : ""}"><span>Neto de la semana</span><b>${fm(tc + ingS - tp - to)}</b></div><div class="kpi ${minS < Pm.saldoMin ? "warn" : "ok"}"><span>Saldo al cierre (viernes) / mínimo</span><b>${salF == null ? "—" : fm(salF)}</b><small>mínimo de la semana ${minS === Infinity ? "—" : fm(minS)}</small></div></div>
+    <p class="muted fuera" id="ccFuera">Lo de sábado o domingo se cuenta el día hábil siguiente; el cierre de la semana es el saldo del viernes.</p></div>`;
 }
 function splitHtml(facts) {
   const SP = UI.split, p = CXP.find(z => z.id === SP.fid), ya = p ? sum(chequesVivos().filter(q => q.estado !== "protestado" && (q.abona || []).includes(p.id)), q => q.monto) : 0, obj = p ? p.monto - ya : null, tot = sum(SP.rows, r => r.m || 0), dfz = obj == null ? null : obj - tot;
@@ -739,7 +808,7 @@ function hIva() {
 function hCuadra() {
   const Q = cuadratura(C), f = (n, q) => `<tr><td colspan="2"><b>${n}</b></td></tr><tr><td>Total documentos (${q.n})</td><td class="r">${fm(q.tot)}</td></tr><tr><td>En el flujo (${dm(HOY)}–${dm(FIN)})</td><td class="r">${fm(q.en)}</td></tr><tr><td>Después del período</td><td class="r">${fm(q.fuera)}</td></tr><tr><td style="white-space:normal">Vencido no recuperable (supuesto) y NC sin compensar</td><td class="r">${fm(q.nr)}</td></tr>${q.fa ? `<tr><td>Ajuste aprendido (proyectado vs real)</td><td class="r">${fm(q.fa)}</td></tr>` : ""}<tr><td>Ajustes manuales de monto</td><td class="r">${fm(q.aj)}</td></tr><tr><td>Cubierto por cheques</td><td class="r">${fm(q.cq)}</td></tr><tr><td>Diferencia</td><td class="r ${Math.abs(q.dif) > 1 ? "d1" : "d0"}">${Math.abs(q.dif) > 1 ? fm(q.dif) : "$0 · cuadra"}</td></tr>`;
   const S = (DAT.cuadratura || {});
-  return `<h3>Cuadratura <small>control de auditor</small></h3><div class="tw"><table class="cuad"><tbody>${f("Por cobrar (con IVA)", Q.cxc)}${f("Por pagar a proveedores (con IVA)", Q.cxp)}
+  return `<h3>Cuadratura <small>control de auditor</small></h3><div class="tw"><table class="cuad"><tbody>${f("Por cobrar (con IVA)", Q.cxc)}${f("Por pagar a " + esc(provsCalce().join(" y ")) + " (con IVA)", Q.cxp)}${FUERA.n ? `<tr><td colspan="2" class="muted" style="white-space:normal;font-size:.75rem">Nota: el calce solo considera ${esc(provsCalce().join(" y "))}; los demás proveedores no se consideran.</td></tr>` : ""}
     <tr><td colspan="2"><b>Script: paquete vs fuente</b></td></tr><tr><td>Por cobrar</td><td class="r ${S.porCobrar && Math.abs(S.porCobrar.diferencia) > 1 ? "d1" : "d0"}">${S.porCobrar ? "dif. " + fm(S.porCobrar.diferencia) : "—"}</td></tr><tr><td>Por pagar</td><td class="r ${S.porPagar && Math.abs(S.porPagar.diferencia) > 1 ? "d1" : "d0"}">${S.porPagar ? "dif. " + fm(S.porPagar.diferencia) : "—"}</td></tr></tbody></table></div>`;
 }
 const recTxt = m => m.rec === "una" ? dmy(m.fecha) : m.rec === "semanal" ? "cada " + DIASL[(m.dia || 1) % 7] : m.rec === "quincenal" ? "quincenal, días " + (m.dia || 1) + " y " + ((m.dia || 1) + 15) : "mensual, día " + m.dia + (m.regla === "ant" ? " (o hábil anterior)" : m.regla === "igual" ? "" : " (o hábil siguiente)");
@@ -869,6 +938,23 @@ function clic(e) {
   if (cc === "restTodos") { if (!confirm("¿Volver todos los documentos a su fecha y monto sugeridos? (borra los ajustes manuales para todos)")) return; vivos("ajuste").forEach(o => encolar("eliminar", "ajuste", o.id)); vivos("iva").forEach(o => encolar("eliminar", "iva", o.id)); render(); return; }
   if (cc === "simOk") { chequesVivos().filter(q => q.sim).forEach(q => encolar("guardar", "cheque", q.id, { sim: null })); movsVivos().filter(m => m.sim).forEach(m => encolar("guardar", "movimiento", m.id, { sim: null })); UI.modoSim = false; render(); toast("Simulación confirmada: quedan como datos manuales"); return; }
   if (cc === "simNo") { chequesVivos().filter(q => q.sim).forEach(q => encolar("eliminar", "cheque", q.id)); movsVivos().filter(m => m.sim).forEach(m => encolar("eliminar", "movimiento", m.id)); UI.modoSim = false; render(); toast("Simulación descartada"); return; }
+  if (cc === "altaQ" || cc === "altaP") { UI.alta = cc === "altaQ" ? "cheque" : "pago"; UI.altaF = ""; render(); const i = BOX.querySelector("#ccAlta input:not([type=date]), #ccAlta .cq-m"); if (i) { const a = $("ccAlta"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" }); try { i.focus({ preventScroll: true }); } catch (e) {} } return; }
+  if (cc === "altaNo") { UI.alta = null; UI.altaF = ""; render(); return; }
+  if (cc === "altaOk" || cc === "altaOtro") { const r = $("altaQ"), { por, err, errCp } = nuevosCheques([r]);
+    if (errCp || (!por.length && !err)) { toast("Falta el proveedor/beneficiario o cliente: es obligatorio"); return; } if (err) { toast("Falta la fecha o el monto"); return; }
+    por.forEach(d => { Object.keys(d).forEach(k => { if (d[k] == null) delete d[k]; }); encolar("guardar", "cheque", uid("q"), d); });
+    if (cc === "altaOtro") { UI.altaF = por[0].fecha; UI.altaDir = por[0].dir; } else { UI.alta = null; UI.altaF = ""; }
+    render(); toast(por.length + " cheque(s) agregado(s)" + (UI.modoSim ? " como simulación" : "") + (cc === "altaOtro" ? ": ingresa el siguiente del " + dm(por[0].fecha) : "")); if (cc === "altaOtro") { const m = BOX.querySelector("#altaQ .cq-m"); if (m) try { m.focus({ preventScroll: true }); } catch (e) {} } return; }
+  if (cc === "qaOk") { const dir = +$("qaT").value, m = num($("qaM").value), f = $("qaF").value, benef = $("qaB").value.trim(), rec = $("qaR").value, hasta = $("qaH").value;
+    if (!m || !f) { toast("Falta la fecha o el monto"); return; } if (dir < 0 && !benef) { toast("Indica el proveedor o beneficiario del pago (obligatorio)"); return; }
+    const d = $("qaD").value.trim() || (dir < 0 ? "Pago a " + benef : "Ingreso" + (benef ? " de " + benef : "")), cat = $("qaC").value;
+    const o = { desc: d.slice(0, 120), cat: dir > 0 && cat === "Otro egreso" ? "Otro ingreso" : cat, dir, monto: m, rec, fecha: f, regla: $("qaG").value }; if (rec === "mensual" || rec === "quincenal") o.dia = Math.min(rec === "quincenal" ? 16 : 31, +f.slice(8)); if (rec === "semanal") o.dia = dow(f) || 7;
+    if (dir < 0) { o.benef = benef; o.medio = $("qaP").value; } if (hasta) o.hasta = hasta; if (UI.modoSim) o.sim = true;
+    encolar("guardar", "movimiento", uid("m"), o); UI.alta = null; render(); toast("Guardado" + (UI.modoSim ? " como simulación" : " (manual)")); return; }
+  if (cc === "verAlertas") { UI.mas = true; render(); const r = $("ccRiesgos"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "start" }); return; }
+  if (cc === "provsOk" || cc === "provsDef") { const L = cc === "provsDef" ? [] : [...new Set(String($("ccProvs").value || "").split(/[,;|\n]/).map(x => x.trim().replace(/\s+/g, " ")).filter(x => normP(x).length >= 3))];
+    if (cc === "provsOk" && !L.length) { toast("Escribe al menos un proveedor (3 letras o más)"); return; }
+    setProvs(L.length && L.join("|") !== PROV_DEF.join("|") ? L : PROV_DEF.slice()); UI.mas = true; render(); toast("Proveedores del calce: " + provsCalce().join(", ")); return; }
   if (cc === "cqMas") { leerFilas(); UI.filasChq++; UI.chqAbierto = true; render(); restaurarFilas(); return; }
   if (cc === "cqOk") { const { por, err, errCp } = nuevosCheques([...BOX.querySelectorAll("#ccCheques .chrow[data-fila]")]);
     if (errCp) { toast("Falta el proveedor/beneficiario o cliente en " + errCp + " fila(s): es obligatorio"); return; } if (err) { toast("Falta fecha o monto en " + err + " fila(s)"); return; } if (!por.length) { toast("No hay cheques para agregar"); return; }
@@ -892,7 +978,7 @@ let FILAS = null;
 function leerFilas() { FILAS = [...BOX.querySelectorAll("#ccCheques .chrow[data-fila]")].map(r => [...r.querySelectorAll("input,select")].map(i => i.multiple ? [...i.selectedOptions].map(o => o.value) : i.value)); }
 function restaurarFilas() { if (!FILAS) return; const rows = [...BOX.querySelectorAll("#ccCheques .chrow[data-fila]")]; FILAS.forEach((vals, i) => { const r = rows[i]; if (!r) return; const els = [...r.querySelectorAll("input,select")]; els.forEach((el, j) => { if (el.classList.contains("cq-ab")) return; el.value = vals[j]; }); actAbona(r); const ab = r.querySelector(".cq-ab"); [...ab.options].forEach(o => { o.selected = (vals[els.indexOf(ab)] || []).includes(o.value); }); });
   const last = rows[rows.length - 1], prev = rows[rows.length - 2]; if (last && prev && !FILAS[rows.length - 1]) { last.querySelector(".cq-dir").value = prev.querySelector(".cq-dir").value; last.querySelector(".cq-f").value = prev.querySelector(".cq-f").value; last.querySelector(".cq-e").value = prev.querySelector(".cq-e").value; last.querySelector(".cq-med").value = prev.querySelector(".cq-med").value; } }
-function actAbona(r) { const cp = r.querySelector(".cq-cp").value, dir = +r.querySelector(".cq-dir").value, o = docsDe(cp, dir); r.querySelector(".cq-ab").innerHTML = o.length ? o.map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join("") : '<option value="" disabled>sin documentos de ese nombre</option>'; }
+function actAbona(r) { const cp = r.querySelector(".cq-cp").value, dir = +r.querySelector(".cq-dir").value, o = docsDe(cp, dir); if (r.id === "altaQ") r.querySelector(".cq-cp").setAttribute("list", dir > 0 ? "ccDlC" : "ccDlP"); r.querySelector(".cq-ab").innerHTML = o.length ? o.map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join("") : '<option value="" disabled>sin documentos de ese nombre</option>'; }
 function cambio(e) {
   const t = e.target; if (!t.closest || !t.closest("#calceApp")) return; if (t.closest("dialog")) return;
   if (t.classList.contains("cq-cp") || t.classList.contains("cq-dir")) { actAbona(t.closest(".chrow")); return; }
@@ -927,13 +1013,26 @@ function cambio(e) {
 }
 function enganchar() { const d = $("ccEd"); if (d && !d.dataset.ok) { d.dataset.ok = "1"; d.addEventListener("close", () => { cerrarEd(d.returnValue); if (PEND_R) render(); }); } }
 document.addEventListener("click", clic); document.addEventListener("change", cambio);
+/* Aviso de fecha en fin de semana: no se impide; se ofrece el hábil siguiente o el anterior. */
+function selDe(t) { if (t.id) return "#" + window.CSS.escape(t.id); const c = [...t.classList].map(k => "." + window.CSS.escape(k)).join(""), d = Object.keys(t.dataset).map(k => `[data-${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}="${window.CSS.escape(t.dataset[k])}"]`).join(""); return 'input[type="date"]' + c + d; }
+function avisoFinde(e) {
+  const t = e.target; if (!t || t.type !== "date" || !t.closest || !t.closest("#calceApp, #ccEd")) return;
+  const v = t.value, old = document.getElementById("ccFinde"); if (old) old.remove(); if (!finde(v)) return;
+  const sg = sigH(v), an = antH(v), sel = selDe(t), w = document.createElement("div"); w.id = "ccFinde"; w.setAttribute("role", "alert");
+  w.style.cssText = "position:fixed;left:8px;right:8px;bottom:12px;z-index:99999;max-width:520px;margin:0 auto;background:#FFF1DC;color:#5A3A00;border:1px solid #E3A548;border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:.86rem";
+  w.innerHTML = `<b>${DIASL[dow(v)]} ${dmy(v)} no es día hábil.</b> Si la dejas, se contará el ${DIASL[dow(sg)]} ${dmy(sg)} con la marca «fecha original». <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button type="button" class="btn" data-fs="${sg}">Usar ${DIAS[dow(sg)].toLowerCase()} ${dm(sg)}</button><button type="button" class="btn" data-fs="${an}">Usar ${DIAS[dow(an)].toLowerCase()} ${dm(an)}</button><button type="button" class="btn lnk" data-fs="">Dejarla así</button></div>`;
+  w.addEventListener("click", ev => { const b = ev.target.closest("[data-fs]"); if (!b) return; ev.stopPropagation(); w.remove(); const f = b.dataset.fs; if (!f) return;
+    const i = document.querySelector(sel); if (i) { i.value = f; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); } });
+  (document.getElementById("ccEd") && document.getElementById("ccEd").open ? document.getElementById("ccEd") : document.body).appendChild(w);
+}
+document.addEventListener("change", avisoFinde);
 window.addEventListener("online", () => { ST.red = false; enviar(); });
 /* ================= Excel (.xlsx, librería que la app ya trae) ================= */
 function hojaCalendario() {
-  const A = [["Calendario semanal (formato planilla de administración) · montos con IVA · Estado: real / manual / simulado / estimado / por emitir"]];
-  for (let w = lunes(HOY); w <= FIN; w = add(w, 7)) { const ds = [...Array(7)].map((_, i) => add(w, i)), D = ds.map(f => C.days.find(z => z.f === f));
-    A.push([]); A.push(ds.flatMap(f => [DIAS[dow(f)] + " " + dmy(f), ""])); A.push(D.flatMap(d => ["VENTA CRÉDITO C/IVA", d ? d.cob + d.estc : ""])); A.push(D.flatMap(d => ["CHEQUES RECIBIDOS", d ? d.chq : ""]));
-    const L2 = D.map(d => d ? d.movs.filter(x => x.dir < 0).sort((a, b) => b.m - a.m).map(x => [(x.k === "pago" ? x.cp.toUpperCase() + " " + x.doc.replace("Factura ", "") + (x.int ? " (" + x.int + ")" : "") : x.chq ? x.doc.toUpperCase() : x.cp) + " [" + estadoMv(x).toUpperCase() + "]", x.m]) : []);
+  const A = [["Calendario semanal de LUNES A VIERNES (formato planilla de administración) · montos con IVA · Estado: real / manual / simulado / estimado / por emitir · lo de sábado o domingo va el día hábil siguiente con su fecha original"]];
+  for (let w = lunes(HOY); w <= FIN; w = add(w, 7)) { const ds = [...Array(5)].map((_, i) => add(w, i)), D = ds.map(f => C.days.find(z => z.f === f));
+    A.push([]); A.push(ds.flatMap(f => [DIAS[dow(f)] + " " + dmy(f) + (FER.has(f) ? " (FERIADO)" : ""), ""])); A.push(D.flatMap(d => ["VENTA CRÉDITO C/IVA", d ? d.cob + d.estc : ""])); A.push(D.flatMap(d => ["CHEQUES RECIBIDOS", d ? d.chq : ""]));
+    const L2 = D.map(d => d ? d.movs.filter(x => x.dir < 0).sort((a, b) => b.m - a.m).map(x => [(x.k === "pago" ? x.cp.toUpperCase() + " " + x.doc.replace("Factura ", "") + (x.int ? " (" + x.int + ")" : "") : x.chq ? x.doc.toUpperCase() : x.cp) + " [" + estadoMv(x).toUpperCase() + "]" + (x.fOrig ? " (fecha original " + dmy(x.fOrig) + ")" : ""), x.m]) : []);
     const n = Math.max(0, ...L2.map(l => l.length)); for (let i = 0; i < n; i++) A.push(L2.flatMap(l => l[i] || ["", ""]));
     A.push(D.flatMap(d => ["TOTAL", d ? d.pag + d.obl + d.estp + d.chqp : ""])); A.push(D.flatMap(d => ["SALDO", d ? d.fin : ""])); }
   return A;
@@ -944,12 +1043,12 @@ function exportar() {
   const hoja = (A, n, w) => { const ws = X.utils.aoa_to_sheet(A); ws["!cols"] = (w || []).map(x => ({ wch: x })); X.utils.book_append_sheet(wb, ws, n.slice(0, 31)); };
   const cab = [["HWF · Calce de caja"], ["Corte " + dmy(HOY) + " · saldo inicial " + (typeof Pm.saldoIni === "number" ? fm(Pm.saldoIni) + " (manual)" : "SIN DATO") + " · mínimo " + fm(Pm.saldoMin) + " · exportado por " + (porNombre() || "—")], ["ATENCIÓN: el calce no está completo (ver hoja «Datos y faltantes»)."], []];
   hoja(cab.concat(hojaCalendario()), "Calendario semanal", Array(14).fill(18));
-  const fl = [["Día", "Fecha", "Saldo inicial", "Cobros", "Cheques (neto)", "Otros ingresos", "Pagos proveedores", "IVA y obligaciones", "Estimado neto", "Saldo final", "Alerta"]];
-  C.days.forEach(d => fl.push([DIAS[dow(d.f)], dmy(d.f), d.ini, d.cob, d.chq - d.chqp, d.ing, d.pag, d.obl, d.estc - d.estp, d.fin, d.fin < 0 ? "NEGATIVO" : d.fin < Pm.saldoMin ? "BAJO MÍNIMO" : ""]));
-  hoja(fl, "Flujo diario", [6, 11, 14, 14, 14, 14, 14, 14, 14, 14, 12]);
-  const mv = [["Fecha", "Tipo", "Contraparte", "Documento", "N.º interno", "Vencimiento", "Monto", "Entrada/Salida", "Origen fecha", "Fecha sugerida", "Origen monto", "Monto sugerido", "Supuesto", "Estado", "Proveedor / beneficiario", "Medio de pago"]];
-  C.M.filter(x => x.f <= FIN).sort((a, b) => a.f < b.f ? -1 : 1).forEach(x => mv.push([dmy(x.f), { cobro: "Cobro", pago: "Pago proveedor", cheque: "Cheque recibido", chequep: "Cheque girado", iva: "IVA F29", oblig: "Obligación", ingreso: "Ingreso", estc: "Cobro estimado", estp: "Pago estimado" }[x.k], x.cp, x.doc, x.int || "", x.ven ? dmy(x.venEf || x.ven) : "", x.m, x.dir > 0 ? "Entrada" : "Salida", x.estim ? "ESTIMADO" : x.mf ? "MANUAL" : x.r ? "APRENDIDO" : x.man ? "MANUAL (movimiento)" : "sugerido", dmy(x.sf), x.mm ? "MANUAL" : "sugerido", x.sm, x.t || "", estadoMv(x), x.dir < 0 ? x.benef || x.cp : x.cp, x.dir < 0 ? medioDe(x) : x.chq ? "cheque" : ""]));
-  hoja(mv, "Movimientos", [11, 14, 26, 22, 10, 11, 13, 9, 18, 11, 10, 13, 40, 10, 24, 14]);
+  const fl = [["Día", "Feriado", "Fecha", "Saldo inicial", "Cobros", "Cheques (neto)", "Otros ingresos", "Pagos proveedores", "IVA y obligaciones", "Estimado neto", "Saldo final", "Alerta"]];
+  C.days.forEach(d => fl.push([DIAS[dow(d.f)], d.fer ? "feriado" : "", dmy(d.f), d.ini, d.cob, d.chq - d.chqp, d.ing, d.pag, d.obl, d.estc - d.estp, d.fin, d.fin < 0 ? "NEGATIVO" : d.fin < Pm.saldoMin ? "BAJO MÍNIMO" : ""]));
+  hoja(fl, "Flujo diario", [6, 9, 11, 14, 14, 14, 14, 14, 14, 14, 14, 12]);
+  const mv = [["Fecha", "Fecha original", "Tipo", "Contraparte", "Documento", "N.º interno", "Vencimiento", "Monto", "Entrada/Salida", "Origen fecha", "Fecha sugerida", "Origen monto", "Monto sugerido", "Supuesto", "Estado", "Proveedor / beneficiario", "Medio de pago"]];
+  C.M.filter(x => x.f <= FIN).sort((a, b) => a.f < b.f ? -1 : 1).forEach(x => mv.push([dmy(x.f), dmy(x.fOrig || x.f), { cobro: "Cobro", pago: "Pago proveedor", cheque: "Cheque recibido", chequep: "Cheque girado", iva: "IVA F29", oblig: "Obligación", ingreso: "Ingreso", estc: "Cobro estimado", estp: "Pago estimado" }[x.k], x.cp, x.doc, x.int || "", x.ven ? dmy(x.venEf || x.ven) : "", x.m, x.dir > 0 ? "Entrada" : "Salida", x.estim ? "ESTIMADO" : x.mf ? "MANUAL" : x.r ? "APRENDIDO" : x.man ? "MANUAL (movimiento)" : "sugerido", dmy(x.sf), x.mm ? "MANUAL" : "sugerido", x.sm, x.t || "", estadoMv(x), x.dir < 0 ? x.benef || x.cp : x.cp, x.dir < 0 ? medioDe(x) : x.chq ? "cheque" : ""]));
+  hoja(mv, "Movimientos", [11, 11, 14, 26, 22, 10, 11, 13, 9, 18, 11, 10, 13, 40, 10, 24, 14]);
   const cq = [["Fecha del cheque", "Entra al flujo", "Tipo", "Proveedor / beneficiario (girados) · cliente girador (recibidos)", "Medio", "Banco", "N.º", "Monto", "Abona a", "Estado", "Estado del dato"]];
   chequesVivos().sort((a, b) => a.fecha < b.fecha ? -1 : 1).forEach(q => { const x = C.M.find(z => z.id === "q:" + q.id); cq.push([dmy(q.fecha), x ? dmy(x.f) : "", q.dir > 0 ? "recibido" : "girado", q.cp, q.medio || "cheque a fecha", q.banco || "", q.num || "", q.dir * q.monto, (q.abona || []).map(id => { const d = CXC.find(z => z.id === id) || CXP.find(z => z.id === id); return d ? "F " + d.num : ""; }).join(", "), EST_Q[q.estado], q.sim ? "simulado" : q.estado === "por_emitir" ? "por emitir" : "manual"]); });
   cq.push([]); cq.push(["Disponibilidad de fondos (días hábiles)", Pm.chequeDisp]); cq.push(["Protesto supuesto %", CFG("protesto")]);
@@ -963,6 +1062,7 @@ function exportar() {
   hoja(iv, "IVA F29", [42, 14, 22, 16, 22]);
   const Q = cuadratura(C), cu = [["Control", "Por cobrar", "Por pagar"], ["Total documentos", Q.cxc.tot, Q.cxp.tot], ["En el flujo", Q.cxc.en, Q.cxp.en], ["Después del período", Q.cxc.fuera, Q.cxp.fuera], ["Vencido no recuperable (supuesto) y NC sin compensar", Q.cxc.nr, Q.cxp.nr], ["Ajuste aprendido", Q.cxc.fa, Q.cxp.fa], ["Ajustes manuales de monto", Q.cxc.aj, Q.cxp.aj], ["Cubierto por cheques", Q.cxc.cq, Q.cxp.cq], ["Diferencia", Q.cxc.dif, Q.cxp.dif]];
   const S = DAT.cuadratura || {}; cu.push([]); cu.push(["Script: paquete", (S.porCobrar || {}).paquete, (S.porPagar || {}).paquete]); cu.push(["Script: fuente", (S.porCobrar || {}).fuente, (S.porPagar || {}).fuente]); cu.push(["Script: diferencia", (S.porCobrar || {}).diferencia, (S.porPagar || {}).diferencia]);
+  cu.push([], ["Proveedores que entran al calce: " + provsCalce().join(", ")]);
   hoja(cu, "Cuadratura", [46, 16, 16]);
   const ro = [["Tipo", "Qué pasa", "Monto", "Día", "Por qué (regla y datos)", "Acción sugerida", "Estado"]]; AV.forEach(a => ro.push([a.clase === "o" ? "Oportunidad" : a.clase === "d" ? "Datos" : "Riesgo", a.q, a.monto, dmy(a.dia), a.por, a.acc ? a.acc.txt : "", a.hecho ? "aplicado" : "pendiente"]));
   vivos("aviso").filter(x => /^descartado/.test((x.d || {}).motivo || "")).forEach(x => ro.push(["(descartado)", x.d.motivo, "", x.d.hasta ? "hasta " + dmy(x.d.hasta) : "", "", "", "descartado"])); hoja(ro, "Riesgos y oportunidades", [12, 60, 13, 11, 70, 60, 10]);
