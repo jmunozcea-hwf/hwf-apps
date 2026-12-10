@@ -1,0 +1,718 @@
+/* HWF Gerencia · Panel gráfico (09-12-2026; muestra aprobada: docs/muestras_dashboard/muestra_dashboard.html).
+   Lo publica web/patch_dashboard_mapa.py como admin/dashboard.js (se carga al abrir Más → «Panel gráfico» y queda en el caché del service
+   worker). Solo escritorio (>= 1200 px). Pantalla completa sobre la app; Esc o «Volver» la cierra.
+   DATOS: solo los que la app ya tiene cargados (window.hwfBi.base(): ventas por cliente/producto/día, vendedores, metas, NP Defontana, documentos por día;
+   window.hwfBi.info(): proveedor y marca por producto; cobranza: cxCobr()). Sin acciones nuevas, sin datos embebidos, sin nombres de personal ni de clientes en el código.
+   DEFINICIONES (CLAUDE.md): venta = facturado NETO de la DISTRIBUIDORA (sin tienda: vendedor «Tienda Hellywoof» ni «CLIENTE BOLETA»); avance de meta = facturado + NP Defontana pendientes
+   (siempre con desglose); proyección = SOLO facturado al ritmo de días hábiles de Chile; ticket = venta neta ÷ documentos con venta (BASE.vdia; sin notas de crédito);
+   clientes con compra = venta neta > 0 en el mes; cobranza = vence hasta hoy + 31 días más todo lo vencido. Comparación = mismo período (mismos días) del mes anterior.
+   MAPA: contorno SVG propio (sin internet ni teselas). Cada comuna del cliente se normaliza (sin tildes ni mayúsculas, alias) contra datos/comunas.json; las que no calzan o están fuera de la zona
+   NO se pierden: van al panel «Comunas sin ubicar» y la prueba de cuadratura exige círculos + sin ubicar = venta del mes. */
+(function () {
+"use strict";
+if (window.hwfDash) return;
+const FER = new Set(["2026-01-01","2026-04-03","2026-04-04","2026-05-01","2026-05-21","2026-06-21","2026-06-29","2026-07-16","2026-08-15","2026-09-18","2026-09-19","2026-10-12","2026-10-31","2026-11-01","2026-12-08","2026-12-25","2027-01-01","2027-03-26","2027-03-27","2027-05-01","2027-05-21","2027-06-21","2027-06-28","2027-07-16","2027-08-15","2027-09-17","2027-09-18","2027-09-19","2027-10-11","2027-10-31","2027-11-01","2027-12-08","2027-12-25","2028-01-01","2028-04-14","2028-04-15","2028-05-01","2028-05-21","2028-06-20","2028-06-26","2028-07-16","2028-08-15","2028-09-18","2028-09-19","2028-10-09","2028-10-27","2028-11-01","2028-12-08","2028-12-25"]); /* lista única: web/feriados.py */
+/* Mínimo de venta para marcar «sube/baja» en una comuna (pesos netos, en el mayor de los dos períodos comparados). Bajo el mínimo el círculo va gris. Propuesta: $300.000 (≈ una factura mediana). */
+const UMBRAL_MIN = 300000;
+const UMBRAL_PCT = 3;   /* variación (%) bajo la cual se considera «plano» */
+const TIENDA = "Tienda Hellywoof";
+/* Tabla de comunas, alias y regiones: datos/comunas.json (única; web/patch_dashboard_mapa.py la inserta aquí al publicar). Región g = índice en REG; la última («Otra región») queda fuera del mapa. */
+const DAT = {"regiones":["Valparaíso","Metropolitana","O'Higgins","Maule","Ñuble","Biobío","La Araucanía","Los Ríos","Los Lagos","Otra región (fuera del mapa)"],"alias":{"calera":"la calera","coyhaique":"coihaique","stgo":"santiago","santiago centro":"santiago","san vicente de t-t":"san vicente","san vicente de tagua tagua":"san vicente","san vicente tagua tagua":"san vicente","san francisco de mostazal":"mostazal","marchihue":"marchigue","vina":"vina del mar","pto montt":"puerto montt","pto varas":"puerto varas","til til":"tiltil","quinta tilcoco":"quinta de tilcoco"},"comunas":[["Valparaíso",-33.047,-71.613,0],["Viña del Mar",-33.0245,-71.5518,0],["Concón",-32.93,-71.52,0],["Quilpué",-33.047,-71.443,0],["Villa Alemana",-33.042,-71.373,0],["Casablanca",-33.3194,-71.4089,0],["San Antonio",-33.593,-71.612,0],["Cartagena",-33.55,-71.6,0],["Santo Domingo",-33.64,-71.63,0],["El Quisco",-33.4,-71.7,0],["Algarrobo",-33.37,-71.67,0],["Quillota",-32.879,-71.248,0],["La Calera",-32.787,-71.213,0],["La Cruz",-32.82,-71.23,0],["Limache",-33.0,-71.27,0],["Olmué",-33.0,-71.18,0],["Quintero",-32.78,-71.53,0],["Puchuncaví",-32.72,-71.42,0],["Nogales",-32.73,-71.2,0],["Hijuelas",-32.8,-71.15,0],["Los Andes",-32.834,-70.598,0],["San Esteban",-32.8,-70.58,0],["Calle Larga",-32.84,-70.63,0],["Rinconada",-32.85,-70.7,0],["San Felipe",-32.75,-70.725,0],["Santa María",-32.75,-70.67,0],["Llaillay",-32.84,-70.97,0],["Catemu",-32.69,-70.96,0],["Panquehue",-32.8,-70.84,0],["La Ligua",-32.45,-71.23,0],["Cabildo",-32.42,-71.07,0],["Petorca",-32.25,-70.93,0],["Zapallar",-32.55,-71.46,0],["Papudo",-32.51,-71.45,0],["Santiago",-33.4489,-70.6693,1],["Providencia",-33.43,-70.61,1],["Las Condes",-33.41,-70.57,1],["Ñuñoa",-33.457,-70.597,1],["Vitacura",-33.38,-70.57,1],["Lo Barnechea",-33.35,-70.52,1],["La Reina",-33.45,-70.54,1],["Peñalolén",-33.49,-70.53,1],["Macul",-33.49,-70.6,1],["La Florida",-33.52,-70.6,1],["Puente Alto",-33.61,-70.576,1],["Pirque",-33.64,-70.55,1],["San José de Maipo",-33.64,-70.35,1],["Maipú",-33.51,-70.757,1],["Cerrillos",-33.5,-70.71,1],["Estación Central",-33.46,-70.68,1],["Pudahuel",-33.44,-70.76,1],["Cerro Navia",-33.42,-70.74,1],["Lo Prado",-33.44,-70.72,1],["Quinta Normal",-33.43,-70.7,1],["Renca",-33.4,-70.72,1],["Quilicura",-33.36,-70.73,1],["Conchalí",-33.38,-70.67,1],["Huechuraba",-33.37,-70.64,1],["Recoleta",-33.4,-70.64,1],["Independencia",-33.42,-70.66,1],["San Miguel",-33.5,-70.65,1],["San Joaquín",-33.5,-70.62,1],["La Cisterna",-33.53,-70.66,1],["El Bosque",-33.56,-70.68,1],["San Ramón",-33.54,-70.64,1],["La Granja",-33.54,-70.62,1],["La Pintana",-33.58,-70.63,1],["Lo Espejo",-33.52,-70.69,1],["Pedro Aguirre Cerda",-33.49,-70.67,1],["San Bernardo",-33.59,-70.7,1],["Calera de Tango",-33.63,-70.77,1],["Padre Hurtado",-33.57,-70.82,1],["Peñaflor",-33.61,-70.88,1],["Talagante",-33.665,-70.928,1],["El Monte",-33.68,-71.02,1],["Isla de Maipo",-33.75,-70.9,1],["Melipilla",-33.687,-71.215,1],["María Pinto",-33.52,-71.12,1],["Curacaví",-33.406,-71.133,1],["San Pedro",-33.9,-71.46,1],["Alhué",-34.04,-71.09,1],["Buin",-33.732,-70.743,1],["Paine",-33.81,-70.74,1],["Lampa",-33.28,-70.88,1],["Colina",-33.2,-70.67,1],["Tiltil",-33.08,-70.93,1],["Rancagua",-34.1708,-70.7444,2],["Machalí",-34.1808,-70.6511,2],["Graneros",-34.0647,-70.7272,2],["Mostazal",-33.98,-70.7128,2],["Codegua",-34.0353,-70.6672,2],["Requínoa",-34.285,-70.8183,2],["Rengo",-34.4022,-70.8567,2],["Olivar",-34.21,-70.82,2],["Doñihue",-34.2264,-70.965,2],["Coinco",-34.2697,-70.9722,2],["Coltauco",-34.2867,-71.0806,2],["Quinta de Tilcoco",-34.3519,-70.9631,2],["Malloa",-34.4464,-70.945,2],["San Vicente",-34.4386,-71.0786,2],["Pichidegua",-34.3586,-71.2833,2],["Peumo",-34.3833,-71.1667,2],["Las Cabras",-34.2933,-71.3092,2],["San Fernando",-34.5853,-70.989,2],["Chimbarongo",-34.7122,-71.0433,2],["Placilla",-34.6139,-71.115,2],["Nancagua",-34.6625,-71.2156,2],["Chépica",-34.7317,-71.275,2],["Santa Cruz",-34.6386,-71.3653,2],["Palmilla",-34.6036,-71.3592,2],["Peralillo",-34.485,-71.4917,2],["Lolol",-34.7286,-71.645,2],["Pumanque",-34.6064,-71.6669,2],["Marchigüe",-34.3967,-71.6189,2],["La Estrella",-34.2,-71.6667,2],["Litueche",-34.1167,-71.7333,2],["Navidad",-33.9573,-71.8337,2],["Paredones",-34.65,-71.9,2],["Pichilemu",-34.3871,-72.0033,2],["Curicó",-34.9828,-71.2394,3],["Teno",-34.8703,-71.1622,3],["Romeral",-34.9611,-71.1272,3],["Molina",-35.1144,-71.2828,3],["Sagrada Familia",-34.9947,-71.38,3],["Rauco",-34.9289,-71.3125,3],["Hualañé",-34.9767,-71.8047,3],["Licantén",-34.9833,-72.0,3],["Vichuquén",-34.8833,-72.0,3],["Talca",-35.4264,-71.6554,3],["Pelarco",-35.3739,-71.3264,3],["Río Claro",-35.2833,-71.2667,3],["San Rafael",-35.3167,-71.5167,3],["San Clemente",-35.5383,-71.4869,3],["Maule",-35.5333,-71.7,3],["Pencahue",-35.4,-71.8167,3],["Curepto",-35.0833,-72.0167,3],["Constitución",-35.3333,-72.4167,3],["Empedrado",-35.6,-72.2833,3],["Chanco",-35.7333,-72.5333,3],["Pelluhue",-35.8167,-72.5667,3],["Cauquenes",-35.9672,-72.3222,3],["San Javier",-35.5953,-71.7294,3],["Villa Alegre",-35.6869,-71.7442,3],["Yerbas Buenas",-35.6869,-71.5603,3],["Colbún",-35.695,-71.4067,3],["Linares",-35.8467,-71.5931,3],["Longaví",-35.9653,-71.6828,3],["Retiro",-36.0453,-71.76,3],["Parral",-36.1436,-71.8261,3],["Chillán",-36.6066,-72.1034,4],["Chillán Viejo",-36.6228,-72.1317,4],["San Carlos",-36.4246,-71.958,4],["Bulnes",-36.742,-72.3,4],["Quillón",-36.7378,-72.47,4],["Quirihue",-36.28,-72.54,4],["Coelemu",-36.49,-72.7,4],["Cobquecura",-36.13,-72.79,4],["Yungay",-37.12,-72.02,4],["Pemuco",-36.97,-72.1,4],["El Carmen",-36.9,-72.02,4],["Pinto",-36.7,-71.9,4],["San Ignacio",-36.82,-71.93,4],["Ñiquén",-36.29,-71.9,4],["San Nicolás",-36.5,-72.21,4],["Coihueco",-36.62,-71.83,4],["San Fabián",-36.55,-71.55,4],["Portezuelo",-36.53,-72.42,4],["Ránquil",-36.65,-72.55,4],["Treguaco",-36.43,-72.66,4],["Ninhue",-36.4,-72.4,4],["Concepción",-36.827,-73.05,5],["Talcahuano",-36.72,-73.12,5],["Hualpén",-36.79,-73.09,5],["San Pedro de la Paz",-36.84,-73.11,5],["Chiguayante",-36.92,-73.03,5],["Penco",-36.74,-72.99,5],["Tomé",-36.62,-72.96,5],["Hualqui",-36.97,-72.94,5],["Coronel",-37.03,-73.15,5],["Lota",-37.09,-73.16,5],["Santa Juana",-37.17,-72.94,5],["Florida",-36.82,-72.66,5],["Arauco",-37.25,-73.32,5],["Curanilahue",-37.48,-73.35,5],["Lebu",-37.61,-73.65,5],["Los Álamos",-37.67,-73.4,5],["Cañete",-37.8,-73.4,5],["Contulmo",-38.0,-73.23,5],["Tirúa",-38.33,-73.5,5],["Los Ángeles",-37.4697,-72.3537,5],["Cabrero",-37.03,-72.4,5],["Yumbel",-37.1,-72.55,5],["Laja",-37.28,-72.71,5],["San Rosendo",-37.27,-72.73,5],["Nacimiento",-37.5,-72.67,5],["Negrete",-37.59,-72.55,5],["Mulchén",-37.72,-72.24,5],["Santa Bárbara",-37.67,-72.02,5],["Quilleco",-37.47,-71.97,5],["Tucapel",-37.29,-71.95,5],["Quilaco",-37.68,-71.97,5],["Antuco",-37.33,-71.68,5],["Alto Biobío",-37.9,-71.3,5],["Angol",-37.795,-72.7164,6],["Renaico",-37.67,-72.58,6],["Collipulli",-37.95,-72.43,6],["Ercilla",-38.05,-72.37,6],["Victoria",-38.23,-72.33,6],["Traiguén",-38.25,-72.67,6],["Lumaco",-38.16,-72.91,6],["Purén",-38.03,-73.07,6],["Los Sauces",-37.97,-72.83,6],["Curacautín",-38.44,-71.89,6],["Lonquimay",-38.43,-71.23,6],["Lautaro",-38.53,-72.44,6],["Galvarino",-38.4,-72.78,6],["Perquenco",-38.42,-72.37,6],["Temuco",-38.739,-72.599,6],["Padre Las Casas",-38.77,-72.6,6],["Vilcún",-38.67,-72.23,6],["Cholchol",-38.6,-72.85,6],["Nueva Imperial",-38.74,-72.95,6],["Carahue",-38.71,-73.17,6],["Freire",-38.95,-72.62,6],["Pitrufquén",-38.98,-72.64,6],["Gorbea",-39.1,-72.67,6],["Toltén",-39.22,-73.23,6],["Cunco",-38.93,-72.03,6],["Melipeuco",-38.85,-71.7,6],["Villarrica",-39.285,-72.228,6],["Pucón",-39.28,-71.98,6],["Loncoche",-39.37,-72.63,6],["Curarrehue",-39.36,-71.58,6],["Teodoro Schmidt",-38.98,-73.08,6],["Saavedra",-38.78,-73.4,6],["Valdivia",-39.814,-73.246,7],["Corral",-39.89,-73.43,7],["Lanco",-39.43,-72.77,7],["Mariquina",-39.54,-72.96,7],["Máfil",-39.65,-72.95,7],["Los Lagos",-39.85,-72.81,7],["Paillaco",-40.07,-72.87,7],["Panguipulli",-39.64,-72.33,7],["Futrono",-40.13,-72.39,7],["La Unión",-40.29,-73.08,7],["Río Bueno",-40.33,-72.95,7],["Lago Ranco",-40.31,-72.5,7],["Osorno",-40.5739,-73.1335,8],["Puyehue",-40.67,-72.6,8],["San Pablo",-40.4,-73.0,8],["San Juan de la Costa",-40.5,-73.4,8],["Río Negro",-40.78,-73.22,8],["Purranque",-40.91,-73.16,8],["Puerto Octay",-40.97,-72.88,8],["Fresia",-41.15,-73.42,8],["Frutillar",-41.12,-73.05,8],["Llanquihue",-41.26,-73.01,8],["Puerto Varas",-41.32,-72.99,8],["Puerto Montt",-41.4717,-72.9369,8],["Cochamó",-41.49,-72.31,8],["Calbuco",-41.77,-73.13,8],["Maullín",-41.62,-73.6,8],["Los Muermos",-41.4,-73.46,8],["Ancud",-41.87,-73.83,8],["Quemchi",-42.14,-73.47,8],["Castro",-42.48,-73.76,8],["Dalcahue",-42.38,-73.65,8],["Chonchi",-42.62,-73.77,8],["Quellón",-43.12,-73.62,8],["La Serena",-29.9,-71.25,9],["Coquimbo",-29.95,-71.34,9],["Ovalle",-30.6,-71.2,9],["Illapel",-31.63,-71.17,9],["Los Vilos",-31.91,-71.51,9],["Salamanca",-31.78,-70.97,9],["Coihaique",-45.57,-72.07,9],["Punta Arenas",-53.16,-70.91,9],["Copiapó",-27.37,-70.33,9],["Antofagasta",-23.65,-70.4,9],["Iquique",-20.21,-70.15,9],["Arica",-18.48,-70.31,9],["Putaendo",-32.63,-70.72,0],["El Tabo",-33.45,-71.67,0],["Curaco de Vélez",-42.44,-73.59,8],["Puqueldón",-42.6,-73.65,8],["Queilén",-42.88,-73.47,8],["Quinchao",-42.47,-73.5,8],["Hualaihué",-41.97,-72.7,8],["Chaitén",-42.92,-72.71,8],["Futaleufú",-43.18,-71.87,8],["Palena",-43.62,-71.8,8],["Aysén",-45.4,-72.7,9]]};
+const REG = DAT.regiones, NREG = REG.length - 1, ALIAS = DAT.alias;
+const nk = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/[.;:]/g, " ").replace(/\b(comuna|ciudad|region)\b/g, " ").replace(/\s+/g, " ").trim();
+const COM = DAT.comunas.map((p, i) => ({ i, n: p[0], k: nk(p[0]), lat: +p[1], lon: +p[2], g: +p[3] }));
+const PORK = {}; COM.forEach(c => { PORK[c.k] = c; });
+function geo(raw) {
+  const segs = String(raw || "").split(/[,\/]/).map(nk).filter(Boolean);
+  for (const k of segs) { const c = PORK[ALIAS[k] || k]; if (c) return c; }
+  return null;
+}
+/* ================= utilidades ================= */
+const $ = id => document.getElementById(id);
+const N = (v, d = 1) => v.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
+const mm = v => N(v / 1e6, 1), CLP = v => (v < 0 ? "−$" : "$") + Math.round(Math.abs(v)).toLocaleString("es-CL");
+const pct = (a, b) => b > 0 ? (a / b - 1) * 100 : null;
+const sg = p => p == null ? "nuevo" : (p >= 0 ? "+" : "−") + N(Math.abs(p), 1) + "%";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const U = s => String(s).replace(/(-?\d*\.?\d+)rem/g, "calc($1*var(--u))");   /* 1 rem = tamaño base del panel (--u) */
+const dim = (y, m) => new Date(y, m, 0).getDate();
+const k2 = (y, m, d) => y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+const hab = (y, m, d) => { const w = new Date(y, m - 1, d).getDay(); return w !== 0 && w !== 6 && !FER.has(k2(y, m, d)); };
+const habiles = (y, m, d1, d2) => { let n = 0; for (let d = d1; d <= d2; d++) if (hab(y, m, d)) n++; return n; };
+const addM = (ym, n) => { const t = Math.floor(ym / 100) * 12 + (ym % 100 - 1) + n; return Math.floor(t / 12) * 100 + t % 12 + 1; };
+const MESN = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], MESL = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const ymTxt = ym => MESL[ym % 100 - 1] + " " + Math.floor(ym / 100);
+const nom1 = t => nk(t).split(" ")[0];
+const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
+const lsS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const RM = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+/* ================= datos de la app ================= */
+const HB = () => window.hwfBi || null;
+function baseApp() { try { const h = HB(); return h && h.base ? h.base() : null; } catch (e) { return null; } }
+let PR = null;
+function preparar() {
+  const B = baseApp(); if (!B || !Array.isArray(B.rows) || !B.rows.length || !Array.isArray(B.clientes)) return null;
+  if (PR && PR.B === B && PR.n === B.rows.length && PR.nc === B.clientes.length) return PR;
+  const V = B.vend || [], tv = V.indexOf(TIENDA), anioB = B.anio || new Date().getFullYear();
+  const ci = B.clientes.map((c, i) => { const raw = String((Array.isArray(B.comunaN) && B.comunaN.length === B.clientes.length && B.comunaN[i]) || c[1] || "").trim(),   /* BASE.comunaN (script 2026-12-09.4): comuna oficial; si no viene, el texto libre del informe */ g = geo(raw), nombre = String(c[0] || "");
+    return { nombre, raw, g, tienda: /CLIENTE BOLETA/i.test(nombre), rut: String(c[4] || ""), nk: nk(nombre),
+      gk: g && g.g < NREG ? "c" + g.i : "u:" + (g ? nk(g.n) : nk(raw) || "(sin comuna)"), lb: g ? g.n : raw ? raw : "(sin comuna)", fuera: !!(g && g.g >= NREG) }; });
+  const por = {}, info = (() => { try { const h = HB(); return h && h.info ? h.info() : []; } catch (e) { return []; } })();
+  const porT = {};   /* tienda = vendedor «Tienda Hellywoof» o cliente «CLIENTE BOLETA» (misma definición del resto de las apps); distribuidora = todo lo demás */
+  for (const r of B.rows) { const c = ci[r[0]]; if (!c) continue; const ym = (r[8] || anioB) * 100 + r[2]; if (c.tienda || r[7] === tv) (porT[ym] = porT[ym] || []).push(r); else (por[ym] = por[ym] || []).push(r); }
+  const ord = o => Object.keys(o).map(Number).sort((a, b) => b - a), meses = ord(por), mesesT = ord(porT), mesesA = ord(Object.assign({}, por, porT));
+  const cs = String(B.corte || ""), corte = { y: +cs.slice(0, 4) || anioB, m: +cs.slice(5, 7) || 1, d: +cs.slice(8, 10) || 28 }; corte.ym = corte.y * 100 + corte.m;
+  const cl = {}; ci.forEach((c, i) => { if (c.rut) cl[c.rut.replace(/[^0-9kK]/g, "").toUpperCase()] = i; });
+  PR = { B, n: B.rows.length, nc: B.clientes.length, V, tv, ci, por, porT, porA: {}, meses, mesesT, mesesA, hayT: mesesT.length > 0, corte, info, anioB, cl };
+  return PR;
+}
+const ST = { ym: 0, v: -1, c: null, mb: "pv", view: "full", sc: "total" };   /* sc = alcance: total (distribuidora + tienda; por defecto: son canales complementarios que se suman), dist (solo distribuidora, sin tienda), tienda (solo tienda) */
+/* días de apertura de la tienda = todos los días salvo los irrenunciables: MISMA lista que av2DiasTienda (patch_avance, cuadro «Avance del mes») */
+const IRR_T = ["01-01", "05-01", "09-18", "09-19", "12-25"];
+const abre = (m, d) => !IRR_T.includes(String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"));
+const SCN = { dist: "Distribuidora", total: "Total", tienda: "Tienda" };
+let LAST = null;
+/* ================= cálculo ================= */
+function agg() {
+  const P = PR, B = P.B, S = ST, ym = S.ym, y = Math.floor(ym / 100), m = ym % 100, act = ym === P.corte.ym, cut = act ? P.corte.d : dim(y, m);
+  const pm = addM(ym, -1), prior = [addM(ym, -1), addM(ym, -2), addM(ym, -3)], nPrior = Math.max(1, prior.filter(k => P.por[k]).length);
+  const G = {}, grp = (c) => G[c.gk] || (G[c.gk] = { gk: c.gk, lb: c.lb, fuera: c.fuera, v: 0, pv: 0, hab: 0, sum: {}, sv: {}, cli: new Set() });
+  const sc = { v: 0, pv: 0, cost: 0, pcost: 0, day: {}, dcost: {}, cli: {}, pcli: {}, br: {}, nuevoV: 0, vD: 0, vT: 0, costD: 0, costT: 0, pvD: 0, pvT: 0, pcostD: 0, pcostT: 0 };
+  const tien = { v: 0, pv: 0, day: {} };   /* venta de la tienda del mes (punto aparte del mapa; no depende del filtro de comuna) */
+  const rowsOf = mk => S.sc === "dist" ? P.por[mk] : S.sc === "tienda" ? P.porT[mk] : (P.porA[mk] || (P.porA[mk] = (P.por[mk] || []).concat(P.porT[mk] || [])));
+  const vend = {}, act4 = {}, last = {}; let totV = 0, totAll = 0;
+  const brK = r => { const x = P.info[r[1]]; return x ? (S.mb === "ma" ? x.ma : x.pv) || "Sin dato" : "Sin dato"; };
+  const meses = [ym].concat(prior);
+  for (const mk of meses) {
+    const rows = rowsOf(mk); if (!rows) continue; const isCur = mk === ym, isPrev = mk === pm;
+    for (const r of rows) {
+      const c = P.ci[r[0]], v = +r[5] || 0, d = r[3] || 1, vi = r[7], esT = c.tienda || vi === P.tv, cu = (+r[4] || 0) * (+r[6] || 0);
+      const vOk = esT ? S.v < 0 : (S.v < 0 || vi === S.v), cOk = esT ? S.c == null : (S.c == null || c.gk === S.c);   /* la tienda no tiene vendedor ni comuna: con filtro de vendedor o de comuna queda fuera */
+      if (isCur) { if (d > cut) continue;
+        if (!esT) { const g = grp(c); g.sv[vi] = (g.sv[vi] || 0) + v; totAll += v;
+          if (cOk) vend[vi] = (vend[vi] || 0) + v;
+          if (vOk) { totV += v; g.v += v; g.sum[r[0]] = (g.sum[r[0]] || 0) + v; }
+          if (v > 0) { const f = ym * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; } }
+        else if (S.v < 0) { tien.v += v; tien.day[d] = (tien.day[d] || 0) + v; }
+        if (vOk && cOk) { sc.v += v; sc.cost += cu; sc.day[d] = (sc.day[d] || 0) + v; sc.dcost[d] = (sc.dcost[d] || 0) + cu; if (esT) { sc.vT += v; sc.costT += cu; } else { sc.vD += v; sc.costD += cu; sc.cli[r[0]] = (sc.cli[r[0]] || 0) + v; }
+          const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.v += v; o.c += cu; } }
+      else if (esT) { if (isPrev && d <= cut) { if (S.v < 0) tien.pv += v; if (vOk && cOk) { sc.pv += v; sc.pcost += cu; sc.pvT += v; sc.pcostT += cu; const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.pv += v; } } }
+      else { const g = grp(c);
+        if (vOk) { g.hab += v; if (cOk) act4[r[0]] = (act4[r[0]] || 0) + v; }
+        if (v > 0) { const f = mk * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; }
+        if (isPrev && d <= cut && vOk) { g.pv += v; if (cOk) { sc.pv += v; sc.pcost += cu; sc.pvD += v; sc.pcostD += cu; sc.pcli[r[0]] = (sc.pcli[r[0]] || 0) + v; const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.pv += v; } } }
+    }
+  }
+  Object.values(G).forEach(g => { g.hab = g.hab / nPrior; });
+  /* clientes: con compra (venta neta > 0 en el mes) y activos (venta neta > 0 en el mes o en el promedio de los 3 anteriores) */
+  Object.keys(sc.cli).forEach(k => { act4[k] = (act4[k] || 0) + sc.cli[k]; });
+  const conCompra = Object.values(sc.cli).filter(v => v > 0).length, conCompraPrev = Object.values(sc.pcli).filter(v => v > 0).length, activos = Object.values(act4).filter(v => v > 0).length;
+  /* documentos con venta: BASE.docsCD = [[cliente, aaaammdd, aaaammdd…]] (script 2026-12-09.4; permite ticket por comuna) o, si no viene, BASE.vdia [aaaammdd, vendedor, documentos sin NC, neto contado] */
+  let docsD = 0, pdocsD = 0, docsT = 0, pdocsT = 0, hayDocs = false, porComuna = false; const docDiaD = {}, docDiaT = {};
+  if (S.sc !== "tienda") {
+    if (Array.isArray(B.docsCD) && B.docsCD.length && S.v < 0) { porComuna = hayDocs = true;
+      B.docsCD.forEach(x => { const c = P.ci[x[0]]; if (!c || c.tienda || (S.c != null && c.gk !== S.c)) return; for (let k = 1; k < x.length; k++) { const f = +x[k], fm = Math.floor(f / 100), fd = f % 100;
+        if (fm === ym && fd <= cut) { docsD++; docDiaD[fd] = (docDiaD[fd] || 0) + 1; } else if (fm === pm && fd <= cut) pdocsD++; } }); }
+    else (B.vdia || []).forEach(x => { if (x[1] === P.tv || (S.v >= 0 && x[1] !== S.v)) return; const f = +x[0], fm = Math.floor(f / 100), fd = f % 100; if (x[2]) hayDocs = true;
+      if (fm === ym && fd <= cut) { docsD += +x[2] || 0; docDiaD[fd] = (docDiaD[fd] || 0) + (+x[2] || 0); } else if (fm === pm && fd <= cut) pdocsD += +x[2] || 0; }); }
+  if (S.sc !== "dist" && S.v < 0 && S.c == null && P.tv >= 0) (B.vdia || []).forEach(x => { if (x[1] !== P.tv) return; const f = +x[0], fm = Math.floor(f / 100), fd = f % 100; if (x[2]) hayDocs = true;   /* documentos de la tienda: BASE.vdia del vendedor «Tienda Hellywoof» */
+    if (fm === ym && fd <= cut) { docsT += +x[2] || 0; docDiaT[fd] = (docDiaT[fd] || 0) + (+x[2] || 0); } else if (fm === pm && fd <= cut) pdocsT += +x[2] || 0; });
+  const docs = docsD + docsT, pdocs = pdocsD + pdocsT, docDia = {}; [docDiaD, docDiaT].forEach(o => Object.keys(o).forEach(k => { docDia[k] = (docDia[k] || 0) + o[k]; }));
+  /* metas y pendientes */
+  const h = HB(); let metaD = 0; try { metaD = (h && h.meta ? h.meta(y, m) : 0) || 0; } catch (e) {}
+  const MT = (() => { try { if (typeof METAS !== "undefined" && METAS && METAS.mes === m && METAS.anio === y && METAS.metas) return METAS.metas; } catch (e) {} return Number(B.metaMes) === m && (!B.anio || B.anio === y) ? B.metas || null : null; })();
+  const nameV = i => P.V[i];
+  const metaV = i => MT && MT[nameV(i)] > 0 ? +MT[nameV(i)] : 0;
+  const libre = S.v < 0 && S.c == null;   /* la tienda no tiene vendedor ni comuna: solo entra al avance y a la proyección sin esos filtros */
+  const cotsAll = act ? (B.cots || []) : [], cots = cotsAll.filter(c => nom1(c[4]) !== nom1(TIENDA)), cotsT = cotsAll.filter(c => nom1(c[4]) === nom1(TIENDA));
+  const cliPorNombre = (() => { const o = {}; P.ci.forEach((c, i) => { o[c.nk] = i; }); return o; })();
+  const cotOk = c => { if (S.c != null) { const i = cliPorNombre[nk(c[2])]; if (i == null || P.ci[i].gk !== S.c) return false; } return true; };
+  const cotV = (c, vi) => nom1(c[4]) === nom1(nameV(vi));
+  const pendD = S.sc === "tienda" ? 0 : cots.filter(c => cotOk(c) && (S.v < 0 || cotV(c, S.v))).reduce((a, c) => a + (+c[7] || 0), 0);
+  const pendT = S.sc !== "dist" && libre ? cotsT.reduce((a, c) => a + (+c[7] || 0), 0) : 0, pend = pendD + pendT;
+  const vendIdx = P.V.map((n, i) => i).filter(i => i !== P.tv);
+  const pendV = {}; vendIdx.forEach(i => { pendV[i] = cots.filter(c => cotOk(c) && cotV(c, i)).reduce((a, c) => a + (+c[7] || 0), 0); });
+  const metaT = MT ? Object.entries(MT).filter(([k]) => /tienda|hellywoof/i.test(k)).reduce((t, [, v]) => t + (Number(v) || 0), 0) : 0;   /* misma regla que «Avance del mes» (patch_avance) */
+  const meta = S.sc === "tienda" ? metaT : S.c != null ? 0 : S.v >= 0 ? metaV(S.v) : S.sc === "total" ? metaD + metaT : metaD;
+  /* días del gráfico: distribuidora = hábiles (Chile); tienda y total = días de apertura (todos salvo irrenunciables) */
+  const dmm = dim(y, m), H = []; for (let d = 1; d <= dmm; d++) if (S.sc === "dist" ? hab(y, m, d) : abre(m, d)) H.push(d);
+  const tot = H.length, tr = act ? H.filter(d => d <= cut).length : tot, ritmo = tr ? (S.sc === "dist" ? sc.vD : sc.v) / tr : 0;
+  /* proyección de cierre = SOLO facturado: distribuidora al ritmo de días hábiles; tienda al ritmo de días de apertura; total = suma de las dos (nunca pendientes) */
+  const totD = habiles(y, m, 1, dmm), trD = act ? habiles(y, m, 1, cut) : totD, totT = H.length ? Array.from({ length: dmm }, (_, i) => i + 1).filter(d => abre(m, d)).length : 0, trT = act ? Array.from({ length: Math.min(cut, dmm) }, (_, i) => i + 1).filter(d => abre(m, d)).length : totT;
+  const projD = S.sc === "tienda" ? 0 : act ? (trD ? sc.vD / trD * totD : sc.vD) : sc.vD, projT = S.sc === "dist" ? 0 : act ? (trT ? sc.vT / trT * totT : sc.vT) : sc.vT, proy = projD + projT;
+  /* cuadratura: círculos (comunas ubicadas en el mapa) + sin ubicar + punto de la tienda = venta del mes del alcance (con el filtro de vendedor) */
+  const tienV = S.sc === "dist" ? 0 : tien.v;
+  const loc = Object.values(G).filter(g => g.gk[0] === "c"), unl = Object.values(G).filter(g => g.gk[0] === "u").sort((a, b) => b.v - a.v);
+  const circ = loc.reduce((a, g) => a + g.v, 0), sin = unl.reduce((a, g) => a + g.v, 0);
+  return { ym, y, m, act, cut, pm, scope: S.sc, G, sc, vend, last, totV, totAll, circ, sin, loc, unl, conCompra, conCompraPrev, activos, docs, pdocs, docsD, pdocsD, docsT, pdocsT, hayDocs, porComuna, docDia, metaD, metaT, MT, metaV, meta, pend, pendD, pendT, pendV, vendIdx, tot, tr, ritmo, proy, projD, projT, totD, trD, totT, trT, H, nPrior,
+    tien: { v: tienV, pv: S.sc === "dist" ? 0 : tien.pv, day: tien.day },
+    cuadra: { circ, sin, tien: tienV, tot: totV + tienV, dif: Math.round(circ + sin + tienV - (totV + tienV)) } };
+}
+/* clase de color de un círculo: sube / plano / baja según variación, solo sobre el mínimo de venta */
+function clsCom(g) { const mx = Math.max(g.v, g.pv); if (mx < UMBRAL_MIN) return "nd"; if (g.pv <= 0) return "up"; const p = (g.v / g.pv - 1) * 100; return p >= UMBRAL_PCT ? "up" : p <= -UMBRAL_PCT ? "dn" : "fl"; }
+function clsP(p) { return p == null ? "up" : p >= UMBRAL_PCT ? "up" : p <= -UMBRAL_PCT ? "dn" : "fl"; }
+const arrow = c => c === "up" ? "▲" : c === "dn" ? "▼" : "▬";
+/* ================= estilos ================= */
+const CSS = `
+#hwfd{--u:clamp(11px,.68vw,14px);font-size:var(--u);--bg:#04141E;--bg2:#072B3F;--pn:rgba(11,49,71,.58);--pn-s:rgba(16,66,94,.55);--bd:rgba(128,198,201,.20);--bd2:rgba(128,198,201,.42);--tx:#EEF7FA;--mut:#8FB6C4;--dim:#5E8497;--t:#80C6C9;--t2:#4DB3BA;--up:#3DE0A0;--fl:#F5BE4F;--dn:#FF6B6B;--nd:#7C97A5;--warn:#FF8A5B;--ocean:#05202F;--land:#0F4562;--r0:#124C6C;--r1:#0F4361;--arg:#082637;--line:rgba(128,198,201,.10);--rg:rgba(128,198,201,.16);--glass-hi:rgba(255,255,255,.07);--sh:0 10px 30px rgba(0,0,0,.35);--grid:rgba(128,198,201,.045);--glow:.9;--tk:rgba(4,20,30,.8);--f:Inter,"Inter var","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color-scheme:dark}
+#hwfd[data-theme=light]{--bg:#E4EDF2;--bg2:#F4F8FA;--pn:rgba(255,255,255,.78);--pn-s:rgba(255,255,255,.9);--bd:rgba(11,49,71,.13);--bd2:rgba(11,49,71,.3);--tx:#0B2230;--mut:#4F6877;--dim:#7D95A3;--t:#1B8D95;--t2:#14727A;--up:#13935D;--fl:#B87708;--dn:#D23B3B;--nd:#8397A3;--warn:#D2562B;--ocean:#D3E5EF;--land:#F8FBFC;--r0:#F1F6F8;--r1:#E7EFF3;--arg:#E4EBEF;--line:rgba(11,49,71,.08);--rg:rgba(11,49,71,.14);--glass-hi:rgba(255,255,255,.9);--sh:0 8px 22px rgba(11,49,71,.10);--grid:rgba(11,49,71,.05);--glow:.35;--tk:rgba(255,255,255,.85);color-scheme:light}
+#hwfd{position:fixed;inset:0;z-index:9500;overflow:hidden;font-family:var(--f);color:var(--tx);font-feature-settings:"tnum","cv11","ss01";font-variant-numeric:tabular-nums;line-height:1.3;background:radial-gradient(1200px 700px at 12% -10%,var(--bg2),transparent 60%),radial-gradient(900px 600px at 100% 100%,rgba(77,179,186,.13),transparent 60%),var(--bg)}
+#hwfd *{box-sizing:border-box}
+#hwfd::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 40%,#000 30%,transparent 85%)}
+.hd-app{position:relative;height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.55rem;padding:.6rem .75rem .5rem}
+.hd-hd{display:flex;align-items:center;gap:.8rem;min-width:0}
+.hd-logo{display:flex;align-items:center;gap:.55rem;font-weight:800;letter-spacing:-.01em;font-size:1.25rem;white-space:nowrap}
+.hd-logo i{width:1.7rem;height:1.7rem;border-radius:.55rem;background:linear-gradient(135deg,var(--t),#2B7C9A);display:grid;place-items:center;box-shadow:0 0 18px rgba(128,198,201,.45);color:#04202e;font-style:normal;font-size:.9rem;font-weight:900}
+.hd-logo small{display:block;font-size:.66rem;font-weight:600;color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
+.hd-ctl{display:flex;align-items:center;gap:.5rem;margin-left:auto}
+.hd-ctl label{font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700;display:grid;gap:.1rem}
+.hd-ctl select,.hd-btn{background:var(--pn-s);color:var(--tx);border:1px solid var(--bd);border-radius:.55rem;padding:.3rem .55rem;font-weight:650;font-size:.8rem;font-family:inherit;cursor:pointer;backdrop-filter:blur(8px);transition:border-color .2s,background .2s}
+.hd-ctl select:hover,.hd-btn:hover{border-color:var(--bd2)}
+.hd-seg{display:inline-flex;border:1px solid var(--bd);border-radius:.55rem;overflow:hidden;background:var(--pn-s)}
+.hd-seg button{border:0;background:none;color:var(--mut);padding:.32rem .6rem;font-size:.74rem;font-weight:700;font-family:inherit;cursor:pointer;transition:all .2s}
+.hd-seg button[aria-pressed=true]{background:linear-gradient(135deg,var(--t),var(--t2));color:#03202c}
+.hd-chipf{display:none;align-items:center;gap:.35rem;background:rgba(128,198,201,.16);border:1px solid var(--bd2);border-radius:99px;padding:.2rem .35rem .2rem .7rem;font-size:.78rem;font-weight:700;white-space:nowrap}
+.hd-chipf.on{display:inline-flex}.hd-chipf button{border:0;background:var(--t);color:#04202e;width:1.2rem;height:1.2rem;border-radius:50%;cursor:pointer;font-weight:900;line-height:1;padding:0}
+.hd-pn{position:relative;background:var(--pn);border:1px solid var(--bd);border-radius:.8rem;display:flex;flex-direction:column;min-height:0;min-width:0;backdrop-filter:blur(14px) saturate(1.3);box-shadow:var(--sh),inset 0 1px 0 var(--glass-hi)}
+.hd-pn::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,rgba(128,198,201,.10),transparent 35%);opacity:var(--glow)}
+.hd-pn h3{margin:0;padding:.5rem .75rem .15rem;font-size:.7rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:.4rem;white-space:nowrap;overflow:hidden}
+.hd-pn h3 em{font-style:normal;margin-left:auto;font-weight:600;letter-spacing:0;text-transform:none;color:var(--dim);font-size:.68rem;overflow:hidden;text-overflow:ellipsis}
+.hd-bd{flex:1;min-height:0;position:relative;overflow:hidden;padding:.15rem .75rem .55rem}
+.hd-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.55rem}
+.hd-k{position:relative;padding:.55rem .8rem .5rem;display:grid;grid-template-columns:1fr auto;align-items:center;gap:.1rem .5rem;overflow:hidden}
+.hd-k::before{content:"";position:absolute;left:0;top:.7rem;bottom:.7rem;width:3px;border-radius:3px;background:linear-gradient(var(--t),transparent);box-shadow:0 0 12px var(--t)}
+.hd-kl{grid-column:1/-1;font-size:.64rem;font-weight:750;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-kv{font-size:clamp(1.5rem,2.05vw,2.3rem);font-weight:800;letter-spacing:-.025em;line-height:1.05;white-space:nowrap}
+.hd-ks{grid-column:1;font-size:.7rem;color:var(--mut);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-kg{grid-column:2;grid-row:2/4;width:clamp(3.3rem,4.6vw,5.4rem);height:clamp(2.6rem,3.2vw,3.6rem)}
+.hd-kg svg{width:100%;height:100%;overflow:visible}
+.hd-cp{display:inline-flex;align-items:center;gap:.15rem;border-radius:99px;padding:0 .4rem;font-weight:750;font-size:.68rem}
+.hd-cp.up{color:var(--up);background:rgba(61,224,160,.13)}.hd-cp.dn{color:var(--dn);background:rgba(255,107,107,.13)}.hd-cp.fl{color:var(--fl);background:rgba(245,190,79,.13)}.hd-cp.nd{color:var(--nd);background:rgba(124,151,165,.14)}
+.ring-t{font-size:.62rem;font-weight:800;fill:var(--tx)}
+.hd-main{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,52fr) minmax(0,24fr);gap:.55rem;min-height:0}
+.hd-col{display:flex;flex-direction:column;gap:.55rem;min-height:0}
+.hd-row{display:grid;align-items:center;gap:.45rem;padding:.12rem .25rem;border-radius:.4rem;cursor:pointer;font-size:.75rem;transition:background .2s}
+.hd-row:hover{background:rgba(128,198,201,.10)}.hd-row.sel{background:rgba(128,198,201,.2);box-shadow:inset 0 0 0 1px var(--bd2)}.hd-row.dim{opacity:.42}
+.hd-rk,.hd-mc,.hd-sc{height:1.45rem}
+.hd-rk{grid-template-columns:5.4rem minmax(0,1fr) 3.5rem 3rem}
+.hd-nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.hd-tr{height:.55rem;border-radius:.3rem;background:rgba(128,198,201,.09);position:relative}
+.hd-tr>i{position:absolute;left:0;top:0;bottom:0;border-radius:.3rem;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--t)) 45%,transparent),var(--c,var(--t)));box-shadow:0 0 10px color-mix(in srgb,var(--c,var(--t)) 50%,transparent);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.hd-tr>b{position:absolute;top:-.2rem;bottom:-.2rem;width:2px;background:var(--tx);border-radius:2px;box-shadow:0 0 6px var(--tx)}
+.hd-tr>u{position:absolute;left:0;top:0;bottom:0;border-radius:.3rem;background:repeating-linear-gradient(135deg,rgba(128,198,201,.45) 0 3px,rgba(128,198,201,.12) 3px 6px);transition:all .6s}
+.hd-v{text-align:right;font-weight:700}.hd-d{text-align:right;font-weight:700;font-size:.7rem}
+.up{color:var(--up)}.dn{color:var(--dn)}.fl{color:var(--fl)}.nd{color:var(--nd)}
+.hd-vd{grid-template-columns:6.6rem minmax(0,1fr) 5.4rem}#hd-bVend{display:flex;flex-direction:column}#hd-bVend .hd-row{flex:1;max-height:2.7rem;min-height:1.2rem}
+.hd-mc{grid-template-columns:6rem minmax(0,1fr) 3.4rem 2.6rem}
+.hd-sc{grid-template-columns:minmax(0,1fr) 2.6rem 3.4rem 3.6rem;font-size:.74rem}
+.hd-hint{font-size:.64rem;color:var(--dim)}
+.hd-lg{display:flex;gap:.8rem;flex-wrap:wrap;font-size:.64rem;color:var(--mut);margin-bottom:.2rem}.hd-lg i{display:inline-block;width:.7rem;height:.45rem;border-radius:2px;margin-right:.25rem;vertical-align:middle}
+.hd-cob{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:.45rem}
+.hd-cob div b{display:block;font-size:1.35rem;font-weight:800;letter-spacing:-.02em}.hd-cob span{font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:700}
+.hd-stk{display:flex;height:.7rem;border-radius:.4rem;overflow:hidden;gap:2px;margin-bottom:.35rem}.hd-stk i{display:block;transition:flex .6s}
+.hd-mp .hd-bd{padding:0}
+#hd-mapbox{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:radial-gradient(ellipse at 40% 45%,color-mix(in srgb,var(--ocean) 60%,#0a4a6a) 0,var(--ocean) 70%)}
+#hd-map{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;display:block}
+.hd-mt{position:absolute;left:.9rem;top:.7rem;z-index:3;pointer-events:none}.hd-mt b{font-size:1rem;font-weight:800;letter-spacing:-.01em;display:block}.hd-mt span{font-size:.7rem;color:var(--mut)}
+.hd-zm{position:absolute;right:.7rem;top:.65rem;z-index:3;display:flex;gap:.35rem;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+.hd-zm button{border:1px solid var(--bd);background:var(--pn-s);color:var(--mut);backdrop-filter:blur(8px);border-radius:99px;font-size:.68rem;font-weight:700;font-family:inherit;padding:.2rem .6rem;cursor:pointer;transition:all .2s}
+.hd-zc{position:absolute;left:.7rem;top:3.7rem;z-index:3;display:flex;gap:.35rem;align-items:center}
+.hd-zc button{border:1px solid var(--bd);background:var(--pn-s);color:var(--tx);backdrop-filter:blur(8px);border-radius:.55rem;font-size:.8rem;font-weight:800;font-family:inherit;min-width:1.9rem;height:1.9rem;padding:0 .55rem;cursor:pointer}
+.hd-zc button[data-zb=reset]{font-size:.68rem;font-weight:700;color:var(--mut)}.hd-zc button:hover{border-color:var(--bd2)}
+#hd-mapbox{touch-action:none;cursor:grab;outline:none}#hd-mapbox.arr{cursor:grabbing}#hd-mapbox:focus-visible{box-shadow:inset 0 0 0 2px var(--t)}
+.hd-zm button[aria-pressed=true]{color:#03202c;background:var(--t);border-color:var(--t)}
+.hd-lgd,.hd-szl,.hd-ov{position:absolute;z-index:3;background:var(--pn-s);backdrop-filter:blur(10px);border:1px solid var(--bd);border-radius:.6rem;padding:.4rem .6rem;font-size:.66rem;color:var(--mut)}
+.hd-lgd{left:.8rem;bottom:.7rem;display:grid;gap:.2rem}.hd-lgd div{display:flex;align-items:center;gap:.4rem}
+.hd-lgd i{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;border:2px solid currentColor;background:color-mix(in srgb,currentColor 45%,transparent);box-shadow:0 0 8px currentColor}
+.hd-lgd i.ring{background:none;border-style:dashed;box-shadow:none;color:var(--dim)}
+.hd-szl{right:.8rem;bottom:.7rem}.hd-szl svg{display:block}
+.hd-ov{top:17%;width:12.5rem;border-radius:.7rem;padding:.5rem .6rem;box-shadow:var(--sh)}
+#hd-ovL{left:.8rem}#hd-ovR{right:.8rem}.hd-ov h5{margin:0 0 .3rem;font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:750}
+.hd-ov .hd-row{grid-template-columns:minmax(0,1fr) auto;font-size:.74rem;height:1.3rem}.hd-ov .hd-rr{grid-template-columns:5.2rem minmax(0,1fr) 2.2rem;height:1.2rem;cursor:default}
+.hd-ov .hd-su{grid-template-columns:minmax(0,1fr) auto;height:1.2rem}
+#hd-tip{position:absolute;z-index:6;pointer-events:none;background:rgba(4,20,30,.92);color:#EEF7FA;border:1px solid var(--bd2);border-radius:.6rem;padding:.55rem .7rem;font-size:.74rem;min-width:13rem;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+#hwfd[data-theme=light] #hd-tip{background:rgba(255,255,255,.96);color:#0B2230;box-shadow:0 12px 30px rgba(11,49,71,.25)}
+#hd-tip.on{opacity:1;transform:none}#hd-tip h4{margin:0 0 .3rem;font-size:.9rem;font-weight:800}#hd-tip h4 small{font-weight:600;color:var(--mut);font-size:.66rem;margin-left:.3rem}
+#hd-tip table{width:100%;border-collapse:collapse}#hd-tip td{padding:.07rem 0}#hd-tip td:last-child{text-align:right;font-weight:700}#hd-tip td:first-child{color:var(--mut)}
+.lnd{fill:var(--land);stroke:var(--bd2);stroke-width:1}.rg0{fill:var(--r0)}.rg1{fill:var(--r1)}.rgl{stroke:var(--rg);fill:none}.arg{fill:var(--arg)}.grat{stroke:var(--line)}
+.gt{fill:var(--dim);font-weight:600;opacity:.8}.rt{fill:var(--mut);opacity:.4;font-weight:800;letter-spacing:.2em}
+.flow{fill:none;stroke:var(--t);stroke-linecap:round;animation:hd-flow 1.6s linear infinite}
+.cc{cursor:pointer;transition:opacity .3s}.cc circle.b{fill:currentColor;fill-opacity:.42;stroke:currentColor;filter:drop-shadow(0 0 7px currentColor)}.cc:hover circle.b{fill-opacity:.7}
+.cc.dim{opacity:.28}.cc.selc circle.b{stroke:var(--tx);fill-opacity:.65}.cc .core{fill:currentColor;opacity:.95}
+.up-c{color:var(--up)}.fl-c{color:var(--fl)}.dn-c{color:var(--dn)}.nd-c{color:var(--nd)}
+.pop{animation:hd-pop .7s cubic-bezier(.2,1.3,.4,1) both;transform-box:fill-box;transform-origin:center}
+.pulse{fill:none;stroke:var(--up);transform-box:fill-box;transform-origin:center;animation:hd-pulse 2.6s ease-out infinite;pointer-events:none}
+.nos{fill:none;stroke:var(--dim);cursor:pointer}.nos.hl{stroke:var(--warn);animation:hd-blink 1s infinite}
+.lb{font-weight:700;fill:var(--tx);paint-order:stroke;stroke:var(--ocean);stroke-linejoin:round;pointer-events:none}
+.base{fill:#fff;stroke:var(--t);pointer-events:none}
+.hd-axl{stroke:var(--line)}.hd-tx{fill:var(--mut);font-weight:600}.hd-gx{fill:var(--dim)}
+.hd-tk{display:flex;align-items:center;height:1.9rem;background:var(--tk);border:1px solid var(--bd);border-radius:.6rem;overflow:hidden;backdrop-filter:blur(10px);font-size:.74rem}
+.hd-tag{flex:none;padding:0 .8rem;font-weight:800;font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:#03202c;background:linear-gradient(90deg,var(--t),var(--t2));height:100%;display:flex;align-items:center;gap:.4rem}
+.hd-belt{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
+.hd-run{display:inline-block;animation:hd-belt 90s linear infinite;padding-left:1rem}
+.hd-run span{margin-right:2.2rem;color:var(--mut)}.hd-run b{color:var(--tx);font-weight:700}.hd-run em{font-style:normal;color:var(--up);font-weight:700}
+.hd-clk{flex:none;padding:0 .9rem;font-weight:700;border-left:1px solid var(--bd);height:100%;display:flex;align-items:center;gap:.5rem;color:var(--tx)}
+.hd-live{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--up);animation:hd-live 2s infinite}
+.hd-modal{position:absolute;inset:0;z-index:20;background:rgba(2,10,16,.55);display:grid;place-items:center;backdrop-filter:blur(3px)}
+.hd-modal>div{background:var(--bg2);border:1px solid var(--bd2);border-radius:.9rem;padding:1rem 1.2rem;width:min(38rem,92vw);max-height:80vh;overflow:auto;box-shadow:var(--sh)}
+.hd-modal h4{margin:0 0 .4rem;font-size:1rem}.hd-modal table{width:100%;border-collapse:collapse;font-size:.8rem}.hd-modal td,.hd-modal th{padding:.25rem .3rem;border-bottom:1px solid var(--line);text-align:right}.hd-modal td:first-child,.hd-modal th:first-child{text-align:left}.hd-modal th{font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.hd-vacio{display:grid;place-items:center;height:100%;color:var(--mut);font-size:.85rem;text-align:center;padding:1rem}
+`;
+const CSS_RAW = `
+@keyframes hd-flow{to{stroke-dashoffset:-9}}
+@keyframes hd-pop{from{transform:scale(0);opacity:0}}
+@keyframes hd-pulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.3);opacity:0}}
+@keyframes hd-blink{50%{opacity:.25}}
+@keyframes hd-belt{to{transform:translateX(-50%)}}
+.hd-apb{padding:.15rem .1rem .25rem}.hd-apg{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin:.35rem 0 .2rem}.hd-ap{background:var(--pn-s);border:1px solid var(--bd);border-radius:.5rem;padding:.3rem .5rem;display:grid;gap:.05rem;min-width:0}.hd-ap b{font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);display:flex;align-items:center;gap:.3rem}.hd-ap b i{width:.55rem;height:.55rem;border-radius:2px;flex:none}.hd-ap strong{font-size:1.05rem;font-variant-numeric:tabular-nums}.hd-ap span{font-size:.66rem;color:var(--mut);white-space:nowrap}
+@keyframes hd-live{0%{box-shadow:0 0 0 0 var(--up)}70%,100%{box-shadow:0 0 0 .5em transparent}}
+@media (prefers-reduced-motion:reduce){#hwfd *,#hwfd *::before,#hwfd *::after{animation:none!important;transition:none!important}#hwfd .hd-belt{overflow:auto}}
+@media (max-width:1199px){#hwfd{display:none!important}}
+`;
+function pref(css) { return css.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => sel.split(",").map(s => { s = s.trim(); return s.indexOf("#hwfd") === 0 ? s : "#hwfd " + s; }).join(",") + "{" + body + "}"); }
+const CSSF = () => U(pref(CSS)) + CSS_RAW;
+/* ================= estructura ================= */
+const HTML = `<div class="hd-app">
+  <header class="hd-hd">
+    <div class="hd-logo"><i>H</i><div>HWF Gerencia · Panel gráfico<small id="hd-sub">total · distribuidora + tienda</small></div></div>
+    <div class="hd-ctl">
+      <span class="hd-chipf" id="hd-chipF"><span id="hd-chipT"></span><button id="hd-chipX" title="Quitar filtro" aria-label="Quitar filtro">×</button></span>
+      <label>Alcance<div class="hd-seg" id="hd-segSc"><button data-sc="total" aria-pressed="true">Total</button><button data-sc="dist" aria-pressed="false">Distribuidora</button><button data-sc="tienda" aria-pressed="false">Tienda</button></div></label>
+      <label>Marcas<div class="hd-seg" id="hd-segMb"><button data-m="pv" aria-pressed="true">Proveedor</button><button data-m="ma" aria-pressed="false">Marca</button></div></label>
+      <label>Mes<select id="hd-selMes"></select></label>
+      <label>Vendedor<select id="hd-selVend"></select></label>
+      <label>Tema<button class="hd-btn" id="hd-btnTema" type="button">Claro</button></label>
+      <label>&nbsp;<button class="hd-btn" id="hd-btnPdf" type="button" title="Descargar la vista actual en PDF (respeta filtros y tema)">PDF</button></label>
+      <label>&nbsp;<button class="hd-btn" id="hd-btnX" type="button">← Volver</button></label>
+    </div>
+  </header>
+  <section class="hd-kpis">
+    <div class="hd-pn hd-k"><div class="hd-kl">Venta del mes · facturado neto</div><div class="hd-kv"><span id="nVenta">0</span></div><div class="hd-kg" id="gVenta"></div><div class="hd-ks" id="sVenta"></div></div>
+    <div class="hd-pn hd-k"><div class="hd-kl">Avance de meta · facturado + pendientes</div><div class="hd-kv"><span id="nAv">0</span></div><div class="hd-kg" id="gAv"></div><div class="hd-ks" id="sAv"></div></div>
+    <div class="hd-pn hd-k"><div class="hd-kl">Proyección de cierre · solo facturado</div><div class="hd-kv"><span id="nPr">0</span></div><div class="hd-kg" id="gPr"></div><div class="hd-ks" id="sPr"></div></div>
+    <div class="hd-pn hd-k"><div class="hd-kl">Margen bruto</div><div class="hd-kv"><span id="nMg">0</span></div><div class="hd-kg" id="gMg"></div><div class="hd-ks" id="sMg"></div></div>
+    <div class="hd-pn hd-k"><div class="hd-kl" id="kCl">Clientes con compra</div><div class="hd-kv"><span id="nCl">0</span></div><div class="hd-kg" id="gCl"></div><div class="hd-ks" id="sCl"></div></div>
+    <div class="hd-pn hd-k"><div class="hd-kl">Ticket promedio</div><div class="hd-kv"><span id="nTk">0</span></div><div class="hd-kg" id="gTk"></div><div class="hd-ks" id="sTk"></div></div>
+  </section>
+  <div class="hd-main">
+    <aside class="hd-col">
+      <div class="hd-pn" style="flex:1.2"><h3><span id="hd-hRank">Ranking de comunas</span><em id="eRank"></em></h3><div class="hd-bd" id="hd-bRank"></div></div>
+      <div class="hd-pn" style="flex:1"><h3>Venta diaria vs ritmo necesario<em id="eDia"></em></h3><div class="hd-bd" id="hd-bDia"></div></div>
+      <div class="hd-pn" style="flex:.85"><h3>Mapa de calor · día de semana × semana<em id="eHeat"></em></h3><div class="hd-bd" id="hd-bHeat"></div></div>
+    </aside>
+    <section class="hd-pn hd-mp">
+      <div class="hd-mt"><b id="hd-mtT"></b><span id="hd-mtS"></span></div>
+      <div class="hd-zm" id="hd-zm"></div>
+      <div class="hd-zc" id="hd-zc"><button type="button" data-zb="in" title="Acercar (+)" aria-label="Acercar">+</button><button type="button" data-zb="out" title="Alejar (−)" aria-label="Alejar">−</button><button type="button" data-zb="reset" title="Volver a la vista inicial (0 o Esc)">Restablecer</button><span class="hd-hint" id="hd-zl"></span></div>
+      <div class="hd-bd"><div id="hd-mapbox" tabindex="0" role="application" aria-label="Mapa de ventas: rueda para acercar, arrastrar para mover, teclas + − 0 y flechas"><svg id="hd-map" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+      <div class="hd-ov" id="hd-ovL"></div><div class="hd-ov" id="hd-ovR"></div>
+      <div class="hd-lgd" id="hd-lgd"></div><div class="hd-szl" id="hd-szl"></div><div id="hd-tip"></div>
+    </section>
+    <aside class="hd-col">
+      <div class="hd-pn" style="flex:1"><h3><span id="hd-hVend">Venta por vendedor vs meta</span><em id="eVend">clic para filtrar</em></h3><div class="hd-bd" id="hd-bVend"></div></div>
+      <div class="hd-pn" style="flex:.85"><h3 id="hd-hMar">Top proveedores<em id="eMar"></em></h3><div class="hd-bd" id="hd-bMar"></div></div>
+      <div class="hd-pn" style="flex:.95"><h3>Cobranza<em id="eCob">vence hasta hoy + 31 y vencido</em></h3><div class="hd-bd" id="hd-bCob"></div></div>
+      <div class="hd-pn" style="flex:1.05"><h3><span id="hd-hSin">Comunas sin compra este mes</span><em id="eSin">oportunidad</em></h3><div class="hd-bd" id="hd-bSin"></div></div>
+    </aside>
+  </div>
+  <footer class="hd-tk"><div class="hd-tag"><span class="hd-live"></span><span id="hd-tkTag">Facturado reciente</span></div><div class="hd-belt"><div class="hd-run" id="hd-run"></div></div><div class="hd-clk" id="hd-clk"></div></footer>
+</div>`;
+/* ================= números animados y gráficos pequeños ================= */
+function setNum(id, to, fmt) { const el = $(id); if (!el) return; const from = el._v == null ? 0 : el._v; el._v = to; if (RM() || from === to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), dur = 900; cancelAnimationFrame(el._r); (function f(t) { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(from + (to - from) * e); if (p < 1) el._r = requestAnimationFrame(f); })(t0); }
+let UID = 0;
+function spark(arr, col, fl) { if (arr.length < 2) return ""; const id = "hg" + (++UID), mx = Math.max(...arr, 1), mn = fl ? Math.min(...arr) - (Math.max(...arr) - Math.min(...arr)) * .2 : Math.min(...arr, 0);
+  const pts = arr.map((v, i) => [i / (arr.length - 1) * 100, 28 - (v - mn) / ((mx - mn) || 1) * 24]), l = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  return `<svg viewBox="0 0 100 32" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".5"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${l} L100 32 L0 32Z" fill="url(#${id})"/><path d="${l}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 3px ${col})"/></svg>`; }
+function ring(a, b, col, txt) { const r = 17, C = 2 * Math.PI * r, id = "hr" + (++UID), A = Math.max(0, Math.min(1, a)), B = Math.max(0, Math.min(1 - A, b));
+  return `<svg viewBox="0 0 44 44"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="var(--t)"/></linearGradient></defs><circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--rg)" stroke-width="5"/>
+  ${B > 0 ? `<circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--t)" stroke-opacity=".35" stroke-width="5" stroke-dasharray="${B * C} ${C}" stroke-dashoffset="${-A * C}" transform="rotate(-90 22 22)"/>` : ""}
+  <circle cx="22" cy="22" r="${r}" fill="none" stroke="url(#${id})" stroke-width="5" stroke-linecap="round" stroke-dasharray="${A * C} ${C}" transform="rotate(-90 22 22)" style="filter:drop-shadow(0 0 3px ${col})"/><text x="22" y="25" text-anchor="middle" class="ring-t">${txt}</text></svg>`; }
+const root = () => $("hwfd");
+function inner(bd) { const cs = getComputedStyle(bd); return [bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; }
+function fitN(bd, rem, res = 0) { const rp = parseFloat(getComputedStyle(root()).fontSize); return Math.max(2, Math.floor(inner(bd)[1] / rp / rem - res / rem)); }
+const setH = (el, h) => { if (el) el.innerHTML = U(h); };
+const vacio = t => `<div class="hd-vacio">${esc(t)}</div>`;
+/* ================= render ================= */
+function render(anim) {
+  if (!root() || !PR) return; const A = LAST = agg(), S = ST, sc = A.sc, ymp = A.pm, tag = "1–" + A.cut + " " + MESN[A.m - 1], ptag = "1–" + A.cut + " " + MESN[ymp % 100 - 1];
+  const sel = S.c != null ? (A.G[S.c] ? A.G[S.c].lb : "") : "";
+  $("hd-sub").textContent = (S.sc === "dist" ? "distribuidora (sin tienda)" : S.sc === "tienda" ? "tienda Hellywoof" : "total · distribuidora + tienda") + " · datos al " + PR.corte.d + "-" + String(PR.corte.m).padStart(2, "0") + "-" + PR.corte.y;
+  /* KPIs */
+  let cum = 0; const cumA = A.H.filter(d => d <= A.cut).map(d => cum += (sc.day[d] || 0)), dv = pct(sc.v, sc.pv);
+  setNum("nVenta", sc.v, v => "$" + mm(v) + " MM");
+  setH($("sVenta"), `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptag}`); setH($("gVenta"), spark(cumA, "var(--t)"));
+  const av = sc.v + A.pend, hasMeta = A.meta > 0;
+  setNum("nAv", av, v => "$" + mm(v) + " MM");
+  setH($("sAv"), hasMeta ? `${mm(sc.v)} fact. + ${mm(A.pend)} pend. · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${mm(sc.v)} fact. + ${mm(A.pend)} pend.${S.c != null ? " · sin meta por comuna" : " · sin meta cargada"}`);
+  setH($("gAv"), ring(hasMeta ? sc.v / A.meta : 0, hasMeta ? A.pend / A.meta : 0, "var(--t2)", hasMeta ? Math.round(av / A.meta * 100) + "%" : "–"));
+  const pr = hasMeta ? A.proy / A.meta : null, pc2 = pr == null ? "nd" : pr >= 1 ? "up" : pr >= .9 ? "fl" : "dn";
+  setNum("nPr", A.proy, v => "$" + mm(v) + " MM");
+  setH($("sPr"), `${hasMeta ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + mm(A.projD) + " + tienda " + mm(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : " · mes cerrado"}`);
+  setH($("gPr"), ring(pr == null ? 0 : pr, 0, pc2 === "up" ? "var(--up)" : pc2 === "fl" ? "var(--fl)" : pc2 === "dn" ? "var(--dn)" : "var(--nd)", pr == null ? "–" : Math.round(pr * 100) + "%"));
+  const mg = sc.v ? (1 - sc.cost / sc.v) * 100 : 0, pmg = sc.pv ? (1 - sc.pcost / sc.pv) * 100 : 0, dm = mg - pmg; let cc = 0, cs = 0;
+  const mgDay = A.H.filter(d => d <= A.cut).map(d => { cs += sc.day[d] || 0; cc += sc.dcost[d] || 0; return cs ? (1 - cc / cs) * 100 : 0; });
+  setNum("nMg", mg, v => N(v, 1) + "%");
+  setH($("sMg"), `<span class="hd-cp ${sc.pv ? (Math.abs(dm) < .4 ? "fl" : dm > 0 ? "up" : "dn") : "nd"}">${sc.pv ? (dm >= 0 ? "▲ +" : "▼ −") + N(Math.abs(dm), 1) + " pp" : "sin base"}</span> vs ${ptag}`);
+  setH($("gMg"), spark(mgDay.length > 1 ? mgDay : [0, 0], "var(--fl)", 1));
+  const dc = pct(A.conCompra, A.conCompraPrev); let sN = 0; const seen = new Set(), cd = A.H.filter(d => d <= A.cut).map(d => d), cliDay = {};
+  (PR.por[A.ym] || []).forEach(r => { if ((r[3] || 1) <= A.cut && (S.v < 0 || r[7] === S.v) && (S.c == null || PR.ci[r[0]].gk === S.c) && +r[5] > 0) { const d = r[3] || 1; (cliDay[d] = cliDay[d] || new Set()).add(r[0]); } });
+  const cliS = cd.map(d => { if (cliDay[d]) cliDay[d].forEach(x => seen.add(x)); return seen.size; });
+  if (S.sc === "tienda") { $("kCl").textContent = "Días de apertura"; setNum("nCl", A.tr, v => String(Math.round(v)));
+    setH($("sCl"), `de ${A.tot} del mes · ${dMM(A.ritmo)} por día abierto`); setH($("gCl"), spark(cumA, "var(--up)")); }
+  else { $("kCl").textContent = S.sc === "total" ? "Clientes con compra · distribuidora" : "Clientes con compra"; setNum("nCl", A.conCompra, v => String(Math.round(v)));
+    setH($("sCl"), `<span class="hd-cp ${clsP(dc)}">${arrow(clsP(dc))} ${sg(dc)}</span> de ${A.activos} activos (3 meses)`);
+    setH($("gCl"), spark(cliS.length > 1 ? cliS : [0, 0], "var(--up)")); }
+  const okT = A.hayDocs && (S.c == null || A.porComuna) && A.docs > 0, tk = okT ? sc.v / A.docs : 0, ptk = A.pdocs ? sc.pv / A.pdocs : 0, dt = okT ? pct(tk, ptk) : null;
+  if (okT) setNum("nTk", tk, v => "$" + Math.round(v / 1000) + " mil"); else { const e = $("nTk"); e._v = null; e.textContent = "—"; }
+  setH($("sTk"), okT ? `<span class="hd-cp ${clsP(dt)}">${arrow(clsP(dt))} ${sg(dt)}</span> ${A.docs} docs · sin NC` : (S.c != null ? "no disponible por comuna" : "sin n.º de documentos en los datos"));
+  const tkd = A.H.filter(d => d <= A.cut).map(() => 0); setH($("gTk"), okT ? spark(ticketDia(A), "var(--t)") : "");
+  /* ranking */
+  $("hd-hRank").textContent = S.sc === "tienda" ? "Venta por día de la semana" : "Ranking de comunas";
+  if (S.sc === "tienda") rankSemana(A);
+  else {
+  const rk = A.loc.filter(g => g.v > 0).sort((a, b) => b.v - a.v), bR = $("hd-bRank"); bR.innerHTML = ""; const nR = fitN(bR, 1.45), top = rk.slice(0, nR), mx = top[0] ? top[0].v : 1;
+  setH(bR, top.length ? top.map(g => { const c = clsCom(g), p = pct(g.v, g.pv); return `<div class="hd-row hd-rk ${S.c === g.gk ? "sel" : S.c != null ? "dim" : ""}" data-gk="${g.gk}"><span class="hd-nm">${esc(g.lb)}</span><div class="hd-tr" style="--c:var(--${c})"><i style="width:${g.v / mx * 100}%"></i></div><span class="hd-v">${mm(g.v)}</span><span class="hd-d ${c}">${c === "nd" ? "–" : sg(p)}</span></div>`; }).join("") : vacio("Sin ventas en comunas ubicadas"));
+  $("eRank").textContent = top.length + " de " + rk.length + " con venta";
+  }
+  dailyChart(A); $("eDia").textContent = tag; heat(A); $("eHeat").textContent = ymTxt(A.ym);
+  /* vendedores */
+  $("hd-hVend").textContent = S.sc === "tienda" ? "Tienda · avance de la meta" : S.sc === "total" ? "Aporte por canal" : "Venta por vendedor vs meta"; $("eVend").textContent = S.sc === "tienda" ? "solo facturado y pendientes" : S.sc === "total" ? "suman el total" : "clic para filtrar";
+  if (S.sc === "tienda") panelTienda(A); else {
+  const ap = S.sc === "total" ? aportes(A) : "";
+  const bV = $("hd-bVend"), vl = A.vendIdx.map(i => ({ i, n: PR.V[i], f: A.vend[i] || 0, p: A.pendV[i] || 0, m: A.metaV(i) })).filter(x => x.f > 0 || x.m > 0 || x.p > 0).sort((a, b) => b.f - a.f);
+  const otros = (A.vend[-1] || 0) + Object.keys(A.vend).filter(k => !vl.some(x => String(x.i) === k) && +k !== PR.tv).reduce((a, k) => a + A.vend[k], 0);
+  const mxv = Math.max(1, ...vl.map(x => Math.max(x.m, x.f + x.p))) * 1.06;
+  const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6)) : vl.length;
+  setH(bV, ap + `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>pendientes</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>` +
+    (vl.slice(0, nV).map(x => { const a = x.m ? (x.f + x.p) / x.m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.trD / A.totD * 100 ? "t" : "fl";
+      return `<div class="hd-row hd-vd ${S.v === x.i ? "sel" : S.v >= 0 ? "dim" : ""}" data-v="${x.i}" title="${a == null ? "sin meta cargada para este mes" : N(a, 0) + "% de la meta (facturado + pendientes)"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
+    (vl.length > nV ? `<div class="hd-hint" style="padding:.1rem .25rem">y ${vl.length - nV} más · usa el selector «Vendedor»</div>` : "") +
+    (otros > 0 ? `<div class="hd-hint" style="padding:.1rem .25rem">Otros (sin vendedor propio): ${mm(otros)} MM</div>` : ""));
+  }
+  /* marcas / proveedores */
+  const bM = $("hd-bMar"), br = Object.entries(sc.br).map(([k, o]) => ({ k, v: o.v, m: o.v ? (1 - o.c / o.v) * 100 : 0, p: pct(o.v, o.pv) })).filter(b => b.v > 0).sort((a, b) => b.v - a.v), nM = fitN(bM, 1.45), bt = br.slice(0, nM), bmx = bt[0] ? bt[0].v : 1;
+  setH(bM, bt.length ? bt.map(b => `<div class="hd-row hd-mc" style="cursor:default"><span class="hd-nm">${esc(b.k)}</span><div class="hd-tr"><i style="width:${b.v / bmx * 100}%"></i></div><span class="hd-v">${mm(b.v)}</span><span class="hd-d ${b.m >= 25 ? "up" : b.m >= 15 ? "fl" : "dn"}" title="margen">${N(b.m, 0)}%</span></div>`).join("") : vacio("Sin ventas con proveedor"));
+  $("eMar").textContent = "venta MM · margen %"; $("hd-hMar").firstChild.textContent = S.mb === "ma" ? "Top marcas" : "Top proveedores";
+  if (S.sc === "tienda") { cobranzaTienda(); mejoresDias(A); } else { $("hd-hSin").textContent = "Comunas sin compra este mes"; $("eSin").textContent = "oportunidad"; cobranza(); sinCompra(A); }
+  $("hd-mtT").textContent = "Venta neta por comuna · " + ymTxt(A.ym);
+  $("hd-mtS").textContent = tag + (S.v >= 0 ? " · " + PR.V[S.v] : "") + " · círculo = venta neta · color = variación vs " + ptag + " (solo sobre " + CLP(UMBRAL_MIN).replace("$", "$") + ")";
+  overlays(A); drawMap(anim); legend(A);
+  $("hd-chipF").classList.toggle("on", S.c != null); if (S.c != null) $("hd-chipT").textContent = "Comuna: " + sel;
+}
+/* ================= alcance «Tienda» y «Total»: la tienda y la distribuidora son canales complementarios que se suman (Total = distribuidora + tienda) ================= */
+/* monto por día: en millones si pasa de 1 MM; si no, en miles (la tienda vende menos por día) */
+const dMM = v => Math.abs(v) >= 1e6 ? "$" + mm(v) + " MM" : "$" + Math.round(v / 1000) + " mil";
+function rankSemana(A) {
+  const nm = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"], sum = [0, 0, 0, 0, 0, 0, 0], nd = [0, 0, 0, 0, 0, 0, 0];
+  for (let d = 1; d <= A.cut; d++) { const w = (new Date(A.y, A.m - 1, d).getDay() + 6) % 7; if (abre(A.m, d)) nd[w]++; sum[w] += A.sc.day[d] || 0; }
+  const mx = Math.max(1, ...sum);
+  setH($("hd-bRank"), sum.map((v, i) => `<div class="hd-row hd-rk" style="cursor:default" title="${nd[i] ? "promedio por día abierto: " + CLP(v / nd[i]) : ""}"><span class="hd-nm">${nm[i]}</span><div class="hd-tr"><i style="width:${v / mx * 100}%"></i></div><span class="hd-v">${mm(v)}</span><span class="hd-d nd">${nd[i]} d</span></div>`).join(""));
+  $("eRank").textContent = "venta MM · días abiertos";
+}
+function panelTienda(A) {
+  const f = A.sc.v, p = A.pendT, m = A.metaT, mxv = Math.max(1, m, f + p) * 1.06, a = m ? (f + p) / m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.tr / Math.max(1, A.tot) * 100 ? "t" : "fl";
+  const dias = Object.entries(A.sc.day).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1])[0];
+  setH($("hd-bVend"), `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>pendientes</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>
+   <div class="hd-row hd-vd" style="cursor:default" title="${a == null ? "sin meta cargada para este mes" : N(a, 0) + "% de la meta (facturado + pendientes)"}"><span class="hd-nm">Tienda Hellywoof</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(f + p) / mxv * 100}%"></u><i style="width:${f / mxv * 100}%"></i>${m ? `<b style="left:${m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(f + p)}<small class="hd-hint">${m ? " / " + mm(m) : ""}</small></span></div>
+   <div class="hd-hint" style="padding:.2rem .25rem;line-height:1.5">${m ? "" : "Sin meta de la tienda cargada para este mes.<br>"}Abierta ${A.tr} de ${A.tot} días del mes (todos salvo irrenunciables) · ${dMM(A.ritmo)} por día abierto${dias ? "<br>Mejor día: " + dias[0] + " " + MESN[A.m - 1] + " · " + mm(dias[1]) + " MM" : ""}<br>No hay venta por hora en los datos de la app.</div>`);
+}
+function mejoresDias(A) {
+  $("hd-hSin").textContent = "Mejores días del mes"; $("eSin").textContent = "venta neta MM";
+  const bd = $("hd-bSin"), L = Object.entries(A.sc.day).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]), n = Math.max(1, fitN(bd, 1.45));
+  setH(bd, L.slice(0, n).map(([d, v]) => `<div class="hd-row" style="grid-template-columns:1fr auto;cursor:default;height:1.45rem"><span class="hd-nm">${d} ${MESN[A.m - 1]}</span><span class="hd-v">${mm(v)}</span></div>`).join("") || vacio("Sin ventas en el mes"));
+}
+function cobranzaTienda() { $("eCob").textContent = "—"; setH($("hd-bCob"), vacio("La tienda vende al contado: no tiene cobranza")); }
+/* «Aporte por canal»: composición del total (las partes suman 100 %); sin ranking ni flechas entre canales */
+function aportes(A) {
+  const sc = A.sc, T = sc.v || 1, pD = sc.vD / T * 100, pT = sc.vT / T * 100;
+  const mg = (v, c) => v ? N((1 - c / v) * 100, 1) + " %" : "–", tk = (v, d) => d > 0 ? "$" + Math.round(v / d / 1000) + " mil" : "–";
+  const card = (n, v, p, m, t, col) => `<div class="hd-ap"><b><i style="background:${col}"></i>${n}</b><strong>$${mm(v)} MM</strong><span>${N(p, 1)} % del total</span><span>Margen ${m}</span><span>Ticket ${t}</span></div>`;
+  return `<div class="hd-apb"><div class="hd-stk" role="img" aria-label="distribuidora ${N(pD, 1)} %, tienda ${N(pT, 1)} %"><i style="flex:${Math.max(sc.vD, 0)};background:var(--t)"></i><i style="flex:${Math.max(sc.vT, 0)};background:#F0A818"></i></div>
+   <div class="hd-apg">${card("Distribuidora", sc.vD, pD, mg(sc.vD, sc.costD), tk(sc.vD, A.docsD), "var(--t)")}${card("Tienda", sc.vT, pT, mg(sc.vT, sc.costT), tk(sc.vT, A.docsT), "#F0A818")}</div>
+   <div class="hd-hint">Total $${mm(sc.v)} MM = distribuidora + tienda${sc.vT === 0 && (ST.v >= 0 || ST.c != null) ? " · con filtro de vendedor o comuna solo cuenta la distribuidora" : ""}</div></div>`;
+}
+function ticketDia(A) { let v = 0, n = 0; return A.H.filter(d => d <= A.cut).map(d => { v += A.sc.day[d] || 0; n += A.docDia[d] || 0; return n ? v / n : 0; }); }
+function dailyChart(A) {
+  const bd = $("hd-bDia"), [w, h] = inner(bd); if (w < 10) return; const L = 34, Rr = 8, T = 14, B = 18, iw = w - L - Rr, ih = h - T - B, H = A.H, n = H.length;
+  const vals = H.map(d => d <= A.cut ? (A.sc.day[d] || 0) : null), mxv = Math.max(...vals.map(v => v || 0), A.ritmo * 1.6, 1) * 1.12, rem = n - A.tr, hasMeta = A.meta > 0;
+  const need = hasMeta ? (rem > 0 ? Math.max(0, (A.meta - A.sc.v) / rem) : A.meta / n) : 0;
+  const X = i => L + (n > 1 ? i / (n - 1) * iw : 0), Y = v => T + ih - (v / mxv) * ih, pts = vals.map((v, i) => v == null ? null : [X(i), Y(v)]).filter(Boolean);
+  const sm = p => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" "), fs = Math.max(9, Math.min(11, h / 16)); let g = "";
+  for (let t = 0; t <= 3; t++) { const v = mxv * t / 3, y = Y(v); g += `<line class="hd-axl" x1="${L}" x2="${w - Rr}" y1="${y}" y2="${y}"/><text class="hd-tx" x="${L - 5}" y="${y + 3}" text-anchor="end" font-size="${fs}">${N(v / 1e6, mxv < 4e6 ? 1 : 0)}</text>`; }
+  H.forEach((d, i) => { if (n <= 12 || i % 2 === 0 || d === A.cut) g += `<text class="hd-gx" x="${X(i)}" y="${h - 4}" text-anchor="middle" font-size="${fs - 1}">${d}</text>`; });
+  const id = "ha" + (++UID);
+  bd.innerHTML = `<svg width="${w}" height="${h}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--t)" stop-opacity=".55"/><stop offset="1" stop-color="var(--t)" stop-opacity="0"/></linearGradient></defs>${g}
+   ${pts.length > 1 ? `<path d="${sm(pts)} L${pts[pts.length - 1][0]} ${T + ih} L${pts[0][0]} ${T + ih}Z" fill="url(#${id})"/><path d="${sm(pts)}" fill="none" stroke="var(--t)" stroke-width="2.2" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px var(--t))"/>` : ""}
+   ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="var(--bg)" stroke="var(--t)" stroke-width="1.6"/>`).join("")}
+   ${hasMeta ? `<line x1="${L}" x2="${w - Rr}" y1="${Y(need)}" y2="${Y(need)}" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="5 4" style="filter:drop-shadow(0 0 3px var(--warn))"/><text x="${w - Rr}" y="${Math.max(T + fs, Y(need) - 4)}" text-anchor="end" font-size="${fs}" fill="var(--warn)" font-weight="700">${rem > 0 && A.act ? "necesario" : "ritmo de meta"} ${N(need / 1e6, 2)} MM/día</text>` : ""}
+   <line x1="${L}" x2="${w - Rr}" y1="${Y(A.ritmo)}" y2="${Y(A.ritmo)}" stroke="var(--tx)" stroke-opacity=".5" stroke-dasharray="1 4"/>
+   <text x="${w - Rr}" y="${Y(A.ritmo) + fs + 2}" text-anchor="end" font-size="${fs - 1}" fill="var(--mut)">promedio ${N(A.ritmo / 1e6, 2)} MM/día</text></svg>`;
+}
+function heat(A) {
+  const bd = $("hd-bHeat"), [w, h] = inner(bd); if (w < 10) return; const first = new Date(A.y, A.m - 1, 1).getDay(), off = (first + 6) % 7, nd = dim(A.y, A.m), weeks = Math.ceil((off + nd) / 7);
+  const NR = A.scope === "dist" ? 5 : 7, L = 18, T = 14, gap = 3, cw = (w - L) / weeks - gap, ch = (h - T) / NR - gap, fs = Math.max(8, Math.min(10.5, ch / 2.1)), mx = Math.max(1, ...Object.values(A.sc.day)); let s = "";
+  ["L", "M", "M", "J", "V", "S", "D"].slice(0, NR).forEach((l, r) => s += `<text class="hd-gx" x="4" y="${T + r * (ch + gap) + ch / 2 + 3}" font-size="${fs}">${l}</text>`);
+  for (let wk = 0; wk < weeks; wk++) { s += `<text class="hd-gx" x="${L + wk * (cw + gap) + cw / 2}" y="9" text-anchor="middle" font-size="${fs - .5}">S${wk + 1}</text>`;
+    for (let r = 0; r < NR; r++) { const d = wk * 7 + r - off + 1; if (d < 1 || d > nd) continue; const x = L + wk * (cw + gap), y = T + r * (ch + gap), fer = A.scope === "dist" ? FER.has(k2(A.y, A.m, d)) : !abre(A.m, d), fut = d > A.cut, v = A.sc.day[d];
+      if (fer) s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--dim)" stroke-dasharray="2 3"/><text x="${x + cw / 2}" y="${y + ch / 2 + 3}" text-anchor="middle" font-size="${fs - 1}" class="hd-gx">${A.scope === "dist" ? "feriado" : "cerrado"}</text>`;
+      else if (fut) s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="none" stroke="var(--line)"/>`;
+      else { const q = Math.max(0, (v || 0)) / mx; s += `<rect x="${x}" y="${y}" width="${cw}" height="${ch}" rx="4" fill="var(--t)" fill-opacity="${.1 + q * .85}" style="filter:${q > .7 ? "drop-shadow(0 0 5px var(--t))" : "none"}"><title>${d} ${MESN[A.m - 1]}: ${CLP(v || 0)}</title></rect>${cw > 30 ? `<text x="${x + cw / 2}" y="${y + ch / 2 + 3}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="${q > .55 ? "#03202c" : "var(--tx)"}">${N((v || 0) / 1e6, 1)}</text>` : ""}`; } } }
+  bd.innerHTML = `<svg width="${w}" height="${h}">${s}</svg>`;
+}
+/* hoy (Chile) + 31 días, "aaaa-mm-dd": la misma regla de Gerencia (cxHasta) para apps que aún no la traen */
+function hasta31() { const h = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date()).split("-").map(Number); return new Date(Date.UTC(h[0], h[1] - 1, h[2] + 31)).toISOString().slice(0, 10); }
+function cobranza() {
+  const bd = $("hd-bCob"); let docs = null;
+  try { if (typeof cxCobr === "function") docs = cxCobr(); else if (typeof cxTodos === "function") { const h = hasta31(); docs = cxTodos().filter(d => { const v = String(d && d.fv || "").slice(0, 10); return !v || v <= h; }); } } catch (e) { docs = null; }   /* Administración aún no trae la ventana de 31 días: se aplica aquí con la misma regla */
+  if (!docs || !docs.length) { setH(bd, vacio("Sin datos de cobranza cargados")); return; }
+  const S = ST, nv = S.v >= 0 ? nk(PR.V[S.v]) : null;
+  docs = docs.filter(d => (nv == null || nom1(d.cart) === nom1(nv)) && (S.c == null || (PR.cl[String(d.rut || "").replace(/[^0-9kK]/g, "").toUpperCase()] != null && PR.ci[PR.cl[String(d.rut).replace(/[^0-9kK]/g, "").toUpperCase()]].gk === S.c)));
+  const Pb = [["Vencido +60 d", d => d.dias > 60, "var(--dn)"], ["Vencido 31–60", d => d.dias > 30 && d.dias <= 60, "var(--warn)"], ["Vencido 1–30", d => d.dias > 0 && d.dias <= 30, "var(--fl)"], ["Vence 0–15 d", d => d.dias <= 0 && d.dias >= -15, "var(--t)"], ["Vence 16–31 d", d => d.dias < -15, "var(--t2)"]];
+  const b = Pb.map(p => docs.filter(p[1]).reduce((a, d) => a + (+d.saldo || 0), 0)), venc = b[0] + b[1] + b[2], win = b[3] + b[4], tot = (venc + win) || 1;
+  let hasta = ""; try { hasta = typeof cxHasta === "function" ? cxHasta() : hasta31(); } catch (e) {} const hf = hasta ? hasta.slice(8, 10) + "-" + hasta.slice(5, 7) + "-" + hasta.slice(0, 4) : "hoy + 31";
+  const by = {}; docs.filter(d => d.dias > 0).forEach(d => { const k = d.rut || d.cli; by[k] = by[k] || { n: d.cli, v: 0 }; by[k].v += +d.saldo || 0; });
+  const deud = Object.values(by).sort((a, z) => z.v - a.v), nR = Math.max(0, fitN(bd, 1.45, 5.2));
+  $("eCob").textContent = "vence hasta " + hf + " y vencido";
+  setH(bd, `<div class="hd-cob"><div><span>Vence hasta ${hf}</span><b style="color:var(--t)">$${mm(win)} MM</b></div><div><span>Vencido</span><b style="color:var(--dn)">$${mm(venc)} MM</b></div></div>
+   <div class="hd-stk">${Pb.map((p, i) => `<i style="flex:${Math.max(b[i], 0) / tot};background:${p[2]};box-shadow:0 0 8px ${p[2]}" title="${p[0]}"></i>`).join("")}</div>
+   <div class="hd-lg">${Pb.map((p, i) => `<span><i style="background:${p[2]}"></i>${p[0]} <b style="color:var(--tx)">${mm(b[i])}</b></span>`).join("")}</div>
+   ${deud.slice(0, nR).map(x => `<div class="hd-row" style="grid-template-columns:1fr auto;cursor:default;height:1.45rem"><span class="hd-nm">${esc(x.n)}</span><span class="hd-v dn">${mm(x.v)} MM</span></div>`).join("")}`);
+}
+function sinCompra(A) {
+  const bd = $("hd-bSin"), P = PR, cart = {}; P.ci.forEach(c => { if (c.gk[0] === "c") cart[c.gk] = (cart[c.gk] || 0) + 0; });
+  const refD = new Date(A.y, A.m - 1, A.cut) / 864e5, nCli = {};
+  Object.keys(A.last).forEach(ci => { const c = P.ci[+ci]; if (c.gk[0] === "c") nCli[c.gk] = (nCli[c.gk] || 0) + 1; });
+  const L = A.loc.filter(g => g.v <= 0 && g.hab > 0).map(g => { let last = 0; Object.keys(A.last).forEach(ci => { if (P.ci[+ci].gk === g.gk && A.last[ci] > last) last = A.last[ci]; });
+    const ym = Math.floor(last / 100), d = last % 100; return { gk: g.gk, n: g.lb, cli: Object.keys(A.last).filter(ci => P.ci[+ci].gk === g.gk).length, hab: g.hab, days: last ? Math.round(refD - new Date(Math.floor(ym / 100), ym % 100 - 1, d) / 864e5) : null }; }).sort((a, b) => b.hab - a.hab);
+  A.sinK = new Set(L.map(x => x.gk)); const n = fitN(bd, 1.45, 1.3);
+  setH(bd, `<div class="hd-row hd-sc hd-hint" style="cursor:default;padding:0 .25rem;height:1.2rem"><span>comuna</span><span style="text-align:right">cli.</span><span style="text-align:right">habitual</span><span style="text-align:right">última</span></div>` +
+    (L.slice(0, n).map(x => `<div class="hd-row hd-sc ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}" data-hl="1"><span class="hd-nm">${esc(x.n)}</span><span class="hd-v">${x.cli}</span><span class="hd-v">${mm(x.hab)}</span><span class="hd-d ${x.days != null && x.days > 45 ? "dn" : "fl"}">${x.days == null ? "> 3 meses" : "hace " + x.days + " d"}</span></div>`).join("") || `<div class="hd-hint">Todas las comunas con ventas habituales compraron este mes.</div>`) +
+    (L.length > n ? `<div class="hd-hint" style="margin-top:.15rem">y ${L.length - n} más…</div>` : ""));
+}
+function overlays(A) {
+  if (A.scope === "tienda") { const T = A.tien, pv = T.pv ? pct(T.v, T.pv) : null;
+    setH($("hd-ovL"), `<h5>Tienda Hellywoof</h5><div class="hd-row" style="cursor:default"><span class="hd-nm">Venta neta del mes</span><span class="hd-v">${mm(T.v)} MM</span></div><div class="hd-row" style="cursor:default"><span class="hd-nm">Mismo período anterior</span><span class="hd-d ${pv == null ? "nd" : clsP(pv)}">${pv == null ? "–" : sg(pv)}</span></div><div class="hd-hint" style="margin-top:.3rem">La tienda vende con boleta: no tiene comuna de cliente. Se muestra en Curicó.</div>`);
+    setH($("hd-ovR"), `<div class="hd-hint" id="hd-cuadra">${A.cuadra.dif === 0 ? "Cuadra: punto de la tienda = venta del mes ✓" : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
+    ajustaOv(); return; }
+  const gr = A.loc.filter(g => g.v >= UMBRAL_MIN && g.pv >= UMBRAL_MIN).map(g => ({ gk: g.gk, n: g.lb, p: pct(g.v, g.pv) }));
+  const row = (l, c) => l.map(x => `<div class="hd-row ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}"><span class="hd-nm">${esc(x.n)}</span><span class="hd-d ${c}">${sg(x.p)}</span></div>`).join("") || `<div class="hd-hint">–</div>`;
+  setH($("hd-ovL"), `<h5>▲ Crecen más</h5>${row(gr.slice().sort((a, b) => b.p - a.p).filter(x => x.p >= UMBRAL_PCT).slice(0, 4), "up")}<h5 style="margin-top:.45rem">▼ Caen más</h5>${row(gr.slice().sort((a, b) => a.p - b.p).filter(x => x.p <= -UMBRAL_PCT).slice(0, 3), "dn")}<div class="hd-hint" style="margin-top:.3rem">Solo comunas con venta ≥ ${CLP(UMBRAL_MIN)} en ambos períodos.</div>`);
+  const rv = REG.slice(0, NREG).map((n, g) => ({ n, v: A.loc.filter(x => COM[+x.gk.slice(1)].g === g).reduce((a, x) => a + x.v, 0) })), rt = rv.reduce((a, x) => a + Math.max(x.v, 0), 0) || 1, rx = Math.max(1, ...rv.map(x => x.v));
+  const su = A.unl.filter(g => g.v !== 0);
+  setH($("hd-ovR"), `<h5>Venta por región</h5>` + rv.map(x => `<div class="hd-row hd-rr"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr"><i style="width:${Math.max(0, x.v) / rx * 100}%"></i></div><span class="hd-v">${N(Math.max(0, x.v) / rt * 100, 0)}%</span></div>`).join("") +
+    `<h5 style="margin-top:.45rem">Comunas sin ubicar</h5>` + (su.length ? su.slice(0, 3).map(g => `<div class="hd-row hd-su" data-sin="1"><span class="hd-nm">${esc(g.lb)}${g.fuera ? " ·fuera" : ""}</span><span class="hd-v">${mm(g.v)}</span></div>`).join("") + `<div class="hd-row hd-su" data-sin="1"><span class="hd-hint">${su.length} en total · ver todas</span><span></span></div>` : `<div class="hd-hint">Todas las comunas con venta están ubicadas ✓</div>`) +
+    `<div class="hd-hint" id="hd-cuadra" style="margin-top:.25rem">${A.cuadra.dif === 0 ? (A.scope === "total" && A.tien.v > 0 ? "Cuadra: círculos + sin ubicar + tienda = venta del mes ✓" : "Cuadra: círculos + sin ubicar = venta del mes ✓") : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
+  ajustaOv();
+}
+function modalSin() {
+  const A = LAST, root_ = root(); if (!A || !root_) return; const m = document.createElement("div"); m.className = "hd-modal"; m.id = "hd-modal";
+  const L = A.unl.filter(g => g.v !== 0 || g.hab > 0);
+  m.innerHTML = U(`<div><h4>Comunas sin ubicar en el mapa</h4><p class="hd-hint" style="margin:0 0 .5rem">La venta de estos clientes no se pierde: está en los totales y aquí se detalla. Círculos del mapa ${CLP(A.circ)} + sin ubicar ${CLP(A.sin)} = ${CLP(A.circ + A.sin)} (venta del mes${ST.v >= 0 ? " del vendedor" : ""} ${CLP(A.totV)}).</p>
+   <table><tr><th>Comuna (como viene en los datos)</th><th>Clientes</th><th>Venta del mes</th><th>Motivo</th></tr>${L.map(g => { const n = Object.keys(g.sum).length; return `<tr><td>${esc(g.lb)}</td><td>${n}</td><td>${CLP(g.v)}</td><td>${g.fuera ? "fuera de la zona del mapa" : "no está en la tabla de comunas"}</td></tr>`; }).join("") || `<tr><td colspan="4">Ninguna: todas las comunas están ubicadas.</td></tr>`}</table>
+   <p style="text-align:right;margin:.6rem 0 0"><button class="hd-btn" id="hd-modalX" type="button">Cerrar</button></p></div>`);
+  root_.appendChild(m); m.onclick = e => { if (e.target === m || e.target.id === "hd-modalX") m.remove(); };
+}
+/* ================= mapa ================= */
+const PX = lon => (lon + 75.5) * 80.9, PY = lat => (-32 - lat) * 100;
+const COAST = [[-71.35, -29.9], [-71.5, -31], [-71.6, -32.0], [-71.45, -32.55], [-71.62, -33.03], [-71.62, -33.6], [-71.84, -33.95], [-72.0, -34.39], [-72.18, -34.95], [-72.41, -35.33], [-72.53, -35.73], [-72.57, -35.83], [-72.8, -36.13], [-72.93, -36.55], [-73.1, -36.72], [-73.1, -36.85], [-73.15, -37.03], [-73.55, -37.12], [-73.35, -37.3], [-73.65, -37.61], [-73.55, -37.9], [-73.5, -38.33], [-73.4, -38.78], [-73.23, -39.22], [-73.2, -39.9], [-73.5, -41.0], [-73.8, -42.0], [-73.9, -43.2], [-73.85, -43.6]];
+const BORD = [[-70.1, -29.9], [-70.0, -32.0], [-70.05, -32.8], [-70.05, -33.3], [-70.0, -34.0], [-70.1, -34.5], [-70.4, -35.0], [-70.4, -35.5], [-70.5, -36.0], [-71.0, -36.5], [-71.0, -37.0], [-71.2, -37.5], [-71.4, -38.0], [-71.2, -38.5], [-71.3, -39.0], [-71.5, -39.5], [-71.7, -40.0], [-71.8, -42.0], [-72.1, -43.2], [-72.2, -43.6]];
+const BND = [[[-76, -31.9], [-69, -31.9]], [[-76, -33.9], [-69, -33.9]], [[-76, -34.85], [-72, -34.85], [-71, -34.8], [-69, -34.75]], [[-76, -36.0], [-72.6, -36.0], [-71.8, -36.2], [-69, -36.2]], [[-76, -36.5], [-73, -36.5], [-72.4, -36.85], [-71.6, -37.05], [-69, -36.9]], [[-76, -38.5], [-73.5, -38.5], [-73, -38.0], [-72.5, -37.8], [-71.7, -37.7], [-69, -37.7]], [[-76, -39.5], [-69, -39.5]], [[-76, -40.25], [-69, -40.25]], [[-76, -43.7], [-69, -43.7]]];
+const RMP = [[-71.72, -33.85], [-71.72, -33.63], [-71.5, -33.28], [-71.1, -33.05], [-70.5, -32.95], [-70.05, -33.1], [-70.0, -34.15], [-70.4, -34.0], [-70.9, -33.95], [-71.3, -33.9]];
+const REGLAB = [["VALPARAÍSO", -71.0, -32.45], ["METROPOLITANA", -70.55, -33.15], ["O'HIGGINS", -70.75, -34.5], ["MAULE", -71.1, -35.55], ["ÑUBLE", -71.7, -36.65], ["BIOBÍO", -72.0, -37.25], ["LA ARAUCANÍA", -72.0, -38.95], ["LOS RÍOS", -72.2, -39.9], ["LOS LAGOS", -72.6, -41.5]];
+const VIEWS = { full: ["Zona completa", -72.3, -36.0, 8.3], valrm: ["Valparaíso–RM", -71.3, -33.45, 2.3], ohm: ["O'Higgins–Maule", -71.6, -35.15, 2.9], nb: ["Ñuble–Biobío", -72.3, -37.1, 2.7], ar: ["Araucanía", -72.3, -38.55, 2.7], sur: ["Los Ríos–Los Lagos", -72.6, -41.3, 3.4] };
+let VW = { cx: PX(-72.3), cy: PY(-36), h: 830 }, TWEEN = 0;
+const poly = a => a.map((p, i) => (i ? "L" : "M") + PX(p[0]).toFixed(1) + " " + PY(p[1]).toFixed(1)).join(" ");
+const LAND = poly(COAST) + poly(BORD.slice().reverse()).replace(/^M/, "L") + "Z", ARG = poly(BORD) + `L${PX(-60)} ${PY(-43.7)} L${PX(-60)} ${PY(-29.9)}Z`;
+const BASEC = COM.find(c => c.k === "curico");
+function drawMap(anim) {
+  const box = $("hd-mapbox"); if (!box) return; const cw = box.clientWidth, ch = box.clientHeight, A = LAST; if (!cw || !A) return;
+  const sc = ch / VW.h, vw = cw / sc, vis = { x: VW.cx - vw / 2, y: VW.cy - VW.h / 2, w: vw, h: VW.h }, u = 1 / sc, reduce = RM();
+  const rmax = Math.max(16, Math.min(34, ch * .036)), vmax = Math.max(1, ...A.loc.map(g => g.v), A.tien.v); A.rmax = rmax; A.vmax = vmax; const rp = v => v > 0 ? 4 + (rmax - 4) * Math.sqrt(v / vmax) : 0; A.rp = rp;
+  let s = `<defs><clipPath id="hd-cl"><path d="${LAND}"/></clipPath></defs><path class="arg" d="${ARG}"/><g clip-path="url(#hd-cl)">`;
+  for (let i = 0; i < BND.length - 1; i++) { const up = BND[i], lo = BND[i + 1].slice().reverse(); s += `<path class="rg${i % 2}" d="${poly(up)}${poly(lo).replace(/^M/, "L")}Z"/>`; }
+  s += `<path d="${poly(RMP)}Z" style="fill:var(--land);fill-opacity:.55;stroke:var(--rg);stroke-dasharray:${3 * u} ${4 * u};stroke-width:${u}"/>`;
+  for (let i = 1; i < BND.length - 1; i++) s += `<path class="rgl" style="stroke-width:${u};stroke-dasharray:${3 * u} ${4 * u}" d="${poly(BND[i])}"/>`;
+  s += `</g><path class="lnd" style="fill:none;stroke-width:${1.2 * u}" d="${LAND}"/>`;
+  for (let la = -33; la >= -43; la--) s += `<line class="grat" style="stroke-width:${u}" x1="${vis.x}" x2="${vis.x + vis.w}" y1="${PY(la)}" y2="${PY(la)}"/><text class="gt" font-size="${9.5 * u}" x="${vis.x + 6 * u}" y="${PY(la) - 3 * u}">${-la}°S</text>`;
+  REGLAB.forEach(r => s += `<text class="rt" font-size="${10 * u}" text-anchor="middle" x="${PX(r[1])}" y="${PY(r[2])}">${r[0]}</text>`);
+  s += `<text class="rt" font-size="${12 * u}" text-anchor="middle" x="${PX(-74.6)}" y="${PY(-35.0)}" transform="rotate(-90 ${PX(-74.6)} ${PY(-35.0)})">OCÉANO PACÍFICO</text><text class="rt" font-size="${12 * u}" text-anchor="middle" x="${PX(-69.2)}" y="${PY(-36.0)}" transform="rotate(90 ${PX(-69.2)} ${PY(-36.0)})">ARGENTINA</text>`;
+  const bx = PX(BASEC.lon), by = PY(BASEC.lat);
+  const items = A.loc.map(g => { const c = COM[+g.gk.slice(1)]; return { gk: g.gk, c, x: PX(c.lon), y: PY(c.lat), v: g.v, r: rp(g.v) * u, k: clsCom(g), p: pct(g.v, g.pv), g }; });
+  const fl = items.filter(x => x.v > 0 && x.c !== BASEC).sort((a, b) => b.v - a.v).slice(0, 16);
+  fl.forEach(x => { const mx = (bx + x.x) / 2 - (x.y - by) * .18, my = (by + x.y) / 2 + (x.x - bx) * .18, q = Math.sqrt(x.v / vmax); s += `<path class="flow" style="stroke-width:${(1 + 2.2 * q) * u};stroke-dasharray:${2 * u} ${7 * u};opacity:${.18 + .5 * q}" d="M${bx} ${by} Q${mx} ${my} ${x.x} ${x.y}"/>`; });
+  items.filter(i => i.v <= 0 && A.sinK && A.sinK.has(i.gk)).forEach(i => s += `<circle class="nos ${ST.hl === i.gk ? "hl" : ""}" data-gk="${i.gk}" cx="${i.x}" cy="${i.y}" r="${6 * u}" style="stroke-width:${1.4 * u};stroke-dasharray:${2 * u} ${3 * u}"/>`);
+  const pos = items.filter(i => i.v > 0).sort((a, b) => b.v - a.v);
+  pos.forEach((i, n) => { const cl = `${i.k}-c ${ST.c === i.gk ? "selc" : ST.c != null ? "dim" : ""}`;
+    if (i.k === "up" && i.p != null && i.p >= 15 && n < 14 && !reduce) s += `<circle class="pulse" cx="${i.x}" cy="${i.y}" r="${i.r}" style="stroke-width:${1.5 * u}"/>`;
+    s += `<g class="cc ${cl}" data-gk="${i.gk}"><g class="${anim && !reduce ? "pop" : ""}" style="${anim && !reduce ? `animation-delay:${n * 14}ms` : ""}"><circle class="b" cx="${i.x}" cy="${i.y}" r="${i.r}" style="stroke-width:${(ST.c === i.gk ? 2.5 : 1.5) * u}"/><circle class="core" cx="${i.x}" cy="${i.y}" r="${Math.max(1.6 * u, i.r * .12)}"/></g></g>`; });
+  if (A.tien.v > 0) { const rT = rp(A.tien.v) * u, tx = bx + (rmax * .9 + 4) * u, ty = by + (rmax * .9 + 4) * u, c = clsCom({ v: A.tien.v, pv: A.tien.pv });
+    s += `<g class="tpt ${ST.c != null ? "dim" : ""}" data-tienda="1"><rect x="${tx - rT}" y="${ty - rT}" width="${rT * 2}" height="${rT * 2}" rx="${rT * .28}" style="fill:#F0A818;fill-opacity:.28;stroke:#F0A818;stroke-width:${1.8 * u}"/><rect x="${tx - Math.max(1.6 * u, rT * .12)}" y="${ty - Math.max(1.6 * u, rT * .12)}" width="${Math.max(3.2 * u, rT * .24)}" height="${Math.max(3.2 * u, rT * .24)}" style="fill:#F0A818"/>
+      <text class="lb" font-size="${11 * u}" x="${tx + rT + 4 * u}" y="${ty + 3.5 * u}" style="stroke-width:${3 * u}px">Tienda · Curicó</text></g>`; }
+  s += `<path class="base" style="stroke-width:${1.5 * u}" d="M${bx} ${by - 6 * u} l${6 * u} ${6 * u} l${-6 * u} ${6 * u} l${-6 * u} ${-6 * u}Z"/>`;
+  const taken = [], P = p => [(p.x - vis.x) * sc, (p.y - vis.y) * sc]; let ls = "";
+  const nLab = Math.min(90, Math.round(15 + (HFULL / VW.h - 1) * 7));   /* más etiquetas al acercar; solo las que caen dentro de la pantalla y sin encimarse */
+  pos.forEach(i => { const [px, py] = P(i); if (px < -20 || px > cw + 20 || py < -20 || py > ch + 20) return; if (taken.length >= nLab && ST.c !== i.gk) return; const r = i.r * sc, tw = i.c.n.length * 6.1 + 4, th = 12;
+    for (const side of [1, -1]) { const x0 = side > 0 ? px + r + 4 : px - r - 4 - tw, bb = [x0, py - th / 2, x0 + tw, py + th / 2];
+      if (!taken.some(t => bb[0] < t[2] && bb[2] > t[0] && bb[1] < t[3] && bb[3] > t[1])) { taken.push(bb); ls += `<text class="lb" font-size="${11 * u}" x="${i.x + side * (i.r + 4 * u)}" y="${i.y + 3.5 * u}" text-anchor="${side > 0 ? "start" : "end"}" style="stroke-width:${3 * u}px">${i.c === BASEC ? "◆ " : ""}${esc(i.c.n)}</text>`; break; } } });
+  const svg = $("hd-map"); svg.setAttribute("viewBox", `${vis.x} ${vis.y} ${vis.w} ${vis.h}`); svg.innerHTML = s + ls;
+}
+function legend(A) {
+  setH($("hd-lgd"), `<div style="font-weight:700;color:var(--tx)">Variación vs mismo período anterior</div><div style="color:var(--up)"><i></i><span style="color:var(--mut)">Sube ≥ +${UMBRAL_PCT} %</span></div><div style="color:var(--fl)"><i></i><span style="color:var(--mut)">Plano (±${UMBRAL_PCT} %)</span></div><div style="color:var(--dn)"><i></i><span style="color:var(--mut)">Baja ≤ −${UMBRAL_PCT} %</span></div><div style="color:var(--nd)"><i></i><span style="color:var(--mut)">Venta baja (&lt; ${CLP(UMBRAL_MIN)}): sin tendencia</span></div><div><i class="ring"></i>Sin compra este mes</div><div style="color:var(--tx)">◆ Base Curicó · líneas = flujo de despacho</div>${A.scope === "total" ? `<div style="color:var(--tx)"><b style="color:#F0A818">■</b> Tienda (punto aparte en Curicó) · <b>Total = distribuidora + tienda</b></div>` : A.scope === "tienda" ? `<div style="color:var(--tx)"><b style="color:#F0A818">■</b> Tienda Hellywoof (Curicó)</div>` : ""}`);
+  const rm = A.rmax || 30, v = [A.vmax, A.vmax / 4, A.vmax / 16], w = rm * 2 + 70;
+  $("hd-szl").innerHTML = `<div style="font-weight:700;color:var(--tx);margin-bottom:.15em">Venta neta</div><svg width="${w}" height="${rm * 2 + 12}"><g transform="translate(0 8)">${v.map(x => { const r = A.rp(x); return `<circle cx="${rm + 2}" cy="${rm * 2 + 2 - r}" r="${r}" fill="none" stroke="var(--mut)"/><line x1="${rm + 2}" x2="${rm * 2 + 10}" y1="${rm * 2 + 2 - 2 * r}" y2="${rm * 2 + 2 - 2 * r}" stroke="var(--dim)" stroke-dasharray="2 2"/><text x="${rm * 2 + 13}" y="${rm * 2 + 2 - 2 * r + 3}" font-size="9.5" fill="var(--mut)">${N(x / 1e6, 1)} MM</text>`; }).join("")}</g></svg>`;
+}
+function tipTienda(e) {
+  const A = LAST, T = A.tien, tot = A.sc.v || 1, t = $("hd-tip"), pv = T.pv ? pct(T.v, T.pv) : null, mg = A.sc.vT ? (1 - A.sc.costT / A.sc.vT) * 100 : 0;
+  t.innerHTML = `<h4>Tienda Hellywoof<small>Curicó · boleta, sin comuna de cliente</small></h4><table><tr><td>Venta neta</td><td>${CLP(T.v)}</td></tr><tr><td>Parte del total</td><td>${N(T.v / tot * 100, 1)} %</td></tr><tr><td>Margen</td><td>${N(mg, 1)} %</td></tr><tr><td>Mismo período del mes anterior</td><td>${pv == null ? "sin base" : sg(pv)}</td></tr></table>`;
+  const r = $("hd-mapbox").getBoundingClientRect(); let lx = e.clientX - r.left + 16, ly = e.clientY - r.top + 14; if (lx + 230 > r.width) lx -= 250; if (ly + 130 > r.height) ly -= 140; t.style.left = lx + "px"; t.style.top = ly + "px"; t.classList.add("on");
+}
+function tip(gk, e) {
+  const A = LAST, g = A.G[gk]; if (!g) return; const p = pct(g.v, g.pv), c = clsCom(g), cl = Object.values(g.sum).filter(v => v > 0).length;
+  const vs = Object.entries(g.sv).sort((a, b) => b[1] - a[1])[0], vn = vs && vs[1] > 0 ? PR.V[+vs[0]] : "—", reg = gk[0] === "c" ? REG[COM[+gk.slice(1)].g] : "sin ubicar";
+  const t = $("hd-tip"); t.innerHTML = `<h4>${esc(g.lb)}<small>${esc(reg)}</small></h4><table><tr><td>Venta neta</td><td>${CLP(g.v)}</td></tr><tr><td>Clientes con compra</td><td>${cl}</td></tr><tr><td>Variación vs 1–${A.cut} ${MESN[A.pm % 100 - 1]}</td><td class="${c}">${c === "nd" ? "venta baja (< " + CLP(UMBRAL_MIN) + ")" : sg(p)}</td></tr><tr><td>Vendedor principal</td><td>${esc(vn)}</td></tr></table>`;
+  const r = $("hd-mapbox").getBoundingClientRect(); let lx = e.clientX - r.left + 16, ly = e.clientY - r.top + 14; if (lx + 230 > r.width) lx -= 250; if (ly + 130 > r.height) ly -= 140; t.style.left = lx + "px"; t.style.top = ly + "px"; t.classList.add("on");
+}
+/* ================= exportar a PDF (solo PDF o Excel, regla del proyecto): vista actual (filtros y tema), horizontal, una hoja ================= */
+function pdfDeCanvas(cv) { /* mismo método que la Inteligencia de negocio de Gerencia: imagen JPEG dentro de un PDF mínimo (sin librerías) */
+  const jpg = atob(cv.toDataURL("image/jpeg", 0.92).split(",")[1]), w = cv.width, h = cv.height, pw = Math.round(w * 0.375), ph = Math.round(h * 0.375), img = new Uint8Array(jpg.length);
+  for (let i = 0; i < jpg.length; i++) img[i] = jpg.charCodeAt(i);
+  const te = new TextEncoder(), P = [], off = []; let n = 0; const add = b => { const u = typeof b === "string" ? te.encode(b) : b; P.push(u); n += u.length; }, cont = "q " + pw + " 0 0 " + ph + " 0 0 cm /Im0 Do Q";
+  add("%PDF-1.4\n"); const obj = (i, t) => { off[i] = n; add(i + " 0 obj\n" + t + "\nendobj\n"); };
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pw + " " + ph + "] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+  off[4] = n; add("4 0 obj\n<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + img.length + " >>\nstream\n"); add(img); add("\nendstream\nendobj\n");
+  obj(5, "<< /Length " + cont.length + " >>\nstream\n" + cont + "\nendstream"); const x = n; add("xref\n0 6\n0000000000 65535 f \n");
+  for (let i = 1; i <= 5; i++) add(String(off[i]).padStart(10, "0") + " 00000 n \n"); add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + x + "\n%%EOF");
+  const out = new Uint8Array(n); let o = 0; P.forEach(u => { out.set(u, o); o += u.length; }); return out; }
+const hoyCl = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } };
+async function pdfVista() {
+  const R = root(); if (!R) throw new Error("panel cerrado"); const w = R.clientWidth, h = R.clientHeight, S = 2;
+  const clon = R.cloneNode(true); clon.querySelectorAll("#hd-tip,#hd-modal,#hd-zc").forEach(e => e.remove()); { const bp = clon.querySelector("#hd-btnPdf"); if (bp) bp.textContent = "PDF"; }
+  const copia = (a, b) => { if (a.nodeType !== 1) return; const cs = getComputedStyle(a); let t = cs.cssText; if (!t) { const o = []; for (let i = 0; i < cs.length; i++) o.push(cs[i] + ":" + cs.getPropertyValue(cs[i])); t = o.join(";"); }
+    b.setAttribute("style", t + ";animation:none!important;transition:none!important"); b.removeAttribute("class") ; for (let i = 0; i < a.children.length; i++) if (b.children[i]) copia(a.children[i], b.children[i]); };
+  copia(R, clon); clon.setAttribute("style", clon.getAttribute("style") + ";position:absolute!important;left:0;top:0;width:" + w + "px;height:" + h + "px;inset:auto!important"); clon.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject x="0" y="0" width="${w}" height="${h}">${new XMLSerializer().serializeToString(clon)}</foreignObject></svg>`;
+  const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("no se pudo dibujar la vista")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+  const cv = document.createElement("canvas"); cv.width = w * S; cv.height = h * S; const cx = cv.getContext("2d"); cx.fillStyle = getComputedStyle(R).getPropertyValue("--bg").trim() || "#04141E"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+  hwfDash._ult = cv; return { bytes: pdfDeCanvas(cv), nombre: "Panel_grafico_" + hoyCl() + ".pdf", w: cv.width, h: cv.height };
+}
+async function bajarPdf() { const b = $("hd-btnPdf"); if (!b || b.disabled) return; const t0 = b.textContent; b.disabled = true; b.textContent = "Generando…";
+  try { const r = await pdfVista(), u = URL.createObjectURL(new Blob([r.bytes], { type: "application/pdf" })), a = document.createElement("a"); a.href = u; a.download = r.nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+  catch (e) { try { toast("No se pudo generar el PDF: " + (e && e.message || e)); } catch (x) { alert("No se pudo generar el PDF."); } }
+  b.disabled = false; b.textContent = t0; }
+/* ================= apertura, eventos ================= */
+let RZ = null, CLK = 0, KEY = null;
+function setC(gk) { ST.c = ST.c === gk ? null : gk; render(false); }
+function enlazar(R) {
+  R.addEventListener("click", e => {
+    const g = e.target.closest(".cc,.nos"); if (g) return setC(g.dataset.gk);
+    const r = e.target.closest(".hd-row[data-gk]"); if (r) return setC(r.dataset.gk);
+    if (e.target.closest("[data-sin]")) return modalSin();
+    const v = e.target.closest(".hd-row[data-v]"); if (v) { ST.v = ST.v === +v.dataset.v ? -1 : +v.dataset.v; $("hd-selVend").value = String(ST.v); render(true); } });
+  $("hd-chipX").onclick = () => { ST.c = null; render(false); };
+  $("hd-btnX").onclick = () => cerrar(); $("hd-btnPdf").onclick = () => bajarPdf();
+  $("hd-map").addEventListener("mousemove", e => { const g = e.target.closest(".cc,.nos"); if (g) tip(g.dataset.gk, e); else if (e.target.closest(".tpt")) tipTienda(e); else $("hd-tip").classList.remove("on"); });
+  $("hd-map").addEventListener("mouseleave", () => $("hd-tip").classList.remove("on"));
+  R.addEventListener("mouseover", e => { const r = e.target.closest(".hd-row[data-hl]"), k = r ? r.dataset.gk : null; if (k !== ST.hl) { ST.hl = k; R.querySelectorAll(".nos").forEach(n => n.classList.toggle("hl", n.dataset.gk === k)); } });
+  $("hd-segSc").onclick = e => { const b = e.target.closest("button"); if (!b || b.disabled) return; cambiaAlcance(b.dataset.sc); };
+  $("hd-segMb").onclick = e => { const b = e.target.closest("button"); if (!b) return; ST.mb = b.dataset.m; [...$("hd-segMb").children].forEach(x => x.setAttribute("aria-pressed", x === b)); render(false); };
+  $("hd-selMes").onchange = e => { ST.ym = +e.target.value; ST.c = null; render(true); };
+  $("hd-selVend").onchange = e => { ST.v = +e.target.value; render(true); };
+  $("hd-zm").innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button type="button" data-z="${k}" aria-pressed="${k === ST.view}">${v[0]}</button>`).join("");
+  $("hd-zm").onclick = e => { const b = e.target.closest("button"); if (!b) return; ST.view = b.dataset.z; marcaChip(); const v = VIEWS[ST.view]; animaA({ cx: PX(v[1]), cy: PY(v[2]), h: v[3] * 100 }); };
+  $("hd-zc").onclick = e => { const b = e.target.closest("button"); if (!b) return; const bx = $("hd-mapbox"); if (b.dataset.zb === "reset") return irInicial(); zoomEn(b.dataset.zb === "in" ? 1.6 : 1 / 1.6, bx.clientWidth / 2, bx.clientHeight / 2, true); };
+  enlazaMapa();
+  $("hd-btnTema").onclick = () => { const t = R.dataset.theme === "dark" ? "light" : "dark"; R.dataset.theme = t; $("hd-btnTema").textContent = t === "dark" ? "Claro" : "Oscuro"; lsS("hwf-dash-tema", t); };
+}
+/* meses con venta según el alcance; al cambiar de alcance se conserva el mes si existe */
+function mesesDe(sc) { return (sc === "tienda" ? PR.mesesT : sc === "total" ? PR.mesesA : PR.meses).slice(0, 18); }
+function llenaMeses() { const ms = mesesDe(ST.sc), P = PR; ST.ym = ms.includes(ST.ym) ? ST.ym : (ms.includes(P.corte.ym) ? P.corte.ym : ms[0]);
+  $("hd-selMes").innerHTML = ms.map(m => `<option value="${m}">${ymTxt(m)}${m === P.corte.ym ? " (en curso)" : ""}</option>`).join(""); $("hd-selMes").value = String(ST.ym); }
+function cambiaAlcance(sc) {
+  if (!SCN[sc] || (sc !== "dist" && !PR.hayT)) return; ST.sc = sc; ST.c = null; ST.v = -1; $("hd-selVend").value = "-1";
+  [...$("hd-segSc").children].forEach(x => x.setAttribute("aria-pressed", x.dataset.sc === sc));
+  $("hd-selVend").parentNode.style.display = sc === "tienda" ? "none" : "";   /* la tienda no tiene vendedores ni comunas */
+  llenaMeses();
+  const v = viewInicial(); ST.view = v.k; marcaChip(); VW = { cx: v.cx, cy: v.cy, h: v.h }; ajustaOv();
+  ticker(); render(true);
+}
+/* ================= zoom y desplazamiento del mapa (rueda, arrastre, dos dedos, botones, teclado) =================
+   Mientras se mueve solo cambia el viewBox del SVG (el navegador lo escala al instante, sin volver a armar ~300 comunas); al soltar se redibuja una vez
+   para que círculos, etiquetas y trazos recuperen su tamaño en pantalla. Los círculos conservan su tamaño en pantalla: al acercar se separan las comunas juntas. */
+const HFULL = 830, ZMAX = 10;
+function viewInicial() { const v = ST.sc === "tienda" ? VIEWS.ohm : VIEWS.full; return { cx: PX(v[1]), cy: PY(v[2]), h: v[3] * 100, k: ST.sc === "tienda" ? "ohm" : "full" }; }
+function ajustaOv() { const a = $("hd-ovL"), b = $("hd-ovR"); if (!a || !b) return; const ver = VW.h > 800 || ST.sc === "tienda" ? "" : "none"; a.style.display = b.style.display = ver; }
+function marcaChip() { const z = $("hd-zm"); if (z) [...z.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.z === ST.view)); }
+function limitaVW() { VW.h = Math.max(HFULL / ZMAX, Math.min(HFULL, VW.h)); VW.cx = Math.max(PX(-75.2), Math.min(PX(-69.6), VW.cx)); VW.cy = Math.max(PY(-30.2), Math.min(PY(-43.4), VW.cy)); }
+let ZRD = 0;
+function aplicaVW(rapido) {
+  const box = $("hd-mapbox"), svg = $("hd-map"); if (!box || !svg) return; const cw = box.clientWidth, ch = box.clientHeight; if (!cw || !ch) return;
+  limitaVW(); const vw = cw / (ch / VW.h); svg.setAttribute("viewBox", `${VW.cx - vw / 2} ${VW.cy - VW.h / 2} ${vw} ${VW.h}`); ajustaOv();
+  const zl = $("hd-zl"); if (zl) zl.textContent = VW.h < HFULL - 1 ? "×" + N(HFULL / VW.h, 1) : "";
+  clearTimeout(ZRD); if (rapido) ZRD = setTimeout(() => drawMap(false), 130); else drawMap(false);
+}
+function animaA(to) {
+  cancelAnimationFrame(TWEEN); const a = Object.assign({}, VW), t0 = performance.now(), dur = RM() ? 1 : 600;
+  (function f(t) { const p = Math.min(1, (t - t0) / dur), q = 1 - Math.pow(1 - p, 3); VW = { cx: a.cx + (to.cx - a.cx) * q, cy: a.cy + (to.cy - a.cy) * q, h: a.h + (to.h - a.h) * q }; aplicaVW(p < 1); if (p < 1) TWEEN = requestAnimationFrame(f); })(t0);
+}
+function irInicial() { const v = viewInicial(); ST.view = v.k; marcaChip(); animaA({ cx: v.cx, cy: v.cy, h: v.h }); }
+const zoomado = () => VW.h < HFULL - 1 || ST.view !== viewInicial().k;
+/* zoom por un factor dejando fijo el punto (mx, my) de la pantalla; anim = con transición (botones, doble clic, teclado) */
+function zoomEn(f, mx, my, anim) {
+  const box = $("hd-mapbox"); if (!box) return; cancelAnimationFrame(TWEEN); const cw = box.clientWidth, ch = box.clientHeight, sc = ch / VW.h, vw = cw / sc, vx = VW.cx - vw / 2, vy = VW.cy - VW.h / 2;
+  const wx = vx + mx / sc, wy = vy + my / sc, h2 = Math.max(HFULL / ZMAX, Math.min(HFULL, VW.h / f)), sc2 = ch / h2, vw2 = cw / sc2, to = { cx: wx - mx / sc2 + vw2 / 2, cy: wy - my / sc2 + h2 / 2, h: h2 };
+  ST.view = ""; marcaChip(); if (anim) animaA(to); else { VW = to; aplicaVW(true); }
+}
+function panPx(dx, dy) { const box = $("hd-mapbox"); if (!box) return; const sc = box.clientHeight / VW.h; VW.cx -= dx / sc; VW.cy -= dy / sc; ST.view = ""; marcaChip(); aplicaVW(true); }
+function enlazaMapa() {
+  const box = $("hd-mapbox"); if (!box) return; const pts = new Map(); let mov = false, d0 = 0, c0 = null, ult = null, arr = false;
+  const rel = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  box.addEventListener("wheel", e => { e.preventDefault(); cancelAnimationFrame(TWEEN); const [x, y] = rel(e); zoomEn(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0017)), x, y, false); $("hd-tip").classList.remove("on"); }, { passive: false });
+  box.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button !== 0) return; pts.set(e.pointerId, [e.clientX, e.clientY]); mov = false; cancelAnimationFrame(TWEEN);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); c0 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; mov = true; } ult = [e.clientX, e.clientY]; });
+  box.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return;
+    if (pts.size >= 2) { pts.set(e.pointerId, [e.clientX, e.clientY]); const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r = box.getBoundingClientRect();
+      if (d0 > 0 && d > 0) zoomEn(d / d0, c[0] - r.left, c[1] - r.top, false); panPx(c[0] - c0[0], c[1] - c0[1]); d0 = d; c0 = c; return; }
+    const dx = e.clientX - ult[0], dy = e.clientY - ult[1]; if (!mov && Math.hypot(e.clientX - pts.get(e.pointerId)[0], e.clientY - pts.get(e.pointerId)[1]) < 5) return;
+    if (!mov) { mov = true; arr = true; box.classList.add("arr"); try { box.setPointerCapture(e.pointerId); } catch (x) {} $("hd-tip").classList.remove("on"); }
+    ult = [e.clientX, e.clientY]; panPx(dx, dy); });
+  const fin = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) { d0 = 0; c0 = null; } if (!pts.size) { box.classList.remove("arr"); try { box.releasePointerCapture(e.pointerId); } catch (x) {} if (arr) { arr = false; const mv = mov; setTimeout(() => { mov = false; }, 0); void mv; } } };
+  box.addEventListener("pointerup", fin); box.addEventListener("pointercancel", fin);
+  /* un arrastre no cuenta como clic sobre una comuna */
+  box.addEventListener("click", e => { if (mov) { e.stopPropagation(); e.preventDefault(); } }, true);
+  box.addEventListener("dblclick", e => { const [x, y] = rel(e); zoomEn(2, x, y, true); });
+  box.addEventListener("keydown", e => { const k = e.key, st = Math.max(30, box.clientWidth * 0.15);
+    if (k === "+" || k === "=") { zoomEn(1.5, box.clientWidth / 2, box.clientHeight / 2, true); e.preventDefault(); }
+    else if (k === "-" || k === "_") { zoomEn(1 / 1.5, box.clientWidth / 2, box.clientHeight / 2, true); e.preventDefault(); }
+    else if (k === "0") { irInicial(); e.preventDefault(); }
+    else if (k === "ArrowLeft") { panPx(st, 0); e.preventDefault(); } else if (k === "ArrowRight") { panPx(-st, 0); e.preventDefault(); }
+    else if (k === "ArrowUp") { panPx(0, st); e.preventDefault(); } else if (k === "ArrowDown") { panPx(0, -st); e.preventDefault(); } });
+}
+function ticker() {
+  const P = PR, ym = P.corte.ym, rows = (ST.sc === "tienda" ? P.porT[ym] || [] : P.por[ym] || []).filter(r => (r[3] || 1) <= P.corte.d), g = {};
+  rows.forEach(r => { const k = ST.sc === "tienda" ? "t|" + r[3] : r[0] + "|" + r[3]; const o = g[k] = g[k] || { ci: ST.sc === "tienda" ? -1 : r[0], d: r[3] || 1, v: 0, vi: r[7] }; o.v += +r[5] || 0; });
+  const L = Object.values(g).filter(x => x.v > 0).sort((a, b) => b.d - a.d || b.v - a.v).slice(0, 18);
+  const it = L.map(o => o.ci < 0 ? `<span><b>Tienda Hellywoof</b> · venta del día · <em>${CLP(o.v)}</em> · ${String(o.d).padStart(2, "0")}-${String(P.corte.m).padStart(2, "0")}</span>` : `<span><b>${esc(P.ci[o.ci].nombre)}</b> · ${esc(P.ci[o.ci].lb)} · ${esc(P.V[o.vi] || "")} · <em>${CLP(o.v)}</em> · ${String(o.d).padStart(2, "0")}-${String(P.corte.m).padStart(2, "0")}</span>`).join("");
+  setH($("hd-run"), it + it); $("hd-tkTag").textContent = ST.sc === "tienda" ? "Facturado reciente (venta de la tienda por día)" : "Facturado reciente (por cliente y día)";
+  const dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], tick = () => { const c = $("hd-clk"); if (!c) { clearInterval(CLK); return; } const d = new Date(), p = n => String(n).padStart(2, "0"); c.textContent = dias[d.getDay()] + " " + p(d.getDate()) + "-" + p(d.getMonth() + 1) + "-" + d.getFullYear() + " · " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
+  tick(); clearInterval(CLK); CLK = setInterval(tick, 1000);
+}
+function abrir(onClose) {
+  if (innerWidth < 1200) return false; if (root()) return true; const P = preparar(); if (!P) return "sin datos";
+  const st = document.createElement("style"); st.id = "hwfdCss"; st.textContent = CSSF(); document.head.appendChild(st);
+  const R = document.createElement("div"); R.id = "hwfd"; R.dataset.theme = lsG("hwf-dash-tema", "dark") === "light" ? "light" : "dark"; R.innerHTML = U(HTML); document.body.appendChild(R); { const lg = R.querySelector(".hd-logo div"); if (lg && lg.firstChild) lg.firstChild.textContent = (/Administraci[oó]n/.test(document.title) ? "HWF Administración" : "HWF Gerencia") + " · Panel gráfico"; }
+  $("hd-btnTema").textContent = R.dataset.theme === "dark" ? "Claro" : "Oscuro"; hwfDash._cierra = onClose || null;
+  ST.sc = P.hayT ? "total" : "dist";   /* por defecto el Total (distribuidora + tienda); sin ventas de tienda en los datos, solo la distribuidora */
+  if (!mesesDe(ST.sc).length) { R.querySelector(".hd-app").innerHTML = vacio("Sin ventas cargadas"); return true; }
+  llenaMeses();
+  [...$("hd-segSc").children].forEach(x => { x.setAttribute("aria-pressed", x.dataset.sc === ST.sc); if (x.dataset.sc !== "dist" && !P.hayT) { x.disabled = true; x.title = "Esta app no trae ventas de la tienda"; } });
+  const vi = P.V.map((n, i) => i).filter(i => i !== P.tv && P.V[i]); $("hd-selVend").innerHTML = `<option value="-1">Todos los vendedores</option>` + vi.map(i => `<option value="${i}">${esc(P.V[i])}</option>`).join(""); ST.v = -1; ST.c = null; ST.view = "full"; VW = { cx: PX(-72.3), cy: PY(-36), h: 830 };
+  enlazar(R); KEY = e => { if (e.key !== "Escape") return; if ($("hd-modal")) return $("hd-modal").remove(); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
+  RZ = new ResizeObserver(() => { clearTimeout(RZ._t); RZ._t = setTimeout(() => render(false), 120); }); RZ.observe(R);
+  ticker(); requestAnimationFrame(() => render(true)); return true;
+}
+function cerrar() { const R = root(); if (!R) return; if (RZ) RZ.disconnect(); clearInterval(CLK); document.removeEventListener("keydown", KEY); R.remove(); const s = $("hwfdCss"); if (s) s.remove(); const f = hwfDash._cierra; hwfDash._cierra = null; if (typeof f === "function") f(); }
+const hwfDash = { zoom: () => ({ VW: Object.assign({}, VW), view: ST.view, ov: $("hd-ovL") ? $("hd-ovL").style.display : "" }), abrir, pdf: pdfVista, cerrar, abierto: () => !!root(), estado: () => ({ ST, A: LAST, PR }), umbral: () => UMBRAL_MIN, tabla: () => COM, geo, nk, refrescar: () => { PR = null; if (preparar()) render(false); } };
+window.hwfDash = hwfDash;
+})();

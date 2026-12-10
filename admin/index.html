@@ -1561,6 +1561,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
   <section class="sec" id="s-inv" hidden></section>
   <section class="sec" id="s-mas" hidden>
     <div class="seg" id="masSeg">
+      <button type="button" data-m="dash" aria-pressed="false">Panel gráfico</button>
       <button type="button" data-m="plan" aria-pressed="true">Plan de ventas</button>
       <button type="button" data-m="actividades" aria-pressed="false">Actividades</button>
       <button type="button" data-m="abast" aria-pressed="false">Abastecimiento</button>
@@ -1569,7 +1570,6 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="eerr" aria-pressed="false">Estado de resultados</button>
       <button type="button" data-m="fcaja" aria-pressed="false">Flujo de caja</button>
       <button type="button" data-m="calce" aria-pressed="false">Calce de caja</button>
-      <button type="button" data-m="dash" aria-pressed="false">Panel gráfico</button>
       <button type="button" data-m="cadena" aria-pressed="false">Cadena de valor</button>
       <button type="button" data-m="cubo" aria-pressed="false">Cubo de ventas</button>
       <button type="button" data-m="info" aria-pressed="false">INFO</button><button type="button" data-m="metricas" aria-pressed="false">Métricas web y B2B</button>
@@ -1743,6 +1743,10 @@ const diasMes = (y, m) => new Date(y, m, 0).getDate();
 /* Índices y agregados (se recalculan al cambiar de mes o datos) */
 let A = null;
 function cartDe(ci) { return D.clientes[ci][2]; }
+function comunaDe(ci) { /* patch_comunas: comuna oficial (BASE.comunaN) si viene alineada con los clientes; si no, el texto del informe */
+  const c = D.clientes[ci], N = D.comunaN;
+  return (Array.isArray(N) && N.length === D.clientes.length && N[ci]) || (c && c[1]) || "";
+}
 // La venta de la tienda siempre cuenta como tienda, aunque el cliente también compre a un vendedor.
 const cartRow = r => D.vend[r[7]] === "Tienda Hellywoof" ? "Tienda Hellywoof" : cartDe(r[0]);
 function calcular() {
@@ -1760,7 +1764,7 @@ function calcular() {
     porMes[k].cart[c] = (porMes[k].cart[c] || 0) + neto;
     (cliMes[ci] = cliMes[ci] || {})[m] = (cliMes[ci][m] || 0) + neto;
     const pm = (proMes[pi] = proMes[pi] || {}); pm[m] = pm[m] || { v: 0, q: 0, c: 0 }; pm[m].v += neto; pm[m].q += q; pm[m].c += costo;
-    const co = cl[ci][1] || "Sin comuna"; (comMes[co] = comMes[co] || {})[m] = (comMes[co][m] || 0) + neto;
+    const co = comunaDe(ci) || "Sin comuna"; (comMes[co] = comMes[co] || {})[m] = (comMes[co][m] || 0) + neto;
     const ca = D.cats[pr[pi][1]]; (catMes[ca] = catMes[ca] || {})[m] = (catMes[ca][m] || 0) + neto;
     if (neto > 0) { const f = m * 100 + d; if (!cliUlt[ci] || f > cliUlt[ci]) cliUlt[ci] = f; if (!cliPrimera[ci] || f < cliPrimera[ci]) cliPrimera[ci] = f; }
   });
@@ -1768,7 +1772,7 @@ function calcular() {
   const prev3 = [M - 3, M - 2, M - 1].filter(x => x >= 1 || __enAnt);
   const ytd = Array.from({ length: M }, (_, i) => i + 1);
   // clientes
-  const clientes = cl.map((c, ci) => ({ ci, nombre: c[0], comuna: c[1], cart: /CLIENTE BOLETA/i.test(c[0]) ? "Tienda Hellywoof" : c[2], dir: c[3] || "",
+  const clientes = cl.map((c, ci) => ({ ci, nombre: c[0], comuna: comunaDe(ci), cart: /CLIENTE BOLETA/i.test(c[0]) ? "Tienda Hellywoof" : c[2], dir: c[3] || "",
     mes: sum(cliMes[ci], [M]), hab: prev3.length ? sum(cliMes[ci], prev3) / prev3.length : 0, ytd: sum(cliMes[ci], ytd),
     ult: cliUlt[ci] || 0, primera: cliPrimera[ci] || 0, hist: cliMes[ci] || {} })).filter(c => incl(c.ci) && (c.ytd || c.hab));
   // productos
@@ -1954,7 +1958,7 @@ function listaCli() {
   $("cliL").querySelectorAll("[data-ci]").forEach(b => b.onclick = () => detalleCliente(Number(b.dataset.ci)));
 }
 function detalleCliente(ci) {
-  const c = A.clientes.find(x => x.ci === ci) || { ci, nombre: D.clientes[ci][0], comuna: D.clientes[ci][1], cart: D.clientes[ci][2], hist: {}, ytd: 0, mes: 0, hab: 0 };
+  const c = A.clientes.find(x => x.ci === ci) || { ci, nombre: D.clientes[ci][0], comuna: comunaDe(ci), cart: D.clientes[ci][2], hist: {}, ytd: 0, mes: 0, hab: 0 };
   const prods = {}; D.rows.forEach(r => { if (r[0] === ci && (r[8] || D.anio) === Y) { const p = prods[r[1]] = prods[r[1]] || { v: 0, q: 0, ult: 0 }; p.v += r[5]; p.q += r[4]; p.ult = Math.max(p.ult, r[2] * 100 + r[3]); } });
   const lp = Object.entries(prods).sort((a, b) => b[1].v - a[1].v).slice(0, 12);
   const cots = COTS().filter(q => norm(q[2]) === norm(c.nombre));
@@ -5484,12 +5488,33 @@ function pintarAbast() {
   try { if (typeof vistaMas !== "undefined" && vistaMas === "calce" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
 })();
 </script>
+<script id="comunasCuadro">/* patch_comunas: Datos → «Comunas no reconocidas» (solo lectura; BASE.comunaAjuste) */
+(function () {
+  if (typeof pintarDatos !== "function") return;
+  const _pd = pintarDatos, pe = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  window.comunasCuadro = function () {
+    const box = document.getElementById("masBody"), a = (typeof D !== "undefined" && D) ? D.comunaAjuste : null;
+    if (!box || !a || typeof a !== "object" || document.getElementById("comunasCard")) return;
+    const n = x => Number(x || 0).toLocaleString("es-CL"), L = Array.isArray(a.lista) ? a.lista : [];
+    const c = document.createElement("div"); c.className = "card"; c.id = "comunasCard";
+    c.innerHTML = `<h2>Comunas no reconocidas <span class="muted">${n(a.sinReconocer)} sin reconocer</span></h2>
+      <p class="muted" style="margin:0 0 8px;font-size:.84rem">Clientes: ${n(a.clientes)} · con comuna oficial: ${n(a.oficiales)} (${n(a.corregidas)} corregidas de escritura) · sin comuna: ${n(a.vacias)} · sin reconocer: ${n(a.sinReconocer)}. Solo lectura: se corrige en la ficha del cliente de Defontana o agregando la variante a los alias del script.</p>
+      ${L.length ? `<div class="lst">${L.map(x => `<div class="it" style="cursor:default"><span class="n"><b>${pe(x[0])}</b></span><span class="v">${n(x[1])} ${Number(x[1]) === 1 ? "cliente" : "clientes"}</span></div>`).join("")}</div>${Number(a.sinReconocer) > L.length ? `<p class="muted" style="margin:6px 0 0;font-size:.78rem">Se muestran las ${L.length} más frecuentes.</p>` : ""}` : `<p style="margin:0">Todas las comunas se reconocieron.</p>`}`;
+    box.insertBefore(c, box.children[1] || null);   /* justo después de «Importar información» */
+  };
+  pintarDatos = function () { const r = _pd.apply(this, arguments); try { window.comunasCuadro(); } catch (e) {} return r; };
+  try { if (typeof TAB !== "undefined" && TAB === "mas" && typeof vistaMas !== "undefined" && vistaMas === "datos") window.comunasCuadro(); } catch (e) {}
+})();
+</script>
 <script id="dashCarga">/* patch_dashboard_mapa: menú «Panel gráfico» (la pantalla vive en dashboard.js, se carga al abrirla; solo >= 1200 px) */
 (function () {
   if (typeof pintarMas !== "function" || !document.getElementById("masSeg")) return;
   const GL = "<path d=\"M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z\"/><path d=\"M9 3v15M15 6v15\"/>", ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mdash\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1F5673\"/><stop offset=\"1\" stop-color=\"#0B3146\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mdash)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z\"/><path d=\"M9 3v15M15 6v15\"/></g></svg>";
   try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.dash = "Panel gráfico"; if (typeof NAV_MICO !== "undefined") NAV_MICO.dash = GL; } catch (e) {}
-  { const st = document.createElement("style"); st.textContent = "@media (max-width:1199px){#masSeg [data-m=\"dash\"],#snPanel [data-m=\"dash\"]{display:none!important}}"; document.head.appendChild(st); }
+  { const seg = document.getElementById("masSeg"), b = seg.querySelector('[data-m="dash"]'), primero = () => { if (b && seg.firstElementChild !== b) seg.insertBefore(b, seg.firstElementChild); };
+    primero(); new MutationObserver(primero).observe(seg, { childList: true }); }   /* otros parches agregan botones al inicio (Inteligencia): el panel siempre va primero */
+  { const st = document.createElement("style"); st.textContent = "@media (max-width:1199px){#masSeg [data-m=\"dash\"],#snPanel [data-m=\"dash\"],#lsBar [data-k=\"pgraf\"],#lsPanel [data-k=\"pgraf\"]{display:none!important}}"
+    + (document.getElementById("lsBar") ? "@media (min-width:1200px){#lsBar{grid-template-columns:repeat(8,minmax(0,1fr));width:min(1180px,100%)}}" : ""); document.head.appendChild(st); }
   { const b = document.querySelector('#masSeg [data-m="dash"]'); if (b && !b.querySelector("svg path,svg rect")) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GL}</svg><span>Panel gráfico</span>`; }
   { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="dash"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
     let n = 0; const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) { if (++n > 100) clearInterval(iv); return; } clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
@@ -5518,7 +5543,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209214846", HWF_APP = "admin";
+const HWF_VER = "20261209235049", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -6909,7 +6934,7 @@ function npVer(n) {
         const autoV = _cdBase(ci) || c[2] || '';
         const ovV = ov[String(ci)] || null;
         const actual = ovV || autoV;
-        return { ci, nombre: c[0] || '', comuna: c[1] || '', autoV, ovV, actual };
+        return { ci, nombre: c[0] || '', comuna: (typeof comunaDe === 'function' ? comunaDe(ci) : c[1]) || '', autoV, ovV, actual };
       }).filter(x => !/^\s*CLIENTE BOLETA/i.test(x.nombre));   /* la boleta es de la tienda: no se asigna a vendedor (24-11-2026) */
       if (filtV) list = list.filter(x => _vcN1(x.actual) === _vcN1(filtV));
       if (filtQ) {
@@ -11609,8 +11634,8 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero", "m:auditor"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
-    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:dash", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
+  const GA = [["", ["m:dash"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero", "m:auditor"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
     ord(); setTimeout(ord, 0); setTimeout(ord, 1500);   /* BI, Catálogos y Técnicas se agregan al cargar */ }
