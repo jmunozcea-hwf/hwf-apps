@@ -1570,6 +1570,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="eerr" aria-pressed="false">Estado de resultados</button>
       <button type="button" data-m="fcaja" aria-pressed="false">Flujo de caja</button>
       <button type="button" data-m="calce" aria-pressed="false">Calce de caja</button>
+      <button type="button" data-m="pedori" aria-pressed="false">Pedidos por origen</button>
       <button type="button" data-m="cadena" aria-pressed="false">Cadena de valor</button>
       <button type="button" data-m="cubo" aria-pressed="false">Cubo de ventas</button>
       <button type="button" data-m="info" aria-pressed="false">INFO</button><button type="button" data-m="metricas" aria-pressed="false">Métricas web y B2B</button>
@@ -5542,8 +5543,35 @@ function pintarAbast() {
   try { if (typeof vistaMas !== "undefined" && vistaMas === "dash" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
 })();
 </script>
+<script id="pedoriCarga">/* patch_pedidos_origen: menú «Pedidos por origen» (la pantalla vive en pedidos_origen.js, se carga al abrirla) */
+(function () {
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg")) return;
+  const GL = "<path d=\"M10 6h10M10 12h10M10 18h10\"/><path d=\"M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17\"/>", ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mpedori\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1F5673\"/><stop offset=\"1\" stop-color=\"#0B3146\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mpedori)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 6h10M10 12h10M10 18h10\"/><path d=\"M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17\"/></g></svg>";
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.pedori = "Pedidos por origen"; if (typeof NAV_MICO !== "undefined") NAV_MICO.pedori = GL; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="pedori"]'); if (b && !b.querySelector("svg path,svg rect")) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GL}</svg><span>Pedidos por origen</span>`; }
+  { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="pedori"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    let n = 0; const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) { if (++n > 100) clearInterval(iv); return; } clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  let prom = null;
+  const cargar = () => window.hwfPedOrigen ? Promise.resolve() : prom || (prom = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "pedidos_origen.js"; s.onload = () => window.hwfPedOrigen ? ok() : no(); s.onerror = () => { prom = null; s.remove(); no(); }; document.head.appendChild(s); }));
+  const espera = '<div style="min-height:70vh;display:flex;justify-content:center;padding-top:40px;color:var(--muted,#5B6874)">Cargando Pedidos por origen…</div>';
+  const _pm = pintarMas;
+  pintarMas = function () {
+    if (typeof vistaMas !== "undefined" && vistaMas === "pedori") {
+      const box = document.getElementById("masBody"); if (!box) return;
+      if (window.hwfPedOrigen) { window.hwfPedOrigen.pintar(box); return; }
+      box.innerHTML = espera;
+      cargar().then(() => { if (vistaMas === "pedori") window.hwfPedOrigen.pintar(box); }, () => { if (vistaMas !== "pedori") return;
+        box.innerHTML = '<div class="card" style="padding:16px"><p>No se pudo abrir Pedidos por origen (sin conexión y sin copia guardada).</p><button type="button" class="btn" id="pedoriRe">Reintentar</button></div>';
+        const r = document.getElementById("pedoriRe"); if (r) r.onclick = () => pintarMas(); });
+      return;
+    }
+    return _pm.apply(this, arguments);
+  };
+  try { if (typeof vistaMas !== "undefined" && vistaMas === "pedori" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
+})();
+</script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261210001645", HWF_APP = "admin";
+const HWF_VER = "20261210014546", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -11675,7 +11703,7 @@ body.m-b2b #crmMeta{display:none!important}
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
   const GA = [["", ["m:dash"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero", "m:auditor"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
-    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
+    ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:pedori", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
     ord(); setTimeout(ord, 0); setTimeout(ord, 1500);   /* BI, Catálogos y Técnicas se agregan al cargar */ }
