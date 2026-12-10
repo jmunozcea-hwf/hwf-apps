@@ -1847,7 +1847,7 @@ function pintarResumen() {
   const prevM = M > 1 && A.porMes[M - 1] ? A.porMes[M - 1].venta : 0;
   $("s-res").innerHTML = `
     <div class="hero">
-      <div class="l"><span>${MESES[M]} ${Y} · ${OPC.tienda ? "con tienda" : "distribuidora sin tienda"}</span><span>${A.enCorte ? `datos al ${String(ct.d).padStart(2, "0")}-${String(ct.m).padStart(2, "0")}` : "mes cerrado"}</span></div>
+      <div class="l"><span>${MESES[M]} ${Y} · ${OPC.tienda ? "Total · distribuidora + tienda" : "Distribuidora"}</span><span>${A.enCorte ? `datos al ${String(ct.d).padStart(2, "0")}-${String(ct.m).padStart(2, "0")}` : "mes cerrado"}</span></div>
       <div class="l"><span class="big num">${mm(A.avance)}</span>${A.metaOk && A.meta ? `<span class="num">de ${mm(A.meta)} · <b>${pct(A.avance / A.meta)}</b></span>` : ""}</div>
       ${A.metaOk && A.meta ? `<div class="pbar"><i style="width:${Math.round(r * 100)}%"></i>${A.enCorte ? `<span class="mark" style="left:${Math.round(esp * 100)}%" title="Avance esperado"></span>` : ""}</div>
       <small>${A.enCorte ? `La línea blanca marca el avance esperado a la fecha (${pct(esp)}: ${A.transcurridos} de ${A.totales} días hábiles).` : ""}${A.app ? ` Incluye ${mm(A.app)} de pedidos importados de la app.` : ""}</small>` : `<small>Sin meta cargada para este mes.</small>`}
@@ -3523,7 +3523,7 @@ function pintarDashboard() { if (window.__ifEsp) { window.__ifPend = 1; return; 
   const prH = prC.slice(0, 7).map((n, i) => `<button type="button" data-ir="mas:embudo"><div class="t"><span>${esc(PR_ETAPAS[i].replace(/^\d+\.\s*/, ""))}</span><b>${nf(n)}</b></div><div class="db-tr"><i style="width:${n / prMax * 100}%;background:#13506F"></i></div></button>`).join("");
   const al = alertas();
   s.innerHTML = `<div class="db">
-    <div class="db-hd"><div><h2>Dashboard</h2><small>${MESES[M]} ${Y} · ${OPC.tienda ? "con tienda" : "distribuidora sin tienda"} · ${A.enCorte ? `datos al ${String(X.ct.d).padStart(2, "0")}-${String(X.ct.m).padStart(2, "0")}` : "mes cerrado"}</small></div></div>
+    <div class="db-hd"><div><h2>Dashboard</h2><small>${MESES[M]} ${Y} · ${OPC.tienda ? "Total · distribuidora + tienda" : "Distribuidora"} · ${A.enCorte ? `datos al ${String(X.ct.d).padStart(2, "0")}-${String(X.ct.m).padStart(2, "0")}` : "mes cerrado"}</small></div></div>
     <button type="button" class="db-av" data-ir="av">
       <div class="l"><span>Avance de ${MESES[M].toLowerCase()}</span><span>${A.enCorte ? `${A.restantes} ${A.restantes === 1 ? "día hábil" : "días hábiles"} por delante` : "mes cerrado"}</span></div>
       <div class="l"><span class="big num">${mm(A.avance)}</span>${conMeta ? `<span class="num">de ${mm(A.meta)} · <b>${pct(A.avance / A.meta)}</b></span>` : ""}</div>
@@ -5543,7 +5543,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209235049", HWF_APP = "admin";
+const HWF_VER = "20261210001645", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -5565,6 +5565,12 @@ const HWF_VER = "20261209235049", HWF_APP = "admin";
 
 
 <style>/* patch_avance */
+.av2-tot{background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.18)}
+.av2-ap{display:grid;gap:6px}.av2-ap h4{margin:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;opacity:.8;font-weight:800}
+.av2-apb{display:flex;height:12px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.16)}.av2-apb i{display:block;height:100%}
+.av2-apb i.d,.av2-apl i.d{background:#8FC1DE}.av2-apb i.t,.av2-apl i.t{background:#E9B7C8}
+.av2-apl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:.78rem}.av2-apl span{display:inline-flex;align-items:center;gap:6px}.av2-apl i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
 .av2{background:linear-gradient(140deg,#0B3146 0%,#174A63 60%,#1F5673 100%);color:#fff;border-radius:20px;padding:16px;display:grid;gap:14px;margin:0 0 14px;box-shadow:0 10px 28px rgba(11,49,70,.22)}
 .av2 *{box-sizing:border-box}.av2 h3{margin:0;font-size:1.05rem;line-height:1.2}.av2-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .av2-fe{font-size:.72rem;opacity:.75;font-weight:600}
@@ -5588,7 +5594,38 @@ const HWF_VER = "20261209235049", HWF_APP = "admin";
 .av2-mb i.f{background:#F0A818;z-index:2}.av2-mb i.p{background:#E8BE5E;z-index:1}.av2-mb s{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;z-index:3}
 .av2-nota{font-size:.7rem;opacity:.7;margin:0}
 </style>
-<script>/* patch_avance: cuadro de avance del mes (v2) */
+<script>/* patch_avance: cuadro de avance del mes (v2) */ /* patch_avance_total */
+/* patch_avance_total: línea Total · distribuidora + tienda del cuadro «Avance del mes» (canales que se suman) */
+function av2TotalDatos(K) {
+  if (!K) return null; const T = K.tienda || { venta: 0, meta: 0, proy: 0, np: 0, tiempo: 0 }, R = K.R, tp = R.hTot ? R.hPas / R.hTot : 0;
+  const metaOk = K.meta > 0 && T.meta > 0, meta = metaOk ? K.meta + T.meta : 0;
+  return { venta: K.venta + T.venta, np: K.npDist + T.np, npD: K.npDist, npT: T.np, avance: K.venta + K.npDist + T.venta + T.np,
+    proy: K.proy + T.proy, meta, metaOk, metaD: K.meta, metaT: T.meta, ventaD: K.venta, ventaT: T.venta,
+    tiempo: metaOk ? (K.meta * tp + T.meta * T.tiempo) / meta : tp };
+}
+function av2TotalHtml(K) {
+  const X = av2TotalDatos(K); if (!X) return "";
+  const pmm = n => { const a = Math.abs(n), s = n < 0 ? "−" : ""; return s + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MM" : a >= 1e3 ? Math.round(a / 1e3).toLocaleString("es-CL") + " mil" : Math.round(a).toLocaleString("es-CL")); };
+  const pc = x => Math.round((x || 0) * 100) + "%", W = x => Math.max(0, Math.min(100, X.meta ? x / X.meta * 100 : 0)).toFixed(1) + "%";
+  const k = (t, b, s, c) => `<div class="av2-k"><span>${t}</span><b${c ? ` class="${c}"` : ""}>${b}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+  const MES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][K.m - 1];
+  const a = X.meta ? X.venta / X.meta : 0, st = a >= X.tiempo ? ["ok", "Al día"] : a >= X.tiempo * 0.85 ? ["wa", "Un poco atrás"] : ["ba", "Atrasado"];
+  const falta = !X.metaD && !X.metaT ? "la distribuidora ni la tienda tienen" : !X.metaT ? "la tienda no tiene" : !X.metaD ? "la distribuidora no tiene" : "";
+  let h = `<div class="av2-blk av2-tot" id="av2Tot" data-v="${Math.round(X.venta)}" data-np="${Math.round(X.np)}" data-meta="${Math.round(X.meta)}" data-proy="${Math.round(X.proy)}" data-av="${Math.round(X.avance)}"><div class="av2-top"><span class="t">Total · distribuidora + tienda</span><b>${pmm(X.venta)}</b><span class="de">${X.metaOk ? "de " + pmm(X.meta) : "facturado"}</span>${X.metaOk ? `<span class="av2-st ${st[0]}">${st[1]}</span>` : ""}</div>`;
+  if (X.metaOk) h += `<div class="av2-bar" role="img" aria-label="facturado ${pc(a)}, con pendientes ${pc(X.avance / X.meta)}, esperado a la fecha ${pc(X.tiempo)}"><i class="p" style="width:${W(X.avance)}"></i><i class="f" style="width:${W(X.venta)}"></i><s style="left:${Math.min(100, X.tiempo * 100).toFixed(1)}%"></s></div>
+    <div class="av2-ley"><span><i class="f"></i>${pc(a)} facturado</span><span><i class="p"></i>${pc(X.avance / X.meta)} con pendientes (${pmm(X.np)})</span><span><i class="t"></i>esperado a la fecha ${pc(X.tiempo)}</span></div>`;
+  const pcls = X.metaOk ? (X.proy >= X.meta ? "ok" : X.proy >= X.meta * .85 ? "wa" : "ba") : "";
+  h += `<div class="av2-g">${k("Avance (facturado + pendientes)", pmm(X.avance), X.metaOk ? pc(X.avance / X.meta) + " de la meta total" : "pendientes " + pmm(X.np))}
+    ${k("Pendientes", pmm(X.np), "NP Defontana distribuidora " + pmm(X.npD) + " · tienda " + pmm(X.npT))}
+    ${k("Meta total", X.metaOk ? pmm(X.meta) : "incompleta", X.metaOk ? "distribuidora " + pmm(X.metaD) + " + tienda " + pmm(X.metaT) : (X.metaD ? "distribuidora " + pmm(X.metaD) : "") + (X.metaT ? "tienda " + pmm(X.metaT) : "") || "sin meta")}
+    ${k("Proyección de cierre", pmm(X.proy), X.metaOk ? pc(X.proy / X.meta) + " de la meta total" : "solo lo facturado, al ritmo de cada canal", pcls)}</div>`;
+  const pD = X.venta > 0 ? Math.round(X.ventaD / X.venta * 100) : 0, pT = X.venta > 0 ? 100 - pD : 0;
+  h += `<div class="av2-ap" id="av2Aporte"><h4>Aporte de cada canal</h4>${X.venta > 0 ? `<div class="av2-apb" role="img" aria-label="distribuidora ${pD}%, tienda ${pT}%"><i class="d" style="width:${pD}%"></i><i class="t" style="width:${pT}%"></i></div>
+    <div class="av2-apl"><span data-c="dist"><i class="d"></i>Distribuidora ${pmm(X.ventaD)} · ${pD}%</span><span data-c="tienda"><i class="t"></i>Tienda ${pmm(X.ventaT)} · ${pT}%</span></div>` : `<p class="av2-nota">Aún sin venta facturada en ${MES}.</p>`}</div>`;
+  h += `<p class="av2-nota">Total = distribuidora + tienda. Avance = facturado + pedidos pendientes (NP Defontana). Proyección = solo lo facturado al ritmo de cada canal (distribuidora: días hábiles de Chile; tienda: días de apertura), sin pendientes.${falta ? ` <b>En ${MES} ${falta} meta cargada:</b> la meta total y su % no se muestran; facturado, pendientes y proyección sí suman los dos canales.` : ""}</p></div>`;
+  return h;
+}
+
 const av2N = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z ]/g, " ").trim().split(/\s+/)[0] || "";
 function av2DiasTienda(y, m, hasta) { const IRR = ["01-01", "05-01", "09-18", "09-19", "12-25"]; let n = 0; for (let d = 1; d <= hasta; d++) if (!IRR.includes(String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"))) n++; return n; }
 function av2Datos(B) {
@@ -5620,6 +5657,7 @@ function av2Html(B, yo, act) {
   const k = (t, b, s, c) => `<div class="av2-k"><span>${t}</span><b${c ? ` class="${c}"` : ""}>${b}</b>${s ? `<small>${s}</small>` : ""}</div>`;
   const fe = act && act.drive ? ` · Drive ${String(act.drive).replace(/[<>&]/g, "")}` : "";
   let html = `<section class="av2" id="kpCard"><div class="av2-hd"><h3>📊 Avance de ${MES}</h3><span class="av2-fe">datos al ${R.ultDia} · ${R.hPas} de ${R.hTot} días hábiles${fe}</span></div>`;
+  if (!yo) html += av2TotalHtml(K);   /* patch_avance_total */
   const v = yo ? R.L.find(x => av2N(x.v) === av2N(yo)) : null;
   if (v) { const np = K.np[av2N(v.v)] || 0, a = v.meta ? v.venta / v.meta : 0, [sc, st] = est(a, tp), pr = R.hPas ? v.venta / R.hPas * R.hTot : v.venta, falta = Math.max(0, v.meta - v.venta);
     html += `<div class="av2-blk"><div class="av2-top"><span class="t">Tu avance</span><b>${pmm(v.venta)}</b><span class="de">de ${v.meta ? pmm(v.meta) : "sin meta"}</span>${v.meta ? `<span class="av2-st ${sc}">${st}</span>` : ""}</div>
@@ -5641,7 +5679,7 @@ function av2Html(B, yo, act) {
     <p class="av2-nota">Avance: % facturado · % con pedidos pendientes (NP Defontana) sobre la meta del vendedor. Proyección: solo lo facturado al ritmo de los días hábiles.</p>`;
   html += `</div>`;
   if (!yo && (K.tienda.venta || K.tienda.meta)) { const T = K.tienda, a = T.meta ? T.venta / T.meta : 0, [sc, st] = est(a, T.tiempo);
-    html += `<div class="av2-blk"><div class="av2-top"><span class="t">Tienda Hellywoof (aparte)</span><b>${pmm(T.venta)}</b><span class="de">de ${T.meta ? pmm(T.meta) : "sin meta"}</span>${T.meta ? `<span class="av2-st ${sc}">${st}</span>` : ""}</div>
+    html += `<div class="av2-blk"><div class="av2-top"><span class="t">Tienda Hellywoof</span><b>${pmm(T.venta)}</b><span class="de">de ${T.meta ? pmm(T.meta) : "sin meta"}</span>${T.meta ? `<span class="av2-st ${sc}">${st}</span>` : ""}</div>
       ${T.meta ? bar(T.venta, T.np, T.meta, T.tiempo) : ""}<div class="av2-g">${k("Proyección de cierre", pmm(T.proy), T.meta ? pc(T.proy / T.meta) + " de la meta" : "", T.meta ? (T.proy >= T.meta ? "ok" : T.proy >= T.meta * .85 ? "wa" : "ba") : "")}${k("Tiempo", pc(T.tiempo), "días de apertura (abre todos los días)")}</div></div>`; }
   return html + `</section>`;
 }
@@ -7058,7 +7096,7 @@ function npVer(n) {
   setTimeout(inyectarBoton, 400);
 })();
 </script>
-<style>/* patch_margenes */
+<style>/* patch_margenes */ /* patch_alcance_total */
 #s-mar{display:grid;gap:14px;align-content:start}
 .mg-ctl{display:grid;gap:10px}
 .mg-ctl h2{margin:0}
@@ -7127,9 +7165,11 @@ function npVer(n) {
   const fmtOrd = f => { const m = /^([\d,]+)\s*(.*)$/.exec(f); return m ? [m[2], parseFloat(m[1].replace(",", "."))] : ["zz", 0]; };
 
   const DIMS = [["cli", "Cliente"], ["ven", "Vendedor"], ["mar", "Marca"], ["pro", "Producto"], ["fmt", "Formato"]];
-  let F = { neg: "dist", per: "ytd", ven: "", mar: "", fmt: "", cli: "", pro: "", dim: "mar", ord: "ut", dir: -1, todos: false };
+  let F = { neg: "total", per: "ytd", ven: "", mar: "", fmt: "", cli: "", pro: "", dim: "mar", ord: "ut", dir: -1, todos: false };
   try { Object.assign(F, JSON.parse(localStorage.getItem(LSK) || "{}")); } catch (e) {}
   const guarda = () => { try { localStorage.setItem(LSK, JSON.stringify(F)); } catch (e) {} };
+  /* patch_alcance_total: abre en Total; una sola vez se pasa a Total lo guardado antes (Distribuidora era el valor por defecto) y luego se recuerda la elección */
+  if (!F.tot1) { F.neg = "total"; F.tot1 = 1; guarda(); }
 
   /* ---------- datos derivados ---------- */
   let INFO = null, INFOK = "", PN = [], CN = [];
@@ -7247,7 +7287,7 @@ function npVer(n) {
   const opt = (v, t, sel) => `<option value="${e2(v)}"${sel ? " selected" : ""}>${e2(t)}</option>`;
   function opciones() {
     prepara(); const ct = corte(), I = INFO;
-    $m("mgNeg").innerHTML = [["dist", "Distribuidora"], ["tienda", "Tienda"], ["total", "Total"]].map(([v, t]) => opt(v, t, v === F.neg)).join("");
+    $m("mgNeg").innerHTML = [["total", "Total"], ["dist", "Distribuidora"], ["tienda", "Tienda"]].map(([v, t]) => opt(v, t, v === F.neg)).join("");
     let per = [["ytd", "Año " + ct.y + " a la fecha"]]; for (let m = ct.m; m >= 1; m--) per.push(["m" + m, MN[m] + " " + ct.y]); per.push(["u3", "Últimos 3 meses"]); if (hayAnt()) per.push(["ant", "Año " + (ct.y - 1)]);
     if (!per.some(p => p[0] === F.per)) F.per = "ytd";
     $m("mgPer").innerHTML = per.map(([v, t]) => opt(v, t, v === F.per)).join("");
@@ -7266,7 +7306,7 @@ function npVer(n) {
   function exportar(X) {
     const L = filasDim(X), d = DIMS.find(x => x[0] === F.dim)[1], q = s => '"' + String(s).replace(/"/g, '""') + '"';
     const f = [[d, "Venta neta", "Costo", "Utilidad", "Margen %", "Unidades sin cobro", "Costo sin cobro"]].concat(L.map(x => [x.n, Math.round(x.v), Math.round(x.c), Math.round(x.v - x.c), mgf(x.v, x.c) == null ? "" : (Math.round(mgf(x.v, x.c) * 1000) / 10).toString().replace(".", ","), x.g, Math.round(x.gc)]));
-    const t = "﻿" + [["Márgenes", X.R.nom, F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total"]].concat([[]], f).map(r => r.map(q).join(";")).join("\n");
+    const t = "﻿" + [["Márgenes", X.R.nom, F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total · distribuidora + tienda"]].concat([[]], f).map(r => r.map(q).join(";")).join("\n");
     const a = document.createElement("a"); a.download = `Margenes por ${d.toLowerCase()} ${X.R.nom}.csv`; a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" }));
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
   }
@@ -7282,7 +7322,7 @@ function npVer(n) {
     const ca = D.costoAjuste && D.costoAjuste.lineas ? `El script corrigió ${D.costoAjuste.lineas.toLocaleString("es-CL")} líneas con costo casi nulo (+${comp(D.costoAjuste.costo)} de costo)${D.costoAjuste.gratisProveedor && D.costoAjuste.gratisProveedor.lineas ? `; ${D.costoAjuste.gratisProveedor.lineas} líneas con ${D.costoAjuste.gratisProveedor.unidades.toLocaleString("es-CL")} unidades bonificadas por Montaraz/Planet quedan a costo $0` : ""}. ` : "";
     const sc = T.z ? `${T.z.toLocaleString("es-CL")} líneas con venta (${comp(T.zv)}) no traen costo en Defontana: su margen puede estar sobreestimado. ` : "";
     $m("mgOut").innerHTML = `
-      <div class="mg-acc"><span class="mg-sub">${F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Distribuidora + tienda"} · ${e2(X.R.nom)}</span>${chips()}</div>
+      <div class="mg-acc"><span class="mg-sub">${F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total · distribuidora + tienda"} · ${e2(X.R.nom)}</span>${chips()}</div>
       ${T.n ? `<div class="mg-kp">${kp("Venta neta", comp(T.v), vs)}${kp("Margen", pctS(m), ms, cls(niv(m)))}${kp("Utilidad bruta", comp(ut), us, ut < 0 ? "ba" : "")}${kp("Costo", comp(T.c), "cantidad × costo unitario")}${kp("Entregado sin cobro", T.gq ? comp(T.gc) : "$0", T.gq ? T.gq.toLocaleString("es-CL") + " unidades · " + T.gn + " líneas" : "sin bonificaciones")}${kp("Productos con pérdida", neg.toLocaleString("es-CL"), neg ? "venta menor que el costo" : "ninguno", neg ? "ba" : "ok")}</div>
       <div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>
       <div class="card"><h2>Detalle</h2><div class="mg-dim" id="mgDim" role="group" aria-label="Ver por">${DIMS.map(([k, t]) => `<button type="button" data-d="${k}" aria-pressed="${k === F.dim}">${t}</button>`).join("")}</div>
