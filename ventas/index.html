@@ -7469,7 +7469,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209210530", HWF_APP = "ventas";
+const HWF_VER = "20261210121021", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -13437,5 +13437,26 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 .cd-sig{margin-top:16px;padding-top:10px;border-top:2px dashed var(--cd-ln,#DAE1E7)}
 .cd-ntp{font-size:.95rem;font-weight:600;color:var(--cd-tx,#0F1E29)}
 </style>
+<script id="infoVentaCarga">/* patch_infoventa: botones «Técnicas de venta» e «Info de la tienda» en INFO · Nutrición y suplementos (el contenido vive en infoventa.js) */
+(function () {
+  if (window.__ivCarga || typeof pintarNut !== "function") return; window.__ivCarga = 1;
+  let prom = null;
+  const cargar = () => window.hwfInfoVenta ? Promise.resolve() : prom || (prom = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "infoventa.js"; s.onload = () => window.hwfInfoVenta ? ok() : no(); s.onerror = () => { prom = null; no(); }; document.head.appendChild(s); }));
+  const FALLO = '<div class="nu-card nu-mut" style="text-align:center">No se pudo abrir la sección. Revisa la conexión e intenta de nuevo.</div>';
+  document.head.insertAdjacentHTML("beforeend", "<style>.nu-fbx .nu-iv{display:flex;align-items:center;justify-content:center;gap:6px}</style>");
+  const _pn = pintarNut;
+  pintarNut = function () {
+    const v = nuVista, mio = v === "tecv" || v === "tiendav";
+    if (mio) nuVista = "fichas"; const r = _pn.apply(this, arguments); if (mio) nuVista = v;
+    const fb = document.querySelector(".nu-fbx");
+    if (fb && !fb.querySelector(".nu-iv")) [["tecv", "🎯 Técnicas de venta"], ["tiendav", "🏬 Info de la tienda"]].forEach(([k, t]) => { const b = document.createElement("button"); b.type = "button"; b.className = "nu-fb nu-iv"; b.dataset.ns = k; b.textContent = t; b.onclick = () => { nuVista = k; pintarNut(); window.scrollTo({ top: 0 }); }; fb.appendChild(b); });
+    document.querySelectorAll(".nu-sec [data-ns],.nu-fbx [data-ns]").forEach(b => b.setAttribute("aria-pressed", b.dataset.ns === nuVista));
+    const cu = document.getElementById("nuCuerpo");
+    if (mio) { const cn = document.getElementById("crmNut"); if (cn) cn.classList.add("nu-supv"); if (cu) cargar().then(() => window.hwfInfoVenta.vista(cu, v)).catch(() => { cu.innerHTML = FALLO; }); }
+    else if ((v === "derm" || v === "dermf") && cu) cargar().then(() => window.hwfInfoVenta.ventaDerm(cu)).catch(() => {});
+    return r;
+  };
+})();
+</script>
 </body>
 </html>

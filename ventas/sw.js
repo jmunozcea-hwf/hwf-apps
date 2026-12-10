@@ -1,6 +1,6 @@
 /* Siempre intenta la versión nueva; sin internet usa la guardada */
 const C = "hwf-ventas";
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"]))); });
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(["./", "manifest.webmanifest", "icon-192.png", "icon-512.png", "infoventa.js"]))); });
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 /* HWF_SW_TIEMPO */
 const ESPERA_MS = 4000, FOTOS_MAX = 300;
