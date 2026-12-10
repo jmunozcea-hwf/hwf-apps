@@ -5568,7 +5568,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261210100003", HWF_APP = "admin";
+const HWF_VER = "20261210143524", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -8469,15 +8469,33 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   const TIPOS = [["clientes", "Clientes con compra"], ["b2b", "Cuentas portal B2B"], ["prospectos", "Prospectos"]];
   const NUEVA = () => ({ asunto: "", tipo: "campaña", filtros: { tipos: ["clientes", "b2b"], vendedor: "", comunas: [], region: "", diasMin: 0, diasMax: 0 },
     contenido: { titulo: "", texto: "Hola {nombre}:\n\n", promos: true, productos: [], precios: true, preciosProspectos: true } });
-  const ST = { verId: "", verHtml: "", vista: "lista", cams: [], aj: null, conf: true, bajas: null, ed: null, aud: null, ocup: false, err: "", t: 0, prueba: "" };
+  const ST = { envio: null, verId: "", verHtml: "", vista: "lista", cams: [], aj: null, conf: true, bajas: null, ed: null, aud: null, ocup: false, err: "", t: 0, prueba: "" };
   async function cargar() { ST.ocup = true; pintar(); const r = await llamar({ accion: "mailCampanas" }); ST.ocup = false;
-    if (r && r.ok) { ST.cams = r.campanas || []; ST.aj = r.ajustes || ST.aj; ST.conf = r.configurado !== false; ST.err = ""; ST.t = Date.now(); } else ST.err = (r && r.error) || "No se pudo conectar con el script."; pintar(); }
+    if (r && r.ok) { ST.cams = r.campanas || []; ST.aj = r.ajustes || ST.aj; ST.conf = r.configurado !== false; ST.envio = r.envio || null; ST.err = ""; ST.t = Date.now(); } else ST.err = (r && r.error) || "No se pudo conectar con el script."; pintar(); }
+
+  /* patch_mailing_estado: estado del envío (lo entrega el script en mailCampanas → envio) */
+  const ENV_PAUSA = 'El envío está en pausa: no sale ningún correo de campañas ni del boletín, aunque estén programadas. «Probar a mi correo» sí funciona. Para activarlo, abre la planilla «HWF Notas de pedido», hoja «Ajustes», fila <code>mailing_envio</code> y escribe <code>Activo</code> (para pausar de nuevo, <code>Pausado</code>). Se cambia solo ahí, no desde esta app.';
+  function vEnvio() { const v = ST.envio;
+    if (!v) return ST.t ? '<div class="ml-c ml-m ml-env"><small>El script todavía no informa el estado del envío. Se verá cuando se actualice.</small></div>' : "";
+    const pausa = v.modo !== "Activo", freno = !pausa && !v.activo, fr = v.frenos || [];
+    const cls = pausa ? "pausa" : freno ? "freno" : "";
+    return `<div class="ml-c ml-env ${cls}" id="mlEnvio"><div class="ml-bt"><span class="ml-et">Envío: ${pausa ? "Pausado" : "Activo"}${freno ? " (detenido)" : ""}</span><span class="ml-e ${pausa || freno ? "programada" : "enviada"}">${pausa ? "no sale ningún correo" : freno ? "con frenos" : "saliendo por tandas"}</span></div>
+      <small>${esc(v.aviso || "")}</small>
+      ${fr.length ? `<ul>${fr.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+      <div class="ml-k"><div><b>${nf(v.programadas)}</b>programadas${pausa && v.programadas ? " (esperan)" : ""}</div><div><b>${nf(v.porAprobar)}</b>por aprobar</div><div><b>${nf(v.usadosHora)} de ${nf(v.porHora)}</b>enviados esta hora</div></div>
+      ${pausa ? `<div class="ml-como" role="status">${ENV_PAUSA}</div>` : ""}</div>`; }
+  /* plantilla del correo: contenido.plantilla = "hwf" (la línea [Plantilla: HWF] o las líneas [Botón: …] del texto también la activan en el script) */
+  const PL_TXT = t => /^\s*\[\s*plantilla\s*:\s*[^\]]*hwf[^\]]*\]\s*$/im.test(t || "") || String(t || "").split("\n").some(l => /^\s*\[\s*bot[oó]n\s*:\s*[^|\]]+\|\s*\S+\s*\]\s*$/i.test(l));
+  function vPlantilla(C) { const hwf = C.plantilla === "hwf", porTxt = !hwf && PL_TXT(C.texto);
+    return `<label style="margin-top:10px">Plantilla del correo<select data-c="plantilla"><option value=""${hwf || porTxt ? "" : " selected"}>Clásica (mensaje, promociones y productos)</option><option value="hwf"${hwf || porTxt ? " selected" : ""}>Invitación B2B HWF (encabezado, bloques, pasos y botones)</option></select>
+      ${porTxt ? '<span class="ml-pl-nota">La activa el texto (línea [Plantilla: HWF] o [Botón: …]). Elige «Invitación B2B HWF» para guardarla aquí; para volver a la clásica quita esas líneas del texto.</span>' : hwf ? '<span class="ml-pl-nota">Usa las convenciones del texto: «Hola {nombre},», bloques «1 · …», pasos «1. …», [Botón: texto | enlace]. Mira «Vista previa» antes de enviar.</span>' : ""}</label>`; }
   function vLista() {
     const c = ST.cams;
     return `<div class="ml-c"><div class="ml-bt"><h3 style="flex:1;margin:0">Mailing ${ES_VEND ? "a mi cartera" : "HWF"}</h3><button type="button" class="ml-b pri" data-a="nueva">✉ Nueva campaña</button><button type="button" class="ml-b" data-a="ref">↻</button>
       ${ES_VEND ? "" : '<button type="button" class="ml-b" data-a="ajustes">Ajustes</button><button type="button" class="ml-b" data-a="bajas">Bajas</button>'}</div>
       <small>Correos desde noticias@hwf.cl con los mismos productos, fotos, precios y promociones del portal B2B, la web y las apps. Cada correo lleva la baja de un clic.</small>
       ${ST.conf ? "" : '<div class="ml-av" style="margin-top:8px">Falta terminar la configuración del envío en hwf.cl (ver la guía de mailing). Mientras tanto puedes armar campañas y enviar pruebas.</div>'}</div>
+      ${ES_VEND ? "" : vEnvio()}
       ${ST.err ? `<div class="ml-err">${esc(ST.err)}</div>` : ""}
       ${c.length ? c.map(x => `<div class="ml-c"><div class="ml-bt"><b style="flex:1">${esc(x.asunto)}</b><span class="ml-e ${esc(x.estado)}">${esc(x.estado)}</span></div>
         <small>${esc(x.tipo)} · ${fch(x.fecha)} · ${esc(x.autor || "")}${x.programada && x.estado !== "borrador" ? " · envío " + fch(x.programada) : ""}</small>
@@ -8503,6 +8521,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
       ${a && a.muestra && a.muestra.length ? `<div class="ml-li" style="margin-top:8px">${a.muestra.map(x => `<div><span>${esc(x.empresa || x.nombre)} · ${esc(x.correo)}</span><small>${esc(x.tipo)}${x.vendedor ? " · " + esc(x.vendedor) : ""}</small></div>`).join("")}</div>` : ""}</div>
     <div class="ml-c"><h3>2 · Contenido</h3><div class="ml-g"><label>Asunto<input type="text" data-c="asunto" value="${esc(e.asunto)}" maxlength="150" placeholder="Promociones de noviembre en HWF"></label>
       <label>Título dentro del correo<input type="text" data-c="titulo" value="${esc(C.titulo)}" maxlength="140" placeholder="(igual al asunto si lo dejas vacío)"></label></div>
+      ${vPlantilla(C)}
       <label style="margin-top:10px">Mensaje ({nombre} y {vendedor} se reemplazan; **negrita**; líneas que empiezan con «- » son viñetas)<textarea data-c="texto">${esc(C.texto)}</textarea></label>
       <div class="ml-ck" style="margin-top:10px"><label><input type="checkbox" data-k="promos" ${C.promos ? "checked" : ""}> Promociones, ofertas y novedades vigentes (portal B2B)</label>
         <label><input type="checkbox" data-k="precios" ${C.precios !== false ? "checked" : ""}> Mostrar precios</label><label><input type="checkbox" data-k="preciosProspectos" ${C.preciosProspectos !== false ? "checked" : ""}> Precios también a prospectos</label></div>
@@ -8584,6 +8603,8 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   try { if (typeof NAV_MAS !== "undefined" && !NAV_MAS.includes("mail")) { const i = NAV_MAS.indexOf("b2b"); NAV_MAS.splice(i >= 0 ? i + 1 : NAV_MAS.length, 0, "mail"); } if (typeof NAV_MNOM !== "undefined") NAV_MNOM.mail = "Mailing"; } catch (e) { }
   const _pm = pintarMas; pintarMas = function () { if (vistaMas === "mail") { pintar(); if (!ST.t) cargar(); return; } return _pm.apply(this, arguments); };
   enganchar(CONT());
+  CONT().addEventListener("change", async ev => { const s = ev.target.closest && ev.target.closest('.ml select[data-c="plantilla"]'); if (!s || ST.vista !== "editor") return;
+    leerEd(); const habia = !!ST.vistaHtml; ST.vistaHtml = ""; pintar(); if (habia) await act("vista"); });
   const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv);
     new MutationObserver(() => setTimeout(() => { const it = p.querySelector('[data-m="mail"]'); if (it) { const e = it.querySelector(".sn-e"); /* ícono: patch_iconos_extra */ } }, 0)).observe(p, { childList: true }); }, 400);
 })();
@@ -17281,5 +17302,14 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".ab-xp"); if (b) { e.preventDefault(); window.abExportarProv(decodeURIComponent(b.dataset.k)); } });
 })();
 </script>
+<style>/* patch_mailing_estado */
+.ml-env{border-left:6px solid #1C7A4E}.ml-env.pausa{border-left-color:#B7791F;background:#FFF9EA}.ml-env.freno{border-left-color:#B7791F}
+.ml-env .ml-et{font-size:1.05rem;font-weight:900;color:#0B3146;flex:1}.ml-env ul{margin:6px 0 0;padding-left:18px;font-size:.84rem;color:#5B6874}
+.ml-env .ml-k{grid-template-columns:repeat(3,minmax(0,1fr))}.ml-env .ml-como{margin-top:8px;background:#FFF3D6;color:#6B4400;border-radius:10px;padding:10px;font-size:.86rem;line-height:1.45}
+.ml-env .ml-como code{background:#fff;border:1px solid #E5CF9A;border-radius:6px;padding:0 5px;font-size:.82rem}
+.ml-pl-nota{font-size:.78rem;font-weight:400;color:#8A5A00}
+:root[data-theme="dark"] .ml-env.pausa{background:#2B2410}:root[data-theme="dark"] .ml-env .ml-et{color:#EAF1F5}:root[data-theme="dark"] .ml-env .ml-como{background:#3A2E10;color:#F2D9A0}:root[data-theme="dark"] .ml-env .ml-como code{background:#1B1F24;border-color:#6B5320}
+@media(max-width:420px){.ml-env .ml-k{grid-template-columns:repeat(3,minmax(0,1fr))}.ml-env .ml-k div{padding:6px}}
+</style>
 </body>
 </html>
