@@ -5514,8 +5514,6 @@ function pintarAbast() {
   try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.dash = "Panel gráfico"; if (typeof NAV_MICO !== "undefined") NAV_MICO.dash = GL; } catch (e) {}
   { const seg = document.getElementById("masSeg"), b = seg.querySelector('[data-m="dash"]'), primero = () => { if (b && seg.firstElementChild !== b) seg.insertBefore(b, seg.firstElementChild); };
     primero(); new MutationObserver(primero).observe(seg, { childList: true }); }   /* otros parches agregan botones al inicio (Inteligencia): el panel siempre va primero */
-  { const st = document.createElement("style"); st.textContent = "@media (max-width:1199px){#masSeg [data-m=\"dash\"],#snPanel [data-m=\"dash\"],#lsBar [data-k=\"pgraf\"],#lsPanel [data-k=\"pgraf\"]{display:none!important}}"
-    + (document.getElementById("lsBar") ? "@media (min-width:1200px){#lsBar{grid-template-columns:repeat(8,minmax(0,1fr));width:min(1180px,100%)}}" : ""); document.head.appendChild(st); }
   { const b = document.querySelector('#masSeg [data-m="dash"]'); if (b && !b.querySelector("svg path,svg rect")) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GL}</svg><span>Panel gráfico</span>`; }
   { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="dash"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
     let n = 0; const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) { if (++n > 100) clearInterval(iv); return; } clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
@@ -5528,8 +5526,7 @@ function pintarAbast() {
     if (typeof vistaMas !== "undefined" && vistaMas === "dash") {
       const box = document.getElementById("masBody"); if (!box) return;
       if (window.hwfDash && window.hwfDash.abierto()) return;
-      const abre = () => { if (innerWidth < 1200) { box.innerHTML = tarj("El Panel gráfico necesita una pantalla de computador (1.200 px o más)."); return; }
-        const r = window.hwfDash.abrir(cierra);
+      const abre = () => { const r = window.hwfDash.abrir(cierra);
         box.innerHTML = r === true ? tarj("Panel gráfico abierto. Cierra con «Volver» o Esc.") : tarj("Aún no hay datos de ventas cargados para el panel.");
         const b = document.getElementById("dashRe"); if (b) b.onclick = () => { if (!window.hwfDash.abierto()) abre(); }; };
       box.innerHTML = '<div style="min-height:50vh;display:flex;justify-content:center;padding-top:40px;color:var(--muted,#5B6874)">Cargando el panel gráfico…</div>';
@@ -5571,7 +5568,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261210014546", HWF_APP = "admin";
+const HWF_VER = "20261210100003", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;

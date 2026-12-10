@@ -1,6 +1,7 @@
 /* HWF Gerencia · Panel gráfico (09-12-2026; muestra aprobada: docs/muestras_dashboard/muestra_dashboard.html).
+   TELÉFONO (10-12-2026, aprobado por Jorge): bajo 1200 px es la misma pantalla en una columna (indicadores, tarjetas apiladas, mapa en una tarjeta que abre a pantalla completa con zoom y arrastre táctil); mismos datos y mismo cálculo.
    Lo publica web/patch_dashboard_mapa.py como admin/dashboard.js (se carga al abrir Más → «Panel gráfico» y queda en el caché del service
-   worker). Solo escritorio (>= 1200 px). Pantalla completa sobre la app; Esc o «Volver» la cierra.
+   worker). Escritorio (>= 1200 px) y teléfono (columna única). Pantalla completa sobre la app; Esc o «Volver» la cierra.
    DATOS: solo los que la app ya tiene cargados (window.hwfBi.base(): ventas por cliente/producto/día, vendedores, metas, NP Defontana, documentos por día;
    window.hwfBi.info(): proveedor y marca por producto; cobranza: cxCobr()). Sin acciones nuevas, sin datos embebidos, sin nombres de personal ni de clientes en el código.
    DEFINICIONES (CLAUDE.md): venta = facturado NETO de la DISTRIBUIDORA (sin tienda: vendedor «Tienda Hellywoof» ni «CLIENTE BOLETA»); avance de meta = facturado + NP Defontana pendientes
@@ -45,6 +46,7 @@ const ymTxt = ym => MESL[ym % 100 - 1] + " " + Math.floor(ym / 100);
 const nom1 = t => nk(t).split(" ")[0];
 const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const MOB = () => innerWidth < 1200;   /* teléfono / tablet angosta: una columna con desplazamiento */
 const RM = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 /* ================= datos de la app ================= */
 const HB = () => window.hwfBi || null;
@@ -257,6 +259,7 @@ const CSS = `
 .hd-modal>div{background:var(--bg2);border:1px solid var(--bd2);border-radius:.9rem;padding:1rem 1.2rem;width:min(38rem,92vw);max-height:80vh;overflow:auto;box-shadow:var(--sh)}
 .hd-modal h4{margin:0 0 .4rem;font-size:1rem}.hd-modal table{width:100%;border-collapse:collapse;font-size:.8rem}.hd-modal td,.hd-modal th{padding:.25rem .3rem;border-bottom:1px solid var(--line);text-align:right}.hd-modal td:first-child,.hd-modal th:first-child{text-align:left}.hd-modal th{font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .hd-vacio{display:grid;place-items:center;height:100%;color:var(--mut);font-size:.85rem;text-align:center;padding:1rem}
+.hd-mapX,.hd-mbar,.hd-mapOpen{display:none}
 `;
 const CSS_RAW = `
 @keyframes hd-flow{to{stroke-dashoffset:-9}}
@@ -267,23 +270,116 @@ const CSS_RAW = `
 .hd-apb{padding:.15rem .1rem .25rem}.hd-apg{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin:.35rem 0 .2rem}.hd-ap{background:var(--pn-s);border:1px solid var(--bd);border-radius:.5rem;padding:.3rem .5rem;display:grid;gap:.05rem;min-width:0}.hd-ap b{font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);display:flex;align-items:center;gap:.3rem}.hd-ap b i{width:.55rem;height:.55rem;border-radius:2px;flex:none}.hd-ap strong{font-size:1.05rem;font-variant-numeric:tabular-nums}.hd-ap span{font-size:.66rem;color:var(--mut);white-space:nowrap}
 @keyframes hd-live{0%{box-shadow:0 0 0 0 var(--up)}70%,100%{box-shadow:0 0 0 .5em transparent}}
 @media (prefers-reduced-motion:reduce){#hwfd *,#hwfd *::before,#hwfd *::after{animation:none!important;transition:none!important}#hwfd .hd-belt{overflow:auto}}
-@media (max-width:1199px){#hwfd{display:none!important}}
+`;
+/* ===== teléfono (10-12-2026): una columna con desplazamiento; el mapa es una tarjeta que abre a pantalla completa ===== */
+const CSS_M = `
+@media (max-width:1199px){
+#hwfd{--u:13px}
+#hwfd .hd-app{display:block;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom))}
+#hwfd .hd-app>*+*{margin-top:10px}
+#hwfd .hd-hd{flex-wrap:wrap;gap:8px}
+#hwfd .hd-logo{order:0;flex:1 1 0;min-width:0;white-space:normal;font-size:1.05rem;line-height:1.15}
+#hwfd .hd-ctl{display:contents}
+#hwfd .hd-ctl label{display:grid;gap:3px;min-width:0}
+#hwfd .hd-lvl{order:1;font-size:0}
+#hwfd .hd-chipf{order:2}
+#hwfd .hd-lsc{order:3;flex:1 1 100%}
+#hwfd .hd-lms,#hwfd .hd-lvd{order:4;flex:1 1 40%}
+#hwfd .hd-lmb{order:5;flex:1 1 100%}
+#hwfd .hd-ltm,#hwfd .hd-lpd{order:6;flex:1 1 40%;font-size:0}
+#hwfd .hd-seg{display:flex;width:100%}
+#hwfd .hd-seg button{flex:1;padding:9px 4px;min-height:38px;font-size:.82rem}
+#hwfd .hd-ctl select,#hwfd .hd-btn{width:100%;min-height:38px;font-size:.85rem}
+#hwfd .hd-lvl .hd-btn{width:auto;padding:0 12px}
+#hwfd .hd-kpis{grid-template-columns:1fr 1fr;gap:8px}
+#hwfd .hd-k{padding:10px 12px 10px 14px}
+#hwfd .hd-k:nth-child(1),#hwfd .hd-k:nth-child(6){grid-column:1/-1}
+#hwfd .hd-kl{white-space:normal;font-size:.64rem}
+#hwfd .hd-kv{font-size:1.75rem}
+#hwfd .hd-ks{white-space:normal;font-size:.74rem;line-height:1.35}
+#hwfd .hd-kg{width:3.6rem;height:3rem}
+#hwfd .hd-main{display:flex;flex-direction:column;gap:10px}
+#hwfd .hd-col{display:contents}
+#hwfd .hd-main [data-k]{flex:none!important}
+#hwfd .hd-main [data-k=mapa]{order:1}#hwfd .hd-main [data-k=rank]{order:2}#hwfd .hd-main [data-k=vend]{order:3}#hwfd .hd-main [data-k=mar]{order:4}#hwfd .hd-main [data-k=cob]{order:5}#hwfd .hd-main [data-k=sin]{order:6}#hwfd .hd-main [data-k=dia]{order:7}#hwfd .hd-main [data-k=heat]{order:8}
+#hwfd .hd-pn h3{padding:11px 12px 4px;white-space:normal;flex-wrap:wrap;overflow:visible;font-size:.74rem}
+#hwfd .hd-pn h3 em{white-space:normal;overflow:visible;text-align:right}
+#hwfd .hd-bd{flex:none;overflow:visible;padding:2px 12px 12px}
+#hwfd #hd-bDia{height:210px;overflow:hidden}#hwfd #hd-bHeat{height:190px;overflow:hidden}
+#hwfd .hd-row{height:auto!important;min-height:36px;padding:6px 4px;font-size:.86rem}
+#hwfd .hd-rk{grid-template-columns:6.8rem minmax(0,1fr) 3.4rem 3.1rem}
+#hwfd .hd-vd{grid-template-columns:6.2rem minmax(0,1fr) 5.2rem}
+#hwfd #hd-bVend{display:block}#hwfd #hd-bVend .hd-row{max-height:none}
+#hwfd .hd-mc{grid-template-columns:6.4rem minmax(0,1fr) 3.4rem 2.8rem}
+#hwfd .hd-sc{grid-template-columns:minmax(0,1fr) 2.2rem 3.4rem 4.8rem;font-size:.8rem}
+#hwfd .hd-tr{height:.7rem}
+#hwfd .hd-cob div b{font-size:1.25rem}
+#hwfd .hd-lg{font-size:.72rem;gap:.5rem .9rem}
+#hwfd .hd-hint{font-size:.72rem}
+#hwfd .hd-tk{height:38px}#hwfd .hd-clk{display:none}
+#hwfd .hd-modal>div{width:94vw;max-height:84vh;padding:14px}
+/* tarjeta del mapa: vista previa + resumen; el botón la abre a pantalla completa */
+#hwfd .hd-mp{display:grid;grid-template-columns:128px minmax(0,1fr);grid-template-areas:"mt mt" "map l" "map r" "btn btn";column-gap:10px;padding:0 12px 12px}
+#hwfd .hd-mp .hd-mt{position:static;grid-area:mt;padding:11px 0 8px;pointer-events:auto}
+#hwfd .hd-mp .hd-mt b{font-size:.95rem}#hwfd .hd-mp .hd-mt span{font-size:.72rem;display:block;line-height:1.35}
+#hwfd .hd-mp .hd-bd{grid-area:map;position:relative;height:300px;align-self:start;min-height:0;padding:0;border-radius:12px;overflow:hidden;cursor:pointer}
+#hwfd .hd-mp:not(.full) #hd-mapbox{pointer-events:none}
+#hwfd .hd-mp:not(.full) .tpt text{display:none}
+#hwfd .hd-mp:not(.full) .hd-zm,#hwfd .hd-mp:not(.full) .hd-zc,#hwfd .hd-mp:not(.full) .hd-lgd,#hwfd .hd-mp:not(.full) .hd-szl,#hwfd .hd-mp:not(.full) #hd-tip{display:none}
+#hwfd .hd-mp .hd-ov{position:static;width:auto;padding:6px 8px;box-shadow:none;background:none;border:0;backdrop-filter:none}
+#hwfd #hd-ovL{grid-area:l;left:auto}#hwfd #hd-ovR{grid-area:r;right:auto}
+#hwfd .hd-mp .hd-ov .hd-row{font-size:.78rem;min-height:26px;padding:2px 2px}
+#hwfd .hd-mp .hd-ov .hd-rr{grid-template-columns:4.6rem minmax(0,1fr) 2.2rem}
+#hwfd .hd-mapOpen{display:block;grid-area:btn;margin-top:10px;width:100%;min-height:46px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--t),var(--t2));color:#03202c;font:inherit;font-size:.92rem;font-weight:800;cursor:pointer}
+/* mapa a pantalla completa */
+#hwfd .hd-mp.full{position:fixed;inset:0;z-index:40;display:block;padding:0;border-radius:0;border:0;background:var(--bg);backdrop-filter:none;box-shadow:none}
+#hwfd .hd-mp.full::after{display:none}
+#hwfd .hd-mp.full .hd-bd{position:absolute;inset:0;height:auto;align-self:auto;min-height:0;border-radius:0;cursor:default}
+#hwfd .hd-mp.full .hd-ov,#hwfd .hd-mp.full .hd-mapOpen{display:none!important}
+#hwfd .hd-mp.full .hd-mt{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top));right:68px;z-index:4;padding:7px 12px;background:var(--pn-s);backdrop-filter:blur(8px);border:1px solid var(--bd);border-radius:12px;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#hwfd .hd-mp.full .hd-mt span{display:none}
+#hwfd .hd-mp.full .hd-mapX{display:grid;place-items:center;position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;z-index:5;border:1px solid var(--bd2);background:var(--pn-s);color:var(--tx);font-size:1.7rem;line-height:1;padding:0 0 3px;cursor:pointer;backdrop-filter:blur(8px)}
+#hwfd .hd-mp.full .hd-zm{display:flex;position:absolute;left:12px;right:12px;top:calc(66px + env(safe-area-inset-top));max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:4px;z-index:4;scrollbar-width:none}
+#hwfd .hd-mp.full .hd-zm button{white-space:nowrap;flex:none;min-height:36px;padding:0 13px;font-size:.78rem}
+#hwfd .hd-mp.full .hd-zc{display:flex;flex-direction:column;align-items:flex-end;gap:8px;position:absolute;right:12px;left:auto;top:auto;bottom:calc(84px + env(safe-area-inset-bottom));z-index:4}
+#hwfd .hd-mp.full .hd-zc button{min-width:46px;height:46px;font-size:1.3rem;border-radius:12px}
+#hwfd .hd-mp.full .hd-zc button[data-zb=reset]{font-size:.72rem;padding:0 10px;height:38px}
+#hwfd .hd-mp.full .hd-mbar{display:flex;align-items:center;gap:10px;position:absolute;left:0;right:0;bottom:0;z-index:4;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--pn-s);backdrop-filter:blur(10px);border-top:1px solid var(--bd)}
+#hwfd .hd-mp.full .hd-mbar .hd-btn{width:auto;flex:none;min-height:38px;padding:0 14px}
+#hwfd .hd-mp.full .hd-mbar span{flex:1;font-size:.72rem;line-height:1.3}
+#hwfd .hd-mp.full .hd-lgd{display:none;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6;font-size:.74rem}
+#hwfd .hd-mp.full .hd-szl{display:none;left:12px;right:auto;bottom:calc(72px + env(safe-area-inset-bottom));z-index:6}
+#hwfd .hd-mp.full.lg .hd-lgd{display:grid;bottom:calc(72px + 98px + env(safe-area-inset-bottom))}
+#hwfd .hd-mp.full.lg .hd-szl{display:block}
+#hwfd .hd-mp.full #hd-tip{left:12px!important;right:12px;top:auto!important;bottom:calc(72px + env(safe-area-inset-bottom));min-width:0;z-index:8;font-size:.82rem}
+}
+@media (max-width:399px){
+#hwfd .hd-kv{font-size:1.4rem}
+#hwfd .hd-k{padding:10px 8px 10px 12px}
+#hwfd .hd-kg{width:2.7rem;height:2.4rem}
+#hwfd .hd-ks{font-size:.7rem}
+}
+@media (min-width:700px) and (max-width:1199px){
+#hwfd .hd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+#hwfd .hd-k:nth-child(1),#hwfd .hd-k:nth-child(6){grid-column:auto}
+#hwfd .hd-app{max-width:900px;margin:0 auto}
+}
 `;
 function pref(css) { return css.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => sel.split(",").map(s => { s = s.trim(); return s.indexOf("#hwfd") === 0 ? s : "#hwfd " + s; }).join(",") + "{" + body + "}"); }
-const CSSF = () => U(pref(CSS)) + CSS_RAW;
+const CSSF = () => U(pref(CSS)) + CSS_RAW + U(CSS_M);
 /* ================= estructura ================= */
 const HTML = `<div class="hd-app">
   <header class="hd-hd">
     <div class="hd-logo"><i>H</i><div>HWF Gerencia · Panel gráfico<small id="hd-sub">total · distribuidora + tienda</small></div></div>
     <div class="hd-ctl">
       <span class="hd-chipf" id="hd-chipF"><span id="hd-chipT"></span><button id="hd-chipX" title="Quitar filtro" aria-label="Quitar filtro">×</button></span>
-      <label>Alcance<div class="hd-seg" id="hd-segSc"><button data-sc="total" aria-pressed="true">Total</button><button data-sc="dist" aria-pressed="false">Distribuidora</button><button data-sc="tienda" aria-pressed="false">Tienda</button></div></label>
-      <label>Marcas<div class="hd-seg" id="hd-segMb"><button data-m="pv" aria-pressed="true">Proveedor</button><button data-m="ma" aria-pressed="false">Marca</button></div></label>
-      <label>Mes<select id="hd-selMes"></select></label>
-      <label>Vendedor<select id="hd-selVend"></select></label>
-      <label>Tema<button class="hd-btn" id="hd-btnTema" type="button">Claro</button></label>
-      <label>&nbsp;<button class="hd-btn" id="hd-btnPdf" type="button" title="Descargar la vista actual en PDF (respeta filtros y tema)">PDF</button></label>
-      <label>&nbsp;<button class="hd-btn" id="hd-btnX" type="button">← Volver</button></label>
+      <label class="hd-lsc">Alcance<div class="hd-seg" id="hd-segSc"><button data-sc="total" aria-pressed="true">Total</button><button data-sc="dist" aria-pressed="false">Distribuidora</button><button data-sc="tienda" aria-pressed="false">Tienda</button></div></label>
+      <label class="hd-lmb">Marcas<div class="hd-seg" id="hd-segMb"><button data-m="pv" aria-pressed="true">Proveedor</button><button data-m="ma" aria-pressed="false">Marca</button></div></label>
+      <label class="hd-lms">Mes<select id="hd-selMes"></select></label>
+      <label class="hd-lvd">Vendedor<select id="hd-selVend"></select></label>
+      <label class="hd-ltm">Tema<button class="hd-btn" id="hd-btnTema" type="button">Claro</button></label>
+      <label class="hd-lpd">&nbsp;<button class="hd-btn" id="hd-btnPdf" type="button" title="Descargar la vista actual en PDF (respeta filtros y tema)">PDF</button></label>
+      <label class="hd-lvl">&nbsp;<button class="hd-btn" id="hd-btnX" type="button">← Volver</button></label>
     </div>
   </header>
   <section class="hd-kpis">
@@ -296,23 +392,26 @@ const HTML = `<div class="hd-app">
   </section>
   <div class="hd-main">
     <aside class="hd-col">
-      <div class="hd-pn" style="flex:1.2"><h3><span id="hd-hRank">Ranking de comunas</span><em id="eRank"></em></h3><div class="hd-bd" id="hd-bRank"></div></div>
-      <div class="hd-pn" style="flex:1"><h3>Venta diaria vs ritmo necesario<em id="eDia"></em></h3><div class="hd-bd" id="hd-bDia"></div></div>
-      <div class="hd-pn" style="flex:.85"><h3>Mapa de calor · día de semana × semana<em id="eHeat"></em></h3><div class="hd-bd" id="hd-bHeat"></div></div>
+      <div class="hd-pn" data-k="rank" style="flex:1.2"><h3><span id="hd-hRank">Ranking de comunas</span><em id="eRank"></em></h3><div class="hd-bd" id="hd-bRank"></div></div>
+      <div class="hd-pn" data-k="dia" style="flex:1"><h3>Venta diaria vs ritmo necesario<em id="eDia"></em></h3><div class="hd-bd" id="hd-bDia"></div></div>
+      <div class="hd-pn" data-k="heat" style="flex:.85"><h3>Mapa de calor · día de semana × semana<em id="eHeat"></em></h3><div class="hd-bd" id="hd-bHeat"></div></div>
     </aside>
-    <section class="hd-pn hd-mp">
+    <section class="hd-pn hd-mp" data-k="mapa">
       <div class="hd-mt"><b id="hd-mtT"></b><span id="hd-mtS"></span></div>
       <div class="hd-zm" id="hd-zm"></div>
       <div class="hd-zc" id="hd-zc"><button type="button" data-zb="in" title="Acercar (+)" aria-label="Acercar">+</button><button type="button" data-zb="out" title="Alejar (−)" aria-label="Alejar">−</button><button type="button" data-zb="reset" title="Volver a la vista inicial (0 o Esc)">Restablecer</button><span class="hd-hint" id="hd-zl"></span></div>
       <div class="hd-bd"><div id="hd-mapbox" tabindex="0" role="application" aria-label="Mapa de ventas: rueda para acercar, arrastrar para mover, teclas + − 0 y flechas"><svg id="hd-map" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
       <div class="hd-ov" id="hd-ovL"></div><div class="hd-ov" id="hd-ovR"></div>
       <div class="hd-lgd" id="hd-lgd"></div><div class="hd-szl" id="hd-szl"></div><div id="hd-tip"></div>
+      <button type="button" class="hd-mapX" id="hd-mapX" aria-label="Cerrar el mapa">×</button>
+      <div class="hd-mbar"><button type="button" class="hd-btn" id="hd-lgBtn" aria-expanded="false">Leyenda</button><span id="hd-cuM" class="hd-hint"></span></div>
+      <button type="button" class="hd-mapOpen" id="hd-mapOpen">Abrir el mapa a pantalla completa</button>
     </section>
     <aside class="hd-col">
-      <div class="hd-pn" style="flex:1"><h3><span id="hd-hVend">Venta por vendedor vs meta</span><em id="eVend">clic para filtrar</em></h3><div class="hd-bd" id="hd-bVend"></div></div>
-      <div class="hd-pn" style="flex:.85"><h3 id="hd-hMar">Top proveedores<em id="eMar"></em></h3><div class="hd-bd" id="hd-bMar"></div></div>
-      <div class="hd-pn" style="flex:.95"><h3>Cobranza<em id="eCob">vence hasta hoy + 31 y vencido</em></h3><div class="hd-bd" id="hd-bCob"></div></div>
-      <div class="hd-pn" style="flex:1.05"><h3><span id="hd-hSin">Comunas sin compra este mes</span><em id="eSin">oportunidad</em></h3><div class="hd-bd" id="hd-bSin"></div></div>
+      <div class="hd-pn" data-k="vend" style="flex:1"><h3><span id="hd-hVend">Venta por vendedor vs meta</span><em id="eVend">clic para filtrar</em></h3><div class="hd-bd" id="hd-bVend"></div></div>
+      <div class="hd-pn" data-k="mar" style="flex:.85"><h3 id="hd-hMar">Top proveedores<em id="eMar"></em></h3><div class="hd-bd" id="hd-bMar"></div></div>
+      <div class="hd-pn" data-k="cob" style="flex:.95"><h3>Cobranza<em id="eCob">vence hasta hoy + 31 y vencido</em></h3><div class="hd-bd" id="hd-bCob"></div></div>
+      <div class="hd-pn" data-k="sin" style="flex:1.05"><h3><span id="hd-hSin">Comunas sin compra este mes</span><em id="eSin">oportunidad</em></h3><div class="hd-bd" id="hd-bSin"></div></div>
     </aside>
   </div>
   <footer class="hd-tk"><div class="hd-tag"><span class="hd-live"></span><span id="hd-tkTag">Facturado reciente</span></div><div class="hd-belt"><div class="hd-run" id="hd-run"></div></div><div class="hd-clk" id="hd-clk"></div></footer>
@@ -330,7 +429,7 @@ function ring(a, b, col, txt) { const r = 17, C = 2 * Math.PI * r, id = "hr" + (
   <circle cx="22" cy="22" r="${r}" fill="none" stroke="url(#${id})" stroke-width="5" stroke-linecap="round" stroke-dasharray="${A * C} ${C}" transform="rotate(-90 22 22)" style="filter:drop-shadow(0 0 3px ${col})"/><text x="22" y="25" text-anchor="middle" class="ring-t">${txt}</text></svg>`; }
 const root = () => $("hwfd");
 function inner(bd) { const cs = getComputedStyle(bd); return [bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; }
-function fitN(bd, rem, res = 0) { const rp = parseFloat(getComputedStyle(root()).fontSize); return Math.max(2, Math.floor(inner(bd)[1] / rp / rem - res / rem)); }
+function fitN(bd, rem, res = 0, mob = 8) { if (MOB()) return mob; const rp = parseFloat(getComputedStyle(root()).fontSize); return Math.max(2, Math.floor(inner(bd)[1] / rp / rem - res / rem)); }
 const setH = (el, h) => { if (el) el.innerHTML = U(h); };
 const vacio = t => `<div class="hd-vacio">${esc(t)}</div>`;
 /* ================= render ================= */
@@ -371,7 +470,7 @@ function render(anim) {
   $("hd-hRank").textContent = S.sc === "tienda" ? "Venta por día de la semana" : "Ranking de comunas";
   if (S.sc === "tienda") rankSemana(A);
   else {
-  const rk = A.loc.filter(g => g.v > 0).sort((a, b) => b.v - a.v), bR = $("hd-bRank"); bR.innerHTML = ""; const nR = fitN(bR, 1.45), top = rk.slice(0, nR), mx = top[0] ? top[0].v : 1;
+  const rk = A.loc.filter(g => g.v > 0).sort((a, b) => b.v - a.v), bR = $("hd-bRank"); bR.innerHTML = ""; const nR = fitN(bR, 1.45, 0, 12), top = rk.slice(0, nR), mx = top[0] ? top[0].v : 1;
   setH(bR, top.length ? top.map(g => { const c = clsCom(g), p = pct(g.v, g.pv); return `<div class="hd-row hd-rk ${S.c === g.gk ? "sel" : S.c != null ? "dim" : ""}" data-gk="${g.gk}"><span class="hd-nm">${esc(g.lb)}</span><div class="hd-tr" style="--c:var(--${c})"><i style="width:${g.v / mx * 100}%"></i></div><span class="hd-v">${mm(g.v)}</span><span class="hd-d ${c}">${c === "nd" ? "–" : sg(p)}</span></div>`; }).join("") : vacio("Sin ventas en comunas ubicadas"));
   $("eRank").textContent = top.length + " de " + rk.length + " con venta";
   }
@@ -383,7 +482,7 @@ function render(anim) {
   const bV = $("hd-bVend"), vl = A.vendIdx.map(i => ({ i, n: PR.V[i], f: A.vend[i] || 0, p: A.pendV[i] || 0, m: A.metaV(i) })).filter(x => x.f > 0 || x.m > 0 || x.p > 0).sort((a, b) => b.f - a.f);
   const otros = (A.vend[-1] || 0) + Object.keys(A.vend).filter(k => !vl.some(x => String(x.i) === k) && +k !== PR.tv).reduce((a, k) => a + A.vend[k], 0);
   const mxv = Math.max(1, ...vl.map(x => Math.max(x.m, x.f + x.p))) * 1.06;
-  const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6)) : vl.length;
+  const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6, 10)) : vl.length;
   setH(bV, ap + `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>pendientes</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>` +
     (vl.slice(0, nV).map(x => { const a = x.m ? (x.f + x.p) / x.m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.trD / A.totD * 100 ? "t" : "fl";
       return `<div class="hd-row hd-vd ${S.v === x.i ? "sel" : S.v >= 0 ? "dim" : ""}" data-v="${x.i}" title="${a == null ? "sin meta cargada para este mes" : N(a, 0) + "% de la meta (facturado + pendientes)"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
@@ -391,7 +490,7 @@ function render(anim) {
     (otros > 0 ? `<div class="hd-hint" style="padding:.1rem .25rem">Otros (sin vendedor propio): ${mm(otros)} MM</div>` : ""));
   }
   /* marcas / proveedores */
-  const bM = $("hd-bMar"), br = Object.entries(sc.br).map(([k, o]) => ({ k, v: o.v, m: o.v ? (1 - o.c / o.v) * 100 : 0, p: pct(o.v, o.pv) })).filter(b => b.v > 0).sort((a, b) => b.v - a.v), nM = fitN(bM, 1.45), bt = br.slice(0, nM), bmx = bt[0] ? bt[0].v : 1;
+  const bM = $("hd-bMar"), br = Object.entries(sc.br).map(([k, o]) => ({ k, v: o.v, m: o.v ? (1 - o.c / o.v) * 100 : 0, p: pct(o.v, o.pv) })).filter(b => b.v > 0).sort((a, b) => b.v - a.v), nM = fitN(bM, 1.45, 0, 8), bt = br.slice(0, nM), bmx = bt[0] ? bt[0].v : 1;
   setH(bM, bt.length ? bt.map(b => `<div class="hd-row hd-mc" style="cursor:default"><span class="hd-nm">${esc(b.k)}</span><div class="hd-tr"><i style="width:${b.v / bmx * 100}%"></i></div><span class="hd-v">${mm(b.v)}</span><span class="hd-d ${b.m >= 25 ? "up" : b.m >= 15 ? "fl" : "dn"}" title="margen">${N(b.m, 0)}%</span></div>`).join("") : vacio("Sin ventas con proveedor"));
   $("eMar").textContent = "venta MM · margen %"; $("hd-hMar").firstChild.textContent = S.mb === "ma" ? "Top marcas" : "Top proveedores";
   if (S.sc === "tienda") { cobranzaTienda(); mejoresDias(A); } else { $("hd-hSin").textContent = "Comunas sin compra este mes"; $("eSin").textContent = "oportunidad"; cobranza(); sinCompra(A); }
@@ -472,7 +571,7 @@ function cobranza() {
   const b = Pb.map(p => docs.filter(p[1]).reduce((a, d) => a + (+d.saldo || 0), 0)), venc = b[0] + b[1] + b[2], win = b[3] + b[4], tot = (venc + win) || 1;
   let hasta = ""; try { hasta = typeof cxHasta === "function" ? cxHasta() : hasta31(); } catch (e) {} const hf = hasta ? hasta.slice(8, 10) + "-" + hasta.slice(5, 7) + "-" + hasta.slice(0, 4) : "hoy + 31";
   const by = {}; docs.filter(d => d.dias > 0).forEach(d => { const k = d.rut || d.cli; by[k] = by[k] || { n: d.cli, v: 0 }; by[k].v += +d.saldo || 0; });
-  const deud = Object.values(by).sort((a, z) => z.v - a.v), nR = Math.max(0, fitN(bd, 1.45, 5.2));
+  const deud = Object.values(by).sort((a, z) => z.v - a.v), nR = Math.max(0, fitN(bd, 1.45, 5.2, 5));
   $("eCob").textContent = "vence hasta " + hf + " y vencido";
   setH(bd, `<div class="hd-cob"><div><span>Vence hasta ${hf}</span><b style="color:var(--t)">$${mm(win)} MM</b></div><div><span>Vencido</span><b style="color:var(--dn)">$${mm(venc)} MM</b></div></div>
    <div class="hd-stk">${Pb.map((p, i) => `<i style="flex:${Math.max(b[i], 0) / tot};background:${p[2]};box-shadow:0 0 8px ${p[2]}" title="${p[0]}"></i>`).join("")}</div>
@@ -490,11 +589,13 @@ function sinCompra(A) {
     (L.slice(0, n).map(x => `<div class="hd-row hd-sc ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}" data-hl="1"><span class="hd-nm">${esc(x.n)}</span><span class="hd-v">${x.cli}</span><span class="hd-v">${mm(x.hab)}</span><span class="hd-d ${x.days != null && x.days > 45 ? "dn" : "fl"}">${x.days == null ? "> 3 meses" : "hace " + x.days + " d"}</span></div>`).join("") || `<div class="hd-hint">Todas las comunas con ventas habituales compraron este mes.</div>`) +
     (L.length > n ? `<div class="hd-hint" style="margin-top:.15rem">y ${L.length - n} más…</div>` : ""));
 }
+/* teléfono: la línea de cuadratura también va en la barra inferior del mapa a pantalla completa */
+function espejoCu() { const a = $("hd-cuadra"), b = $("hd-cuM"); if (a && b) b.textContent = a.textContent; }
 function overlays(A) {
   if (A.scope === "tienda") { const T = A.tien, pv = T.pv ? pct(T.v, T.pv) : null;
     setH($("hd-ovL"), `<h5>Tienda Hellywoof</h5><div class="hd-row" style="cursor:default"><span class="hd-nm">Venta neta del mes</span><span class="hd-v">${mm(T.v)} MM</span></div><div class="hd-row" style="cursor:default"><span class="hd-nm">Mismo período anterior</span><span class="hd-d ${pv == null ? "nd" : clsP(pv)}">${pv == null ? "–" : sg(pv)}</span></div><div class="hd-hint" style="margin-top:.3rem">La tienda vende con boleta: no tiene comuna de cliente. Se muestra en Curicó.</div>`);
     setH($("hd-ovR"), `<div class="hd-hint" id="hd-cuadra">${A.cuadra.dif === 0 ? "Cuadra: punto de la tienda = venta del mes ✓" : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
-    ajustaOv(); return; }
+    espejoCu(); ajustaOv(); return; }
   const gr = A.loc.filter(g => g.v >= UMBRAL_MIN && g.pv >= UMBRAL_MIN).map(g => ({ gk: g.gk, n: g.lb, p: pct(g.v, g.pv) }));
   const row = (l, c) => l.map(x => `<div class="hd-row ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}"><span class="hd-nm">${esc(x.n)}</span><span class="hd-d ${c}">${sg(x.p)}</span></div>`).join("") || `<div class="hd-hint">–</div>`;
   setH($("hd-ovL"), `<h5>▲ Crecen más</h5>${row(gr.slice().sort((a, b) => b.p - a.p).filter(x => x.p >= UMBRAL_PCT).slice(0, 4), "up")}<h5 style="margin-top:.45rem">▼ Caen más</h5>${row(gr.slice().sort((a, b) => a.p - b.p).filter(x => x.p <= -UMBRAL_PCT).slice(0, 3), "dn")}<div class="hd-hint" style="margin-top:.3rem">Solo comunas con venta ≥ ${CLP(UMBRAL_MIN)} en ambos períodos.</div>`);
@@ -503,7 +604,7 @@ function overlays(A) {
   setH($("hd-ovR"), `<h5>Venta por región</h5>` + rv.map(x => `<div class="hd-row hd-rr"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr"><i style="width:${Math.max(0, x.v) / rx * 100}%"></i></div><span class="hd-v">${N(Math.max(0, x.v) / rt * 100, 0)}%</span></div>`).join("") +
     `<h5 style="margin-top:.45rem">Comunas sin ubicar</h5>` + (su.length ? su.slice(0, 3).map(g => `<div class="hd-row hd-su" data-sin="1"><span class="hd-nm">${esc(g.lb)}${g.fuera ? " ·fuera" : ""}</span><span class="hd-v">${mm(g.v)}</span></div>`).join("") + `<div class="hd-row hd-su" data-sin="1"><span class="hd-hint">${su.length} en total · ver todas</span><span></span></div>` : `<div class="hd-hint">Todas las comunas con venta están ubicadas ✓</div>`) +
     `<div class="hd-hint" id="hd-cuadra" style="margin-top:.25rem">${A.cuadra.dif === 0 ? (A.scope === "total" && A.tien.v > 0 ? "Cuadra: círculos + sin ubicar + tienda = venta del mes ✓" : "Cuadra: círculos + sin ubicar = venta del mes ✓") : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
-  ajustaOv();
+  espejoCu(); ajustaOv();
 }
 function modalSin() {
   const A = LAST, root_ = root(); if (!A || !root_) return; const m = document.createElement("div"); m.className = "hd-modal"; m.id = "hd-modal";
@@ -528,7 +629,7 @@ const BASEC = COM.find(c => c.k === "curico");
 function drawMap(anim) {
   const box = $("hd-mapbox"); if (!box) return; const cw = box.clientWidth, ch = box.clientHeight, A = LAST; if (!cw || !A) return;
   const sc = ch / VW.h, vw = cw / sc, vis = { x: VW.cx - vw / 2, y: VW.cy - VW.h / 2, w: vw, h: VW.h }, u = 1 / sc, reduce = RM();
-  const rmax = Math.max(16, Math.min(34, ch * .036)), vmax = Math.max(1, ...A.loc.map(g => g.v), A.tien.v); A.rmax = rmax; A.vmax = vmax; const rp = v => v > 0 ? 4 + (rmax - 4) * Math.sqrt(v / vmax) : 0; A.rp = rp;
+  const prev = MOB() && !mapaFull(), rmax = prev ? 7 : MOB() ? Math.max(11, Math.min(22, ch * .028)) : Math.max(16, Math.min(34, ch * .036)), vmax = Math.max(1, ...A.loc.map(g => g.v), A.tien.v); A.rmax = rmax; A.vmax = vmax; const rp = v => v > 0 ? 4 + (rmax - 4) * Math.sqrt(v / vmax) : 0; A.rp = rp;
   let s = `<defs><clipPath id="hd-cl"><path d="${LAND}"/></clipPath></defs><path class="arg" d="${ARG}"/><g clip-path="url(#hd-cl)">`;
   for (let i = 0; i < BND.length - 1; i++) { const up = BND[i], lo = BND[i + 1].slice().reverse(); s += `<path class="rg${i % 2}" d="${poly(up)}${poly(lo).replace(/^M/, "L")}Z"/>`; }
   s += `<path d="${poly(RMP)}Z" style="fill:var(--land);fill-opacity:.55;stroke:var(--rg);stroke-dasharray:${3 * u} ${4 * u};stroke-width:${u}"/>`;
@@ -551,7 +652,7 @@ function drawMap(anim) {
       <text class="lb" font-size="${11 * u}" x="${tx + rT + 4 * u}" y="${ty + 3.5 * u}" style="stroke-width:${3 * u}px">Tienda · Curicó</text></g>`; }
   s += `<path class="base" style="stroke-width:${1.5 * u}" d="M${bx} ${by - 6 * u} l${6 * u} ${6 * u} l${-6 * u} ${6 * u} l${-6 * u} ${-6 * u}Z"/>`;
   const taken = [], P = p => [(p.x - vis.x) * sc, (p.y - vis.y) * sc]; let ls = "";
-  const nLab = Math.min(90, Math.round(15 + (HFULL / VW.h - 1) * 7));   /* más etiquetas al acercar; solo las que caen dentro de la pantalla y sin encimarse */
+  const nLab = prev ? 0 : Math.min(90, Math.round((MOB() ? 11 : 15) + (HFULL / VW.h - 1) * 7));   /* más etiquetas al acercar; solo las que caen dentro de la pantalla y sin encimarse */
   pos.forEach(i => { const [px, py] = P(i); if (px < -20 || px > cw + 20 || py < -20 || py > ch + 20) return; if (taken.length >= nLab && ST.c !== i.gk) return; const r = i.r * sc, tw = i.c.n.length * 6.1 + 4, th = 12;
     for (const side of [1, -1]) { const x0 = side > 0 ? px + r + 4 : px - r - 4 - tw, bb = [x0, py - th / 2, x0 + tw, py + th / 2];
       if (!taken.some(t => bb[0] < t[2] && bb[2] > t[0] && bb[1] < t[3] && bb[3] > t[1])) { taken.push(bb); ls += `<text class="lb" font-size="${11 * u}" x="${i.x + side * (i.r + 4 * u)}" y="${i.y + 3.5 * u}" text-anchor="${side > 0 ? "start" : "end"}" style="stroke-width:${3 * u}px">${i.c === BASEC ? "◆ " : ""}${esc(i.c.n)}</text>`; break; } } });
@@ -587,11 +688,12 @@ function pdfDeCanvas(cv) { /* mismo método que la Inteligencia de negocio de Ge
   const out = new Uint8Array(n); let o = 0; P.forEach(u => { out.set(u, o); o += u.length; }); return out; }
 const hoyCl = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } };
 async function pdfVista() {
-  const R = root(); if (!R) throw new Error("panel cerrado"); const w = R.clientWidth, h = R.clientHeight, S = 2;
-  const clon = R.cloneNode(true); clon.querySelectorAll("#hd-tip,#hd-modal,#hd-zc").forEach(e => e.remove()); { const bp = clon.querySelector("#hd-btnPdf"); if (bp) bp.textContent = "PDF"; }
+  const R = root(); if (!R) throw new Error("panel cerrado"); const mob = MOB(), ap = R.querySelector(".hd-app"), w = R.clientWidth, h = mob && ap ? Math.max(R.clientHeight, ap.scrollHeight) : R.clientHeight, S = 2;
+  const clon = R.cloneNode(true); clon.querySelectorAll("#hd-tip,#hd-modal,#hd-zc,#hd-mapOpen,#hd-mapX,.hd-mbar").forEach(e => e.remove()); { const bp = clon.querySelector("#hd-btnPdf"); if (bp) bp.textContent = "PDF"; }
   const copia = (a, b) => { if (a.nodeType !== 1) return; const cs = getComputedStyle(a); let t = cs.cssText; if (!t) { const o = []; for (let i = 0; i < cs.length; i++) o.push(cs[i] + ":" + cs.getPropertyValue(cs[i])); t = o.join(";"); }
     b.setAttribute("style", t + ";animation:none!important;transition:none!important"); b.removeAttribute("class") ; for (let i = 0; i < a.children.length; i++) if (b.children[i]) copia(a.children[i], b.children[i]); };
-  copia(R, clon); clon.setAttribute("style", clon.getAttribute("style") + ";position:absolute!important;left:0;top:0;width:" + w + "px;height:" + h + "px;inset:auto!important"); clon.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  copia(R, clon); if (mob) { const ca = clon.querySelector(".hd-app"); if (ca) ca.setAttribute("style", ca.getAttribute("style") + ";height:" + h + "px!important;overflow:visible!important"); }
+  clon.setAttribute("style", clon.getAttribute("style") + ";position:absolute!important;left:0;top:0;width:" + w + "px;height:" + h + "px;inset:auto!important"); clon.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject x="0" y="0" width="${w}" height="${h}">${new XMLSerializer().serializeToString(clon)}</foreignObject></svg>`;
   const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("no se pudo dibujar la vista")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
   const cv = document.createElement("canvas"); cv.width = w * S; cv.height = h * S; const cx = cv.getContext("2d"); cx.fillStyle = getComputedStyle(R).getPropertyValue("--bg").trim() || "#04141E"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
@@ -606,7 +708,12 @@ let RZ = null, CLK = 0, KEY = null;
 function setC(gk) { ST.c = ST.c === gk ? null : gk; render(false); }
 function enlazar(R) {
   R.addEventListener("click", e => {
-    const g = e.target.closest(".cc,.nos"); if (g) return setC(g.dataset.gk);
+    if (MOB()) { if (!mapaFull() && e.target.closest(".hd-mp .hd-bd,#hd-mapOpen")) return mapaFull(true);
+      if (e.target.closest("#hd-mapX")) return mapaFull(false);
+      if (e.target.closest("#hd-lgBtn")) { const mp = e.target.closest(".hd-mp"), on = mp.classList.toggle("lg"); $("hd-lgBtn").setAttribute("aria-expanded", String(on)); return; }
+      if (mapaFull() && !e.target.closest(".cc,.nos,.tpt")) $("hd-tip").classList.remove("on"); }
+    const g = e.target.closest(".cc,.nos"); if (g) { setC(g.dataset.gk); if (MOB() && mapaFull()) { if (ST.c === g.dataset.gk) tip(g.dataset.gk, e); else $("hd-tip").classList.remove("on"); } return; }
+    if (MOB() && mapaFull() && e.target.closest(".tpt")) return tipTienda(e);
     const r = e.target.closest(".hd-row[data-gk]"); if (r) return setC(r.dataset.gk);
     if (e.target.closest("[data-sin]")) return modalSin();
     const v = e.target.closest(".hd-row[data-v]"); if (v) { ST.v = ST.v === +v.dataset.v ? -1 : +v.dataset.v; $("hd-selVend").value = String(ST.v); render(true); } });
@@ -636,6 +743,14 @@ function cambiaAlcance(sc) {
   llenaMeses();
   const v = viewInicial(); ST.view = v.k; marcaChip(); VW = { cx: v.cx, cy: v.cy, h: v.h }; ajustaOv();
   ticker(); render(true);
+}
+/* teléfono: el mapa de la tarjeta se abre a pantalla completa (clase «full»); al cerrar vuelve a la vista inicial */
+function mapaFull(on) {
+  const mp = document.querySelector("#hwfd .hd-mp"); if (!mp) return false; if (on === undefined) return mp.classList.contains("full");
+  on = !!on && MOB(); if (mp.classList.contains("full") === on) return on;
+  mp.classList.toggle("full", on); if (!on) { mp.classList.remove("lg"); const b = $("hd-lgBtn"); if (b) b.setAttribute("aria-expanded", "false"); }
+  const v = viewInicial(); ST.view = v.k; marcaChip(); VW = { cx: v.cx, cy: v.cy, h: v.h }; const t = $("hd-tip"); if (t) t.classList.remove("on");
+  requestAnimationFrame(() => aplicaVW(false)); return on;
 }
 /* ================= zoom y desplazamiento del mapa (rueda, arrastre, dos dedos, botones, teclado) =================
    Mientras se mueve solo cambia el viewBox del SVG (el navegador lo escala al instante, sin volver a armar ~300 comunas); al soltar se redibuja una vez
@@ -699,7 +814,7 @@ function ticker() {
   tick(); clearInterval(CLK); CLK = setInterval(tick, 1000);
 }
 function abrir(onClose) {
-  if (innerWidth < 1200) return false; if (root()) return true; const P = preparar(); if (!P) return "sin datos";
+  if (root()) return true; const P = preparar(); if (!P) return "sin datos";
   const st = document.createElement("style"); st.id = "hwfdCss"; st.textContent = CSSF(); document.head.appendChild(st);
   const R = document.createElement("div"); R.id = "hwfd"; R.dataset.theme = lsG("hwf-dash-tema", "dark") === "light" ? "light" : "dark"; R.innerHTML = U(HTML); document.body.appendChild(R); { const lg = R.querySelector(".hd-logo div"); if (lg && lg.firstChild) lg.firstChild.textContent = (/Administraci[oó]n/.test(document.title) ? "HWF Administración" : "HWF Gerencia") + " · Panel gráfico"; }
   $("hd-btnTema").textContent = R.dataset.theme === "dark" ? "Claro" : "Oscuro"; hwfDash._cierra = onClose || null;
@@ -708,11 +823,11 @@ function abrir(onClose) {
   llenaMeses();
   [...$("hd-segSc").children].forEach(x => { x.setAttribute("aria-pressed", x.dataset.sc === ST.sc); if (x.dataset.sc !== "dist" && !P.hayT) { x.disabled = true; x.title = "Esta app no trae ventas de la tienda"; } });
   const vi = P.V.map((n, i) => i).filter(i => i !== P.tv && P.V[i]); $("hd-selVend").innerHTML = `<option value="-1">Todos los vendedores</option>` + vi.map(i => `<option value="${i}">${esc(P.V[i])}</option>`).join(""); ST.v = -1; ST.c = null; ST.view = "full"; VW = { cx: PX(-72.3), cy: PY(-36), h: 830 };
-  enlazar(R); KEY = e => { if (e.key !== "Escape") return; if ($("hd-modal")) return $("hd-modal").remove(); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
+  enlazar(R); KEY = e => { if (e.key !== "Escape") return; if ($("hd-modal")) return $("hd-modal").remove(); if (mapaFull()) return mapaFull(false); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
   RZ = new ResizeObserver(() => { clearTimeout(RZ._t); RZ._t = setTimeout(() => render(false), 120); }); RZ.observe(R);
   ticker(); requestAnimationFrame(() => render(true)); return true;
 }
 function cerrar() { const R = root(); if (!R) return; if (RZ) RZ.disconnect(); clearInterval(CLK); document.removeEventListener("keydown", KEY); R.remove(); const s = $("hwfdCss"); if (s) s.remove(); const f = hwfDash._cierra; hwfDash._cierra = null; if (typeof f === "function") f(); }
-const hwfDash = { zoom: () => ({ VW: Object.assign({}, VW), view: ST.view, ov: $("hd-ovL") ? $("hd-ovL").style.display : "" }), abrir, pdf: pdfVista, cerrar, abierto: () => !!root(), estado: () => ({ ST, A: LAST, PR }), umbral: () => UMBRAL_MIN, tabla: () => COM, geo, nk, refrescar: () => { PR = null; if (preparar()) render(false); } };
+const hwfDash = { mapa: mapaFull, movil: MOB, zoom: () => ({ VW: Object.assign({}, VW), view: ST.view, ov: $("hd-ovL") ? $("hd-ovL").style.display : "" }), abrir, pdf: pdfVista, cerrar, abierto: () => !!root(), estado: () => ({ ST, A: LAST, PR }), umbral: () => UMBRAL_MIN, tabla: () => COM, geo, nk, refrescar: () => { PR = null; if (preparar()) render(false); } };
 window.hwfDash = hwfDash;
 })();
