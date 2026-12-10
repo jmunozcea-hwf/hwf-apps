@@ -5568,7 +5568,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261210150726", HWF_APP = "admin";
+const HWF_VER = "20261210170138", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -8508,6 +8508,9 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
         ${ST.verId === x.id && ST.verHtml ? `<iframe class="ml-pv" sandbox="" title="Correo" srcdoc="${esc(ST.verHtml)}" style="margin-top:8px"></iframe>` : ""}</div>`).join("")
         : `<div class="ml-c ml-m">${ST.ocup ? "Cargando…" : "Aún no hay campañas. Toca «Nueva campaña»."}</div>`}`;
   }
+  /* patch_mailing_excluidos: clientes de la tienda que quedan fuera (campo opcional del script) */
+  function vExcl(a) { const n = a && Number(a.excluidosTienda); if (!isFinite(n) || n < 1) return ""; const k = Math.floor(n);
+    return `<span class="ml-excl" id="mlExcl">${nf(k)} ${k === 1 ? "cliente" : "clientes"} de la tienda ${k === 1 ? "queda" : "quedan"} fuera</span>`; }
   function vEditor() {
     const e = ST.ed, f = e.filtros, C = e.contenido, a = ST.aud;
     return `<div class="ml-c"><div class="ml-bt"><button type="button" class="ml-b" data-a="volver">← Campañas</button><h3 style="margin:0">${e.id ? "Editar campaña" : "Nueva campaña"}</h3></div></div>
@@ -8517,7 +8520,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
         <label>Región contiene<input type="text" data-f="region" value="${esc(f.region)}" placeholder="O'Higgins"></label>
         <label>Clientes: días sin comprar (desde – hasta)<span style="display:flex;gap:6px"><input type="number" min="0" data-f="diasMin" value="${f.diasMin || ""}" placeholder="0"><input type="number" min="0" data-f="diasMax" value="${f.diasMax || ""}" placeholder="sin límite"></span></label></div>
       <div class="ml-bt" style="margin-top:10px"><button type="button" class="ml-b" data-a="contar" ${ST.ocup ? "disabled" : ""}>Contar destinatarios</button>
-        ${a ? `<span class="ml-n">${nf(a.total)}</span><small>${Object.entries(a.porTipo || {}).map(([k, v]) => (TIPOS.find(t => t[0] === k) || [k, k])[1] + " " + nf(v)).join(" · ")}${a.tope && a.total > a.tope ? ` · <b style="color:#B42318">supera tu tope de ${nf(a.tope)}</b>` : ""}</small>` : ""}</div>
+        ${a ? `<span class="ml-n">${nf(a.total)}</span><small>${Object.entries(a.porTipo || {}).map(([k, v]) => (TIPOS.find(t => t[0] === k) || [k, k])[1] + " " + nf(v)).join(" · ")}${a.tope && a.total > a.tope ? ` · <b style="color:#B42318">supera tu tope de ${nf(a.tope)}</b>` : ""}</small>` : ""}${vExcl(a)}</div>
       ${a && a.muestra && a.muestra.length ? `<div class="ml-li" style="margin-top:8px">${a.muestra.map(x => `<div><span>${esc(x.empresa || x.nombre)} · ${esc(x.correo)}</span><small>${esc(x.tipo)}${x.vendedor ? " · " + esc(x.vendedor) : ""}</small></div>`).join("")}</div>` : ""}</div>
     <div class="ml-c"><h3>2 · Contenido</h3><div class="ml-g"><label>Asunto<input type="text" data-c="asunto" value="${esc(e.asunto)}" maxlength="150" placeholder="Promociones de noviembre en HWF"></label>
       <label>Título dentro del correo<input type="text" data-c="titulo" value="${esc(C.titulo)}" maxlength="140" placeholder="(igual al asunto si lo dejas vacío)"></label></div>
@@ -17309,6 +17312,10 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 .ml-pl-nota{font-size:.78rem;font-weight:400;color:#8A5A00}
 :root[data-theme="dark"] .ml-env.pausa{background:#2B2410}:root[data-theme="dark"] .ml-env .ml-et{color:#EAF1F5}:root[data-theme="dark"] .ml-env .ml-como{background:#3A2E10;color:#F2D9A0}:root[data-theme="dark"] .ml-env .ml-como code{background:#1B1F24;border-color:#6B5320}
 @media(max-width:420px){.ml-env .ml-k{grid-template-columns:repeat(3,minmax(0,1fr))}.ml-env .ml-k div{padding:6px}}
+</style>
+<style>/* patch_mailing_excluidos */
+.ml .ml-excl{font-size:.84rem;font-weight:700;color:#8A5A00;background:#FFF3D6;border-radius:8px;padding:4px 9px;overflow-wrap:anywhere}
+:root[data-theme="dark"] .ml .ml-excl{background:#3A2E10;color:#F2D9A0}
 </style>
 </body>
 </html>
