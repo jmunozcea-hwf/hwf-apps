@@ -5568,7 +5568,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261210182459", HWF_APP = "admin";
+const HWF_VER = "20261210185920", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -8512,10 +8512,16 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   /* patch_mailing_excluidos: clientes de la tienda que quedan fuera (campo opcional del script) */
   function vExcl(a) { const n = a && Number(a.excluidosTienda); if (!isFinite(n) || n < 1) return ""; const k = Math.floor(n);
     return `<span class="ml-excl" id="mlExcl">${nf(k)} ${k === 1 ? "cliente" : "clientes"} de la tienda ${k === 1 ? "queda" : "quedan"} fuera</span>`; }
+  /* patch_mailing_tipo: «Tipo de cliente» (filtros.tiposCliente); cantidades de aud.porTipoCliente si el script las trae */
+  const TC = [["clinica", "Clínicas veterinarias"], ["petshop", "Pet shops"], ["peluqueria", "Peluquerías caninas"], ["agro", "Agro"], ["otros", "Otros"]];
+  function vTipoCliente(f, a) { const sel = Array.isArray(f.tiposCliente) ? f.tiposCliente : [], pc = a && a.porTipoCliente && typeof a.porTipoCliente === "object" ? a.porTipoCliente : null;
+    return `<div class="ml-tc" id="mlTc"><b>Tipo de cliente</b><div class="ml-ck" style="margin-top:6px">${TC.map(([k, t]) => `<label><input type="checkbox" data-tc="${k}" ${sel.includes(k) ? "checked" : ""}> ${t}${pc && isFinite(Number(pc[k])) ? " (" + nf(pc[k]) + ")" : ""}</label>`).join("")}</div>
+      <small>Sin marcar = todos los tipos. La clasificación es aproximada (por nombre y giro del SII); «Otros» incluye personas naturales y nombres sin pista.</small></div>`; }
   function vEditor() {
     const e = ST.ed, f = e.filtros, C = e.contenido, a = ST.aud;
     return `<div class="ml-c"><div class="ml-bt"><button type="button" class="ml-b" data-a="volver">← Campañas</button><h3 style="margin:0">${e.id ? "Editar campaña" : "Nueva campaña"}</h3></div></div>
     <div class="ml-c"><h3>1 · Destinatarios</h3><div class="ml-ck">${TIPOS.map(([k, t]) => `<label><input type="checkbox" data-t="${k}" ${f.tipos.includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</div>
+      ${vTipoCliente(f, a)}
       <div class="ml-g" style="margin-top:10px">${ES_VEND ? "" : `<label>Vendedor (cartera)<select data-f="vendedor"><option value="">Todos</option>${VENDS().map(v => `<option${v === f.vendedor ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`}
         <label>Comunas (separadas por coma)<input type="text" data-f="comunas" value="${esc(f.comunas.join(", "))}" placeholder="Rancagua, Machalí"></label>
         <label>Región contiene<input type="text" data-f="region" value="${esc(f.region)}" placeholder="O'Higgins"></label>
@@ -8557,6 +8563,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   function html() { return `<div class="ml">${ST.vista === "editor" ? vEditor() : ST.vista === "ajustes" ? vAjustes() : ST.vista === "bajas" ? vBajas() : vLista()}</div>`; }
   function leerEd() { const e = ST.ed, c = CONT(); if (!e || !c) return;
     e.filtros.tipos = [...c.querySelectorAll("[data-t]")].filter(x => x.checked).map(x => x.dataset.t);
+    if (c.querySelector("[data-tc]")) e.filtros.tiposCliente = [...c.querySelectorAll("[data-tc]")].filter(x => x.checked).map(x => x.dataset.tc);
     c.querySelectorAll("[data-f]").forEach(x => { const k = x.dataset.f; e.filtros[k] = k === "comunas" ? x.value.split(",").map(s => s.trim()).filter(Boolean) : /dias/.test(k) ? Number(x.value) || 0 : x.value; });
     c.querySelectorAll("[data-c]").forEach(x => { const k = x.dataset.c; if (k === "asunto") e.asunto = x.value; else if (k === "productos") e.contenido.productos = x.value.split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean).slice(0, 12); else e.contenido[k] = x.value; });
     c.querySelectorAll("[data-k]").forEach(x => e.contenido[x.dataset.k] = x.checked);
@@ -17317,6 +17324,10 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 <style>/* patch_mailing_excluidos */
 .ml .ml-excl{font-size:.84rem;font-weight:700;color:#8A5A00;background:#FFF3D6;border-radius:8px;padding:4px 9px;overflow-wrap:anywhere}
 :root[data-theme="dark"] .ml .ml-excl{background:#3A2E10;color:#F2D9A0}
+</style>
+<style>/* patch_mailing_tipo */
+.ml .ml-tc{margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#E3E8EC)}.ml .ml-tc b{font-size:.9rem;color:#0B3146}.ml .ml-tc small{display:block;color:#5B6874;margin-top:4px;font-size:.78rem;line-height:1.35}
+:root[data-theme="dark"] .ml .ml-tc b{color:#EAF1F5}
 </style>
 </body>
 </html>
