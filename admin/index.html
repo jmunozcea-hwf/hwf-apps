@@ -5568,7 +5568,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261213204839", HWF_APP = "admin";
+const HWF_VER = "20261213230759", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   let avisado = false;
@@ -9390,6 +9390,48 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 .er-k div{background:var(--sunk,#EEF2F5);border-radius:12px;padding:10px 12px;font-size:.76rem;color:var(--muted,#5B6874)}.er-k b{display:block;font-size:1.25rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums}
 .er-mini{border:0;background:none;color:#1D5A78;font:inherit;font-weight:800;font-size:.78rem;cursor:pointer;padding:2px 4px}
 </style>
+<script id="hwf-estim-rem">/* patch_estim_vend_datos: estimador de remuneraciones y vehículos COMPARTIDO (Estado de resultados y Flujo de caja), con los vendedores contados desde los datos */
+window.hwfEstimRem = (function () {
+  const VEND = "Vendedores en terreno (sueldo base)", VEHN = "Mantención, seguros y permisos de vehículos (estimado)", NV = 3, VEH0 = 600000;
+  const RESTO = [["Choferes", 2, 850000], ["Vendedoras de la tienda", 2, 700000], ["Administración y cobranza", 1, 950000]];
+  const ref = () => [[VEND, NV, 950000]].concat(RESTO.map(r => r.slice()));   /* cargos de referencia (costo empresa) */
+  const esV = r => Array.isArray(r) && /^Vendedores en terreno/.test(String(r[0]));
+  function migrar(E) {
+    let c = false;
+    if (!E.v3) { E.v3 = 1; c = true; if (Array.isArray(E.rem)) E.rem.forEach(r => { if (esV(r) && +r[1] === 2) r[1] = 3; }); }
+    /* v4: lo que alguien dejó distinto de 3 en la fila de vendedores era una edición suya: pasa a anulación; lo demás sigue «según datos» */
+    if (!E.v4) { E.v4 = 1; c = true; const f = Array.isArray(E.rem) ? E.rem.find(esV) : null; if (f && E.nvend === undefined && +f[1] >= 1 && +f[1] !== NV) E.nvend = +f[1]; }
+    return c;
+  }
+  const veh = E => { const v = E && E.veh; return v === undefined || v === null || v === "" || isNaN(+v) ? VEH0 : +v; };
+  /* vendedores de la distribuidora que facturaron (venta neta > 0) en el período del Estado de resultados (año y meses de E; por defecto el año de los datos).
+     BASE.rows ya trae la venta a nombre de quien facturó, con la venta de retirados cuyo reemplazo es la tienda dentro de la tienda y la de retirados con reemplazo persona
+     en el último vendedor activo (hpProcesar); aquí solo se excluyen tienda, «Sin cartera» y «Genérico». */
+  const norm = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+  const NO = /TIENDA|HELLYWOOF|SIN CARTERA|GENERICO/;
+  let cache = { R: null, n: -1, k: "", v: null };
+  function datos(E, B) {
+    const R = B && Array.isArray(B.rows) ? B.rows : [], V = B && Array.isArray(B.vend) ? B.vend : []; if (!R.length || !V.length) return null;
+    const anios = [...new Set(R.map(r => +(r[8] || B.anio)))].filter(a => a > 2000).sort((a, b) => b - a); if (!anios.length) return null;
+    const anio = anios.includes(+E.anio) ? +E.anio : anios.includes(+B.anio) ? +B.anio : anios[0];
+    const m1 = Math.min(12, Math.max(1, +E.m1 || 1)), m2 = Math.min(12, Math.max(m1, +E.m2 || 12)), k = anio + "|" + m1 + "|" + m2 + "|" + V.join("|");
+    if (cache.R === R && cache.n === R.length && cache.k === k) return cache.v;
+    const s = {}; R.forEach(r => { if (!Array.isArray(r) || +(r[8] || B.anio) !== anio || !(r[2] >= m1 && r[2] <= m2)) return; s[r[7]] = (s[r[7]] || 0) + (+r[5] || 0); });
+    const n = Object.keys(s).filter(i => s[i] > 0 && V[i] != null && !NO.test(norm(V[i]))).length;
+    const v = { n, anio, m1, m2 }; cache = { R, n: R.length, k, v }; return v;
+  }
+  /* cuántos vendedores usar: lo editado en «Supuestos» (E.nvend, mínimo 1) manda; si no, los contados en los datos; sin datos, 3 de respaldo */
+  function nVend(E, B) {
+    const d = datos(E || {}, B), dn = d && d.n >= 1 ? d.n : null, ed = E && E.nvend !== undefined && E.nvend !== null && E.nvend !== "" && isFinite(+E.nvend) && +E.nvend >= 1 ? Math.round(+E.nvend) : null;
+    if (ed != null) return { n: ed, fuente: "editado", datos: dn, txt: ed + " (editado" + (dn != null ? "; según datos: " + dn : "") + ")" };
+    if (dn != null) return { n: dn, fuente: "datos", datos: dn, txt: dn + " según datos" };
+    return { n: NV, fuente: "respaldo", datos: null, txt: NV + " (de respaldo: sin ventas en el período)" };
+  }
+  const rem = (E, B) => { const L = Array.isArray(E && E.rem) && E.rem.length ? E.rem : ref(), nv = nVend(E || {}, B).n; return L.map(r => esV(r) ? [r[0], nv, r[2]] : r); };
+  const remMes = (E, B) => rem(E, B).reduce((t, r) => t + (Array.isArray(r) ? (+r[1] || 0) * (+r[2] || 0) : 0), 0);
+  return { VEND, VEHN, NV, VEH0, ref, migrar, veh, datos, nVend, rem, remMes };
+})();
+</script>
 <script>/* patch_eerr: estado de resultados con simulador de precios */
 (function () {
   const ADM = typeof pintarMas === "function", VEN = !ADM && typeof setModo === "function" && typeof NAV_ORDEN !== "undefined" && !!document.getElementById("mDash");
@@ -9427,8 +9469,11 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
      Lo que la contabilidad no trae se estima y se rotula «estimado»: remuneraciones (no están contabilizadas), gastos de meses sin
      cierre contable (gasto/venta mediano del año) e impuesto a la renta (tasa editable). */
   const COM = 0.015, GETNET = 0.014;   /* comisión de vendedores (% venta distribuidora) y Getnet/POS (% venta tienda): mismos supuestos que el Excel */
-  const RP = [["Vendedores en terreno (sueldo base)", 2, 950000], ["Choferes", 2, 850000], ["Vendedoras de la tienda", 2, 700000], ["Administración y cobranza", 1, 950000]];
-  const remL = () => Array.isArray(E.rem) && E.rem.length ? E.rem : RP, remMes = () => remL().reduce((t, r) => t + (+r[1] || 0) * (+r[2] || 0), 0);
+  /* patch_estim_remun: remuneraciones y vehículos desde el estimador COMPARTIDO con Flujo de caja (window.hwfEstimRem) */
+  const ER = window.hwfEstimRem; if (ER.migrar(E)) guarda();
+  const VEH = ER.VEHN, vehM = () => ER.veh(E), bdER = () => { try { return (window.hwfBi && window.hwfBi.base && window.hwfBi.base()) || {}; } catch (e) { return {}; } };   /* $ al mes: supuesto estimado y editable (no está en el Libro Mayor) */
+  const remL = () => ER.rem(E, bdER()), remMes = () => ER.remMes(E, bdER());
+  const nvCelda = () => { const o = ER.nVend(E, bdER()); return `<input type="number" min="1" step="1" data-nvend="1" value="${o.n}"><div style="font-size:11px;opacity:.8">${o.fuente === "editado" ? "editado" + (o.datos != null ? " · según datos: " + o.datos : "") + ' · <a href="#" data-nvauto="1">usar según datos</a>' : o.fuente === "datos" ? o.n + " según datos" : o.n + " (respaldo: sin ventas en el período)"}</div>`; };
   const arrM = k => { const v = E[k]; return v === undefined || v === "" || isNaN(+v) ? (k === "arrT" ? 1800000 : 1200000) : +v; };   /* arriendo de contrato (dato de gerencia 22-11-2026): tienda $1,8 MM y distribuidora $1,2 MM al mes */
   const ARRG = "Arriendos (contrato tienda y distribuidora)";
   const tasaImp = () => E.imp === undefined || E.imp === "" || isNaN(+E.imp) ? (E.anio >= 2029 ? 23 : E.anio === 2028 ? 15 : E.anio >= 2025 ? 12.5 : 25) : +E.imp;   /* Pro Pyme General 14 D N°3: 12,5 % años comerciales 2025–2027, 15 % en 2028 (Ley 21.755, Circular SII 53/2025); 23 % desde 2029 (Ley 21.850) */
@@ -9450,7 +9495,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
       if (c === "gao" && /ARRIENDO/i.test(CT.nom[k])) { o.arrC += v; return; }   /* el arriendo contable se reemplaza por el de contrato */
       if (c === "ing" || c === "noi") o[c] -= v; else { o[c] += v; if (c === "gao") { const g = grupo(CT.nom[k]); o.grp[g] = (o.grp[g] || 0) + v; } } });
       o.gaoR = o.gao; const vt = ((inf || {})[x] || [])[3] || 0; o.vD = ((inf || {})[x] || [])[2] || 0;
-      if (o.ing > 0) { o.gao += arrM("arrT") + arrM("arrD") + GETNET * vt; o.grp[ARRG] = arrM("arrT") + arrM("arrD"); if (vt > 0) o.grp["Comisión Getnet/POS (estimado)"] = GETNET * vt; } PM[x] = o; });
+      if (o.ing > 0) { o.gao += arrM("arrT") + arrM("arrD") + GETNET * vt; o.grp[ARRG] = arrM("arrT") + arrM("arrD"); o.gao += vehM(); o.grp[VEH] = vehM(); if (vt > 0) o.grp["Comisión Getnet/POS (estimado)"] = GETNET * vt; } PM[x] = o; });
     const rat = todos.filter(x => PM[x].ing > 0 && PM[x].gaoR > 0).map(x => PM[x].gaoR / PM[x].ing).sort((a, b) => a - b), med = rat.length ? rat[Math.floor(rat.length / 2)] : 0;
     const sinC = todos.filter(x => PM[x].ing > 0 && med && PM[x].gaoR < 0.5 * med * PM[x].ing), remReal = todos.some(x => PM[x].rem > 0), impReal = todos.some(x => PM[x].imp !== 0);
     const suma = L => { const o = { grp: {}, remE: 0, aj: 0, arrC: 0, arr: 0, n: L.length, impReal }; CL.forEach(c => { o[c] = 0; });
@@ -9533,6 +9578,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     if (P) { const dv = pc(T.ing - P.ing, Math.abs(P.ing)); out.push(`Frente a ${K.pl}: la venta ${dv >= 0 ? "sube" : "baja"} ${p1(Math.abs(dv))}, el margen bruto pasa de ${p1(pc(P.mb, P.ing))} a ${p1(mbp)} (${pts(mbp - pc(P.mb, P.ing))}) y el EBITDA ${T.ebitda >= P.ebitda ? "mejora" : "cae"} ${mm(Math.abs(T.ebitda - P.ebitda))}.`); }
     const gr = Object.entries(T.grp).sort((a, b) => b[1] - a[1]).slice(0, 3);
     out.push(`Estructura de gastos: remuneraciones ${mm(remT)} (${p1(pc(remT, T.ing))} de la venta${K.remReal ? "" : ", estimadas"})${gr.length ? "; " + gr.map(([g, v]) => `${g.toLowerCase()} ${mm(v)} (${p1(pc(v, T.ing))})`).join("; ") : ""}. Como referencia, una distribuidora de alimento para mascotas sana opera con gastos de 14–18 % de la venta y un EBITDA de 4–8 %${pc(T.ebitda, T.ing) > 10 ? "; un EBITDA sobre 10 % sugiere que aún faltan gastos por registrar" : ""}.`);
+    out.push(`${VEH.replace(" (estimado)", "")}: ${mm(vehM())} al mes (supuesto estimado, no está en el Libro Mayor; ${mm(T.grp[VEH] || 0)} en el período, ${p1(pc(T.grp[VEH] || 0, T.ing))} de la venta); editable en «Supuestos».`);
     out.push(`Arriendos según contrato: tienda ${mm(arrM("arrT"))} y distribuidora ${mm(arrM("arrD"))} al mes (${mm(T.arr)} en el período, ${p1(pc(T.arr, T.ing))} de la venta). La contabilidad registró ${mm(T.arrC)}${T.arr - T.arrC > 1e5 ? `: faltan ${mm(T.arr - T.arrC)} por contabilizar` : ""}. ${K.vT > 0 ? ` Solo el arriendo de la tienda equivale al ${p1(pc(K.arrT, K.vT))} de su venta.` : ""}`);
     if (!K.remReal) out.push(`Las remuneraciones no están en la contabilidad de Defontana: el resultado del Balance General, que solo resta los gastos registrados, se ve mayor que el real. Aquí se estiman en ${mm(remMes())} al mes de sueldos (costo empresa: ${remL().map(r => r[1] + " " + String(r[0]).toLowerCase()).join(", ")}) más 1,5 % de comisión sobre la venta de la distribuidora; editable en «Supuestos». Recomendación: que el contador centralice cada mes la nómina (sueldos y leyes sociales) en una cuenta 4.5 de remuneraciones.`);
     if (K.sinC.length) out.push(`${K.sinC.map(lblYm).join(", ")} ${K.sinC.length === 1 ? "no tiene" : "no tienen"} el cierre contable completo (gastos registrados bajo la mitad de lo habitual). ${E.cmp !== false ? `Se completaron con la relación gasto/venta mediana del año (${p1(K.med * 100)}): ${mm(T.aj)} estimados.` : "No se completaron (opción desactivada en «Supuestos»): el resultado de esos meses está sobreestimado."}`);
@@ -9621,8 +9667,8 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     ${K.abn.length || K.ivaF || K.sinPat ? `<h3 style="font-size:.92rem;margin:12px 0 4px">Revisión contable sugerida</h3><ul class="er-x">${K.abn.map(([n, v, t]) => `<li>${es(n)}: ${es(t)} (${mm(v)}).</li>`).join("")}${K.ivaF ? `<li>IVA crédito ${mm(K.bal.iva)} e IVA débito ${mm(K.bal.imp)} sin compensar: centralizar el F29 de cada mes.</li>` : ""}${K.sinPat ? "<li>Sin cuentas de patrimonio (capital y utilidades retenidas).</li>" : ""}</ul>` : ""}</div>`;
   const supKHtml = K => `<details class="card er-sup"${E.supA ? " open" : ""}><summary><h2 style="display:inline">Supuestos <span class="muted">lo que la contabilidad no trae</span></h2></summary>
       ${K.remReal ? '<p class="muted" style="font-size:.8rem;margin:6px 0 0">Las remuneraciones vienen de la contabilidad.</p>' : `<p class="muted" style="font-size:.8rem;margin:6px 0 0">Remuneraciones (costo empresa mensual: sueldo + leyes sociales). No están registradas en Defontana; ajusta personas y montos. Total: <b>${mm(remMes())}</b> al mes.</p>
-      <div class="er-w"><table class="er-t er-sim"><thead><tr><th>Cargo</th><th>Personas</th><th>Costo mensual c/u</th></tr></thead><tbody>${remL().map((r, i) => `<tr><td>${es(r[0])}</td><td><input type="number" min="0" step="1" data-rem="${i},1" value="${r[1]}"></td><td><input type="number" min="0" step="10000" data-rem="${i},2" value="${r[2]}" style="width:120px"></td></tr>`).join("")}</tbody></table></div>`}
-      <div class="er-f"><label>Arriendo tienda ($ al mes)<input type="number" min="0" step="10000" data-arr="arrT" value="${arrM("arrT")}"></label><label>Arriendo distribuidora ($ al mes)<input type="number" min="0" step="10000" data-arr="arrD" value="${arrM("arrD")}"></label></div>
+      <div class="er-w"><table class="er-t er-sim"><thead><tr><th>Cargo</th><th>Personas</th><th>Costo mensual c/u</th></tr></thead><tbody>${remL().map((r, i) => `<tr><td>${es(r[0])}</td><td>${r[0] === ER.VEND ? nvCelda() : `<input type="number" min="0" step="1" data-rem="${i},1" value="${r[1]}">`}</td><td><input type="number" min="0" step="10000" data-rem="${i},2" value="${r[2]}" style="width:120px"></td></tr>`).join("")}</tbody></table></div>`}
+      <div class="er-f"><label>Arriendo tienda ($ al mes)<input type="number" min="0" step="10000" data-arr="arrT" value="${arrM("arrT")}"></label><label>Arriendo distribuidora ($ al mes)<input type="number" min="0" step="10000" data-arr="arrD" value="${arrM("arrD")}"></label><label>Mantención, seguros y permisos de vehículos ($ al mes, estimado)<input type="number" min="0" step="10000" data-arr="veh" value="${vehM()}"></label></div>
       <div class="er-f"><label>Impuesto a la renta % ${K.impReal ? "(viene de la contabilidad)" : "(estimado)"}<input id="erImp" type="number" min="0" max="60" step="0.5" value="${tasaImp()}" ${K.impReal ? "disabled" : ""}></label>
         <label style="grid-column:span 2">Meses sin cierre contable<span style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="erCmp" type="checkbox" ${E.cmp !== false ? "checked" : ""} style="width:auto"> completar gastos con la relación gasto/venta mediana del año</span></label></div>
       <div class="er-b"><button type="button" class="btn" id="erRemR">Volver a los supuestos de referencia</button></div></details>`;
@@ -9690,10 +9736,12 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     if (q("erGasR")) q("erGasR").onclick = () => { E.gas = {}; E.supA = true; guarda(); pintar(); };
     const sd = box.querySelector(".er-sup"); if (sd) sd.ontoggle = () => { E.supA = sd.open; guarda(); };
     box.querySelectorAll("[data-rem]").forEach(i => i.onchange = () => { const [a, b] = i.dataset.rem.split(",").map(Number), L = remL().map(r => r.slice()); L[a][b] = Math.max(0, Number(String(i.value).replace(/\./g, "").replace(",", ".")) || 0); E.rem = L; E.supA = true; guarda(); pintar(); });
+    box.querySelectorAll("[data-nvend]").forEach(i => i.onchange = () => { const v = Math.round(Number(String(i.value).replace(/\./g, "").replace(",", ".")) || 0); if (v >= 1) E.nvend = v; else delete E.nvend; E.supA = true; guarda(); pintar(); });
+    box.querySelectorAll("[data-nvauto]").forEach(a => a.onclick = ev => { ev.preventDefault(); delete E.nvend; guarda(); pintar(); });
     if (q("erImp")) q("erImp").onchange = () => { E.imp = Math.max(0, Math.min(60, Number(String(q("erImp").value).replace(",", ".")) || 0)); E.supA = true; guarda(); pintar(); };
     if (q("erCmp")) q("erCmp").onchange = () => { E.cmp = q("erCmp").checked; E.supA = true; guarda(); pintar(); };
     box.querySelectorAll("[data-arr]").forEach(i => i.onchange = () => { E[i.dataset.arr] = Math.max(0, Number(i.value) || 0); E.supA = true; guarda(); pintar(); });
-    if (q("erRemR")) q("erRemR").onclick = () => { delete E.rem; delete E.imp; delete E.cmp; delete E.arrT; delete E.arrD; E.supA = true; guarda(); pintar(); };
+    if (q("erRemR")) q("erRemR").onclick = () => { delete E.rem; delete E.nvend; delete E.imp; delete E.cmp; delete E.arrT; delete E.arrD; delete E.veh; E.supA = true; guarda(); pintar(); };
     if (q("erLimp")) q("erLimp").onclick = () => { E.sim = {}; guarda(); pintar(); };
     const nEsc = v => { const t = String(v || "").trim(); if (!t) return ""; const n = Number(t.replace(/[$\s]/g, "").replace(/\./g, "").replace(",", ".")); return isFinite(n) ? n : ""; };
     if (q("erEscI")) q("erEscI").onchange = () => { E.esc = Object.assign({}, E.esc, { ing: nEsc(q("erEscI").value) }); guarda(); pintar(); };
@@ -9716,8 +9764,8 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     if (KK) { hoja("Evolución mensual", evolFilas(KK), [24].concat(KK.M.map(() => 13), [15])); hoja("Indicadores", [["Tipo", "Indicador", "Valor", "Nota"]].concat(indFilas(KK).map(r => [r[0], r[1], r[2], r[3]])).concat(KK.abn.map(([n, v, t]) => ["Revisión contable", n, Math.round(v), t])), [20, 36, 16, 60]); }
     hoja("Detalle", detalle(X), [44, 10, 14, 14, 14, 10, 10, 14, 14, 14]);
     if (X.SIM.some(s => !s.nulo)) hoja("Simulación", simTabla(X).concat([[], ["Sensibilidad de unidades al precio", +E.ela || 0]]), [10, 40, 10, 14, 12, 12, 11, 12, 14, 14, 14]);
-    if (X.K) hoja("Supuestos", [["Supuesto", "Valor", "Detalle"]].concat(X.K.remReal ? [["Remuneraciones", "contabilidad", ""]] : remL().map(r => ["Remuneraciones · " + r[0], (+r[1] || 0) * (+r[2] || 0), r[1] + " × $" + nu(+r[2] || 0) + " al mes (costo empresa)"]),
-      [["Arriendo tienda (mensual, contrato)", arrM("arrT"), "dato de gerencia 22-11-2026"], ["Arriendo distribuidora (mensual, contrato)", arrM("arrD"), "reemplaza la cuenta ARRIENDOS del Libro Mayor"], ["Impuesto a la renta %", X.K.impReal ? "contabilidad" : tasaImp(), "Pro Pyme General 14 D N°3: 12,5 % (2025–2027) y 15 % (2028), Ley 21.755 / Circular SII 53-2025"], ["Meses sin cierre contable", E.cmp !== false ? "completados" : "sin completar", "relación gasto/venta mediana " + p1(X.K.med * 100)]]), [44, 16, 60]);
+    if (X.K) hoja("Supuestos", [["Supuesto", "Valor", "Detalle"]].concat(X.K.remReal ? [["Remuneraciones", "contabilidad", ""]] : remL().map(r => ["Remuneraciones · " + r[0], (+r[1] || 0) * (+r[2] || 0), r[1] + " × $" + nu(+r[2] || 0) + " al mes (costo empresa)" + (r[0] === ER.VEND ? " · " + ER.nVend(E, bdER()).txt : "")]),
+      [["Arriendo tienda (mensual, contrato)", arrM("arrT"), "dato de gerencia 22-11-2026"], ["Arriendo distribuidora (mensual, contrato)", arrM("arrD"), "reemplaza la cuenta ARRIENDOS del Libro Mayor"], ["Mantención, seguros y permisos de vehículos (mensual, estimado)", vehM(), "supuesto editable; no está en el Libro Mayor"], ["Impuesto a la renta %", X.K.impReal ? "contabilidad" : tasaImp(), "Pro Pyme General 14 D N°3: 12,5 % (2025–2027) y 15 % (2028), Ley 21.755 / Circular SII 53-2025"], ["Meses sin cierre contable", E.cmp !== false ? "completados" : "sin completar", "relación gasto/venta mediana " + p1(X.K.med * 100)]]), [44, 16, 60]);
     else hoja("Supuestos de gastos", [["Gasto de operación (estimado)", "Negocio", "% de la venta", "Variable con la venta"]].concat(GS.map(g => [g[1], g[2] === "d" ? "Distribuidora" : "Tienda", gp(g[0]), g[4] ? "sí" : "no"])).concat([[], ["Referencias del rubro: distribuidora de alimento para mascotas 14–18 % de la venta; tienda de mascotas 18–24 %. META no trae gastos reales."]]), [52, 16, 14, 20]);
     hoja("Explicación", explicar(X).map(t => [t]), [140]);
     XLSX.writeFile(wb, nombre() + ".xlsx"); }
@@ -12360,11 +12408,12 @@ const FCN = (function () {
   }
   /* supuestos de gastos del Estado de resultados (patch_eerr, guardados en «hwf-eerr»): sueldos por cargo (costo empresa), 1,5 % de comisión
      sobre la venta de la distribuidora, arriendos de contrato, combustible/peajes/fletes 2 % de la distribuidora, otros gastos tienda 1,5 % y Getnet 1,4 % */
-  const RP = [["Vendedores en terreno (sueldo base)", 2, 950000], ["Choferes", 2, 850000], ["Vendedoras de la tienda", 2, 700000], ["Administración y cobranza", 1, 950000]];
-  function estimEerr(E) {
+  /* patch_estim_remun: sueldos y vehículos vienen del estimador COMPARTIDO con el Estado de resultados (window.hwfEstimRem); sin él (pruebas puras) solo cuentan los cargos guardados */
+  function estimEerr(E, B, ER) {
+    ER = ER || (typeof window !== "undefined" ? window.hwfEstimRem : null); E = E && typeof E === "object" ? JSON.parse(JSON.stringify(E)) : {}; if (ER) ER.migrar(E);
     E = E && typeof E === "object" ? E : {}; const nv = (v, d) => v === undefined || v === null || v === "" || isNaN(+v) ? d : +v, g = E.gas && typeof E.gas === "object" ? E.gas : {};
-    const L = Array.isArray(E.rem) && E.rem.length ? E.rem : RP, remF = L.reduce((t, r) => t + (Array.isArray(r) ? (+r[1] || 0) * (+r[2] || 0) : 0), 0);
-    return { remF, com: 0.015, arr: nv(E.arrT, 1800000) + nv(E.arrD, 1200000), pD: nv(g.dcom2, 2) / 100, pT: nv(g.totr, 1.5) / 100 + 0.014 };
+    const remF = ER ? ER.remMes(E, B) : (Array.isArray(E.rem) ? E.rem : []).reduce((t, r) => t + (Array.isArray(r) ? (+r[1] || 0) * (+r[2] || 0) : 0), 0), veh = ER ? ER.veh(E) : nv(E.veh, 0);
+    return { remF, veh, com: 0.015, arr: nv(E.arrT, 1800000) + nv(E.arrD, 1200000), pD: nv(g.dcom2, 2) / 100, pT: nv(g.totr, 1.5) / 100 + 0.014 };
   }
   const nInp = v => v === "" || v == null || !isFinite(+v) ? null : +v;
   const fmt = v => "$" + Math.round(v).toLocaleString("es-CL");
@@ -12377,7 +12426,7 @@ const FCN = (function () {
   }
   function sugEerr(R, A, est) { const C = R.completos.length ? R.completos : R.meses, u = C.slice(-3), av = o => u.length ? u.reduce((t, m) => t + (+(o || {})[m] || 0), 0) / u.length : 0, aD = av(A.vd), aT = av(A.vt);
     return { rem: { v: Math.round(est.remF + est.com * aD), o: "supuestos del Estado de resultados: sueldos " + fmt(est.remF) + " al mes (costo empresa) + 1,5 % de comisión sobre la venta de la distribuidora" },
-      gop: { v: Math.round(est.arr + est.pD * aD + est.pT * aT), o: "arriendos de contrato " + fmt(est.arr) + " + " + String(Math.round(est.pD * 1000) / 10).replace(".", ",") + " % de la venta de la distribuidora (combustible, peajes, fletes) + " + String(Math.round(est.pT * 1000) / 10).replace(".", ",") + " % de la tienda (Getnet y otros)" } }; }
+      gop: { v: Math.round(est.arr + (est.veh || 0) + est.pD * aD + est.pT * aT), o: "arriendos de contrato " + fmt(est.arr) + (est.veh ? " + mantención, seguros y permisos de vehículos " + fmt(est.veh) : "") + " + " + String(Math.round(est.pD * 1000) / 10).replace(".", ",") + " % de la venta de la distribuidora (combustible, peajes, fletes) + " + String(Math.round(est.pT * 1000) / 10).replace(".", ",") + " % de la tienda (Getnet y otros)" } }; }
 
   /* inferir(CT, A, I, o): flujo mes a mes desde ene-2026 con la mejor fuente de cada partida y su origen (R.org[p][m] = "real" | "inferido" | "ingresado").
      A = desdeBase(B) + { dcApp, cxcT (saldo de la cobranza pendiente), est (estimEerr) }; I = valores ingresados por el gerente
@@ -12519,7 +12568,7 @@ const FCN = (function () {
   const ingresados = () => { const I = {}; ["saldo", "rem", "gop", "fin", "ppm", "ppmM", "ret", "dc", "pp"].forEach(k => { if (okN(ED[k])) I[k] = +ED[k]; }); if (ED.saldoEn) I.saldoEn = String(ED.saldoEn); I.invs = invsED(); return I; };
 
   function calcular() {
-    const B = base(), CT = contab(B), A = FCN.desdeBase(B); A.dcApp = dcApp(); A.est = FCN.estimEerr(leerEerr());
+    const B = base(), CT = contab(B), A = FCN.desdeBase(B); A.dcApp = dcApp(); A.est = FCN.estimEerr(leerEerr(), B);
     const docs = cxcDocs(); A.cxcT = docs.reduce((t, d) => t + Math.max(0, +d.saldo || 0), 0);
     const R0 = FCN.inferir(CT, A, {}), D0 = FCN.supuestos(R0, { dcApp: A.dcApp, margenBase: margenBase() }), I = ingresados();
     const R = Object.keys(ED).length ? FCN.inferir(CT, A, I) : R0, S = Object.assign({}, D0);
