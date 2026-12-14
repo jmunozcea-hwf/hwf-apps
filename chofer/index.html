@@ -716,24 +716,52 @@ function arrancar() { if (!cfg()) return puerta(); let P = perfil();
   /* limpia estados de días anteriores */ try { Object.keys(localStorage).filter(k => /^hwf-cho:est_\d{4}-\d{2}-\d{2}$/.test(k) && k !== "hwf-cho:est_" + hoy()).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 if (!cfg()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-</script><script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261209210530", HWF_APP = "chofer";
+</script><script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
+const HWF_VER = "20261214015037", HWF_APP = "chofer";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
-  let avisado = false;
-  async function revisar() {
-    if (avisado || !navigator.onLine) return;
-    try { const r = await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const j = await r.json();
-      const nv = (j && j.apps && j.apps[HWF_APP]) || (j && j.v); if (nv && String(nv) > HWF_VER) mostrar(j); } catch (e) {}
+  const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
+  let ult = 0, fuera = 0;
+  const get = k => { try { const v = sessionStorage.getItem(k); if (v) return v; } catch (e) {} return mem[k] || ""; };
+  const set = (k, v) => { mem[k] = v; try { sessionStorage.setItem(k, v); } catch (e) {} };
+  const enInicio = () => { try { return typeof MODO !== "undefined" && MODO === "inicio"; } catch (e) { return false; } };
+  const ocupado = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
+  async function actualizar(nv) {
+    set(KP, String(nv));   // versión ya pedida: tras recargar no se vuelve a avisar la misma
+    try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map(async x => { try { await x.update(); if (x.waiting) x.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} })); } catch (e) {}
+    try { if (window.caches) { const base = location.pathname.replace(/[^/]*$/, ""); for (const k of await caches.keys()) { const c = await caches.open(k); for (const q of await c.keys()) { const p = new URL(q.url).pathname; if (p === base || p === base + "index.html") await c.delete(q); } } } } catch (e) {}
+    location.reload();
   }
-  function mostrar(j) { avisado = true; const d = document.createElement("div"); d.id = "hwfVer";
-    d.innerHTML = `<span style="white-space:nowrap">Nueva versión disponible</span><button type="button">Actualizar</button>`;
-    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(34px + env(safe-area-inset-top));white-space:nowrap;z-index:10000;background:#0B3146;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 .88rem system-ui,sans-serif;max-width:calc(100vw - 24px)";
-    const b = d.querySelector("button"); b.style.cssText = "border:0;border-radius:999px;background:#F0A818;color:#0B3146;font:800 .85rem system-ui,sans-serif;padding:8px 14px;cursor:pointer";
-    b.onclick = async () => { b.textContent = "Actualizando…"; try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map(x => x.update().catch(() => {}))); } catch (e) {} location.reload(); };
-    document.body.appendChild(d); }
+  function mostrar(nv) {
+    if (document.getElementById("hwfVer") || !document.body) return;
+    const d = document.createElement("div"); d.id = "hwfVer"; d.setAttribute("role", "status");
+    d.innerHTML = `<span style="white-space:nowrap">Nueva versión disponible</span><button type="button" data-a>Actualizar</button><button type="button" data-n aria-label="Ahora no" title="Ahora no">×</button>`;
+    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(34px + env(safe-area-inset-top));white-space:nowrap;z-index:10000;background:#0B3146;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 .88rem system-ui,sans-serif;max-width:calc(100vw - 24px)";
+    const b = d.querySelector("[data-a]"), x = d.querySelector("[data-n]");
+    b.style.cssText = "border:0;border-radius:999px;background:#F0A818;color:#0B3146;font:800 .85rem system-ui,sans-serif;padding:8px 14px;cursor:pointer";
+    x.style.cssText = "border:0;border-radius:999px;background:transparent;color:#fff;font:700 1.1rem/1 system-ui,sans-serif;padding:4px 10px;cursor:pointer;opacity:.8";
+    b.onclick = () => { b.textContent = "Actualizando…"; b.disabled = true; x.remove(); actualizar(nv); };
+    x.onclick = () => { set(KD, nv); d.remove(); };
+    document.body.appendChild(d);
+  }
+  async function revisar(auto) {
+    if (!navigator.onLine || (!auto && Date.now() - ult < 20000)) return;
+    ult = Date.now();
+    try {
+      const r = await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const j = await r.json();
+      let nv = (j && j.apps && j.apps[HWF_APP]) || (j && j.v); if (!nv || String(nv) <= HWF_VER) return; nv = String(nv);
+      if (get(KP) >= nv) return;   // ya se pidió esta versión (o una más nueva): no se avisa otra vez
+      // recarga sola solo en Inicio, sin escribir ni tocar (regla 03-12-2026); en otras pantallas decide la persona
+      if (auto && enInicio() && !ocupado() && (!window.hwfQuieto || window.hwfQuieto()) && (window.scrollY || 0) < 5) { actualizar(nv); return; }
+      if (get(KD) >= nv) return;   // la descartó: solo vuelve a avisar con una versión posterior
+      mostrar(nv);
+    } catch (e) {}
+  }
   setTimeout(revisar, 4000); setInterval(revisar, 30 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) revisar(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { fuera = Date.now(); return; }
+    const largo = !!fuera && Date.now() - fuera >= 600000; fuera = 0; revisar(largo);
+  });
 })();
 </script>
 <script>/* patch_graficospc: alto máximo de los gráficos en PC */

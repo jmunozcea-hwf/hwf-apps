@@ -1428,7 +1428,6 @@ function npRitmo(cots, Y, M, n, real, lim, ant) {
   return { np, tot };
 }
 </script>
-<script>/* hwfAutoAct (liviano): revisa version.json y recarga sola al volver a la app si hay versión nueva */(function(){var t0=0,oc=0;function raiz(){return location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/,"/")}function ocupado(){var a=document.activeElement;return !!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}function chk(){if(Date.now()-t0<60000||!navigator.onLine)return;t0=Date.now();fetch(raiz()+"version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){var v=typeof HWF_VER!=="undefined"?String(HWF_VER):"";if(!j||!j.v||!v||String(j.v)<=v||ocupado())return;var k="hwf-autoact-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){return}/* patch_autoact_suave */ var enInicio=false;try{enInicio=(typeof MODO!=="undefined"&&MODO==="inicio")}catch(e){}if(enInicio&&(!window.hwfQuieto||hwfQuieto())&&(window.scrollY||0)<5){location.reload();return}if(document.getElementById("hwfNvBan"))return;var d=document.createElement("div");d.id="hwfNvBan";d.setAttribute("role","status");d.style.cssText="position:fixed;left:12px;right:12px;bottom:76px;z-index:99999;background:#0B3147;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)";d.innerHTML="<span>Hay una versión nueva de la app</span><button type=\"button\" style=\"background:#fff;color:#0B3147;border:0;border-radius:8px;padding:7px 12px;font-weight:700\">Actualizar</button>";d.querySelector("button").onclick=function(){location.reload()};document.body.appendChild(d)}).catch(function(){})}document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){oc=Date.now();return}if(oc&&Date.now()-oc>=600000)chk();oc=0})})();</script>
 <style>.p14t td,.p14t th{white-space:nowrap;padding:6px 8px}.p14t td:first-child{white-space:normal;min-width:110px}</style><style>/* patch_cardvar */:root{--card:var(--surface)}</style>
 <script>/* patch_notasflujo:head (29-11-2026): grupo de cada nota/pedido en el flujo; lo usan el avance de meta, Pedidos y Notas de la app */
 window.nfGrupoEtapa = e => ({ validado: "def", en_preparacion: "def", despachado: "fac", en_ruta: "fac", entregado: "fac", incidencia: "fac", anulado: "anu" })[e] || "pen";
@@ -10303,7 +10302,7 @@ html,body{max-width:100%;overflow-x:clip}
   function texto() { if (!E) return ["Revisando…", ""]; if (!E.ok) return [E.error || "No se pudo leer el estado.", "ba"];
     const n = (E.archivos || []).length;
     switch (E.estado) {
-      case "sin_solicitud": return ["Pide al PC de la oficina que descargue los informes de Defontana (6 informes: ventas, clientes, cotizaciones, inventario, Mayor Auxiliar y Libro Mayor).", ""];
+      case "sin_solicitud": return ["Pide al PC de la oficina que descargue los informes de Defontana (5 informes: ventas, cotizaciones, inventario, Mayor Auxiliar y Libro Mayor).", ""];
       case "pendiente": return [E.aviso || "Solicitud enviada a las " + hh(E.solicitado_en) + ": esperando que el PC la tome.", E.aviso ? "ba" : "wa"];
       case "en_curso": { const P = E.progreso, m = P && P.actualizado_en ? Math.max(0, Math.round((Date.now() - new Date(P.actualizado_en)) / 60000)) : null;   /* 27-11-2026: avance que informa el PC */
         if (P && P.total) return [(P.hechos || 0) + " de " + P.total + (P.actual ? (P.actual === "Moviendo a META" ? " · Moviendo los archivos a META" : " · Descargando: " + P.actual) : "") + (m != null ? " · última señal " + (m < 1 ? "recién" : "hace " + m + " min") : "") + (E.aviso ? ". " + E.aviso : ""), E.aviso ? "ba" : "wa"];
@@ -10325,11 +10324,11 @@ html,body{max-width:100%;overflow-x:clip}
     const hace = m < 1 ? "menos de 1 min" : m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "") : Math.floor(m / 1440) + (m < 2880 ? " día" : " días");
     return '<div class="da-e da-pc ' + cl + '" id="dfPc">PC: última revisión hace ' + hace + " (" + hh(E.pc_revisado) + ")" + (E.pc_equipo ? " · " + es(E.pc_equipo) : "") + (cl === "ba" ? " · el PC no está revisando: ¿está encendido y con Claude abierto?" : "") + "</div>"; }
   /* patch_defseleccion: informes que se fuerzan a actualizar */
-  const TIPOS = ["Ventas", "Clientes", "Cotizaciones", "Inventario", "Mayor auxiliar", "Libro Mayor"];
+  const TIPOS = ["Ventas", "Cotizaciones", "Inventario", "Mayor auxiliar", "Libro Mayor"];
   function selLeer() { try { const s = JSON.parse(localStorage.getItem("hwf-def-sel")); if (Array.isArray(s)) return TIPOS.filter(x => s.indexOf(x) >= 0); } catch (e) {} return TIPOS.slice(); }
   function selGuardar(l) { try { localStorage.setItem("hwf-def-sel", JSON.stringify(l)); } catch (e) {} }
   function selHtml() { const s = selLeer(), M = (E && E.meta) || [], act = E && E.ok && (E.estado === "pendiente" || E.estado === "en_curso");
-    const en = act && Array.isArray(E.seleccion) && E.seleccion.length ? '<div class="da-lmx" style="margin-left:0">Esta solicitud: solo ' + E.seleccion.map(es).join(", ") + ".</div>" : "";
+    const sq = act && Array.isArray(E.seleccion) ? E.seleccion.filter(x => TIPOS.indexOf(x) >= 0) : [], en = sq.length ? '<div class="da-lmx" style="margin-left:0">Esta solicitud: solo ' + sq.map(es).join(", ") + ".</div>" : "";
     return '<div class="da-sel"><div class="da-selh"><b>Informes a forzar</b><span><a data-a="todos">todos</a> · <a data-a="ninguno">ninguno</a></span></div>' +
       TIPOS.map(t => { const m = M.find(x => x.tipo === t); return '<label class="da-lm"><input type="checkbox" class="da-ck" data-t="' + es(t) + '"' + (s.indexOf(t) >= 0 ? " checked" : "") + (act ? " disabled" : "") + "> " + es(t) + '<span class="da-f">' + (m && m.fecha ? fcorta(m.fecha) : "—") + "</span></label>"; }).join("") + en + "</div>"; }
   function selBoton() { const n = selLeer().length; return n === TIPOS.length ? "Actualizar datos de Defontana" : n ? "Actualizar " + n + (n === 1 ? " informe" : " informes") : "Marca al menos un informe"; }
@@ -17220,24 +17219,52 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     clearInterval(iv); poner(); new MutationObserver(poner).observe(o, { attributes: true, attributeFilter: ["data-n"] }); }, 500);
 })();
 </script>
-<script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20261213230759", HWF_APP = "administracion";
+<script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
+const HWF_VER = "20261214015037", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
-  let avisado = false;
-  async function revisar() {
-    if (avisado || !navigator.onLine) return;
-    try { const r = await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const j = await r.json();
-      const nv = (j && j.apps && j.apps[HWF_APP]) || (j && j.v); if (nv && String(nv) > HWF_VER) mostrar(j); } catch (e) {}
+  const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
+  let ult = 0, fuera = 0;
+  const get = k => { try { const v = sessionStorage.getItem(k); if (v) return v; } catch (e) {} return mem[k] || ""; };
+  const set = (k, v) => { mem[k] = v; try { sessionStorage.setItem(k, v); } catch (e) {} };
+  const enInicio = () => { try { return typeof MODO !== "undefined" && MODO === "inicio"; } catch (e) { return false; } };
+  const ocupado = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
+  async function actualizar(nv) {
+    set(KP, String(nv));   // versión ya pedida: tras recargar no se vuelve a avisar la misma
+    try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map(async x => { try { await x.update(); if (x.waiting) x.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} })); } catch (e) {}
+    try { if (window.caches) { const base = location.pathname.replace(/[^/]*$/, ""); for (const k of await caches.keys()) { const c = await caches.open(k); for (const q of await c.keys()) { const p = new URL(q.url).pathname; if (p === base || p === base + "index.html") await c.delete(q); } } } } catch (e) {}
+    location.reload();
   }
-  function mostrar(j) { avisado = true; const d = document.createElement("div"); d.id = "hwfVer";
-    d.innerHTML = `<span style="white-space:nowrap">Nueva versión disponible</span><button type="button">Actualizar</button>`;
-    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(34px + env(safe-area-inset-top));white-space:nowrap;z-index:10000;background:#0B3146;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 .88rem system-ui,sans-serif;max-width:calc(100vw - 24px)";
-    const b = d.querySelector("button"); b.style.cssText = "border:0;border-radius:999px;background:#F0A818;color:#0B3146;font:800 .85rem system-ui,sans-serif;padding:8px 14px;cursor:pointer";
-    b.onclick = async () => { b.textContent = "Actualizando…"; try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map(x => x.update().catch(() => {}))); } catch (e) {} location.reload(); };
-    document.body.appendChild(d); }
+  function mostrar(nv) {
+    if (document.getElementById("hwfVer") || !document.body) return;
+    const d = document.createElement("div"); d.id = "hwfVer"; d.setAttribute("role", "status");
+    d.innerHTML = `<span style="white-space:nowrap">Nueva versión disponible</span><button type="button" data-a>Actualizar</button><button type="button" data-n aria-label="Ahora no" title="Ahora no">×</button>`;
+    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(34px + env(safe-area-inset-top));white-space:nowrap;z-index:10000;background:#0B3146;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 .88rem system-ui,sans-serif;max-width:calc(100vw - 24px)";
+    const b = d.querySelector("[data-a]"), x = d.querySelector("[data-n]");
+    b.style.cssText = "border:0;border-radius:999px;background:#F0A818;color:#0B3146;font:800 .85rem system-ui,sans-serif;padding:8px 14px;cursor:pointer";
+    x.style.cssText = "border:0;border-radius:999px;background:transparent;color:#fff;font:700 1.1rem/1 system-ui,sans-serif;padding:4px 10px;cursor:pointer;opacity:.8";
+    b.onclick = () => { b.textContent = "Actualizando…"; b.disabled = true; x.remove(); actualizar(nv); };
+    x.onclick = () => { set(KD, nv); d.remove(); };
+    document.body.appendChild(d);
+  }
+  async function revisar(auto) {
+    if (!navigator.onLine || (!auto && Date.now() - ult < 20000)) return;
+    ult = Date.now();
+    try {
+      const r = await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const j = await r.json();
+      let nv = (j && j.apps && j.apps[HWF_APP]) || (j && j.v); if (!nv || String(nv) <= HWF_VER) return; nv = String(nv);
+      if (get(KP) >= nv) return;   // ya se pidió esta versión (o una más nueva): no se avisa otra vez
+      // recarga sola solo en Inicio, sin escribir ni tocar (regla 03-12-2026); en otras pantallas decide la persona
+      if (auto && enInicio() && !ocupado() && (!window.hwfQuieto || window.hwfQuieto()) && (window.scrollY || 0) < 5) { actualizar(nv); return; }
+      if (get(KD) >= nv) return;   // la descartó: solo vuelve a avisar con una versión posterior
+      mostrar(nv);
+    } catch (e) {}
+  }
   setTimeout(revisar, 4000); setInterval(revisar, 30 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) revisar(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { fuera = Date.now(); return; }
+    const largo = !!fuera && Date.now() - fuera >= 600000; fuera = 0; revisar(largo);
+  });
 })();
 </script>
 <script>/* patch_fluidez:pre-fin: el Resumen aparece una sola vez, ya ordenado (tras los DOMContentLoaded de patch_iniciofluido) */(function(){function q(){document.documentElement.classList.remove("hwf-pre")}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",q);else q();setTimeout(q,12000)})();</script>
