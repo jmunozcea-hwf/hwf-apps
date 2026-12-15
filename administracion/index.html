@@ -17224,7 +17224,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261214191240", HWF_APP = "administracion";
+const HWF_VER = "20261215023921", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -17320,5 +17320,25 @@ const HWF_VER = "20261214191240", HWF_APP = "administracion";
 <style>/* patch_caldespacho2 */
 .cd-ntp{font-size:.95rem;font-weight:600;color:var(--cd-tx,#0F1E29)}
 </style>
+<script>/* patch_parahoy_estable: «Para hoy» · ficha sola en su fila a ancho completo en el MISMO cuadro en que se redibuja (sin salto) */
+(function () {
+  function fijar() {
+    try {
+      var g = document.querySelector("#urHoy .ur-g"); if (!g) return;
+      [].slice.call(g.children).forEach(function (e) { if (e.hasAttribute("data-par")) { e.style.gridColumn = ""; e.removeAttribute("data-par"); } });
+      var cs = getComputedStyle(g); if (cs.display !== "grid") return;
+      var cols = cs.gridTemplateColumns.split(" ").filter(Boolean); if (cols.length < 2) return;
+      var w = cols.map(parseFloat); if (!w.every(function (x) { return Math.abs(x - w[0]) < 2; })) return;
+      var hs = [].slice.call(g.children).filter(function (c) { return c.offsetParent !== null && getComputedStyle(c).position !== "absolute"; }); if (hs.length < 2) return;
+      var filas = {}; hs.forEach(function (c) { var k = Math.round(c.offsetTop / 4); (filas[k] = filas[k] || []).push(c); });
+      Object.keys(filas).forEach(function (k) { var f = filas[k]; if (f.length !== 1) return; var c = f[0]; if (c.offsetWidth > g.clientWidth * .7) return; c.style.gridColumn = "1 / -1"; c.setAttribute("data-par", ""); });
+    } catch (e) {}
+  }
+  var toca = function (n) { return n && n.nodeType === 1 && (n.id === "urHoy" || (n.querySelector && n.querySelector("#urHoy .ur-g")) || (n.closest && n.closest("#urHoy"))); };
+  new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) { var x = m[i]; if (x.type === "attributes") continue; if (toca(x.target) || [].some.call(x.addedNodes, function (n) { return n.nodeType === 1 && (n.id === "urHoy" || toca(n)); })) { fijar(); return; } } })
+    .observe(document.body, { childList: true, subtree: true });
+  addEventListener("resize", fijar); fijar();
+})();
+</script>
 </body>
 </html>

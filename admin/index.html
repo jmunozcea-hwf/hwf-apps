@@ -1578,6 +1578,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="postul" aria-pressed="false">Postulaciones</button>
       <button type="button" data-m="personal" aria-pressed="false">Personal</button>
       <button type="button" data-m="auditor" aria-pressed="false">Auditor</button>
+      <button type="button" data-m="conduccion" aria-pressed="false">Conducción</button>
       <button type="button" data-m="ranking" aria-pressed="false">Ranking</button>
       <button type="button" data-m="tavance" aria-pressed="false">Tienda · avances</button>
       <button type="button" data-m="ptienda" aria-pressed="false">Precios tienda</button>
@@ -3308,8 +3309,9 @@ pintarAvance = function () {
 const NAV_TABS = ["res", "av", "ven", "cli", "pro", "inv", "mas"].filter(t => document.querySelector(`nav.bottom [data-t="${t}"]`));
 const NAV_TNOM = { res: "Resumen", av: "Avance", ven: "Vendedores", cli: "Clientes", pro: "Productos", mas: "Más" };
 const NAV_MAS = [...$("masSeg").querySelectorAll("[data-m]")].map(b => b.dataset.m);
-const NAV_MNOM = { plan: "Plan de ventas", ranking: "Ranking", zonas: "Zonas", terreno: "Terreno", cots: "NP Defontana", napp: "NP App", bonif: "Bonificados", piq: "Piqueo", cobranza: "Cobranza", embudo: "Prospectos", cambios: "Cambios clientes", datos: "Datos", uso: "Uso de las apps", auditor: "Auditor" };
+const NAV_MNOM = { plan: "Plan de ventas", ranking: "Ranking", zonas: "Zonas", terreno: "Terreno", cots: "NP Defontana", napp: "NP App", bonif: "Bonificados", piq: "Piqueo", cobranza: "Cobranza", embudo: "Prospectos", cambios: "Cambios clientes", datos: "Datos", uso: "Uso de las apps", auditor: "Auditor", conduccion: "Conducción" };
 const NAV_MICO = {
+  conduccion: '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
   auditor: '<path d="M12 3l8 3v6c0 4.5-3.2 8.3-8 9-4.8-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   uso: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
   piq: '<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
@@ -5567,7 +5569,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261214015037", HWF_APP = "admin";
+const HWF_VER = "20261215023921", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -11864,7 +11866,7 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["", ["m:dash"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero", "m:auditor"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+  const GA = [["", ["m:dash"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero", "m:auditor", "m:conduccion"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:pedori", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -17469,5 +17471,132 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 .ml .ml-rp-en{display:block;color:#5B6874;font-size:.76rem;overflow-wrap:anywhere}
 :root[data-theme="dark"] .ml .ml-rp-av{background:#3A2E10;color:#F2D9A0}:root[data-theme="dark"] .ml .ml-rp-en{color:#9FB0BD}
 </style>
+<style>/* patch_conduccion_vista */
+.cn-w{min-width:0}.cn-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.cn-top h2{margin:0}
+.cn-sub{font-size:.8rem;color:var(--muted,#5B6874);margin:4px 0 2px;overflow-wrap:anywhere}
+.cn-st{min-height:24px;font-size:.78rem;color:var(--muted,#5B6874)}.cn-st.e{color:#B42318}
+.cn-b{border:1.5px solid var(--line,#D5DEE5);background:var(--surface,#fff);color:inherit;border-radius:10px;padding:8px 14px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;min-height:44px}
+.cn-b[aria-pressed="true"]{background:#0B3146;border-color:#0B3146;color:#fff}.cn-b:disabled{opacity:.6;cursor:default}
+.cn-b:focus-visible,.cn-in:focus-visible{outline:3px solid #F0A818;outline-offset:2px}
+.cn-av{font-size:.85rem;border-radius:10px;padding:10px 12px;margin:8px 0;background:#FFF7E6;color:#8A5300}.cn-av.e{background:#FDECEA;color:#B42318}
+.cn-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}@media(min-width:760px){.cn-k{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cn-k div{background:var(--sunk,#EEF2F5);border-radius:10px;padding:8px 10px;min-width:0}.cn-k span{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5B6874)}
+.cn-k b{font-size:1.1rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.cn-k small{display:block;font-size:.7rem;color:var(--muted,#5B6874)}
+.cn-fl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.cn-in{font:inherit;border:1px solid var(--line,#D5DEE5);border-radius:12px;padding:10px;background:var(--surface,#fff);color:inherit;min-height:44px;min-width:0;flex:1 1 160px}
+.cn-tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0}.cn-t{border-collapse:collapse;width:100%;font-size:.8rem;min-width:620px}
+.cn-t th{text-align:left;font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5B6874);padding:6px 8px;border-bottom:1.5px solid var(--line,#D5DEE5);white-space:nowrap}
+.cn-t td{padding:7px 8px;border-bottom:1px solid var(--line,#E3E9EE);vertical-align:top;font-variant-numeric:tabular-nums}.cn-t td.n,.cn-t th.n{text-align:right}
+.cn-t small{display:block;font-size:.7rem;color:var(--muted,#5B6874);overflow-wrap:anywhere}.cn-t .al{color:#8A5300;max-width:260px}
+.cn-nota{font-size:.76rem;color:var(--muted,#5B6874);margin:8px 0}
+#nav [data-s="conduccion"]{position:relative}
+</style>
+<script>/* patch_conduccion_vista: Conducción (Gerencia y Logística), solo lectura */
+(function () {
+  const ADM = !!document.getElementById("masSeg") && typeof pintarMas === "function";
+  const LOG = !ADM && !!document.querySelector('#nav [data-s="rutas"]') && typeof ir === "function";
+  if (!ADM && !LOG) return;
+  const APP = LOG ? "logistica" : "admin", DIAS = 90, STALE = 60000;
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const vacio = v => v === null || v === undefined || v === "" || (typeof v === "number" && !isFinite(v));
+  const n0 = v => vacio(v) ? "—" : Math.round(Number(v)).toLocaleString("es-CL");
+  const n1 = v => vacio(v) ? "—" : (Math.round(Number(v) * 10) / 10).toLocaleString("es-CL");
+  const clp = v => vacio(v) ? "—" : "$" + Math.round(Number(v)).toLocaleString("es-CL");
+  const pct = v => vacio(v) ? "—" : n0(v) + " %";
+  const fch = f => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || "")); return m ? m[3] + "-" + m[2] + "-" + m[1] : String(f || "—"); };
+  const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const conf = () => { try { if (typeof SYC === "function") { const c = SYC(); if (c && c.url) return c; } } catch (e) {} try { if (typeof syCfg === "function") { const c = syCfg(); if (c && c.url) return c; } } catch (e) {} try { if (typeof cfg === "function") { const c = cfg(); if (c && c.url) return c; } } catch (e) {} return null; };
+  async function llamar(d) { const c = conf(); if (!c) return { ok: false, red: true, error: "Esta app no está conectada al script de Google (Menú → Datos)." }; d = Object.assign({ app: APP }, d);
+    try { if (typeof syCall === "function") return await syCall(c, d); if (typeof syLlamar === "function") return await syLlamar(c, d);
+      const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }), t = await r.text(); try { return JSON.parse(t); } catch (e) { return { ok: false, error: "El script de Google no respondió bien." }; } }
+    catch (e) { return { ok: false, red: true, error: "Sin conexión a internet." }; } }
+  const CK = "hwf-cond-c:" + APP, FK = "hwf-cond-f:" + APP;
+  const ST = { r: null, err: "", cargando: false, t: 0, f: Object.assign({ veh: "", alertas: false }, lsG(FK, {})) };
+  let host = null;
+  const cache = () => { const c = lsG(CK, null); if (c && c.r && c.r.ok && Array.isArray(c.r.jornadas)) { ST.r = c.r; ST.t = c.t || 0; } };
+  const tot = T => T || {};
+  function kpis(T) { T = tot(T);
+    return `<div class="cn-k"><div><span>Jornadas</span><b>${n0(T.jornadas)}</b><small>${n0(T.cerradas)} cerradas${T.abiertas ? " · " + n0(T.abiertas) + " abiertas" : ""}</small></div>
+      <div><span>Con dato completo</span><b>${pct(T.pctConDato)}</b><small>km por odómetro ${pct(T.pctKmOdometro)} · paradas ${pct(T.pctParadas)}</small></div>
+      <div><span>Km</span><b>${n0(T.km)}</b><small>${n1(T.kmParada)} km por parada</small></div>
+      <div><span>Paradas</span><b>${n0(T.paradas)}</b><small>clientes distintos entregados</small></div>
+      <div><span>Kg entregados</span><b>${n0(T.kg)}</b><small>${n0(T.kgParada)} kg por parada · ${n1(T.kgPorKm)} kg por km</small></div>
+      <div><span>Costo por km</span><b>${clp(T.costoKm)}</b><small>solo combustible declarado</small></div>
+      <div><span>Combustible por kg</span><b>${clp(T.combPorKg)}</b><small>solo combustible, sin chofer ni peajes</small></div>
+      <div><span>Combustible</span><b>${clp(T.comb)}</b><small>${n0(T.litros)} litros</small></div></div>`; }
+  function tablaVeh(L) { if (!L.length) return "";
+    return `<h3 style="margin:12px 0 4px;font-size:.95rem">Por vehículo</h3><div class="cn-tw"><table class="cn-t"><thead><tr><th>Vehículo</th><th class="n">Jornadas</th><th class="n">Con dato</th><th class="n">Km</th><th class="n">Paradas</th><th class="n">Km/parada</th><th class="n">Kg</th><th class="n">Kg/parada</th><th class="n">Costo/km</th></tr></thead><tbody>
+      ${L.map(v => `<tr><td>${es(v.veh || "—")}</td><td class="n">${n0(v.jornadas)}</td><td class="n">${pct(v.pctConDato)}</td><td class="n">${n0(v.km)}</td><td class="n">${n0(v.paradas)}</td><td class="n">${n1(v.kmParada)}</td><td class="n">${n0(v.kg)}</td><td class="n">${n0(v.kgParada)}</td><td class="n">${clp(v.costoKm)}</td></tr>`).join("")}</tbody></table></div>`; }
+  const filas = () => { const f = ST.f, J = (ST.r && ST.r.jornadas) || []; return J.filter(j => (!f.veh || j.veh === f.veh) && (!f.alertas || (j.alertas && j.alertas.length))); };
+  function tablaJor(F) { if (!F.length) return `<div class="cn-av">Ninguna jornada coincide con los filtros.</div>`;
+    return `<div class="cn-tw"><table class="cn-t"><thead><tr><th>Fecha</th><th>Chofer · vehículo</th><th class="n">Km</th><th class="n">Paradas</th><th class="n">Km/parada</th><th class="n">Kg</th><th class="n">Kg/parada</th><th class="n">Costo/km</th><th>Alertas</th></tr></thead><tbody>
+      ${F.map(j => `<tr><td>${es(fch(j.fecha))}<small>${es(j.inicio || "")}${j.fin ? " – " + es(j.fin) : j.abierta ? " – en curso" : ""}</small></td><td>${es(j.chofer || "—")}<small>${es(j.veh || "—")}</small></td>
+        <td class="n">${n0(j.km)}<small>${es(vacio(j.km) ? "sin dato" : j.kmFuente || "")}</small></td><td class="n">${n0(j.paradas)}${vacio(j.paradasProg) ? "" : "<small>de " + n0(j.paradasProg) + "</small>"}</td><td class="n">${n1(j.kmParada)}</td>
+        <td class="n">${n0(j.kg)}${vacio(j.kgProg) ? "" : "<small>de " + n0(j.kgProg) + "</small>"}</td><td class="n">${n0(j.kgParada)}</td><td class="n">${clp(j.costoKm)}</td>
+        <td class="al">${(j.alertas || []).map(a => es(a)).join("<br>") || "—"}</td></tr>`).join("")}</tbody></table></div>`; }
+  function pintarCuerpo() { const c = document.getElementById("cnCuerpo"); if (!c) return; const r = ST.r, st = document.getElementById("cnSt");
+    if (st) { st.className = "cn-st" + (ST.err && r ? " e" : ""); st.textContent = ST.cargando ? "Actualizando…" : ST.err && r ? ST.err : ""; }
+    const sub = document.getElementById("cnSub"); if (sub) sub.textContent = r ? "Últimos " + (r.dias || DIAS) + " días" + (r.desde && r.hasta ? " (" + fch(r.desde) + " a " + fch(r.hasta) + ")" : "") : "";
+    if (!r) { c.innerHTML = ST.err ? `<div class="cn-av e">${es(ST.err)} <button type="button" class="cn-b" data-cn="act">Reintentar</button></div>` : `<div class="cn-av" role="status">Cargando…</div>`; return; }
+    const V = []; (r.jornadas || []).forEach(j => { if (j.veh && V.indexOf(j.veh) < 0) V.push(j.veh); }); if (ST.f.veh && V.indexOf(ST.f.veh) < 0) ST.f.veh = "";
+    const F = filas(), P = r.parametros || {};
+    c.innerHTML = kpis(r.totales) + tablaVeh(r.porVehiculo || [])
+      + `<h3 style="margin:12px 0 4px;font-size:.95rem">Por jornada</h3><div class="cn-fl"><select class="cn-in" id="cnV" aria-label="Vehículo"><option value="">Todos los vehículos</option>${V.map(v => `<option value="${es(v)}"${ST.f.veh === v ? " selected" : ""}>${es(v)}</option>`).join("")}</select>
+        <button type="button" class="cn-b" data-cn="al" aria-pressed="${!!ST.f.alertas}">Solo con alertas</button><button type="button" class="cn-b" data-cn="xls"${F.length ? "" : " disabled"}>Descargar Excel</button></div>
+      <p class="cn-nota">${F.length} jornada${F.length === 1 ? "" : "s"}. «—» = sin dato (no es cero). Kg = kg entregados. Los últimos 7 días se recalculan con las entregas que llegaron tarde.</p>` + tablaJor(F)
+      + `<p class="cn-nota">Alertas: diferencia odómetro y GPS desde ${es(P.difGpsPct != null ? P.difGpsPct : 35)} %; máximo ${es(P.kmMaxDia != null ? P.kmMaxDia : 400)} km al día (se cambian en la hoja «Ajustes»). El costo por km y por kg usa solo el combustible que declara el chofer.</p>`; }
+  async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; pintarCuerpo();
+    const r = await llamar({ accion: "jornadasResumen", dias: DIAS }); ST.cargando = false; ST.t = Date.now();
+    if (r && r.ok && Array.isArray(r.jornadas)) { ST.r = r; ST.err = ""; lsS(CK, { t: ST.t, r }); }
+    else ST.err = r && r.permiso === false ? "Esta conexión no tiene permiso para ver la conducción. Conecta la app con la clave de Gerencia (Menú → Datos)." : r && r.red ? "Sin conexión: se muestran los últimos datos guardados." : (r && r.error) || "No se pudo leer el registro de conducción.";
+    pintarCuerpo(); }
+  function excel() { const F = filas(); if (!F.length) return; const st = document.getElementById("cnSt");
+    try { if (typeof window.hwfXlsx !== "function") throw new Error("falta la librería de Excel");
+      const x = v => vacio(v) ? "" : Number(v);
+      const datos = [["Fecha", "Chofer", "Vehículo", "Inicio", "Fin", "Km", "Fuente del km", "Paradas", "Km por parada", "Kg entregados", "Kg por parada", "Combustible $", "Litros", "Costo por km", "Alertas"]]
+        .concat(F.map(j => [fch(j.fecha), j.chofer || "", j.veh || "", j.inicio || "", j.fin || "", x(j.km), j.kmFuente || "", x(j.paradas), x(j.kmParada), x(j.kg), x(j.kgParada), x(j.comb), x(j.litros), x(j.costoKm), (j.alertas || []).join(" · ")]));
+      const bl = window.hwfXlsx(datos, "Conducción"), u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = "Conduccion " + (ST.r && ST.r.hasta || "") + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    } catch (e) { if (st) { st.className = "cn-st e"; st.textContent = "No se pudo generar el Excel."; } } }
+  const activo = () => ADM ? (typeof vistaMas !== "undefined" && vistaMas === "conduccion") : true;
+  function montar(el) { if (!el || el.dataset.cnOn) return; el.dataset.cnOn = "1";
+    el.addEventListener("click", ev => { if (!activo()) return; const b = ev.target.closest("[data-cn]"); if (!b) return; const a = b.dataset.cn;
+      if (a === "act") cargar(); else if (a === "xls") excel(); else if (a === "al") { ST.f.alertas = !ST.f.alertas; lsS(FK, ST.f); pintarCuerpo(); } });
+    el.addEventListener("change", ev => { if (!activo() || ev.target.id !== "cnV") return; ST.f.veh = ev.target.value; lsS(FK, ST.f); pintarCuerpo(); }); }
+  function abrir(box) { host = box; montar(box); cache(); if (!box.querySelector("#cnCuerpo")) box.innerHTML = `<div class="cn-w card"><div class="cn-top"><h2>Conducción</h2><button type="button" class="cn-b" data-cn="act">↻ Actualizar</button></div><p class="cn-sub" id="cnSub"></p><div class="cn-st" id="cnSt" role="status" aria-live="polite"></div><div id="cnCuerpo"></div></div>`;
+    pintarCuerpo(); if (!ST.t || Date.now() - ST.t > STALE || ST.err) cargar(); }
+  const ICO = '<path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>';
+  if (ADM) { try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.conduccion = "Conducción"; if (typeof NAV_MICO !== "undefined") NAV_MICO.conduccion = ICO; } catch (e) {}
+    { const b = document.querySelector('#masSeg [data-m="conduccion"]'); if (b && !b.querySelector("svg")) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO}</svg><span>Conducción</span>`; }
+    const _pm = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "conduccion") return abrir(document.getElementById("masBody")); return _pm.apply(this, arguments); };
+    window.hwfConduccion = { cargar, excel, ST }; return; }
+  const nav = document.getElementById("nav");
+  if (!nav.querySelector('[data-s="conduccion"]')) { const b = document.createElement("button"); b.type = "button"; b.dataset.s = "conduccion";
+    b.innerHTML = '<span class="ic"><svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><rect width="32" height="32" rx="9" fill="#0B3146"/><g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h13v11H6z"/><path d="M19 13h4l3 3.5V21H19z"/><circle cx="10.5" cy="23" r="2"/><circle cx="22" cy="23" r="2"/></g></svg></span>Conducción'; nav.appendChild(b); }
+  if (!document.getElementById("s-conduccion")) { const s = document.createElement("section"); s.id = "s-conduccion"; s.hidden = true; document.querySelector("main").appendChild(s); }
+  const _p = pintar; pintar = function (s) { if (s === "conduccion") return abrir(document.getElementById("s-conduccion")); return _p.apply(this, arguments); };
+  try { if (typeof SEC !== "undefined" && SEC === "conduccion") ir("conduccion"); } catch (e) {}
+  window.hwfConduccion = { cargar, excel, ST };
+})();
+</script>
+<script>/* patch_parahoy_estable: «Para hoy» · ficha sola en su fila a ancho completo en el MISMO cuadro en que se redibuja (sin salto) */
+(function () {
+  function fijar() {
+    try {
+      var g = document.querySelector("#urHoy .ur-g"); if (!g) return;
+      [].slice.call(g.children).forEach(function (e) { if (e.hasAttribute("data-par")) { e.style.gridColumn = ""; e.removeAttribute("data-par"); } });
+      var cs = getComputedStyle(g); if (cs.display !== "grid") return;
+      var cols = cs.gridTemplateColumns.split(" ").filter(Boolean); if (cols.length < 2) return;
+      var w = cols.map(parseFloat); if (!w.every(function (x) { return Math.abs(x - w[0]) < 2; })) return;
+      var hs = [].slice.call(g.children).filter(function (c) { return c.offsetParent !== null && getComputedStyle(c).position !== "absolute"; }); if (hs.length < 2) return;
+      var filas = {}; hs.forEach(function (c) { var k = Math.round(c.offsetTop / 4); (filas[k] = filas[k] || []).push(c); });
+      Object.keys(filas).forEach(function (k) { var f = filas[k]; if (f.length !== 1) return; var c = f[0]; if (c.offsetWidth > g.clientWidth * .7) return; c.style.gridColumn = "1 / -1"; c.setAttribute("data-par", ""); });
+    } catch (e) {}
+  }
+  var toca = function (n) { return n && n.nodeType === 1 && (n.id === "urHoy" || (n.querySelector && n.querySelector("#urHoy .ur-g")) || (n.closest && n.closest("#urHoy"))); };
+  new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) { var x = m[i]; if (x.type === "attributes") continue; if (toca(x.target) || [].some.call(x.addedNodes, function (n) { return n.nodeType === 1 && (n.id === "urHoy" || toca(n)); })) { fijar(); return; } } })
+    .observe(document.body, { childList: true, subtree: true });
+  addEventListener("resize", fijar); fijar();
+})();
+</script>
 </body>
 </html>

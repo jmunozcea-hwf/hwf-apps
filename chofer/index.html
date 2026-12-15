@@ -464,16 +464,16 @@ function jornadaIniciar(odo) { const P = perfil(), J = jornada();
   lsSet("jornada", N); jornadaEnviar(N); }
 function jornadaStats() { const X = misParadas(), E = estados(), L = Object.values(E); return { entregas: `${L.filter(e => e.est === "ok" || e.est === "parcial").length} de ${X.paradas.length}`, cobrado: L.reduce((t, e) => t + (e.monto || 0), 0) }; }
 function jornadaCerrar(d) { const J = jornada(); if (!J || !J.activa) return; const st = jornadaStats();
-  Object.assign(J, st, d || {}, { fin: hhmm(), horas: +((Date.now() - (J.t0 || Date.now())) / 3600000).toFixed(2), activa: false });
+  Object.assign(J, st, { odoSinDato: false, odoIniTarde: false, cierreAuto: !!(d && /^Cerrada (autom|al cambiar)/.test(d.obs || "")) }, d || {}, { fin: hhmm(), horas: +((Date.now() - (J.t0 || Date.now())) / 3600000).toFixed(2), activa: false });
   if (J.odoIni !== "" && J.odoFin !== "" && J.odoFin != null) J.kmOdo = Math.max(0, Number(J.odoFin) - Number(J.odoIni)); J.kmGps = +(J.kmGps || 0).toFixed(1); lsSet("jornada", J); jornadaEnviar(J); }
-function jornadaEnviar(J) { const Q = lsGet("colaJ", {}); const x = Object.assign({}, J); delete x.ult; delete x.t0; Q[J.id] = x; lsSet("colaJ", Q); enviarCola(); }
+function jornadaEnviar(J) { const Q = lsGet("colaJ", {}); const x = Object.assign({}, J); delete x.ult; delete x.t0; x.odoSinDato = !!x.odoSinDato; x.odoIniTarde = !!x.odoIniTarde; Q[J.id] = x; lsSet("colaJ", Q); enviarCola(); }
 function jornadaKm(pos) { const J = jornada(); if (!J || !J.activa || pos.acc > 100) return; if (J.ult) { const d = dist(J.ult, pos); if (d < 40) return; if (d < 5000) J.kmGps = (J.kmGps || 0) + d / 1000; } J.ult = { lat: pos.lat, lng: pos.lng }; lsSet("jornada", J); }
 
 /* ===== cola de entregas (funciona sin señal) ===== */
 const cola = () => lsGet("cola", []);
 let enviando = false;
 async function enviarCola() { if (enviando || !navigator.onLine) return; enviando = true;
-  for (const id of Object.keys(lsGet("colaJ", {}))) { const j = lsGet("colaJ", {})[id]; const r = await api({ accion: "jornada", jornada: j }); if (r.ok) { const Q = lsGet("colaJ", {}); if (Q[id] === undefined || JSON.stringify(Q[id]) === JSON.stringify(j)) { delete Q[id]; lsSet("colaJ", Q); } } else break; }
+  for (const id of Object.keys(lsGet("colaJ", {}))) { const j = lsGet("colaJ", {})[id]; const r = await api({ accion: "jornada", jornada: j }); if (r.ok) { condRespuesta(r); const Q = lsGet("colaJ", {}); if (Q[id] === undefined || JSON.stringify(Q[id]) === JSON.stringify(j)) { delete Q[id]; lsSet("colaJ", Q); } } else break; }
   const C = cola(); if (!C.length) { enviando = false; return pintarCola(); }
   for (const e of C) { const r = await api({ accion: "entrega", entrega: e }); if (r.ok) { lsSet("cola", cola().filter(x => x.id !== e.id)); } else if (!r.red) { toast("No se pudo enviar: " + r.error); break; } else break; }
   enviando = false; pintarCola(); if (SEC === "resumen") pintarResumen(); }
@@ -574,15 +574,38 @@ function pintarResumen() { const X = misParadas(), E = estados(), P = perfil(), 
   $("bEnv").onclick = () => { enviarCola(); toast(navigator.onLine ? "Enviando…" : "Sin señal: se enviarán solas."); };
   if ($("bJIni")) $("bJIni").onclick = () => abrirJornada(true);
   if ($("bJFin")) $("bJFin").onclick = jornadaTerminar; }
-function jornadaTerminar() { const o = document.createElement("div"); o.className = "ov"; const J = jornada(); if (!J || !J.activa) return;
-    o.innerHTML = `<div class="in"><div class="card"><h2>🏁 Terminar jornada</h2><p class="muted" style="margin:0 0 10px">${esc(J.chofer)} · ${esc(J.vehNombre)} · desde ${esc(J.inicio)} · ${nf(J.kmGps, 1)} km por GPS</p>
-      <label class="f">Kilometraje del odómetro al llegar (opcional)<input id="jO" type="number" inputmode="numeric" placeholder="${J.odoIni !== "" ? "Salida: " + J.odoIni : "Ej.: 125610"}"></label>
-      <div class="g2"><label class="f">Combustible cargado (litros)<input id="jL" type="number" inputmode="decimal" placeholder="0"></label><label class="f">Combustible ($)<input id="jC" type="number" inputmode="numeric" placeholder="0"></label></div>
-      <label class="f">Observaciones (peajes, incidentes, mantención…)<textarea id="jX" rows="2"></textarea></label>
-      <div class="g2"><button type="button" class="btn" id="jNo">Cancelar</button><button type="button" class="btn pri" id="jSi">Terminar y registrar</button></div></div></div>`;
-    document.body.appendChild(o); $("jNo").onclick = () => o.remove();
-    $("jSi").onclick = () => { const of = $("jO").value; if (of !== "" && J.odoIni !== "" && Number(of) < Number(J.odoIni)) { toast("El odómetro final es menor que el de salida."); return; }
-      jornadaCerrar({ odoFin: of === "" ? "" : Number(of), litros: Number($("jL").value) || 0, comb: Number($("jC").value) || 0, obs: $("jX").value.trim() }); o.remove(); toast("Jornada registrada."); pintarResumen(); if (SEC === "jornada") { JCAMBIO = false; pintarJornada(); } pintarCola(); }; }
+/* HWF-ODO */
+const ODO_P = () => { const p = lsGet("condParam", null) || {}; return { pct: Number(p.difGpsPct) > 0 ? Number(p.difGpsPct) : 35, max: Number(p.kmMaxDia) > 0 ? Number(p.kmMaxDia) : 400 }; };
+function odoAviso(ini, fin, gps) { const P = ODO_P(), L = []; if (ini === "" || fin === "" || ini == null || fin == null || isNaN(ini) || isNaN(fin) || Number(fin) < Number(ini)) return L;
+  const km = Number(fin) - Number(ini), g = Number(gps) || 0;
+  if (g > 0 && Math.abs(km - g) / g * 100 > P.pct) L.push(`El odómetro marca ${nf(km)} km y el GPS ${nf(g, 1)} km. Revisa que el número esté bien. Puedes terminar igual.`);
+  if (km > P.max) L.push(`Son ${nf(km)} km en el día (más de ${nf(P.max)}). Revisa el número. Puedes terminar igual.`);
+  return L; }
+function condRespuesta(r) { try { if (r && r.parametros) lsSet("condParam", r.parametros); const a = r && (r.alertas || (r.alerta ? [r.alerta] : null)); if (a && a.length) toast(String(Array.isArray(a) ? a[0] : a).slice(0, 160)); } catch (e) {} }
+function jornadaTerminar() { const o = document.createElement("div"); o.className = "ov"; const J = jornada(); if (!J || !J.activa) return; let sinDato = false; const sinIni = J.odoIni === "" || J.odoIni == null;
+  o.innerHTML = `<div class="in"><div class="card"><h2>🏁 Terminar jornada</h2><p class="muted" style="margin:0 0 10px">${esc(J.chofer)} · ${esc(J.vehNombre)} · desde ${esc(J.inicio)} · ${nf(J.kmGps, 1)} km por GPS</p>
+    ${sinIni ? `<label class="f">Odómetro al salir (no lo anotaste)<input id="jOi" type="number" inputmode="numeric" placeholder="Ej.: 125430" style="min-height:52px;font-size:1.1rem"></label>` : `<p class="muted" style="margin:0 0 6px">Odómetro al salir: <b>${esc(nf(J.odoIni))}</b></p>`}
+    <label class="f">Odómetro al llegar (obligatorio)<input id="jO" type="number" inputmode="numeric" placeholder="${!sinIni ? "Salida: " + J.odoIni : "Ej.: 125610"}" style="min-height:52px;font-size:1.1rem"></label>
+    <button type="button" class="btn" id="jNs" aria-pressed="false" style="width:100%;min-height:52px;margin:0 0 8px">No sé el odómetro</button>
+    <div id="jAv" class="nota" role="status" aria-live="polite" style="color:#8A5300;background:#FFF7E6;border-radius:10px;padding:8px 10px;margin:0 0 8px" hidden></div>
+    <div class="g2"><label class="f">Combustible cargado (litros)<input id="jL" type="number" inputmode="decimal" placeholder="0"></label><label class="f">Combustible ($)<input id="jC" type="number" inputmode="numeric" placeholder="0"></label></div>
+    <label class="f">Observaciones (peajes, incidentes, mantención…)<textarea id="jX" rows="2"></textarea></label>
+    <div class="g2"><button type="button" class="btn" id="jNo" style="min-height:52px">Cancelar</button><button type="button" class="btn pri" id="jSi" style="min-height:52px">Terminar y registrar</button></div></div></div>`;
+  document.body.appendChild(o); $("jNo").onclick = () => o.remove();
+  const ini = () => sinIni ? ($("jOi").value === "" ? "" : Number($("jOi").value)) : Number(J.odoIni);
+  const av = () => { const L = sinDato ? [] : odoAviso(ini(), $("jO").value === "" ? "" : Number($("jO").value), J.kmGps), e = $("jAv"); e.hidden = !L.length; e.textContent = L.join(" "); };
+  $("jO").oninput = av; if (sinIni) $("jOi").oninput = av;
+  $("jNs").onclick = () => { sinDato = !sinDato; $("jNs").setAttribute("aria-pressed", sinDato); $("jNs").className = "btn" + (sinDato ? " oro" : ""); $("jNs").textContent = sinDato ? "✔ No sé el odómetro (toca para anotarlo)" : "No sé el odómetro"; $("jO").disabled = sinDato; if (sinDato) $("jO").value = ""; av(); };
+  $("jSi").onclick = () => { const of = $("jO").value, oi = sinIni ? $("jOi").value : "";
+    if (!sinDato && of === "") { toast("Anota el odómetro al llegar o toca «No sé el odómetro»."); return; }
+    if (sinIni && oi === "" && !sinDato) { toast("Anota el odómetro con que saliste o toca «No sé el odómetro»."); return; }
+    const I = sinIni ? (oi === "" ? "" : Number(oi)) : Number(J.odoIni);
+    if (!sinDato && I !== "" && Number(of) < I) { toast("El odómetro final es menor que el de salida."); return; }
+    const A = sinDato ? [] : odoAviso(I, Number(of), J.kmGps);
+    const d = { odoFin: sinDato ? "" : Number(of), odoSinDato: sinDato, litros: Number($("jL").value) || 0, comb: Number($("jC").value) || 0, obs: $("jX").value.trim() };
+    if (sinIni && oi !== "") { d.odoIni = Number(oi); d.odoIniTarde = true; }
+    jornadaCerrar(d); o.remove(); toast(A.length ? "Jornada registrada. " + A[0] : "Jornada registrada."); pintarResumen(); if (SEC === "jornada") { JCAMBIO = false; pintarJornada(); } pintarCola(); }; }
+
 
 /* ===== patch_chofer_menu: «Comenzar jornada» es un ítem del menú, no la portada ===== */
 const MSG_JORNADA = "Primero comienza la jornada: toca «Comenzar jornada» en el menú de abajo.";
@@ -717,7 +740,7 @@ function arrancar() { if (!cfg()) return puerta(); let P = perfil();
 if (!cfg()) puerta(); else arrancar();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script><script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261214015037", HWF_APP = "chofer";
+const HWF_VER = "20261215023921", HWF_APP = "chofer";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
