@@ -5570,7 +5570,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261215151132", HWF_APP = "admin";
+const HWF_VER = "20261215231455", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -17815,6 +17815,40 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
   } catch (e) {} };
   const pide = () => { if (!raf) raf = requestAnimationFrame(paso); };
   new MutationObserver(pide).observe(document.documentElement, { childList: true, subtree: true }); setInterval(pide, 1500); pide();
+})();
+</script>
+<style>/* patch_b2b_eliminar */
+.b2 button.b2-b.b2-elim{background:#FBE0DD;color:#B42318;font-weight:800}
+.b2 button.b2-b.b2-elim[disabled]{opacity:.6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .b2 button.b2-b.b2-elim{background:#4A1D1A;color:#FFB4AB}}
+:root[data-theme="dark"] .b2 button.b2-b.b2-elim{background:#4A1D1A;color:#FFB4AB}
+</style>
+<script>/* patch_b2b_eliminar: boton «Eliminar» solo en las cuentas ARCHIVADAS (rechazadas) del Portal B2B de Gerencia */
+(function () {
+  var ocup = false;
+  function enB2b() { try { return TAB === "mas" && vistaMas === "b2b"; } catch (e) { return false; } }
+  function aviso(m) { try { (typeof toast === "function" ? toast : alert)(m); } catch (e) {} }
+  function enArchivadas(cont) { var ch = cont.querySelector('.b2-ch[data-fe="rechazado"]'); return !!ch && ch.getAttribute("aria-pressed") === "true"; }
+  function razon(t) { var b = t.querySelector(".b2-t b"); return b ? b.textContent.trim() : ""; }
+  function pintar() {
+    var cont = document.getElementById("masBody"); if (!cont || !enB2b() || !enArchivadas(cont)) return;
+    cont.querySelectorAll(".b2-c[data-id]").forEach(function (t) {
+      var bt = t.querySelector(".b2-bt"); if (!bt || !t.querySelector(".b2-pill.rechazado") || bt.querySelector(".b2-elim")) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "b2-b b2-elim"; b.setAttribute("data-id", t.getAttribute("data-id")); b.textContent = "Eliminar";
+      bt.appendChild(b); }); }
+  async function eliminar(btn) {
+    if (ocup) return; var t = btn.closest(".b2-c"), id = btn.getAttribute("data-id"); if (!t || !id) return;
+    if (!t.querySelector(".b2-pill.rechazado")) return;   /* defensa: solo cuentas rechazadas */
+    var nom = razon(t) || "esta cuenta";
+    if (!confirm("¿Eliminar definitivamente la cuenta de " + nom + "? No se puede deshacer")) return;
+    var cf; try { cf = SYC(); } catch (e) { cf = null; } if (!cf || !cf.url) return aviso("Esta app no está conectada al script de Google.");
+    ocup = true; btn.disabled = true; btn.textContent = "⏳ Eliminando…"; var r;
+    try { r = await syCall(cf, { accion: "b2bEliminar", id: id, por: "Admin" }); } catch (e) { r = null; }
+    ocup = false;
+    if (r && r.ok) { aviso("Cuenta eliminada."); if (t.parentNode) t.parentNode.removeChild(t); var rf = document.getElementById("b2Ref"); if (rf) rf.click(); }
+    else { btn.disabled = false; btn.textContent = "Eliminar"; aviso((r && r.error) || "No se pudo eliminar la cuenta."); } }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".b2-elim"); if (b && enB2b()) { e.preventDefault(); e.stopPropagation(); eliminar(b); } }, true);
+  setInterval(pintar, 500);
 })();
 </script>
 </body>
