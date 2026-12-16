@@ -5570,7 +5570,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261216010645", HWF_APP = "admin";
+const HWF_VER = "20261216103646", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -17885,6 +17885,30 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
       (tx ? '<details><summary>Ver detalle</summary><div class="cc-x">' + esc(tx) + "</div></details>" : "");
     let b = old; if (!b || b.previousElementSibling !== defAct) { if (b) b.remove(); b = document.createElement("section"); b.id = "corCli"; defAct.after(b); }
     if (b.dataset.h !== html) { const ab = b.querySelector("details") && b.querySelector("details").open; b.innerHTML = html; b.dataset.h = html; if (ab) { const d = b.querySelector("details"); if (d) d.open = true; } }
+  };
+})();
+</script>
+<style>/* patch_correos_clientes_hoy */
+#corCli .cc-h{margin-top:8px;line-height:1.35;font-weight:600}
+#corCli .cc-av{margin-top:8px;border-radius:10px;padding:8px 10px;background:#FFF1D6;color:#8A5300;font-weight:700;font-size:.92rem;line-height:1.35}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #corCli .cc-av{background:#43331A;color:#F2C879}}
+:root[data-theme="dark"] #corCli .cc-av{background:#43331A;color:#F2C879}
+</style>
+<script>/* patch_correos_clientes_hoy: cifras del día y aviso de seguimientos sin destino */
+(function () {
+  const orig = window.hwfCorCli; if (typeof orig !== "function") return;
+  const ent = v => { const n = Number(v); return v != null && v !== "" && isFinite(n) && n >= 0 ? Math.floor(n) : null; };
+  window.hwfCorCli = function (E, defAct) {
+    orig(E, defAct);
+    const b = document.getElementById("corCli"); if (!b) return;
+    const c = E && E.ok !== false && E.correosClientes, hoy = c && typeof c === "object" ? c.hoy : null;
+    const a = hoy && typeof hoy === "object" ? ent(hoy.alCliente) : null, d = hoy ? ent(hoy.desviados) : null, o = hoy ? ent(hoy.omitidos) : null, s = hoy ? ent(hoy.sinDestino) : null;
+    let x = b.querySelector("#corHoy"); if (x) x.remove();
+    if (a == null || d == null || o == null) return;
+    x = document.createElement("div"); x.id = "corHoy";
+    let t = '<div class="cc-h">Hoy: ' + a + " al cliente · " + d + " desviados · " + o + " omitidos</div>";
+    if (s != null && s > 0) t += '<div class="cc-av" role="alert">' + s + (s === 1 ? " seguimiento sin destino" : " seguimientos sin destino") + " (el envío pudo fallar): revisa la cuota de correo de la cuenta</div>";
+    x.innerHTML = t; const det = b.querySelector("details"); if (det) b.insertBefore(x, det); else b.appendChild(x);
   };
 })();
 </script>
