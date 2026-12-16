@@ -5570,7 +5570,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261216103646", HWF_APP = "admin";
+const HWF_VER = "20261216184823", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -17909,6 +17909,28 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
     let t = '<div class="cc-h">Hoy: ' + a + " al cliente · " + d + " desviados · " + o + " omitidos</div>";
     if (s != null && s > 0) t += '<div class="cc-av" role="alert">' + s + (s === 1 ? " seguimiento sin destino" : " seguimientos sin destino") + " (el envío pudo fallar): revisa la cuota de correo de la cuenta</div>";
     x.innerHTML = t; const det = b.querySelector("details"); if (det) b.insertBefore(x, det); else b.appendChild(x);
+  };
+})();
+</script>
+<style>/* patch_correos_clientes_fallidos */
+#corCli .cc-fa{margin-top:6px;line-height:1.35;font-weight:700;color:#8A5300}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #corCli .cc-fa{color:#F2C879}}
+:root[data-theme="dark"] #corCli .cc-fa{color:#F2C879}
+</style>
+<script>/* patch_correos_clientes_fallidos: línea «Fallidos: N» (solo si N > 0) */
+(function () {
+  const orig = window.hwfCorCli; if (typeof orig !== "function") return;
+  window.hwfCorCli = function (E, defAct) {
+    orig(E, defAct);
+    const b = document.getElementById("corCli"); if (!b) return;
+    const q = b.querySelector("#corFal"); if (q) q.remove();
+    const c = E && E.ok !== false && E.correosClientes, hoy = c && typeof c === "object" ? c.hoy : null;
+    const v = hoy && typeof hoy === "object" ? hoy.fallidos : null, n = Number(v);
+    if (v == null || v === "" || !isFinite(n) || n <= 0) return;
+    const x = document.createElement("div"); x.id = "corFal"; x.className = "cc-fa"; x.textContent = "Fallidos: " + Math.floor(n);
+    const hh = b.querySelector("#corHoy"), av = hh && hh.querySelector(".cc-av");
+    if (hh) { if (av) hh.insertBefore(x, av); else hh.appendChild(x); }
+    else { const det = b.querySelector("details"); if (det) b.insertBefore(x, det); else b.appendChild(x); }
   };
 })();
 </script>
