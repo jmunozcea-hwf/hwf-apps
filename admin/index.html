@@ -5570,7 +5570,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261215231455", HWF_APP = "admin";
+const HWF_VER = "20261216010645", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -10506,7 +10506,7 @@ html,body{max-width:100%;overflow-x:clip}
     return '<div class="da-sel"><div class="da-selh"><b>Informes a forzar</b><span><a data-a="todos">todos</a> · <a data-a="ninguno">ninguno</a></span></div>' +
       TIPOS.map(t => { const m = M.find(x => x.tipo === t); return '<label class="da-lm"><input type="checkbox" class="da-ck" data-t="' + es(t) + '"' + (s.indexOf(t) >= 0 ? " checked" : "") + (act ? " disabled" : "") + "> " + es(t) + '<span class="da-f">' + (m && m.fecha ? fcorta(m.fecha) : "—") + "</span></label>"; }).join("") + en + "</div>"; }
   function selBoton() { const n = selLeer().length; return n === TIPOS.length ? "Actualizar datos de Defontana" : n ? "Actualizar " + n + (n === 1 ? " informe" : " informes") : "Marca al menos un informe"; }
-  function pintar() { const old = document.getElementById("defAct"); if (!enDatos()) { if (old) old.remove(); return; }
+  function pintar() { const old = document.getElementById("defAct"); if (!enDatos()) { if (old) old.remove(); try { window.hwfCorCli && window.hwfCorCli(null, null); } catch (e) {} return; }
     const s = document.getElementById("masBody"); if (!s) return; let b = old;
     /* 26-11-2026 (gerencia: «sí»): un solo cuadro «Datos de las apps» en 3 pasos: 1 descargar (PC), 2 procesar, 3 estado */
     const dc = document.getElementById("daCard"), host = dc || s;
@@ -10523,7 +10523,7 @@ html,body{max-width:100%;overflow-x:clip}
     const html = `<div class="da-h"><b>1 · Descargar los informes de Defontana</b><button type="button" id="dfBtn"${ocupado || act || !selLeer().length ? " disabled" : ""}>${act ? "Actualizando…" : selBoton()}</button></div>${act ? (E.progreso && E.progreso.total ? `<div class="da-p"><b style="width:${Math.max(4, Math.min(100, Math.round(100 * (E.progreso.hechos || 0) / E.progreso.total)))}%"></b></div>` : '<div class="da-p"><i></i></div>') : ""}${selHtml()}<div class="da-lmx">La cobranza sale del Libro Mayor: si no lo marcas, la cobranza no se actualiza.${lmFecha()}</div><div class="da-e ${c}">${es(t)}</div>${pcLinea()}${metaHtml()}`;
     const mH = metaHtml(), mBox = document.getElementById("dfMeta");
     const html2 = mBox ? html.replace(mH, "") : html; if (b.innerHTML !== html2) b.innerHTML = html2;
-    if (mBox && mBox.innerHTML !== mH) mBox.innerHTML = mH; }
+    if (mBox && mBox.innerHTML !== mH) mBox.innerHTML = mH; try { window.hwfCorCli && window.hwfCorCli(E, b); } catch (e) {} }
   async function estado() { E = await llamar({ accion: "defEstado" }); pintar(); programar(); }
   function programar() { clearTimeout(tPoll); const act = E && E.ok && (E.estado === "pendiente" || E.estado === "en_curso" || (E.estado === "listo" && !E.procesado_en));
     tPoll = setTimeout(() => { if (!document.hidden) estado(); else programar(); }, act ? 60000 : enDatos() ? 3 * 60000 : 10 * 60000); }
@@ -17849,6 +17849,43 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
     else { btn.disabled = false; btn.textContent = "Eliminar"; aviso((r && r.error) || "No se pudo eliminar la cuenta."); } }
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".b2-elim"); if (b && enB2b()) { e.preventDefault(); e.stopPropagation(); eliminar(b); } }, true);
   setInterval(pintar, 500);
+})();
+</script>
+<style>/* patch_correos_clientes */
+#corCli{margin:10px 0 0;border:1px solid var(--line,#E3E9EE);border-radius:14px;padding:12px 14px;background:var(--card,#fff);font-size:.95rem}
+#corCli .cc-t{font-weight:800;margin-bottom:8px}
+#corCli .cc-f{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-top:6px;line-height:1.35}
+#corCli .cc-f>span:first-child{color:var(--muted,#5B6874);min-width:150px}
+#corCli .cc-p{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:700;font-size:.88rem}
+#corCli .cc-ok{background:#E3F4EA;color:#14693F}
+#corCli .cc-wa{background:#FFF1D6;color:#8A5300}
+#corCli .cc-n{background:#EEF2F5;color:#33414D}
+#corCli details{margin-top:8px;font-size:.88rem}#corCli summary{cursor:pointer;font-weight:700}
+#corCli .cc-x{white-space:pre-line;color:var(--muted,#5B6874);margin-top:6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #corCli .cc-ok{background:#16382A;color:#8FDDB0}:root:not([data-theme="light"]) #corCli .cc-wa{background:#43331A;color:#F2C879}:root:not([data-theme="light"]) #corCli .cc-n{background:#26313A;color:#C9D4DC}}
+:root[data-theme="dark"] #corCli .cc-ok{background:#16382A;color:#8FDDB0}:root[data-theme="dark"] #corCli .cc-wa{background:#43331A;color:#F2C879}:root[data-theme="dark"] #corCli .cc-n{background:#26313A;color:#C9D4DC}
+</style>
+<script>/* patch_correos_clientes: tarjeta de solo lectura «Correos a clientes» (Más → Datos) */
+(function () {
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const limpio = t => String(t == null ? "" : t).replace(/\b\d{1,2}\.?\d{3}\.?\d{3}-[\dkK]\b/g, "[RUT]").slice(0, 1500);
+  window.hwfCorCli = function (E, defAct) {
+    const old = document.getElementById("corCli"), c = E && E.ok !== false && E.correosClientes;
+    if (!defAct || !c || typeof c !== "object") { if (old) old.remove(); return; }
+    const real = c.seguimiento === "real", pru = c.seguimiento === "prueba";
+    const seg = real ? '<span class="cc-p cc-ok">REAL: les llega a los clientes</span>' : pru ? '<span class="cc-p cc-wa">En prueba: no llega a los clientes</span>' : '<span class="cc-p cc-n">Sin información</span>';
+    const act = c.seguimientoActivado === true ? "activado" : c.seguimientoActivado === false ? "apagado" : "";
+    const mp = c.modoPrueba === true ? '<span class="cc-p cc-wa">Encendido: los avisos se desvían a prueba</span>' : c.modoPrueba === false ? '<span class="cc-p cc-ok">Apagado: los avisos salen normales</span>' : '<span class="cc-p cc-n">Sin información</span>';
+    const n = Number(c.rutEnLista), lb = c.listaBlanca === "todos" ? '<span class="cc-p cc-ok">Todos los clientes</span>' : c.listaBlanca === "lista" ? '<span class="cc-p cc-wa">' + (isFinite(n) && c.rutEnLista != null ? n + (n === 1 ? " RUT" : " RUT") + " en la lista" : "Solo la lista") + "</span>" : c.listaBlanca === "vacia" ? '<span class="cc-p cc-wa">Vacía: nadie recibe</span>' : '<span class="cc-p cc-n">Sin información</span>';
+    const tx = limpio(c.texto).trim();
+    const html = '<div class="cc-t">Correos a clientes</div>' +
+      '<div class="cc-f"><span>Seguimiento del pedido</span>' + seg + (act ? '<span class="cc-act">(' + act + ")</span>" : "") + "</div>" +
+      '<div class="cc-f"><span>Modo prueba (otros avisos)</span>' + mp + "</div>" +
+      '<div class="cc-f"><span>Lista blanca</span>' + lb + "</div>" +
+      (tx ? '<details><summary>Ver detalle</summary><div class="cc-x">' + esc(tx) + "</div></details>" : "");
+    let b = old; if (!b || b.previousElementSibling !== defAct) { if (b) b.remove(); b = document.createElement("section"); b.id = "corCli"; defAct.after(b); }
+    if (b.dataset.h !== html) { const ab = b.querySelector("details") && b.querySelector("details").open; b.innerHTML = html; b.dataset.h = html; if (ab) { const d = b.querySelector("details"); if (d) d.open = true; } }
+  };
 })();
 </script>
 </body>
