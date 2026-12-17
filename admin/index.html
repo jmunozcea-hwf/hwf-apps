@@ -5570,7 +5570,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261216184823", HWF_APP = "admin";
+const HWF_VER = "20261217102837", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -5759,10 +5759,11 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
       const cfg = typeof SYC === "function" ? SYC() : null; if (!cfg || !cfg.url || typeof syCall !== "function") return;
       const raiz = location.pathname.replace(/\/(administracion|admin)\/[^/]*$/, "/");   /* 27-11-2026: también la app Administración */
       let esperado = ""; try { const j = await (await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" })).json(); esperado = j.script || ""; } catch (e) {}
-      const r = await syCall(cfg, { accion: "estadoScript" }); if (!r) return;
+      const r = await syCall(cfg, { accion: "estadoScript" }); if (!r) return; window.__hwfEstScr = r;
       const pasos = "En la planilla: Extensiones → Apps Script. Instrucciones en hwf-fuente/script/INSTALAR_AUTOACTUALIZACION.md.";
       if (r.ok === false && /desconocid/i.test(String(r.error || ""))) return aviso("El script de Google no tiene el cargador automático", "Producción puede estar con una versión antigua (sin Logística, Chofer ni GPS). Hay que pegar script/Cargador.gs como Código.gs, ejecutar instalarAutoActualizacion y publicar una Versión nueva. " + pasos);
-      if (r.respaldo === true) return aviso("El script corre con la copia de emergencia", "El script corre con la copia de emergencia (no pudo leer Drive): revisa que existan los archivos «HWF script cargador (no borrar) 0» y «1» en la carpeta «HWF datos de las apps (no borrar)» y, si siguen, ejecuta instalarAutoActualizacion en Apps Script. Detalle: " + String(r.errorCarga || "sin detalle").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));   /* 10-12-2026: solo con cargador v4; antes de «atrasado» para que éste no lo tape */
+      if (r.respaldo === true) { const e = String(r.errorCarga || "sin detalle").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), n41 = String(r.cargador || "") >= "4.1" && r.fuente !== "propiedades";
+        return aviso("El script corre con la copia de emergencia", (n41 ? (r.fuente === "github" ? "El script corre con el código bajado de GitHub en este momento (ni la caché ni Drive sirvieron)" : "El script corre con el archivo anterior de Drive (no pudo leer el vigente)") : "El script corre con la copia de emergencia (no pudo leer Drive)") + ": revisa que existan los archivos «HWF script cargador (no borrar) 0» y «1» en la carpeta «HWF datos de las apps (no borrar)» y, si siguen, ejecuta instalarAutoActualizacion en Apps Script. Detalle: " + e); }   /* 10-12-2026; 16-12-2026 texto del cargador v4.1 (respaldo = archivo anterior de Drive) */
       if (r.error) return aviso("La actualización automática del script falló", String(r.error).replace(/</g, "&lt;") + " " + pasos);
       if (esperado && r.version && String(r.version) < esperado) return aviso("El script de Google está atrasado", "Producción tiene la versión " + r.version + " y la última es " + esperado + ". Se corrige sola en menos de una hora; si sigue, revisa la hoja «Actualizaciones». " + pasos);
     } catch (e) {}
@@ -6092,7 +6093,8 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
         <div data-u="${PC ? "v" : "l"}">${PC ? "Costo de lo vendido" : "Compras ÷ ventas" + (RC && P ? " (unidades)" : "")}<b>${PC ? fm(t.vc) : (hay && t.vq ? Math.round(c / t.vq * 100) + "%" : "—")}</b><small>${PC ? (t.vv ? "margen " + Math.round((1 - t.vc / t.vv) * 100) + "%" : "") : "100% = se compra lo que se vende"}</small></div>
         <div data-u="l">Compras − ${PC ? "costo vendido" : "ventas" + (RC && P ? " (unidades)" : "")}<b class="${hay ? dcl(dif) : ""}">${hay ? Fc(dif) : "—"}</b><small>${hay ? (dif > 0 ? "se compró más de lo vendido: sube el inventario" : dif < 0 ? "se compró menos: baja el inventario" : "") : ""}</small></div></div></div>
     <div class="card"><h2>Por ${R.diario ? "día" : "mes"} <span class="muted">${hayF ? esc(filt) : "todas las marcas"} · ${P ? "millones de $" : "unidades"}</span></h2>
-      <div class="bi-ley"><span><i style="background:#0B3146;height:3px;width:16px;vertical-align:4px"></i>Ventas${P ? " netas" : ""}</span>${(RC && P) || E.un === "v" ? "" : '<span><i style="background:#E07B24;height:3px;width:16px;vertical-align:4px"></i>Compras</span>'}${PC && E.un !== "l" ? '<span><i style="background:none;border-top:2px dashed #5B6874;height:0;border-radius:0;vertical-align:4px"></i>Costo de lo vendido</span>' : ""}</div>
+      <div class="bi-ley"><span><i style="background:#0B3146;height:3px;width:16px;vertical-align:4px"></i>Ventas${P ? " netas" : ""}</span>${(RC && P) || E.un === "v" || !hay ? "" : '<span><i style="background:#E07B24;height:3px;width:16px;vertical-align:4px"></i>Compras</span>'}${PC && E.un !== "l" ? '<span><i style="background:none;border-top:2px dashed #5B6874;height:0;border-radius:0;vertical-align:4px"></i>Costo de lo vendido</span>' : ""}</div>
+      ${!hay && !((RC && P) || E.un === "v") ? `<p class="muted bi-sinc" style="font-size:.8rem;margin:2px 0 6px">${R.sinBod ? "Compras por bodega: con la próxima actualización de datos." : "Sin compras de " + E.anio + " en el informe de Defontana (Mayor Auxiliar): no se dibuja la línea de compras. Para comparar con otro año hay que subir a META un Mayor Auxiliar que lo incluya."}</p>` : ""}
       ${grafico(R)}
       <div class="tbl bi-tmw" style="overflow-x:auto;margin-top:8px"><table class="bi-t"><thead><tr><th>${R.diario ? "Día" : "Mes"}</th><th>Ventas</th>${PC ? '<th class="bi-v">Costo vendido</th>' : ""}<th class="bi-l">Compras${RC && P ? " (u)" : ""}</th><th class="bi-l">Compras − ${PC ? "costo" : "ventas"}${RC && P ? " (u)" : ""}</th>${PC ? '<th class="bi-v">Margen</th>' : ""}</tr></thead><tbody>
         ${R.mes.slice(0, R.ult + 1).map(filaM).join("")}<tr class="tot"><td>Total</td><td>${F(v)}</td>${PC ? `<td class="bi-v">${fm(t.vc)}</td>` : ""}<td class="bi-l">${hay ? Fc(c) : "—"}</td><td class="bi-l ${hay ? dcl(dif) : ""}">${hay ? Fc(dif) : "—"}</td>${PC ? `<td class="bi-v">${t.vv ? Math.round((1 - t.vc / t.vv) * 100) + "%" : "—"}</td>` : ""}</tr></tbody></table></div>
@@ -17932,6 +17934,35 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
     if (hh) { if (av) hh.insertBefore(x, av); else hh.appendChild(x); }
     else { const det = b.querySelector("details"); if (det) b.insertBefore(x, det); else b.appendChild(x); }
   };
+})();
+</script>
+<style>/* patch_estadoscript_props */
+#scrProps{margin:10px 0 0;border:1px solid var(--line,#E3E9EE);border-radius:14px;padding:12px 14px;background:var(--card,#fff);font-size:.95rem}
+#scrProps .sp-t{font-weight:800;margin-bottom:8px}
+#scrProps .sp-f{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-top:6px;line-height:1.35}
+#scrProps .sp-f>span:first-child{color:var(--muted,#5B6874);min-width:150px}
+#scrProps .sp-p{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:700;font-size:.88rem}
+#scrProps .sp-ok{background:#E3F4EA;color:#14693F}#scrProps .sp-wa{background:#FFF1D6;color:#8A5300}#scrProps .sp-mal{background:#FBE3E0;color:#B42318}#scrProps .sp-n{background:#EEF2F5;color:#33414D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #scrProps .sp-ok{background:#16382A;color:#8FDDB0}:root:not([data-theme="light"]) #scrProps .sp-wa{background:#43331A;color:#F2C879}:root:not([data-theme="light"]) #scrProps .sp-mal{background:#47211D;color:#F5A59D}:root:not([data-theme="light"]) #scrProps .sp-n{background:#26313A;color:#C9D4DC}}
+:root[data-theme="dark"] #scrProps .sp-ok{background:#16382A;color:#8FDDB0}:root[data-theme="dark"] #scrProps .sp-wa{background:#43331A;color:#F2C879}:root[data-theme="dark"] #scrProps .sp-mal{background:#47211D;color:#F5A59D}:root[data-theme="dark"] #scrProps .sp-n{background:#26313A;color:#C9D4DC}
+</style>
+<script>/* patch_estadoscript_props: peso de las Propiedades del script en Gerencia → Datos (solo lectura; solo si estadoScript trae propiedadesKB y propiedadesPct) */
+(function () {
+  const FU = { cache: "la caché", drive: "el archivo vigente de Drive", "drive-anterior": "el archivo anterior de Drive (respaldo)", github: "GitHub, en el momento (respaldo)" };
+  function pintar() {
+    try {
+      const d = document.getElementById("defAct"), r = window.__hwfEstScr, old = document.getElementById("scrProps"), en = typeof TAB !== "undefined" && TAB === "mas" && typeof vistaMas !== "undefined" && vistaMas === "datos";
+      if (!d || !en || !r || typeof r.propiedadesKB !== "number" || typeof r.propiedadesPct !== "number" || !isFinite(r.propiedadesKB) || !isFinite(r.propiedadesPct)) { if (old) old.remove(); return; }
+      const pc = Math.round(r.propiedadesPct), cl = pc >= 80 ? "sp-mal" : pc >= 60 ? "sp-wa" : "sp-ok", fu = typeof r.fuente === "string" && FU[r.fuente] ? FU[r.fuente] : "";
+      const html = '<div class="sp-t">Script de Google · espacio en Propiedades</div>' +
+        '<div class="sp-f"><span>Peso usado</span><span class="sp-p ' + cl + '">' + Math.round(r.propiedadesKB) + " KB de 500 KB (" + pc + " %)</span></div>" +
+        (fu ? '<div class="sp-f"><span>Código cargado desde</span><span class="sp-p sp-n">' + fu + "</span></div>" : "");
+      const ancla = document.getElementById("corCli") || d; let b = old;
+      if (!b || b.previousElementSibling !== ancla) { if (b) b.remove(); b = document.createElement("section"); b.id = "scrProps"; ancla.after(b); }
+      if (b.dataset.h !== html) { b.innerHTML = html; b.dataset.h = html; }
+    } catch (e) {}
+  }
+  setInterval(pintar, 2500);
 })();
 </script>
 </body>
