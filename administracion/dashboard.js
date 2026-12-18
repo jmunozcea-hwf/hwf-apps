@@ -435,6 +435,9 @@ ${SX_IDS.map(i => "#hwfd #" + i).join(",")},#hwfd .hd-xc .hd-xb{overflow-x:hidde
 #hwfd .hd-ampd #hd-bDia{flex:none;height:min(58vh,420px);overflow:hidden}#hwfd .hd-ampd #hd-bHeat{flex:none;height:min(52vh,360px);overflow:hidden}
 #hwfd .hd-ampx{position:absolute;top:.5rem;right:.6rem;z-index:3;width:2.2rem;height:2.2rem;min-width:36px;min-height:36px;border-radius:50%;border:1px solid var(--bd2);background:var(--pn-s);color:var(--tx);font:inherit;font-size:1.05rem;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
 #hwfd .hd-ampx:hover{background:var(--t);color:#04202e}
+#hwfd .hd-ampb{flex:none;width:1.7rem;height:1.7rem;min-width:28px;min-height:28px;margin:-.2rem 0 -.2rem .15rem;padding:0;display:inline-grid;place-items:center;border-radius:.45rem;border:1px solid var(--bd2);background:transparent;color:var(--mut);font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",system-ui,sans-serif;font-size:.95rem;font-weight:700;line-height:1;letter-spacing:0;text-transform:none;cursor:pointer}
+#hwfd .hd-ampb:hover{background:var(--t);color:#04202e;border-color:var(--t)}
+#hwfd .hd-ampb:focus-visible{outline:2px solid var(--t);outline-offset:2px}
 @media (max-width:1199px){
 #hwfd ${SX_IDS.map(i => "#" + i).join(",#hwfd ")}{max-height:min(52vh,340px);overscroll-behavior:auto}
 #hwfd .hd-xc .hd-xb{max-height:min(66vh,460px);overscroll-behavior:auto}
@@ -442,6 +445,7 @@ ${SX_IDS.map(i => "#hwfd #" + i).join(",")},#hwfd .hd-xc .hd-xb{overflow-x:hidde
 #hwfd.hd-amp-on .hd-app{overflow:hidden}
 #hwfd .hd-ampd{--u:14px;width:100%}
 #hwfd .hd-ampx{width:44px;height:44px;top:6px}
+#hwfd .hd-ampb{width:44px;height:44px;margin:-10px -6px -10px 2px;font-size:1.15rem}
 #hwfd .hd-ampd>.hd-pn h3{min-height:56px;padding-right:62px}
 }
 `;
@@ -529,7 +533,7 @@ function render(anim) {
   /* KPIs */
   let cum = 0; const cumA = A.H.filter(d => d <= A.cut).map(d => cum += (sc.day[d] || 0)), dv = pct(sc.v, sc.pv);
   setNum("nVenta", sc.v, v => "$" + mm(v) + " MM");
-  setH($("sVenta"), `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptag}`); setH($("gVenta"), spark(cumA, "var(--t)"));
+  setH($("sVenta"), `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptag}${sc.pv ? `<span class="hd-pvm" id="hd-pvm"> · mes anterior a la misma fecha: $${mm(sc.pv)} MM</span>` : ""}`); setH($("gVenta"), spark(cumA, "var(--t)"));
   const av = sc.v + A.pend, hasMeta = A.meta > 0;
   setNum("nAv", av, v => "$" + mm(v) + " MM");
   setH($("sAv"), hasMeta ? `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()}${S.c != null ? " · sin meta por comuna" : " · sin meta cargada"}`);
@@ -925,11 +929,15 @@ function setC(gk) { ST.c = ST.c === gk ? null : gk; render(false); }
    (2) Doble clic (escritorio) / doble toque (teléfono) sobre una tarjeta (menos el mapa, que conserva su zoom) la pasa a una ventana ampliada con TODO su contenido: se MUEVE la tarjeta real (no una copia), así sigue viva
        (filtros, botones y gráficos, que se redibujan al tamaño nuevo) y un marcador deja su lugar. Cierra con Esc, clic fuera, ✕ o doble clic/toque de nuevo; role="dialog", aria-modal, foco al abrir y de vuelta al cerrar, Tab dentro.
        Los controles (botones, selectores, enlaces, interruptores) no abren la vista. Mismos datos y alcance: ninguna cuenta nueva. */
-const TARJ_SEL = ".hd-pn[data-k]:not([data-k=mapa])", CTRL = "button,a,select,input,textarea,label,summary,[role=button],.hd-seg,.hd-sm,.hd-xlink,.hd-ampx";
+const TARJ_SEL = ".hd-pn[data-k]:not([data-k=mapa])", CTRL = "button,a,select,input,textarea,label,summary,[role=button],.hd-seg,.hd-sm,.hd-xlink,.hd-ampx,.hd-ampb";
 let AMP = null;   /* { card, ph, ov, prev, t0 } mientras hay una tarjeta ampliada */
 function marcaSx(el) { if (!el) return; const sa = el.scrollTop > 2, sb = el.scrollTop + el.clientHeight < el.scrollHeight - 2; el.classList.toggle("hd-sa", sa); el.classList.toggle("hd-sb", sb); }
 function marcaSxTodo() { const R = root(); if (!R) return; R.querySelectorAll(".hd-sx").forEach(marcaSx); }
 function tituloTarjeta(card) { const h = card.querySelector("h3"); if (!h) return "Tarjeta"; const t = [...h.childNodes].filter(n => n.nodeType === 3 || (n.tagName === "SPAN" && !n.classList.contains("hd-sm"))).map(n => n.textContent).join(" ").trim(); return t || "Tarjeta"; }
+/* Botón visible «⤢» en la cabecera de cada tarjeta ampliable (descubrible en el teléfono, donde no hay doble clic): abre la MISMA vista ampliada; abierta, la misma tecla dice «Cerrar» (convive con la ✕ de la ventana). */
+function marcaBtnAmp() { const R = root(); if (!R) return; R.querySelectorAll(".hd-ampb").forEach(b => { const on = !!AMP && AMP.card === b.closest(TARJ_SEL); b.setAttribute("aria-label", on ? "Cerrar" : "Ampliar"); b.setAttribute("aria-expanded", String(on)); b.title = (on ? "Cerrar la vista ampliada" : "Ampliar") + " · " + tituloTarjeta(b.closest(TARJ_SEL)); }); }
+function ponBtnAmp(R) { R.querySelectorAll(TARJ_SEL).forEach(c => { const h = c.querySelector("h3"); if (!h || h.querySelector(".hd-ampb")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "hd-ampb"; b.textContent = "⤢"; b.setAttribute("aria-haspopup", "dialog"); h.appendChild(b); }); marcaBtnAmp(); }
 function ampliar(card) {
   const R = root(); if (!R || AMP || !card) return;
   const cs = getComputedStyle(card), rc = card.getBoundingClientRect(), ph = document.createElement("div");
@@ -945,16 +953,17 @@ function ampliar(card) {
     if (!f.length) { e.preventDefault(); dg.focus(); return; } const i = f.indexOf(document.activeElement);
     if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); } });
   try { dg.focus({ preventScroll: true }); } catch (e) {}
-  render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo);
+  render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo); marcaBtnAmp();
 }
 function cerrarAmpl() {
   if (!AMP) return; const { card, ph, ov, prev } = AMP; AMP = null; const R = root();
   if (ph.parentNode) ph.parentNode.replaceChild(card, ph); ov.remove(); if (R) R.classList.remove("hd-amp-on");
-  if (R) { render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo); }
+  if (R) { render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo); marcaBtnAmp(); }
   const f = prev && prev !== document.body && document.contains(prev) ? prev : card; try { f.focus({ preventScroll: true }); } catch (e) {}
 }
 function enlazaTarjetas(R) {
   R.querySelectorAll(SX_SEL).forEach(el => { el.classList.add("hd-sx"); el.addEventListener("scroll", () => marcaSx(el), { passive: true }); });
+  ponBtnAmp(R);
   R.querySelectorAll(TARJ_SEL).forEach(c => { c.tabIndex = 0; const h = c.querySelector("h3"); if (h) h.title = "Doble clic (o doble toque) para ampliar"; });
   const recien = () => AMP && Date.now() - AMP.t0 < 450;   /* el mismo doble clic/toque que abre no debe cerrar enseguida */
   let ult = 0;   /* última apertura/cierre por gesto: el doble clic llega por dos vías (clic con detail 2 y «dblclick») y el doble toque por pointerup; solo vale la primera (llegan con pocos ms de diferencia) */
@@ -966,9 +975,11 @@ function enlazaTarjetas(R) {
   R.addEventListener("click", e => { if (e.detail === 2) accion(e); }, true);   /* en captura: el clic de la fila redibuja y dejaría el objetivo suelto */
   let t1 = null, d0 = null;
   R.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") d0 = [e.clientX, e.clientY]; });
-  R.addEventListener("pointerup", e => { if (e.pointerType === "mouse" || !d0) return; const mov = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (mov > 10) { t1 = null; return; }
+  R.addEventListener("pointerup", e => { if (e.pointerType !== "mouse" && e.target.closest && e.target.closest(CTRL)) { t1 = null; d0 = null; return; } if (e.pointerType === "mouse" || !d0) return; const mov = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (mov > 10) { t1 = null; return; }
     const ahora = Date.now();
     if (t1 && ahora - t1.t < 380 && Math.hypot(e.clientX - t1.x, e.clientY - t1.y) < 28) { t1 = null; accion(e); } else t1 = { t: ahora, x: e.clientX, y: e.clientY }; });
+  R.addEventListener("click", e => { const b = e.target.closest(".hd-ampb"); if (!b || !R.contains(b)) return; e.preventDefault(); e.stopPropagation();
+    if (AMP) { if (!recien()) cerrarAmpl(); return; } const c = b.closest(TARJ_SEL); if (c) { ult = Date.now(); ampliar(c); try { b.focus({ preventScroll: true }); } catch (x) {} } });   /* en el botón un doble clic no cierra al instante: `recien` y `ult` lo cubren */
   R.addEventListener("click", e => { if (!AMP) return; if (e.target.closest(".hd-ampx")) return cerrarAmpl(); if (e.target.id === "hd-ampl" && !recien()) cerrarAmpl(); });
   R.addEventListener("keydown", e => { if (AMP || e.key !== "Enter" || !e.target.matches || !e.target.matches(TARJ_SEL)) return; e.preventDefault(); ampliar(e.target); });
 }
