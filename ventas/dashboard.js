@@ -522,7 +522,7 @@ function ring(a, b, col, txt) { const r = 17, C = 2 * Math.PI * r, id = "hr" + (
 const root = () => $("hwfd");
 function inner(bd) { const cs = getComputedStyle(bd); return [bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; }
 /* 19-12-2026 (pedido de gerencia): las listas ya NO se cortan en «y N más…»; se dibujan completas (tope de seguridad) y la tarjeta se desplaza por dentro (ver CSS_S y marcaSx). */
-function fitN(bd, rem, res = 0, mob = 8) { return 600; }
+function fitN(bd, rem, res = 0) { return 600; }
 const setH = (el, h) => { if (el) el.innerHTML = U(h); };
 const vacio = t => `<div class="hd-vacio">${esc(t)}</div>`;
 /* ================= render ================= */
@@ -566,7 +566,7 @@ function render(anim) {
   $("hd-hRank").textContent = S.sc === "tienda" ? "Venta por día de la semana" : "Ranking de comunas";
   if (S.sc === "tienda") rankSemana(A);
   else {
-  const rk = A.loc.filter(g => g.v > 0).sort((a, b) => b.v - a.v), bR = $("hd-bRank"); bR.innerHTML = ""; const nR = fitN(bR, 1.45, 0, 12), top = rk.slice(0, nR), mx = top[0] ? top[0].v : 1;
+  const rk = A.loc.filter(g => g.v > 0).sort((a, b) => b.v - a.v), bR = $("hd-bRank"); bR.innerHTML = ""; const nR = fitN(bR, 1.45, 0), top = rk.slice(0, nR), mx = top[0] ? top[0].v : 1;
   setH(bR, top.length ? top.map(g => { const c = clsCom(g), p = pct(g.v, g.pv); return `<div class="hd-row hd-rk ${S.c === g.gk ? "sel" : S.c != null ? "dim" : ""}" data-gk="${g.gk}"><span class="hd-nm">${esc(g.lb)}</span><div class="hd-tr" style="--c:var(--${c})"><i style="width:${g.v / mx * 100}%"></i></div><span class="hd-v">${mm(g.v)}</span><span class="hd-d ${c}">${c === "nd" ? "–" : sg(p)}</span></div>`; }).join("") : vacio("Sin ventas en comunas ubicadas"));
   $("eRank").textContent = rk.length + " con venta";
   }
@@ -578,16 +578,15 @@ function render(anim) {
   const bV = $("hd-bVend"), vl = A.vendIdx.map(i => ({ i, n: PR.V[i], f: A.vend[i] || 0, p: A.pendV[i] || 0, m: A.metaV(i) })).filter(x => x.f > 0 || x.m > 0 || x.p > 0).sort((a, b) => b.f - a.f);
   const otros = (A.vend[-1] || 0) + Object.keys(A.vend).filter(k => !vl.some(x => String(x.i) === k) && +k !== PR.tv).reduce((a, k) => a + A.vend[k], 0);
   const mxv = Math.max(1, ...vl.map(x => Math.max(x.m, x.f + x.p))) * 1.06;
-  const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6, 10)) : vl.length;
+  const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6)) : vl.length;
   setH(bV, ap + `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>por facturar mañana</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>` +
     (vl.slice(0, nV).map(x => { const a = x.m ? (x.f + x.p) / x.m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.trD / A.totD * 100 ? "t" : "fl";
       return `<div class="hd-row hd-vd ${MV() ? "" : S.v === x.i ? "sel" : S.v >= 0 ? "dim" : ""}"${MV() ? ' style="cursor:default"' : ` data-v="${x.i}"`} title="${a == null ? "sin meta cargada para este mes" : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
-    (vl.length > nV && !MV() ? `<div class="hd-hint" style="padding:.1rem .25rem">y ${vl.length - nV} más · usa el selector «Vendedor»</div>` : "") +
     (otros > 0 && !MV() ? `<div class="hd-hint" style="padding:.1rem .25rem">Otros (sin vendedor propio): ${mm(otros)} MM</div>` : ""));
   }
   /* marcas / proveedores */
   const bM = $("hd-bMar"), moM = S.mo === "m" && !MV();   /* orden por margen $ (Top proveedores/marcas: alternar venta ↔ margen, 18-12-2026); modo ventas: nunca margen */
-  const br = Object.entries(sc.br).map(([k, o]) => ({ k, v: o.v, mg: o.v - o.c, m: o.v ? (1 - o.c / o.v) * 100 : 0, p: pct(o.v, o.pv) })).filter(b => b.v > 0).sort((a, b) => moM ? b.mg - a.mg : b.v - a.v), nM = fitN(bM, 1.45, 0, 8), bt = br.slice(0, nM), bmx = Math.max(1, ...bt.map(b => moM ? b.mg : b.v));
+  const br = Object.entries(sc.br).map(([k, o]) => ({ k, v: o.v, mg: o.v - o.c, m: o.v ? (1 - o.c / o.v) * 100 : 0, p: pct(o.v, o.pv) })).filter(b => b.v > 0).sort((a, b) => moM ? b.mg - a.mg : b.v - a.v), nM = fitN(bM, 1.45, 0), bt = br.slice(0, nM), bmx = Math.max(1, ...bt.map(b => moM ? b.mg : b.v));
   setH(bM, bt.length ? bt.map(b => `<div class="hd-row hd-mc" style="cursor:default"><span class="hd-nm">${esc(b.k)}</span><div class="hd-tr"><i style="width:${Math.max(0, (moM ? b.mg : b.v) / bmx * 100)}%"></i></div><span class="hd-v" title="${moM ? "margen $ (venta " + mm(b.v) + " MM)" : "venta"}">${mm(moM ? b.mg : b.v)}</span>${MV() ? "" : `<span class="hd-d ${b.m >= 25 ? "up" : b.m >= 15 ? "fl" : "dn"}" title="margen">${N(b.m, 0)}%</span>`}</div>`).join("") : vacio("Sin ventas con proveedor"));
   $("eMar").textContent = MV() ? "venta MM" : moM ? "margen MM · margen %" : "venta MM · margen %"; { const sg2 = $("hd-segMo"); if (sg2) [...sg2.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.o === (moM ? "m" : "v"))); } $("hd-hMar").firstChild.textContent = S.mb === "ma" ? "Top marcas" : "Top proveedores";
   if (S.sc === "tienda") { cobranzaTienda(); mejoresDias(A); } else { $("hd-hSin").textContent = "Comunas sin compra este mes"; $("eSin").textContent = "oportunidad"; cobranza(); sinCompra(A); }
@@ -676,7 +675,7 @@ function cobranza() {
   const b = Pb.map(p => docs.filter(p[1]).reduce((a, d) => a + (+d.saldo || 0), 0)), venc = b[0] + b[1] + b[2], win = b[3] + b[4], tot = (venc + win) || 1;
   const hf = cobHasta();
   const by = {}; docs.filter(d => d.dias > 0).forEach(d => { const k = d.rut || d.cli; by[k] = by[k] || { n: d.cli, v: 0 }; by[k].v += +d.saldo || 0; });
-  const deud = Object.values(by).sort((a, z) => z.v - a.v), nR = Math.max(0, fitN(bd, 1.45, 5.2, 5));
+  const deud = Object.values(by).sort((a, z) => z.v - a.v), nR = Math.max(0, fitN(bd, 1.45, 5.2));
   $("eCob").textContent = "vence hasta " + hf + " y vencido";
   setH(bd, `<div class="hd-cob"><div><span>Vence hasta ${hf}</span><b style="color:var(--t)">$${mm(win)} MM</b></div><div><span>Vencido</span><b style="color:var(--dn)">$${mm(venc)} MM</b></div></div>
    <div class="hd-stk">${Pb.map((p, i) => `<i style="flex:${Math.max(b[i], 0) / tot};background:${p[2]};box-shadow:0 0 8px ${p[2]}" title="${p[0]}"></i>`).join("")}</div>
@@ -803,8 +802,7 @@ function sinCompra(A) {
     const ym = Math.floor(last / 100), d = last % 100; return { gk: g.gk, n: g.lb, cli: Object.keys(A.last).filter(ci => P.ci[+ci].gk === g.gk).length, hab: g.hab, days: last ? Math.round(refD - new Date(Math.floor(ym / 100), ym % 100 - 1, d) / 864e5) : null }; }).sort((a, b) => b.hab - a.hab);
   A.sinK = new Set(L.map(x => x.gk)); const n = fitN(bd, 1.45, 1.3);
   setH(bd, `<div class="hd-row hd-sc hd-hint" style="cursor:default;padding:0 .25rem;height:1.2rem"><span>comuna</span><span style="text-align:right">cli.</span><span style="text-align:right">habitual</span><span style="text-align:right">última</span></div>` +
-    (L.slice(0, n).map(x => `<div class="hd-row hd-sc ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}" data-hl="1"><span class="hd-nm">${esc(x.n)}</span><span class="hd-v">${x.cli}</span><span class="hd-v">${mm(x.hab)}</span><span class="hd-d ${x.days != null && x.days > 45 ? "dn" : "fl"}">${x.days == null ? "> 3 meses" : "hace " + x.days + " d"}</span></div>`).join("") || `<div class="hd-hint">Todas las comunas con ventas habituales compraron este mes.</div>`) +
-    (L.length > n ? `<div class="hd-hint" style="margin-top:.15rem">y ${L.length - n} más…</div>` : ""));
+    (L.slice(0, n).map(x => `<div class="hd-row hd-sc ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}" data-hl="1"><span class="hd-nm">${esc(x.n)}</span><span class="hd-v">${x.cli}</span><span class="hd-v">${mm(x.hab)}</span><span class="hd-d ${x.days != null && x.days > 45 ? "dn" : "fl"}">${x.days == null ? "> 3 meses" : "hace " + x.days + " d"}</span></div>`).join("") || `<div class="hd-hint">Todas las comunas con ventas habituales compraron este mes.</div>`));
 }
 /* teléfono: la línea de cuadratura también va en la barra inferior del mapa a pantalla completa */
 function espejoCu() { const a = $("hd-cuadra"), b = $("hd-cuM"); if (a && b) b.textContent = a.textContent; }

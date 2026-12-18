@@ -634,7 +634,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); const t0 = Date.no
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261218105351", HWF_APP = "logistica";
+const HWF_VER = "20261218210856", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -1179,6 +1179,7 @@ const HWF_VER = "20261218105351", HWF_APP = "logistica";
     return H; }
   function excel(R) { const H = hojas(R), nombre = `BI ${unidadTxt()} ${perTxt().replace("–", "-")}${E.prov ? " " + E.prov : ""}${E.marca ? " " + E.marca : ""}`.replace(/[\\/:*?"<>|]/g, "");
     try { if (window.XLSX && XLSX.utils && XLSX.writeFile) { const wb = XLSX.utils.book_new(); H.forEach(([n, f]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(f), n)); XLSX.writeFile(wb, nombre + ".xlsx"); return; } } catch (e) {}
+    try { if (window.hwfXlsxLibro) { const u = URL.createObjectURL(window.hwfXlsxLibro(H)), a = document.createElement("a"); a.href = u; a.download = nombre + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; } } catch (e) { console.error(e); }
     const f = []; H.forEach(([n, l], i) => { if (i) f.push([]); f.push([n.toUpperCase()]); l.forEach(r => f.push(r)); });
     const t = "﻿" + f.map(r => r.map(x => { const s = String(x == null ? "" : x); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" })); a.download = nombre + ".csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
@@ -7402,6 +7403,39 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   const _pg = window.pintar;
   window.pintar = function (s) { if (s === "cmp") { try { window.hwfCmp.pintar(document.getElementById("s-cmp")); } catch (e) { console.error(e); } return; } return _pg.apply(this, arguments); };
   try { if (SEC === "cmp") ir("cmp"); } catch (e) {}
+})();
+</script>
+<script id="biXlsx">/* patch_bi_xlsx */
+(function () {
+  if (window.hwfXlsxLibro) return;
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(arch) { const te = new TextEncoder(), partes = [], cen = []; let off = 0;
+    const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    arch.forEach(([n, s]) => { const nb = te.encode(n), db = te.encode(s), cr = crc32(db);
+      const loc = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(db.length), u32(db.length), u16(nb.length), u16(0)));
+      partes.push(loc, nb, db);
+      cen.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(db.length), u32(db.length), u16(nb.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nb);
+      off += loc.length + nb.length + db.length; });
+    const tam = cen.reduce((t, x) => t + x.length, 0);
+    return new Blob(partes.concat(cen, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(arch.length), u16(arch.length), u32(tam), u32(off), u16(0)))]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); }
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = "http://schemas.openxmlformats.org/", x = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+  const col = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  function hojaXml(filas) { const anchos = [], cab = filas.findIndex(r => r.filter(v => v !== "" && v != null).length >= 3);
+    const sd = filas.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => { if (v === "" || v == null) return ""; const ref = col(ci) + (ri + 1), st = ri === cab ? ' s="1"' : "";
+      anchos[ci] = Math.max(anchos[ci] || 8, Math.min(60, String(v).length + 2));
+      return typeof v === "number" && isFinite(v) ? '<c r="' + ref + '"' + st + "><v>" + v + "</v></c>" : '<c r="' + ref + '" t="inlineStr"' + st + '><is><t xml:space="preserve">' + x(v) + "</t></is></c>"; }).join("") + "</row>").join("");
+    return X + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main">' + (anchos.length ? "<cols>" + anchos.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (w || 8) + '" customWidth="1"/>').join("") + "</cols>" : "") + "<sheetData>" + sd + "</sheetData></worksheet>"; }
+  /* hojas = [[nombre, filas], ...] → .xlsx de varias hojas (Blob) */
+  window.hwfXlsxLibro = function (hojas) { const usados = new Set(), nom = hojas.map(([n], i) => { let b = String(n || "Hoja " + (i + 1)).replace(/[\\\/\?\*\[\]:]/g, " ").slice(0, 31) || "Hoja " + (i + 1), k = 2, c = b; while (usados.has(c.toLowerCase())) c = b.slice(0, 28) + " " + k++; usados.add(c.toLowerCase()); return c; });
+    const N = hojas.length, R = NS + "officeDocument/2006/relationships";
+    return zip([
+      ["[Content_Types].xml", X + '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + hojas.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + "</Types>"],
+      ["_rels/.rels", X + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ["xl/workbook.xml", X + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + R + '"><sheets>' + nom.map((n, i) => '<sheet name="' + x(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") + "</sheets></workbook>"],
+      ["xl/_rels/workbook.xml.rels", X + '<Relationships xmlns="' + NS + 'package/2006/relationships">' + hojas.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + R + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join("") + '<Relationship Id="rId' + (N + 1) + '" Type="' + R + '/styles" Target="styles.xml"/></Relationships>'],
+      ["xl/styles.xml", X + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']]
+      .concat(hojas.map(([, f], i) => ["xl/worksheets/sheet" + (i + 1) + ".xml", hojaXml(f)]))); };
 })();
 </script>
 </body></html>
