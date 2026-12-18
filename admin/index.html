@@ -5571,7 +5571,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261218015121", HWF_APP = "admin";
+const HWF_VER = "20261218021334", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -17965,6 +17965,190 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
     } catch (e) {}
   }
   setInterval(pintar, 2500);
+})();
+</script>
+<script id="biCmp">/* patch_bi_comparativo */
+/* BI → «Comparativo 2025 vs 2026» (pedido de gerencia 17-12-2026): compras y ventas por proveedor → marca → producto, año contra año.
+   Se inserta como <script id="biCmp"> (web/patch_bi_comparativo.py) en Gerencia (admin) y Logística; reutiliza los datos y la lógica del BI
+   (window.hwfBi: base, info; window.biEstado: canal). Logística: solo unidades. Excel (.xlsx) con fórmulas, escritor propio (sin librerías). */
+(function () {
+  "use strict";
+  if (window.hwfBiCmp) return;
+  const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const tc = s => String(s || "").toLowerCase().replace(/(^|[\s\-])([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase());
+  const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const fu = n => (n < 0 ? "−" : "") + Math.round(Math.abs(n) * 100 / 100).toLocaleString("es-CL");
+  const fp = n => (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n)).toLocaleString("es-CL");
+  const sg = (n, f) => (n > 0 ? "+" : n < 0 ? "" : "") + f(n);
+  const SM = "SIN MARCA";
+
+  /* ---------- cálculo (puro) ---------- */
+  function aniosDe(B, C) { const s = new Set(); (B.rows || []).forEach(r => s.add(r[8] || B.anio)); if (C && C.rows) C.rows.forEach(r => s.add(Math.floor(r[1] / 100))); return [...s].filter(Boolean).sort((a, b) => b - a); }
+  function construir(B, info, C, op) {
+    op = op || {}; const y1 = op.y1, y2 = op.y2, canal = op.canal || "", log = !!op.log, anio = op.modo === "anio";
+    const tv = (B.vend || []).indexOf("Tienda Hellywoof"), corte = String(B.corte || ""), cy = Number(corte.slice(0, 4)) || B.anio || y2, cm = Number(corte.slice(5, 7)) || 12, cd = Number(corte.slice(8, 10)) || 31;
+    let vFin = 1231, cFin = 12;
+    if (!anio && y2 === cy) { vFin = cm * 100 + cd; cFin = cd >= new Date(cy, cm, 0).getDate() ? cm : cm - 1; }   /* ventas por día; compras por mes completo */
+    const porCod = {}; info.forEach(i => { porCod[i.cod] = i; });
+    const busca = norm(op.busca).trim(), todos = {};
+    const pasa = i => (!op.prov || i.pv === op.prov) && (!op.marca || i.ma === op.marca) && (!busca || norm(i.n + " " + i.cod).indexOf(busca) >= 0);
+    const mV = new Map(), mC = new Map(), nuevo = () => ({ q1: 0, q2: 0, v1: 0, v2: 0 });
+    const sumar = (mapa, i, k, q, v) => { todos[i.cod] = i; if (!pasa(i)) return; let o = mapa.get(i.cod); if (!o) { o = Object.assign(nuevo(), { n: i.n, cod: i.cod, pv: i.pv, ma: i.ma }); mapa.set(i.cod, o); } o["q" + k] += q; o["v" + k] += v; };
+    (B.rows || []).forEach(r => { const yr = r[8] || B.anio, k = yr === y1 ? 1 : yr === y2 ? 2 : 0; if (!k) return; if (!anio && r[2] * 100 + (r[3] || 1) > vFin) return;
+      if (canal && (canal === "t" ? r[7] !== tv : r[7] === tv)) return; const i = info[r[1]]; if (!i) return; sumar(mV, i, k, r[4] || 0, r[5] || 0); });
+    let sinBod = false; const hay = { 1: false, 2: false }, extra = {};
+    if (C && C.rows) C.rows.forEach(r => { const yr = Math.floor(r[1] / 100), m = r[1] % 100, k = yr === y1 ? 1 : yr === y2 ? 2 : 0; if (!k || (!anio && m > cFin)) return;
+      const cc = !canal ? [r[2] || 0, r[3] || 0] : r.length < 5 ? null : (canal === "t") === !!r[4] ? [(r[2] || 0) + (r[5] || 0), (r[3] || 0) + (r[6] || 0)] : [0, 0];
+      if (!cc) { sinBod = true; return; } hay[k] = true; const cod = String(r[0]);
+      const i = porCod[cod] || (extra[cod] = extra[cod] || { n: (C.nom || {})[cod] || "Código " + cod, cod, pv: "Sin proveedor", ma: SM });
+      sumar(mC, i, k, cc[0], cc[1]); });
+    const ord = o => log ? Math.abs(o.q1) + Math.abs(o.q2) : Math.abs(o.v1) + Math.abs(o.v2) || Math.abs(o.q1) + Math.abs(o.q2);
+    const sumaN = (a, b) => { ["q1", "q2", "v1", "v2"].forEach(k => { a[k] += b[k]; }); };
+    function arbol(mapa) {
+      const provs = new Map(), sm = Object.assign(nuevo(), { k: "sm", n: 1, nom: "Sin marca", sm: true, h: [] }), tot = nuevo();
+      mapa.forEach(p => { const q1 = Math.round(p.q1 * 100) / 100, q2 = Math.round(p.q2 * 100) / 100, v1 = Math.round(p.v1), v2 = Math.round(p.v2); if (!q1 && !q2 && !v1 && !v2) return;
+        const hoja = { k: "c:" + p.cod, n: 3, nom: p.n, cod: p.cod, pv: p.pv, ma: p.ma, q1, q2, v1, v2 };
+        if (p.ma === SM) { sm.h.push(hoja); return; }
+        let P = provs.get(p.pv); if (!P) { P = Object.assign(nuevo(), { k: "p:" + p.pv, n: 1, nom: p.pv, h: [], marcas: new Map() }); provs.set(p.pv, P); }
+        let M = P.marcas.get(p.ma); if (!M) { M = Object.assign(nuevo(), { k: "m:" + p.pv + "|" + p.ma, n: 2, nom: tc(p.ma), pv: p.pv, h: [] }); P.marcas.set(p.ma, M); P.h.push(M); }
+        M.h.push(hoja); sumaN(M, hoja); sumaN(P, hoja); sumaN(tot, hoja); });
+      sm.h.forEach(h => { sumaN(sm, h); sumaN(tot, h); });
+      const top = [...provs.values()]; top.forEach(P => { delete P.marcas; P.h.forEach(M => M.h.sort((a, b) => ord(b) - ord(a))); P.h.sort((a, b) => ord(b) - ord(a)); }); top.sort((a, b) => ord(b) - ord(a));
+      sm.h.sort((a, b) => ord(b) - ord(a)); if (sm.h.length) top.push(sm);
+      return { top, tot, n: mapa.size }; }
+    const parcial = ((C && C.parcial) || []).filter(ym => { const yr = Math.floor(ym / 100), m = ym % 100; return (yr === y1 || yr === y2) && (anio || m <= cFin); }).sort();
+    const prods = Object.values(todos).filter(i => (!op.prov || i.pv === op.prov)), provs = [...new Set(Object.values(todos).map(i => i.pv))].sort((a, b) => a.localeCompare(b, "es"));
+    const marcas = [...new Set(prods.map(i => i.ma))].filter(m => m !== SM).sort((a, b) => a.localeCompare(b, "es")); if (prods.some(i => i.ma === SM)) marcas.push(SM);
+    return { y1, y2, modo: anio ? "anio" : "mismo", vFin, cFin, corte: { y: cy, m: cm, d: cd }, canal, log, sinBod, hay, parcial, provs, marcas,
+      compras: arbol(mC), ventas: arbol(mV) };
+  }
+
+  /* ---------- Excel (.xlsx) con fórmulas ---------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(arch) { const te = new TextEncoder(), partes = [], cen = []; let off = 0; const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    arch.forEach(([n, s]) => { const nb = te.encode(n), db = te.encode(s), cr = crc32(db);
+      const loc = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(db.length), u32(db.length), u16(nb.length), u16(0)));
+      partes.push(loc, nb, db);
+      cen.push(new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(cr), u32(db.length), u32(db.length), u16(nb.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nb);
+      off += loc.length + nb.length + db.length; });
+    const tam = cen.reduce((t, x) => t + x.length, 0);
+    return new Blob(partes.concat(cen, [new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(arch.length), u16(arch.length), u32(tam), u32(off), u16(0)))]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }); }
+  const X = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+  const COL = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  /* celda: texto | número | {f, v} (fórmula con su valor); opciones: b (negrita), p (porcentaje 0,0) */
+  function libro(filas, hoja, anchos, congela) {
+    const est = c => (c && c.b ? (c.p ? 5 : c.n ? 3 : 1) : c && c.p ? 4 : c && c.n ? 2 : 0), sd = filas.map((fila, ri) => { const R = ri + 1, lv = fila.nivel ? ' outlineLevel="' + fila.nivel + '"' : "";
+      return '<row r="' + R + '"' + lv + ">" + fila.c.map((c, ci) => { if (c == null || c === "") return ""; const ref = COL(ci) + R, o = typeof c === "object" ? c : { v: c }, s = est(o), sa = s ? ' s="' + s + '"' : "";
+        if (typeof o.f === "string") return '<c r="' + ref + '"' + sa + "><f>" + X(o.f) + "</f><v>" + (Number(o.v) || 0) + "</v></c>";
+        return typeof o.v === "number" && isFinite(o.v) ? '<c r="' + ref + '"' + sa + "><v>" + o.v + "</v></c>" : '<c r="' + ref + '" t="inlineStr"' + sa + '><is><t xml:space="preserve">' + X(o.v) + "</t></is></c>"; }).join("") + "</row>"; }).join("");
+    const cols = "<cols>" + anchos.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join("") + "</cols>";
+    const vista = congela ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + congela + '" topLeftCell="A' + (congela + 1) + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "";
+    const nom = X(String(hoja || "Comparativo").replace(/[\\\/\?\*\[\]:]/g, " ").slice(0, 31) || "Comparativo"), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    return zip([
+      ["[Content_Types].xml", H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+      ["_rels/.rels", H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ["xl/workbook.xml", H + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + nom + '" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
+      ["xl/_rels/workbook.xml.rels", H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ["xl/styles.xml", H + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs></styleSheet>'],
+      ["xl/worksheets/sheet1.xml", H + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><outlinePr summaryBelow="0"/></sheetPr>' + vista + '<sheetFormatPr defaultRowHeight="15" outlineLevelRow="3"/>' + cols + "<sheetData>" + sd + "</sheetData></worksheet>"]]); }
+
+  /* filas del Excel de una sección: encabezado en la fila 5; fórmulas de suma, diferencia y %; hojas en orden proveedor → marca → producto */
+  function filasExcel(R, sec, titulo, filtros) {
+    const A = R[sec], log = R.log, y1 = R.y1, y2 = R.y2;
+    const cab = ["Proveedor", "Marca", "Producto", "Código", "Unidades " + y1, "Unidades " + y2, "Dif. unidades", "Var. % unidades"].concat(log ? [] : ["$ neto " + y1, "$ neto " + y2, "Dif. $", "Var. % $"]).concat(["Participación " + y2 + " %", "Estado"]);
+    const mainC = log ? "F" : "J", mainK = log ? "q2" : "v2";
+    const filas = [{ c: [{ v: titulo, b: 1 }] }, { c: [R.modo === "anio" ? "Año completo" : "Mismo período · compras: meses completos hasta " + MES[R.cFin - 1] + " · ventas: 1 ene al " + R.corte.d + "-" + String(R.corte.m).padStart(2, "0")] }, { c: [filtros] }, { c: [] }, { c: cab.map(h => ({ v: h, b: 1 })) }];
+    const lista = []; (function rec(ns, nivel) { ns.forEach(n => { lista.push({ n, nivel }); if (n.h && n.h.length) rec(n.h, nivel + 1); }); })(A.top, 1);
+    lista.forEach((x, i) => { x.row = 6 + i; }); const filaTot = 6 + lista.length, rr = r => Math.round(r * 100) / 100;
+    const est = n => !n.q1 && !n.v1 && (n.q2 || n.v2) ? "Nuevo " + y2 : (n.q1 || n.v1) && !n.q2 && !n.v2 ? "Solo " + y1 : "";
+    const mk = (n, row, nivel, f) => {   /* f: { E, F, I, J } = fórmulas de suma de los nodos con hijos */
+      const lv = n.tot ? 0 : n.n, b = lv < 3; const c = [];
+      c[0] = n.tot ? { v: "TOTAL", b: 1 } : lv === 1 ? { v: n.nom, b: 1 } : n.pv; c[1] = lv === 2 ? { v: n.nom, b: 1 } : lv === 3 ? tc(n.ma) : ""; c[2] = lv === 3 ? n.nom : ""; c[3] = lv === 3 ? n.cod : "";
+      const pon = (i, v, fm) => { c[i] = fm ? { f: fm, v, n: 1, b } : { v, n: 1, b }; };
+      pon(4, n.q1, f && f.E); pon(5, n.q2, f && f.F); c[6] = { f: "F" + row + "-E" + row, v: rr(n.q2 - n.q1), n: 1, b };
+      c[7] = n.q1 && n.q2 ? { f: "ROUND(G" + row + "/E" + row + "*100,1)", v: Math.round((n.q2 - n.q1) / n.q1 * 1000) / 10, p: 1, b } : "n/d";
+      if (!log) { pon(8, n.v1, f && f.I); pon(9, n.v2, f && f.J); c[10] = { f: "J" + row + "-I" + row, v: n.v2 - n.v1, n: 1, b }; c[11] = n.v1 && n.v2 ? { f: "ROUND(K" + row + "/I" + row + "*100,1)", v: Math.round((n.v2 - n.v1) / n.v1 * 1000) / 10, p: 1, b } : "n/d"; }
+      const ip = log ? 8 : 12, tot = A.tot[mainK]; c[ip] = tot ? { f: "ROUND(" + mainC + row + "/" + mainC + "$" + filaTot + "*100,1)", v: Math.round(n[mainK] / tot * 1000) / 10, p: 1, b } : "n/d"; c[ip + 1] = est(n);
+      return { c, nivel: n.tot ? 0 : nivel - 1 }; };
+    const sumaCol = (letra, rows) => rows.length ? (rows.length > 1 && rows.every((r, i) => !i || r === rows[i - 1] + 1) ? "SUM(" + letra + rows[0] + ":" + letra + rows[rows.length - 1] + ")" : rows.map(r => letra + r).join("+")) : "0";
+    const filasN = {}; lista.forEach(x => { const n = x.n; let f = null; if (n.h && n.h.length) { const hijos = lista.filter(y => n.h.indexOf(y.n) >= 0).map(y => y.row); f = { E: sumaCol("E", hijos), F: sumaCol("F", hijos), I: sumaCol("I", hijos), J: sumaCol("J", hijos) }; }
+      filas.push(mk(n, x.row, x.nivel, f)); });
+    const tops = lista.filter(x => x.nivel === 1).map(x => x.row), ft = { E: sumaCol("E", tops), F: sumaCol("F", tops), I: sumaCol("I", tops), J: sumaCol("J", tops) };
+    filas.push(mk(Object.assign({ tot: 1 }, A.tot), filaTot, 1, ft));
+    return { filas, cab, anchos: log ? [22, 20, 44, 11, 13, 13, 13, 13, 14, 14] : [22, 20, 44, 11, 13, 13, 13, 13, 16, 16, 16, 13, 14, 14], filaTot, hojaNombre: (sec === "compras" ? "Compras " : "Ventas ") + y1 + " vs " + y2 }; }
+
+  function bajarExcel(R, sec, filtros) {
+    const t = (sec === "compras" ? "Compras" : "Ventas") + " " + R.y1 + " vs " + R.y2 + (R.log ? " (unidades)" : ""), E = filasExcel(R, sec, t, filtros), bl = libro(E.filas, E.hojaNombre, E.anchos, 5);
+    const nombre = "Comparativo_" + (sec === "compras" ? "Compras" : "Ventas") + "_" + R.y1 + "_vs_" + R.y2 + ".xlsx", u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+
+  /* ---------- pantalla ---------- */
+  const LS = "hwf-bi-cmp"; let S = { open: false, m: "v", modo: "mismo", y1: 0, y2: 0, prov: "", marca: "", busca: "" }, AB = new Set(), CT = null;
+  try { Object.assign(S, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {} S.busca = ""; S.prov = ""; S.marca = "";
+  const guarda = () => { try { localStorage.setItem(LS, JSON.stringify({ open: S.open, m: S.m, modo: S.modo })); } catch (e) {} };
+  const ctx = () => { const H = window.hwfBi; if (!H || (H.tipo !== "admin" && H.tipo !== "log")) return null; const B = H.base() || {}; return { H, B, info: H.info(), C: B.compras || (typeof BASE !== "undefined" && BASE && BASE.compras) || null, canal: (window.biEstado && window.biEstado().canal) || "", log: H.tipo === "log" }; };
+  const dif = (a, b) => b - a, pct = (a, b) => a ? (b - a) / Math.abs(a) * 100 : null;
+  function tabla(R, sec) {
+    const A = R[sec], P = !R.log && S.m === "v", f = P ? fp : fu, k1 = P ? "v1" : "q1", k2 = P ? "v2" : "q2", tot = A.tot[k2], y1 = R.y1, y2 = R.y2;
+    const hayBase = sec === "compras" ? R.hay[1] : true, hayNuevo = sec === "compras" ? R.hay[2] : true;
+    const celdaPct = n => { const a = n[k1], b = n[k2]; if (!a && b) return '<span class="cmp-tag cmp-n">Nuevo ' + y2 + "</span>"; if (a && !b) return '<span class="cmp-tag cmp-s">Solo ' + y1 + "</span>"; const p = pct(a, b); return p == null ? "n/d" : '<b class="' + (p < 0 ? "cmp-neg" : p > 0 ? "cmp-pos" : "") + '">' + (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %</b>"; };
+    const fila = (n, vis) => { const a = n[k1], b = n[k2], d = dif(a, b), hijos = n.h && n.h.length, abierto = AB.has(n.k) || !!S.busca, cls = "cmp-r cmp-l" + n.n + (hijos ? " cmp-p" : "");
+      const nom = n.n === 3 ? esc(n.nom) + "<small>" + esc(n.cod) + (n.ma === SM ? " · " + esc(n.pv) : "") + "</small>" : esc(n.nom) + (n.sm ? " <small>" + n.h.length + " producto" + (n.h.length === 1 ? "" : "s") + "</small>" : "");
+      return '<tr class="' + cls + '"' + (vis ? "" : " hidden") + ' data-k="' + esc(n.k) + '" data-n="' + n.n + '"' + (n.pk ? ' data-pk="' + esc(n.pk) + '"' : "") + ">" +
+        '<td class="cmp-nm"><span class="cmp-tg">' + (hijos ? (abierto ? "▾" : "▸") : "") + "</span>" + nom + "</td><td>" + f(a) + "</td><td>" + f(b) + '</td><td class="' + (d < 0 ? "cmp-neg" : d > 0 ? "cmp-pos" : "") + '">' + (d > 0 ? "+" : "") + f(d) + "</td><td>" + celdaPct(n) + '</td><td class="cmp-pc">' + (tot ? (n[k2] / tot * 100).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %" : "–") + "</td></tr>"; };
+    const filas = []; (function rec(ns, vis, pk) { ns.forEach(n => { n.pk = pk || ""; filas.push(fila(n, vis)); if (n.h && n.h.length) rec(n.h, vis && (AB.has(n.k) || !!S.busca), n.k); }); })(A.top, true, "");
+    const T = Object.assign({ k: "tot", n: 0, nom: "Total" }, A.tot), td = dif(T[k1], T[k2]), tp = T[k1] ? pct(T[k1], T[k2]) : null;
+    const aviso = sec === "compras" ? (!hayBase ? "Sin compras de " + y1 + " en el informe de Defontana (Mayor Auxiliar): la comparación no es completa." : !hayNuevo ? "Sin compras de " + y2 + " en el informe de Defontana (Mayor Auxiliar)." : "") : "";
+    return '<div class="cmp-sec" data-sec="' + sec + '"><div class="cmp-h"><h3>' + (sec === "compras" ? "Compras" : "Ventas") + ' <span class="muted">' + (P ? "$ neto" : "unidades") + "</span></h3>" +
+      '<div class="cmp-bt"><button type="button" class="btn" data-a="abrir" data-s="' + sec + '">Expandir todo</button><button type="button" class="btn" data-a="cerrar" data-s="' + sec + '">Contraer</button><button type="button" class="btn cmp-x" data-a="xls" data-s="' + sec + '">Excel</button></div></div>' +
+      (aviso ? '<p class="muted cmp-av">' + esc(aviso) + "</p>" : "") +
+      '<div class="cmp-k"><div><small>' + y1 + "</small><b>" + f(T[k1]) + "</b></div><div><small>" + y2 + "</small><b>" + f(T[k2]) + "</b></div><div><small>Diferencia</small><b class=\"" + (td < 0 ? "cmp-neg" : td > 0 ? "cmp-pos" : "") + '">' + (td > 0 ? "+" : "") + f(td) + "</b></div><div><small>Variación</small><b>" + (tp == null ? "n/d" : (tp > 0 ? "+" : tp < 0 ? "−" : "") + Math.abs(tp).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %") + "</b></div></div>" +
+      (A.top.length ? '<div class="cmp-w"><table class="cmp-t"><thead><tr><th>Proveedor · marca · producto</th><th>' + y1 + "</th><th>" + y2 + "</th><th>Dif.</th><th>% var.</th><th>Part. " + y2 + "</th></tr></thead><tbody>" + filas.join("") + "</tbody></table></div>" : '<p class="muted">Sin datos para estos filtros.</p>') + "</div>"; }
+  const CSS = '<style id="biCmpCss">.cmp-c{margin-top:12px}.cmp-c h2{margin:0 0 4px}.cmp-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.cmp-c .btn{cursor:pointer}' +
+    '.cmp-f{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:10px 0}.cmp-f label{display:grid;gap:3px;font-size:.74rem;color:var(--muted,#5B6874);font-weight:700;min-width:0}.cmp-f select,.cmp-f input{font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#C9D3DB);background:var(--card,#fff);color:var(--ink,#0F1E29);max-width:100%;min-width:0}' +
+    '.cmp-u{display:inline-flex;border:1px solid var(--line,#C9D3DB);border-radius:10px;overflow:hidden}.cmp-u button{border:0;background:var(--card,#fff);padding:8px 12px;font:inherit;font-weight:700;color:var(--muted,#5B6874);cursor:pointer}.cmp-u button[aria-pressed="true"]{background:#0B3146;color:#fff}' +
+    '.cmp-sec{margin-top:16px}.cmp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.cmp-h h3{margin:0}.cmp-bt{display:flex;gap:6px;flex-wrap:wrap}.cmp-av{margin:6px 0;font-size:.8rem}' +
+    '.cmp-k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.cmp-k div{background:var(--sunk,#EEF2F5);border-radius:12px;padding:9px 11px;font-size:.74rem;color:var(--muted,#5B6874)}.cmp-k b{display:block;font-size:1.05rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums}@media(min-width:700px){.cmp-k{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
+    '.cmp-w{overflow-x:auto;-webkit-overflow-scrolling:touch}.cmp-t{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums;min-width:520px}.cmp-t th,.cmp-t td{padding:7px 8px;border-bottom:1px solid var(--line,#E3E9EE);text-align:right;white-space:nowrap}.cmp-t th:first-child,.cmp-t td:first-child{text-align:left;white-space:normal;min-width:160px}' +
+    '.cmp-t thead th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5B6874)}.cmp-t td small{display:block;font-size:.7rem;color:var(--muted,#5B6874);margin-left:16px}.cmp-r.cmp-l1 td{font-weight:800;background:var(--sunk,#EEF2F5)}.cmp-r.cmp-l2 td{font-weight:700}.cmp-l2 td:first-child{padding-left:22px}.cmp-l3 td:first-child{padding-left:38px}.cmp-r.cmp-p{cursor:pointer}' +
+    '.cmp-tg{display:inline-block;width:16px;color:var(--muted,#5B6874)}.cmp-neg{color:#B3261E}.cmp-pos{color:#1C7A4E}.cmp-tag{display:inline-block;padding:2px 7px;border-radius:999px;font-size:.7rem;font-weight:800;background:#E3F2EA;color:#1C7A4E}.cmp-s{background:#FBE9E7;color:#B3261E}@media(max-width:560px){.cmp-pc{display:none}.cmp-t th:last-child{display:none}.cmp-t{min-width:440px}}@media print{.cmp-f,.cmp-bt{display:none!important}}</style>';
+  function opciones(R, ys) { const o = (v, l, s) => '<option value="' + esc(v) + '"' + (v === s ? " selected" : "") + ">" + esc(l) + "</option>"; return { y: ys, p: o("", "Todos", S.prov) + R.provs.map(p => o(p, p, S.prov)).join(""), m: o("", "Todas", S.marca) + R.marcas.map(m => o(m, m === SM ? "Sin marca" : tc(m), S.marca)).join("") }; }
+  function nota(R) { const per = R.modo === "anio" ? "año completo" : "mismo período: ventas del 1 ene al " + R.corte.d + "-" + String(R.corte.m).padStart(2, "0") + " de ambos años; compras por mes completo (ene–" + (R.cFin ? MES[R.cFin - 1] : "—") + ", el informe de compras es mensual)";
+    const par = R.parcial.length ? " · Meses de compras parciales en el informe: " + R.parcial.map(ym => MES[ym % 100 - 1] + "-" + Math.floor(ym / 100)).join(", ") + " (el informe de Defontana los cubre solo en parte)." : "";
+    return "Comparación " + per + "." + par + (R.sinBod ? " Algunas compras no traen bodega y quedan fuera de este negocio." : ""); }
+  function filtrosTxt(R) { return "Negocio: " + (R.canal === "t" ? "tienda" : R.canal === "d" ? "distribuidora" : "total") + " · Proveedor: " + (S.prov || "Todos") + " · Marca: " + (S.marca ? (S.marca === SM ? "Sin marca" : tc(S.marca)) : "Todas") + (S.busca ? " · Producto: «" + S.busca + "»" : ""); }
+  function calcular() { const c = ctx(); if (!c) return null; const ys = aniosDe(c.B, c.C); if (ys.length < 2) return { c, ys, R: null };
+    const cy = Number(String(c.B.corte || "").slice(0, 4)) || ys[0]; if (!ys.includes(S.y2)) S.y2 = ys.includes(cy) ? cy : ys[0]; if (!ys.includes(S.y1) || S.y1 >= S.y2) S.y1 = ys.filter(y => y < S.y2)[0] || ys[ys.length - 1];
+    return { c, ys, R: construir(c.B, c.info, c.C, { y1: S.y1, y2: S.y2, canal: c.canal, log: c.log, modo: S.modo, prov: S.prov, marca: S.marca, busca: S.busca }) }; }
+  function pintar(card) { const box = card.querySelector(".cmp-b"); if (!S.open) { box.innerHTML = ""; return; }
+    let K; try { K = calcular(); } catch (e) { box.innerHTML = '<p class="muted">No se pudo calcular el comparativo: ' + esc(String(e && e.message || e)) + "</p>"; return; }
+    if (!K) return; if (!K.R) { box.innerHTML = '<p class="muted">El comparativo necesita datos de dos años distintos (ventas o compras): hoy solo hay ' + esc(K.ys.join(", ") || "un año") + ".</p>"; return; }
+    const R = K.R; CT = { R, K }; if (S.prov && !R.provs.includes(S.prov)) { S.prov = ""; return pintar(card); } if (S.marca && !R.marcas.includes(S.marca)) { S.marca = ""; return pintar(card); }
+    const op = opciones(R, K.ys), foco = document.activeElement && document.activeElement.id, selOp = (arr, y) => K.ys.map(v => '<option value="' + v + '"' + (v === y ? " selected" : "") + ">" + v + "</option>").join("");
+    box.innerHTML = '<div class="cmp-f"><label>Año base<select id="cmpY1">' + selOp(op.y, R.y1) + '</select></label><label>Año a comparar<select id="cmpY2">' + selOp(op.y, R.y2) + '</select></label>' +
+      '<label>Período<span class="cmp-u" id="cmpModo"><button type="button" data-v="mismo" aria-pressed="' + (S.modo === "mismo") + '">Mismo período</button><button type="button" data-v="anio" aria-pressed="' + (S.modo === "anio") + '">Año completo</button></span></label>' +
+      (R.log ? "" : '<label>Medida<span class="cmp-u" id="cmpMed"><button type="button" data-v="v" aria-pressed="' + (S.m === "v") + '">$ neto</button><button type="button" data-v="q" aria-pressed="' + (S.m === "q") + '">Unidades</button></span></label>') +
+      '<label>Proveedor<select id="cmpProv">' + op.p + '</select></label><label>Marca<select id="cmpMarca">' + op.m + '</select></label><label>Producto<input id="cmpBusca" type="search" placeholder="Nombre o código" value="' + esc(S.busca) + '"></label></div>' +
+      '<p class="muted" style="font-size:.78rem;margin:0 0 4px">' + esc(nota(R)) + "</p>" + tabla(R, "compras") + tabla(R, "ventas");
+    if (foco === "cmpBusca") { const i = box.querySelector("#cmpBusca"); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } }
+  function montar() { const bx = document.getElementById("biBox"), s = document.getElementById("s-inv"); if (!bx || !s || document.getElementById("biCmpCard") || !ctx()) return;
+    if (!document.getElementById("biCmpCss")) document.head.insertAdjacentHTML("beforeend", CSS);
+    const c = ctx(), ys = aniosDe(c.B, c.C), y2 = ys[0], card = document.createElement("div"); card.className = "card bi-ancho cmp-c"; card.id = "biCmpCard";
+    card.innerHTML = '<div class="cmp-top"><div><h2>Comparativo entre años</h2><p class="muted" style="margin:0;font-size:.82rem">Compras y ventas ' + (ys.length > 1 ? ys[1] + " vs " + ys[0] : "por año") + ' por proveedor, marca y producto' + (c.log ? " (unidades)" : "") + '.</p></div><button type="button" class="btn" id="cmpAbre" aria-expanded="' + S.open + '">' + (S.open ? "Cerrar comparativo" : "Abrir comparativo") + '</button></div><div class="cmp-b"></div>';
+    const prim = bx.querySelector(":scope > .card"); if (prim) prim.after(card); else bx.prepend(card);
+    card.addEventListener("click", e => { const t = e.target.closest("button,tr.cmp-p"); if (!t) return;
+      if (t.id === "cmpAbre") { S.open = !S.open; guarda(); t.textContent = S.open ? "Cerrar comparativo" : "Abrir comparativo"; t.setAttribute("aria-expanded", S.open); pintar(card); return; }
+      if (t.matches("tr.cmp-p")) { const k = t.dataset.k; AB.has(k) ? AB.delete(k) : AB.add(k); pintar(card); return; }
+      const a = t.dataset.a, v = t.dataset.v; if (a === "abrir" || a === "cerrar") { (function rec(ns) { ns.forEach(n => { if (n.h && n.h.length) { a === "abrir" ? AB.add(n.k) : AB.delete(n.k); rec(n.h); } }); })(CT.R[t.dataset.s].top); pintar(card); return; }
+      if (a === "xls") { try { bajarExcel(CT.R, t.dataset.s, filtrosTxt(CT.R)); } catch (er) { alert("No se pudo generar el Excel: " + er.message); } return; }
+      if (t.closest("#cmpModo") && v) { S.modo = v; guarda(); pintar(card); return; } if (t.closest("#cmpMed") && v) { S.m = v; guarda(); pintar(card); return; } });
+    card.addEventListener("change", e => { const t = e.target; if (t.id === "cmpY1") S.y1 = Number(t.value); else if (t.id === "cmpY2") S.y2 = Number(t.value); else if (t.id === "cmpProv") { S.prov = t.value; S.marca = ""; } else if (t.id === "cmpMarca") S.marca = t.value; else return; pintar(card); });
+    card.addEventListener("input", e => { if (e.target.id === "cmpBusca") { S.busca = e.target.value; pintar(card); } });
+    pintar(card); }
+  let pend = false; const tic = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; try { montar(); } catch (e) {} }); };
+  new MutationObserver(tic).observe(document.body, { childList: true, subtree: true }); tic();
+  window.hwfBiCmp = { construir, aniosDe, filasExcel, libro, bajarExcel, estado: () => S, montar };
 })();
 </script>
 </body>
