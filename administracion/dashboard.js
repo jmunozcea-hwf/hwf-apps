@@ -416,7 +416,36 @@ const CSS_V = `
 #hwfd.hd-mv .hd-mc{grid-template-columns:6.4rem minmax(0,1fr) 3.4rem}
 @media (min-width:1200px){#hwfd.hd-mv .hd-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
 `;
-const CSSF = () => U(pref(CSS)) + CSS_RAW + U(CSS_M) + U(CSS_V);
+/* ===== tarjetas con desplazamiento interno y vista ampliada (19-12-2026, pedido de gerencia) ===== */
+const SX_IDS = ["hd-bRank", "hd-bVend", "hd-bMar", "hd-bCob", "hd-bSin"], SX_SEL = SX_IDS.map(i => "#" + i).join(",") + ",.hd-xc .hd-xb";
+const CSS_S = `
+${SX_IDS.map(i => "#hwfd #" + i).join(",")},#hwfd .hd-xc .hd-xb{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bd2) transparent}
+#hwfd .hd-xc .hd-xb{max-height:26rem}
+#hwfd .hd-sx.hd-sb{-webkit-mask-image:linear-gradient(#000 calc(100% - 1.7rem),transparent);mask-image:linear-gradient(#000 calc(100% - 1.7rem),transparent)}
+#hwfd .hd-sx.hd-sa{-webkit-mask-image:linear-gradient(transparent,#000 1.5rem);mask-image:linear-gradient(transparent,#000 1.5rem)}
+#hwfd .hd-sx.hd-sa.hd-sb{-webkit-mask-image:linear-gradient(transparent,#000 1.5rem,#000 calc(100% - 1.7rem),transparent);mask-image:linear-gradient(transparent,#000 1.5rem,#000 calc(100% - 1.7rem),transparent)}
+#hwfd .hd-pn[data-k]:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+#hwfd .hd-ph{visibility:hidden}
+#hwfd .hd-ampl{position:fixed;inset:0;z-index:15;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:clamp(8px,3vh,32px) clamp(8px,3vw,40px);background:rgba(2,10,16,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);overscroll-behavior:contain}
+#hwfd .hd-ampd{--u:clamp(14px,1vw,17px);position:relative;display:flex;flex-direction:column;width:min(1000px,100%);max-height:100%;border-radius:.9rem;box-shadow:var(--sh);outline:0}
+#hwfd .hd-ampd>.hd-pn{flex:0 1 auto!important;min-height:0;width:100%;background:var(--bg2);overflow:hidden}
+#hwfd .hd-ampd>.hd-pn h3{padding:.5rem 3.8rem .4rem .9rem;min-height:3.3rem;flex:none;white-space:normal;flex-wrap:wrap;overflow:visible}
+#hwfd .hd-ampd .hd-bd,${SX_IDS.map(i => "#hwfd .hd-ampd #" + i).join(",")},#hwfd .hd-ampd .hd-xc .hd-xb{flex:1 1 auto;min-height:0;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-bottom:.9rem}
+#hwfd .hd-ampd #hd-bVend .hd-row{flex:none;max-height:none;min-height:1.9rem}
+#hwfd .hd-ampd #hd-bDia{flex:none;height:min(58vh,420px);overflow:hidden}#hwfd .hd-ampd #hd-bHeat{flex:none;height:min(52vh,360px);overflow:hidden}
+#hwfd .hd-ampx{position:absolute;top:.5rem;right:.6rem;z-index:3;width:2.2rem;height:2.2rem;min-width:36px;min-height:36px;border-radius:50%;border:1px solid var(--bd2);background:var(--pn-s);color:var(--tx);font:inherit;font-size:1.05rem;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+#hwfd .hd-ampx:hover{background:var(--t);color:#04202e}
+@media (max-width:1199px){
+#hwfd ${SX_IDS.map(i => "#" + i).join(",#hwfd ")}{max-height:min(52vh,340px);overscroll-behavior:auto}
+#hwfd .hd-xc .hd-xb{max-height:min(66vh,460px);overscroll-behavior:auto}
+#hwfd .hd-ampd ${SX_IDS.map(i => "#" + i).join(",#hwfd .hd-ampd ")},#hwfd .hd-ampd .hd-xc .hd-xb{max-height:none;overscroll-behavior:contain}
+#hwfd.hd-amp-on .hd-app{overflow:hidden}
+#hwfd .hd-ampd{--u:14px;width:100%}
+#hwfd .hd-ampx{width:44px;height:44px;top:6px}
+#hwfd .hd-ampd>.hd-pn h3{min-height:56px;padding-right:62px}
+}
+`;
+const CSSF = () => U(pref(CSS)) + CSS_RAW + U(CSS_M) + U(CSS_V) + U(CSS_S);
 /* ================= estructura ================= */
 /* ================= tarjetas adicionales (Fase 2, 18-12-2026): fila «Más indicadores» bajo el panel (escritorio: se baja con la rueda o «Más ↓»; teléfono: siguen a las demás tarjetas) ================= */
 const XC = [
@@ -488,7 +517,8 @@ function ring(a, b, col, txt) { const r = 17, C = 2 * Math.PI * r, id = "hr" + (
   <circle cx="22" cy="22" r="${r}" fill="none" stroke="url(#${id})" stroke-width="5" stroke-linecap="round" stroke-dasharray="${A * C} ${C}" transform="rotate(-90 22 22)" style="filter:drop-shadow(0 0 3px ${col})"/><text x="22" y="25" text-anchor="middle" class="ring-t">${txt}</text></svg>`; }
 const root = () => $("hwfd");
 function inner(bd) { const cs = getComputedStyle(bd); return [bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bd.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)]; }
-function fitN(bd, rem, res = 0, mob = 8) { if (MOB()) return mob; const rp = parseFloat(getComputedStyle(root()).fontSize); return Math.max(2, Math.floor(inner(bd)[1] / rp / rem - res / rem)); }
+/* 19-12-2026 (pedido de gerencia): las listas ya NO se cortan en «y N más…»; se dibujan completas (tope de seguridad) y la tarjeta se desplaza por dentro (ver CSS_S y marcaSx). */
+function fitN(bd, rem, res = 0, mob = 8) { return 600; }
 const setH = (el, h) => { if (el) el.innerHTML = U(h); };
 const vacio = t => `<div class="hd-vacio">${esc(t)}</div>`;
 /* ================= render ================= */
@@ -534,7 +564,7 @@ function render(anim) {
   else {
   const rk = A.loc.filter(g => g.v > 0).sort((a, b) => b.v - a.v), bR = $("hd-bRank"); bR.innerHTML = ""; const nR = fitN(bR, 1.45, 0, 12), top = rk.slice(0, nR), mx = top[0] ? top[0].v : 1;
   setH(bR, top.length ? top.map(g => { const c = clsCom(g), p = pct(g.v, g.pv); return `<div class="hd-row hd-rk ${S.c === g.gk ? "sel" : S.c != null ? "dim" : ""}" data-gk="${g.gk}"><span class="hd-nm">${esc(g.lb)}</span><div class="hd-tr" style="--c:var(--${c})"><i style="width:${g.v / mx * 100}%"></i></div><span class="hd-v">${mm(g.v)}</span><span class="hd-d ${c}">${c === "nd" ? "–" : sg(p)}</span></div>`; }).join("") : vacio("Sin ventas en comunas ubicadas"));
-  $("eRank").textContent = top.length + " de " + rk.length + " con venta";
+  $("eRank").textContent = rk.length + " con venta";
   }
   dailyChart(A); $("eDia").textContent = tag; heat(A); $("eHeat").textContent = ymTxt(A.ym);
   /* vendedores */
@@ -562,6 +592,7 @@ function render(anim) {
   extras(A);
   overlays(A); drawMap(anim); legend(A);
   $("hd-chipF").classList.toggle("on", S.c != null); if (S.c != null) $("hd-chipT").textContent = "Comuna: " + sel;
+  marcaSxTodo();
 }
 /* ================= alcance «Tienda» y «Total»: la tienda y la distribuidora son canales complementarios que se suman (Total = distribuidora + tienda) ================= */
 /* monto por día: en millones si pasa de 1 MM; si no, en miles (la tienda vende menos por día) */
@@ -888,6 +919,59 @@ async function bajarPdf() { const b = $("hd-btnPdf"); if (!b || b.disabled) retu
 /* ================= apertura, eventos ================= */
 let RZ = null, CLK = 0, KEY = null;
 function setC(gk) { ST.c = ST.c === gk ? null : gk; render(false); }
+/* ================= tarjetas: desplazamiento interno y vista ampliada (19-12-2026) =================
+   (1) Las tarjetas con listas (Ranking, Vendedores, Proveedores, Cobranza, Comunas sin compra, «Más indicadores») se desplazan DENTRO de la tarjeta (rueda y arrastre táctil); una sombra suave en el borde avisa que hay más (clases hd-sa / hd-sb).
+       Escritorio: el gesto se queda en la tarjeta; teléfono: al llegar al borde el gesto sigue con la página (overscroll-behavior:auto).
+   (2) Doble clic (escritorio) / doble toque (teléfono) sobre una tarjeta (menos el mapa, que conserva su zoom) la pasa a una ventana ampliada con TODO su contenido: se MUEVE la tarjeta real (no una copia), así sigue viva
+       (filtros, botones y gráficos, que se redibujan al tamaño nuevo) y un marcador deja su lugar. Cierra con Esc, clic fuera, ✕ o doble clic/toque de nuevo; role="dialog", aria-modal, foco al abrir y de vuelta al cerrar, Tab dentro.
+       Los controles (botones, selectores, enlaces, interruptores) no abren la vista. Mismos datos y alcance: ninguna cuenta nueva. */
+const TARJ_SEL = ".hd-pn[data-k]:not([data-k=mapa])", CTRL = "button,a,select,input,textarea,label,summary,[role=button],.hd-seg,.hd-sm,.hd-xlink,.hd-ampx";
+let AMP = null;   /* { card, ph, ov, prev, t0 } mientras hay una tarjeta ampliada */
+function marcaSx(el) { if (!el) return; const sa = el.scrollTop > 2, sb = el.scrollTop + el.clientHeight < el.scrollHeight - 2; el.classList.toggle("hd-sa", sa); el.classList.toggle("hd-sb", sb); }
+function marcaSxTodo() { const R = root(); if (!R) return; R.querySelectorAll(".hd-sx").forEach(marcaSx); }
+function tituloTarjeta(card) { const h = card.querySelector("h3"); if (!h) return "Tarjeta"; const t = [...h.childNodes].filter(n => n.nodeType === 3 || (n.tagName === "SPAN" && !n.classList.contains("hd-sm"))).map(n => n.textContent).join(" ").trim(); return t || "Tarjeta"; }
+function ampliar(card) {
+  const R = root(); if (!R || AMP || !card) return;
+  const cs = getComputedStyle(card), rc = card.getBoundingClientRect(), ph = document.createElement("div");
+  ph.className = "hd-ph"; ph.setAttribute("aria-hidden", "true"); ph.style.cssText = "flex:none;height:" + Math.round(rc.height) + "px;order:" + cs.order + ";grid-column:" + cs.gridColumn;
+  card.parentNode.insertBefore(ph, card);
+  const ov = document.createElement("div"); ov.id = "hd-ampl"; ov.className = "hd-ampl";
+  const dg = document.createElement("div"); dg.className = "hd-ampd"; dg.setAttribute("role", "dialog"); dg.setAttribute("aria-modal", "true"); dg.setAttribute("aria-label", tituloTarjeta(card) + " · vista ampliada"); dg.tabIndex = -1;
+  const x = document.createElement("button"); x.type = "button"; x.className = "hd-ampx"; x.textContent = "✕"; x.setAttribute("aria-label", "Cerrar la vista ampliada"); x.title = "Cerrar (Esc)";
+  dg.appendChild(card); dg.appendChild(x); ov.appendChild(dg); R.appendChild(ov); R.classList.add("hd-amp-on");
+  AMP = { card, ph, ov, prev: document.activeElement, t0: Date.now() };
+  ov.addEventListener("wheel", e => { if (!e.target.closest(".hd-bd")) e.preventDefault(); }, { passive: false });   /* escritorio: la rueda fuera de la lista no mueve la pantalla de atrás */
+  ov.addEventListener("keydown", e => { if (e.key !== "Tab") return; const f = [...dg.querySelectorAll("button,a[href],select,input,[tabindex]")].filter(n => n.tabIndex >= 0 && n.offsetParent !== null && !n.disabled);
+    if (!f.length) { e.preventDefault(); dg.focus(); return; } const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); } });
+  try { dg.focus({ preventScroll: true }); } catch (e) {}
+  render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo);
+}
+function cerrarAmpl() {
+  if (!AMP) return; const { card, ph, ov, prev } = AMP; AMP = null; const R = root();
+  if (ph.parentNode) ph.parentNode.replaceChild(card, ph); ov.remove(); if (R) R.classList.remove("hd-amp-on");
+  if (R) { render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo); }
+  const f = prev && prev !== document.body && document.contains(prev) ? prev : card; try { f.focus({ preventScroll: true }); } catch (e) {}
+}
+function enlazaTarjetas(R) {
+  R.querySelectorAll(SX_SEL).forEach(el => { el.classList.add("hd-sx"); el.addEventListener("scroll", () => marcaSx(el), { passive: true }); });
+  R.querySelectorAll(TARJ_SEL).forEach(c => { c.tabIndex = 0; const h = c.querySelector("h3"); if (h) h.title = "Doble clic (o doble toque) para ampliar"; });
+  const recien = () => AMP && Date.now() - AMP.t0 < 450;   /* el mismo doble clic/toque que abre no debe cerrar enseguida */
+  let ult = 0;   /* última apertura/cierre por gesto: el doble clic llega por dos vías (clic con detail 2 y «dblclick») y el doble toque por pointerup; solo vale la primera (llegan con pocos ms de diferencia) */
+  const accion = e => { if (Date.now() - ult < 300) return;
+    if (AMP) { if (!recien() && e.target.closest(".hd-ampd") && !e.target.closest(CTRL)) { ult = Date.now(); cerrarAmpl(); } return; }
+    const c = e.target.closest(TARJ_SEL); if (!c || !R.contains(c) || e.target.closest(CTRL)) return; ult = Date.now(); ampliar(c); };
+  R.addEventListener("dblclick", accion);
+  /* sobre una fila filtrable el primer clic redibuja la tarjeta y el navegador ya no manda «dblclick»: el segundo clic (detail 2) lo cubre */
+  R.addEventListener("click", e => { if (e.detail === 2) accion(e); }, true);   /* en captura: el clic de la fila redibuja y dejaría el objetivo suelto */
+  let t1 = null, d0 = null;
+  R.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") d0 = [e.clientX, e.clientY]; });
+  R.addEventListener("pointerup", e => { if (e.pointerType === "mouse" || !d0) return; const mov = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (mov > 10) { t1 = null; return; }
+    const ahora = Date.now();
+    if (t1 && ahora - t1.t < 380 && Math.hypot(e.clientX - t1.x, e.clientY - t1.y) < 28) { t1 = null; accion(e); } else t1 = { t: ahora, x: e.clientX, y: e.clientY }; });
+  R.addEventListener("click", e => { if (!AMP) return; if (e.target.closest(".hd-ampx")) return cerrarAmpl(); if (e.target.id === "hd-ampl" && !recien()) cerrarAmpl(); });
+  R.addEventListener("keydown", e => { if (AMP || e.key !== "Enter" || !e.target.matches || !e.target.matches(TARJ_SEL)) return; e.preventDefault(); ampliar(e.target); });
+}
 function enlazar(R) {
   R.addEventListener("click", e => {
     if (MOB()) { if (!mapaFull() && e.target.closest(".hd-mp .hd-bd,#hd-mapOpen")) return mapaFull(true);
@@ -1011,7 +1095,7 @@ function abrir(onClose) {
   [...$("hd-segSc").children].forEach(x => { x.setAttribute("aria-pressed", x.dataset.sc === ST.sc); if (x.dataset.sc !== "dist" && !P.hayT) { x.disabled = true; x.title = "Esta app no trae ventas de la tienda"; } });
   const vi = P.V.map((n, i) => i).filter(i => i !== P.tv && P.V[i]); $("hd-selVend").innerHTML = `<option value="-1">Todos los vendedores</option>` + vi.map(i => `<option value="${i}">${esc(P.V[i])}</option>`).join(""); ST.v = -1; ST.c = null; ST.view = "full"; VW = { cx: PX(-72.3), cy: PY(-36), h: 830 };
   if (MV()) { const ow = P.V.indexOf(HV().vendedor()), oi = ow >= 0 ? ow : vi.length ? vi[0] : -1; $("hd-selVend").innerHTML = oi >= 0 ? `<option value="${oi}">${esc(P.V[oi])}</option>` : ""; $("hd-selVend").value = String(oi); $("hd-selVend").disabled = true; ST.v = oi; }   /* vendedor fijo: solo lo suyo */
-  enlazar(R); KEY = e => { if (e.key !== "Escape") return; if ($("hd-modal")) return $("hd-modal").remove(); if (mapaFull()) return mapaFull(false); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
+  enlazar(R); enlazaTarjetas(R); KEY = e => { if (e.key !== "Escape") return; if ($("hd-modal")) return $("hd-modal").remove(); if (AMP) return cerrarAmpl(); if (mapaFull()) return mapaFull(false); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
   RZ = new ResizeObserver(() => {
     /* teléfono: el navegador sube y baja su barra de direcciones MIENTRAS el dedo desplaza (cambia solo el alto). Redibujar todas las tarjetas en ese momento interrumpe el desplazamiento táctil
        (18-12-2026, «estas tarjetas no se puede hacer scroll»): solo se redibuja si cambió el ANCHO (o el mapa está en pantalla completa, que sí usa el alto). */
@@ -1019,7 +1103,7 @@ function abrir(onClose) {
     clearTimeout(RZ._t); RZ._t = setTimeout(() => render(false), 120); }); RZ.observe(R);
   ticker(); requestAnimationFrame(() => render(true)); return true;
 }
-function cerrar() { const R = root(); if (!R) return; if (RZ) RZ.disconnect(); clearInterval(CLK); document.removeEventListener("keydown", KEY); R.remove(); const s = $("hwfdCss"); if (s) s.remove(); const f = hwfDash._cierra; hwfDash._cierra = null; if (typeof f === "function") f(); }
-const hwfDash = { mapa: mapaFull, movil: MOB, modoVentas: MV, zoom: () => ({ VW: Object.assign({}, VW), view: ST.view, ov: $("hd-ovL") ? $("hd-ovL").style.display : "" }), abrir, pdf: pdfVista, cerrar, abierto: () => !!root(), estado: () => ({ ST, A: LAST, PR }), umbral: () => UMBRAL_MIN, tabla: () => COM, geo, nk, refrescar: () => { PR = null; if (preparar()) render(false); } };
+function cerrar() { const R = root(); if (!R) return; AMP = null; if (RZ) RZ.disconnect(); clearInterval(CLK); document.removeEventListener("keydown", KEY); R.remove(); const s = $("hwfdCss"); if (s) s.remove(); const f = hwfDash._cierra; hwfDash._cierra = null; if (typeof f === "function") f(); }
+const hwfDash = { ampliada: () => !!AMP, ampliar: k => { const c = root() && root().querySelector('[data-k="' + k + '"]'); if (c && c.matches(TARJ_SEL)) ampliar(c); return !!AMP; }, cerrarAmpliada: cerrarAmpl, mapa: mapaFull, movil: MOB, modoVentas: MV, zoom: () => ({ VW: Object.assign({}, VW), view: ST.view, ov: $("hd-ovL") ? $("hd-ovL").style.display : "" }), abrir, pdf: pdfVista, cerrar, abierto: () => !!root(), estado: () => ({ ST, A: LAST, PR }), umbral: () => UMBRAL_MIN, tabla: () => COM, geo, nk, refrescar: () => { PR = null; if (preparar()) render(false); } };
 window.hwfDash = hwfDash;
 })();
