@@ -7,7 +7,7 @@
    y quién cambió, historial y Excel.
    ETAPA 3 (19-12-2026): botón «Enviar por correo» (acción ocEnviar del script: PDF + Excel al proveedor, con confirmación previa, opId idempotente,
    cola local sin conexión que no duplica envíos y reconsulta del estado antes de reintentar) y botón WhatsApp (abre wa.me con el texto de la orden,
-   solo si el proveedor tiene WhatsApp en su ficha). NO cruza con las recepciones del Mayor ni calcula indicadores (etapas 4 y 5): quedan «próximamente».
+   solo si el proveedor tiene WhatsApp en su ficha). El cruce con el Mayor y los indicadores se ven en «Cruce con el Mayor» (etapa 4c, solo lectura).
    ETAPA 3b (19-12-2026): editor «Contactos del proveedor» (correo(s) y WhatsApp de TODOS los proveedores, ocGuardar tipo «proveedor»): lista con buscador, valida formato,
    varios correos, quién y cuándo los cambió; se abre desde la lista, el editor de la orden, el detalle de la orden y la confirmación de «Enviar» (atajo «Agregar correo del proveedor»).
    Misma cola con opId, versión por ficha y conflictos visibles que las órdenes. Los contactos viven solo en el servidor: nunca van en este código.
@@ -148,7 +148,7 @@ async function cargar() {
   if (neg) { ST.bloqueo = neg.error || "Sin permiso."; DAT = null; LEER = null; indexar(); try { localStorage.removeItem(LK.datos); localStorage.removeItem(LK.leer); } catch (e) {} refrescar(); return; }
   ST.bloqueo = "";
   if (a && a.ok && Array.isArray(a.productos)) { DAT = a; lsS(LK.datos, DAT); indexar(); } else ST.err = (a && /desconocid/i.test(String(a.error || ""))) ? "El script de Google aún no tiene las órdenes de compra (se actualiza solo dentro de la hora)." : (a && a.error) || "No se pudieron leer los datos de productos.";
-  if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo }; lsS(LK.leer, LEER); }
+  if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo, cruce: b.cruce || null, indicadores: b.indicadores || null, recepAl: b.recepAl || "", baseV: b.baseV || "", cruceEstado: b.cruceEstado || "" }; lsS(LK.leer, LEER); }
   ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar();
 }
 /* ================= vista ================= */
@@ -190,6 +190,12 @@ const CSS = `#ocApp{min-width:0;color:inherit}#ocApp *{box-sizing:border-box}
 #ocApp .oc-stk{position:sticky;top:0;z-index:6;background:var(--surface,#fff);border:1.5px solid var(--navy,#0B3146);border-radius:12px;padding:6px 10px;margin:6px 0 8px;box-shadow:0 3px 8px rgba(0,0,0,.12);min-width:0}
 #ocApp .oc-stk .r1{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;font-size:.76rem;color:var(--muted,#5B6874)}#ocApp .oc-stk .r1 .fa{color:#8A5300;font-weight:800}#ocApp .oc-stk .r1 .fo{color:#1C7A4E;font-weight:800}
 #ocApp .oc-stk .r2{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;font-size:.84rem;margin-top:2px}#ocApp .oc-stk .r2 span{min-width:0;white-space:nowrap}#ocApp .oc-stk .r2 b{font-variant-numeric:tabular-nums}
+#ocApp h4{margin:10px 0 4px;font-size:.88rem}#ocApp .oc-mal{color:#B42318}
+#ocApp .oc-est.ok{background:#E3F4EA;color:#1C7A4E}#ocApp .oc-est.pa{background:#FFF1DC;color:#8A5300}#ocApp .oc-est.es{background:#EEEAF8;color:#4B3D8F}#ocApp .oc-est.en{background:#E8F0F6;color:#1F5673}#ocApp .oc-est.dm{background:#E0F2F2;color:#0F6E73}#ocApp .oc-est.ce{background:#E3F4EA;color:#1C7A4E}#ocApp .oc-est.cf{background:#FFF1DC;color:#8A5300}
+#ocApp .oc-nv{display:inline-block;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:999px;background:#E8F0F6;color:#1F5673}
+#ocApp details.oc-cx{border:1px solid var(--line,#DAE1E7);border-left:5px solid var(--c,#9AA7B2);border-radius:14px;background:var(--surface,#fff);margin:7px 0;min-width:0}#ocApp details.oc-cx>summary{list-style:none;cursor:pointer;padding:10px 12px;min-height:44px}#ocApp details.oc-cx>summary::-webkit-details-marker{display:none}
+#ocApp details.oc-cx>summary:focus-visible{outline:3px solid #F0A818;outline-offset:2px;border-radius:10px}#ocApp .oc-cxi,#ocApp .oc-cxd{padding:0 12px 12px;min-width:0}#ocApp .oc-cxd{border-top:1px solid var(--line,#E3E9EE);padding-top:6px}
+#ocApp details.oc-cx.ok,#ocApp details.oc-cx.ce{--c:#1C7A4E}#ocApp details.oc-cx.pa,#ocApp details.oc-cx.cf{--c:#B07810}#ocApp details.oc-cx.at{--c:#B42318}#ocApp details.oc-cx.es{--c:#6B5CA5}#ocApp details.oc-cx.en{--c:#1F5673}#ocApp details.oc-cx.dm{--c:#0F6E73}
 @media (max-width:420px){#ocApp .oc-acc .oc-b{flex:1 1 auto}}`;
 function css() { if (document.getElementById("ocCss")) return; const s = document.createElement("style"); s.id = "ocCss"; s.textContent = CSS; document.head.appendChild(s); }
 function textoEstado() {
@@ -201,7 +207,7 @@ function textoEstado() {
   if (!p.length) { const a = DAT && DAT.actualizado || {}; p.push("Todo guardado." + (a.ventas ? " Datos de productos al " + dmyh(a.ventas) + "." : "")); }
   return p.join(" ");
 }
-const hTop = () => PROVMODO ? hTopProv() : `<div class="oc-top"><h2>Órdenes de compra</h2><div class="oc-acc"><button type="button" class="oc-b p" data-oc="nueva">+ Nueva orden</button><button type="button" class="oc-b" data-oc="ct-lista">Contactos de proveedores</button><button type="button" class="oc-b" data-oc="act">↻ Actualizar</button><button type="button" class="oc-b" data-oc="xls-lista">⬇ Excel</button></div></div><p class="oc-sub" id="ocEst" role="status" aria-live="polite">${esc(textoEstado())}</p>`;
+const hTop = () => PROVMODO ? hTopProv() : `<div class="oc-top"><h2>Órdenes de compra</h2><div class="oc-acc"><button type="button" class="oc-b p" data-oc="nueva">+ Nueva orden</button><button type="button" class="oc-b" data-oc="ct-lista">Contactos de proveedores</button><button type="button" class="oc-b" data-oc="cruce">Cruce con el Mayor</button><button type="button" class="oc-b" data-oc="act">↻ Actualizar</button><button type="button" class="oc-b" data-oc="xls-lista">⬇ Excel</button></div></div><p class="oc-sub" id="ocEst" role="status" aria-live="polite">${esc(textoEstado())}</p>`;
 function hNombre() {
   if (POR()) return "";
   return `<div class="oc-av" id="ocNombre"><b>¿Quién usa este equipo?</b> ${PROVMODO ? "Cada cambio de contactos guarda quién lo hizo." : "Cada orden guarda quién la creó y quién la cambió."} Escribe tu nombre una sola vez.
@@ -250,7 +256,7 @@ function vLista() {
     h += `<button type="button" class="oc-card ${clase}" data-oc="ver" data-id="${esc(o.id)}"><div class="oc-r1"><b>${esc(o.d.num || "Sin número aún")} · ${esc(o.d.prov)}</b><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}${envPend(o.id) ? " · correo pendiente" : ""}</span></div>
       <div class="oc-r2">Orden ${dmy(o.d.fecha)} · prometida ${dmy(o.d.prometida)} · ${esc(o.d.destino === "tienda" ? "tienda" : "distribuidora")}${lleg ? " · " + esc(lleg) : ""}</div>
       <div class="oc-r2">${t.lineas} línea(s) · ${fn(t.unid)} u · neto ${fm(t.neto)}${t.ref ? " (con costo referencial)" : ""} · creada por ${esc(o.creadoPor || "—")}${o.por && o.por !== o.creadoPor ? " · cambió " + esc(o.por) : ""}</div></button>`; });
-  return h + PRO("Próximamente: el cruce con las recepciones (porcentaje recibido, plazo y fill rate de cada proveedor).");
+  return h;
 }
 /* ---------- detalle ---------- */
 function histHtml(o) {
@@ -284,7 +290,7 @@ function vDetalle() {
     <div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedidas</th><th class="n">Precio neto</th><th class="n">Neto línea</th></tr></thead><tbody>${filas}</tbody></table></div>
     <div class="oc-tot"><span>Neto <b>${fm(t.neto)}</b></span><span>IVA ${Math.round(IVA() * 100)} % <b>${fm(t.iva)}</b></span><span>Total <b>${fm(t.total)}</b></span></div>
     ${faltaPrecio(d) ? `<div class="oc-av">Faltan precios pactados en ${faltaPrecio(d)} línea(s). Puedes guardar el borrador así, pero no se puede marcar como enviada hasta completarlos.</div>` : ""}${t.ref ? `<p class="oc-sub">${t.ref} línea(s) sin precio pactado usan el último costo de compra (costo referencial).</p>` : ""}${t.sin ? `<p class="oc-sub">${t.sin} línea(s) sin precio ni costo conocido no suman al total.</p>` : ""}
-    ${PRO("Próximamente: unidades recibidas y pendientes de cada línea (cruce con las partes de entrada del Mayor). «A tiempo» = llegada hasta 1 día hábil después de la fecha prometida.")}
+    ${crBloqueDetalle(o)}
     <div class="oc-acc">${e === "borrador" ? hacer("editar", "Editar") + hacer("enviada", "Marcar como enviada") + hacer("eliminar", "Eliminar borrador", "r") : ""}${e === "enviada" ? hacer("editar", "Editar (con motivo)") + hacer("cerrar", "Cerrar con faltante") + hacer("anular", "Anular", "r") : ""}${e === "cerrada" ? hacer("reabrir", "Reabrir") : ""}${hacer("xls-oc", "⬇ Excel")}${hacer("ct-oc", "Contactos del proveedor")}
       ${e === "borrador" || e === "enviada" ? `<button type="button" class="oc-b ${e === "borrador" ? "p" : ""}" data-oc="correo" data-id="${esc(o.id)}"${ocupado ? " disabled" : ""}>${e === "borrador" ? "Enviar por correo" : "Reenviar por correo"}</button>${waDe(d.prov) ? hacer("wa", "WhatsApp") : ""}` : ""}</div>
     ${envEstHtml(o)}${panHtml(o)}<div class="oc-msg" id="ocMsg" role="status"></div></div>
@@ -596,7 +602,7 @@ function guardarED() {
   UI.vista = "detalle"; UI.id = ED.id; ED = null; render();
 }
 /* ---------- render ---------- */
-function vista() { return PROVMODO || UI.vista === "contactos" ? (CT ? vCtEd() : vCtLista()) : UI.vista === "editor" && ED ? vEditor() : UI.vista === "detalle" ? vDetalle() : vLista(); }
+function vista() { return PROVMODO || UI.vista === "contactos" ? (CT ? vCtEd() : vCtLista()) : UI.vista === "cruce" ? vCruce() : UI.vista === "editor" && ED ? vEditor() : UI.vista === "detalle" ? vDetalle() : vLista(); }
 function render() {
   if (!BOX) return; css(); HOY = (DAT && okF(DAT.hoy) && DAT.hoy) || hoyChile();
   const y = window.scrollY;
@@ -605,7 +611,8 @@ function render() {
   try { window.scrollTo(0, y); } catch (e) {}
 }
 const avisarEstado = () => { const e = $("ocEst"); if (e) e.textContent = textoEstado(); };
-function refrescar() { if (UI.vista === "editor" || (UI.vista === "contactos" && CT)) { avisarEstado(); return; }
+function refrescar() { if (UI.vista === "cruce" && document.activeElement && document.activeElement.id === "crQ") { avisarEstado(); pintarCr(); return; }
+  if (UI.vista === "editor" || (UI.vista === "contactos" && CT)) { avisarEstado(); return; }
   if (UI.vista === "contactos" && document.activeElement && document.activeElement.id === "ctQ") { avisarEstado(); pintarCtLista(); return; }   /* no quitar el foco del buscador */
   render(); }
 function pintar(box) {
@@ -618,6 +625,121 @@ function pintar(box) {
   const viejo = !ST.ultimaLectura || Date.now() - ST.ultimaLectura > 60 * 1000;
   if (!DAT || !LEER || viejo) cargar(); else if (COLA.length) enviar();
   if (ENV.length) envProgramar(400);
+}
+/* ---------- Cruce con el Mayor (etapa 4c, 19-12-2026): SOLO LECTURA. Usa lo que ocLeer ya trae (cruce, indicadores, recepAl, cruceEstado); no escribe nada al servidor ---------- */
+let CRQ = "", CRP = "", CRE = "", CRM = "";
+const CR = () => (LEER && LEER.cruce) || null, IND = () => (LEER && LEER.indicadores) || null;
+const ESTCR = { "recibida": ["ok", "Recibida"], "recibida parcial": ["pa", "Recibida parcial"], "atrasada": ["at", "Atrasada"], "en espera de datos": ["es", "En espera de datos"], "enviada": ["en", "Enviada, sin recepción"], "de más": ["dm", "Recibida de más"], "cerrada": ["ce", "Cerrada"], "cerrada con faltante": ["cf", "Cerrada con faltante"] };
+const ORDEN_EST = ["atrasada", "en espera de datos", "recibida parcial", "enviada", "de más", "cerrada con faltante", "recibida", "cerrada"];
+const tolQ = q => Math.max(1, q * 0.02);   /* = ocTolQ_ del script: línea completa con 98 % o a 1 unidad */
+const crPar = () => { const P = (LEER && LEER.parametros) || {}; return { aviso: Number(P.avisoPrecioPct) || 2, grac: Number(P.tolerancia) || 0, aT: Number(P.aTiempo) || 1 }; };
+const pc = n => n == null ? "—" : String(Math.round(n * 10) / 10).replace(".", ",") + " %";
+const nParte = pk => String(pk || "").split("|")[0] || "—";
+const nomP = c => (PROD[c] && PROD[c].nom) || c;
+function crFilas() {
+  const C = CR(); if (!C) return []; const q = normD(CRQ), out = [];
+  Object.keys(C.porOc || {}).forEach(id => { const x = C.porOc[id]; if (!(x.estadoG === "enviada" || x.estadoG === "cerrada")) return;
+    const marcas = [...new Set(x.lineas.map(l => marcaDeP(PROD[l.cod])))];
+    if (CRP && x.prov !== CRP) return; if (CRE && x.estado !== CRE) return; if (CRM && !marcas.includes(CRM)) return;
+    if (q && !normD([x.num, x.prov, marcas.join(" "), x.entregas.map(z => nParte(z[6]) + " " + z[2]).join(" "), x.facturas.map(f => f[0]).join(" "), x.lineas.map(l => l.cod + " " + nomP(l.cod)).join(" ")].join(" ")).includes(q)) return;
+    out.push({ id, x, marcas }); });
+  return out.sort((a, b) => (ORDEN_EST.indexOf(a.x.estado) + 1 || 99) - (ORDEN_EST.indexOf(b.x.estado) + 1 || 99) || String(a.x.p0).localeCompare(String(b.x.p0)) || String(a.x.num).localeCompare(String(b.x.num)));
+}
+function atrasoTxt(x) {
+  if (!x.vence || x.vence >= HOY || ["recibida", "cerrada", "de más", "cerrada con faltante"].includes(x.estado)) return "";
+  const n = dif(HOY, x.vence); return x.atrasada ? n + " día(s) de atraso (venció el " + dmy(x.vence) + ")" : x.enEspera ? "venció el " + dmy(x.vence) + " (el Mayor aún no lo cubre)" : "pasó la fecha prometida hace " + n + " día(s)";
+}
+function crDetalleHtml(x) {
+  const par = crPar();
+  const filas = x.lineas.map(l => { const tq = tolQ(l.q);
+    const pend = l.pend > tq ? `<b class="oc-mal">${fn(l.pend)}</b><small class="oc-mal">fuera de la tolerancia</small>` : l.pend > 0 ? `${fn(l.pend)}<small>dentro de la tolerancia (${fn(tq)} u)</small>` : "0";
+    const mas = l.deMas > tq ? `<b class="oc-mal">${fn(l.deMas)}</b><small class="oc-mal">fuera de la tolerancia</small>` : l.deMas > 0 ? `${fn(l.deMas)}<small>dentro de la tolerancia</small>` : "0";
+    const pr = l.costoRec == null ? "—" : fm(l.costoRec) + (l.difPrecioPct == null ? "" : `<small${l.avisoPrecio ? ' class="oc-mal"' : ""}>${l.difPrecioPct > 0 ? "+" : ""}${String(l.difPrecioPct).replace(".", ",")} % vs pactado${l.avisoPrecio ? " · sobre el " + par.aviso + " %" : ""}</small>`);
+    return `<tr><td>${esc(nomP(l.cod))}<small>${esc(l.cod)}</small></td><td class="n">${fn(l.q)}</td><td class="n">${fn(l.rec)}</td><td class="n">${pend}</td><td class="n">${mas}</td><td class="n">${pr}</td></tr>`; }).join("");
+  const ent = x.entregas.length ? `<ul class="oc-hi">${x.entregas.map(z => `<li><b>${dmy(z[1])}</b> · parte N° ${esc(nParte(z[6]))} · ${esc(nomP(z[2]))} · ${fn(z[3])} u · calce <span class="oc-nv">${esc(z[4] === "manual" ? "Manual" : z[4])}</span>${z[5] ? " · bonificada" : ""}</li>`).join("")}</ul>` : `<p class="oc-sub">Aún no hay partes de entrada calzadas con esta orden.</p>`;
+  const fac = x.facturas.length ? `<ul class="oc-hi">${x.facturas.map(f => `<li>Factura N° ${esc(f[0])} · ${dmy(f[1])} · total ${fm(f[2])} con IVA · calce parte ↔ factura (nivel B): <span class="oc-nv">${esc(f[3] || "—")}</span></li>`).join("")}</ul>` : `<p class="oc-sub">Sin factura calzada todavía (nivel B).</p>`;
+  return `<div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedidas</th><th class="n">Recibidas</th><th class="n">Pendientes</th><th class="n">De más</th><th class="n">Costo recibido</th></tr></thead><tbody>${filas}</tbody></table></div>
+    ${x.noPedido > 0 ? `<p class="oc-sub oc-mal">Llegaron ${fn(x.noPedido)} u de productos que no estaban en la orden.</p>` : ""}${x.bonifSinPedir > 0 ? `<p class="oc-sub">Bonificadas sin pedir: ${fn(x.bonifSinPedir)} u (no cuentan como «de más»).</p>` : ""}
+    <h4>Partes de entrada</h4>${ent}<h4>Facturas</h4>${fac}
+    <p class="oc-sub">Plazo: ${x.plazoDias == null ? "sin primera recepción" : x.plazoDias + " día(s) hábil(es) del envío a la primera recepción"}${x.aTiempo == null ? "" : x.aTiempo ? " · llegó a tiempo" : " · fuera de plazo"}. Tolerancias: línea completa con 98 % o a 1 unidad de lo pedido; aviso de precio sobre ${par.aviso} %; atraso ${par.grac ? "con " + par.grac + " día(s) hábil(es) de gracia" : "sin días de gracia"}, y solo si el Mayor cubre la fecha.</p>`;
+}
+function crCard(f) {
+  const x = f.x, k = (ESTCR[x.estado] || ["bo"])[0], et = (ESTCR[x.estado] || [0, x.estado])[1], niv = [...new Set(x.entregas.filter(z => !z[5]).map(z => z[4] === "manual" ? "Manual" : z[4]))], at = atrasoTxt(x);
+  const fa = x.facturas.map(q => "N° " + q[0]).join(", "), pk = [...new Set(x.entregas.map(z => nParte(z[6])))].filter(v => v !== "—").join(", ");
+  return `<details class="oc-cx ${k}" data-cr="${esc(f.id)}"><summary><div class="oc-r1"><b>${esc(x.num || "Sin número")} · ${esc(x.prov)}</b><span class="oc-est ${k}">${esc(et)}</span></div>
+    <div class="oc-r2">Enviada ${dmy(x.env)} · prometida ${dmy(x.p0)}${x.vence && x.vence !== x.p0 ? " (con gracia hasta " + dmy(x.vence) + ")" : ""} · ${esc(x.destino)}</div>
+    <div class="oc-r2">Pedidas ${fn(x.pedidas)} u · recibidas ${fn(x.recibidas)} u (${pc(x.pct)})${x.deMas > 0 ? " · de más " + fn(x.deMas) + " u" : ""}${at ? ' · <span class="oc-mal">' + esc(at) + "</span>" : ""}</div>
+    <div class="oc-r2">Calce: ${niv.length ? niv.map(n => `<span class="oc-nv">${esc(n)}</span>`).join(" ") : "sin recepciones calzadas"}${pk ? " · parte N° " + esc(pk) : ""} · ${fa ? "factura " + esc(fa) : "sin factura calzada"}</div></summary><div class="oc-cxi">${crDetalleHtml(x)}</div></details>`;
+}
+function crSinOc() {
+  const C = CR(), q = normD(CRQ);
+  const S = (C.sinOc || []).filter(r => (!CRP || r[5] === CRP) && (!CRM || marcaDeP(PROD[r[1]]) === CRM) && (!q || normD([r[1], nomP(r[1]), r[5], nParte(r[6])].join(" ")).includes(q)));
+  let h = `<div class="oc-c"><h3>Recepciones sin OC</h3><p class="oc-sub">Mercadería que llegó (últimos ${C.sinOcDias || 120} días) y no calza con ninguna orden enviada. No castiga al proveedor: no cuenta en Plazo ni en Fill rate. ${S.length} recepción(es).</p>`;
+  if (!S.length) return h + `<p class="oc-sub">Ninguna recepción sin orden con este filtro.</p></div>`;
+  h += `<div class="oc-tw"><table><thead><tr><th>Fecha</th><th>Producto</th><th class="n">Unidades</th><th>Proveedor</th><th>Parte</th><th>Destino</th></tr></thead><tbody>${S.slice(0, 30).map(r => `<tr><td>${dmy(r[2])}</td><td>${esc(nomP(r[1]))}<small>${esc(r[1])}${r[7] ? " · " + esc(r[7]) : ""}</small></td><td class="n">${fn(r[3])}</td><td>${esc(r[5] || "—")}</td><td>${esc(nParte(r[6]))}</td><td>${r[4] ? "Tienda" : "Distribuidora"}</td></tr>`).join("")}</tbody></table></div>`;
+  return h + (S.length > 30 ? `<p class="oc-sub">Se muestran las primeras 30; el Excel trae las ${S.length}.</p>` : "") + `</div>`;
+}
+const medi = a => { const s = a.slice().sort((p, q) => p - q), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+function crMes() {   /* mismo criterio del script, sobre las OC cuya fecha prometida cae en el mes de hoy */
+  const C = CR(), mes = HOY.slice(0, 7), tope = C.hasta || HOY, G = {};
+  Object.keys(C.porOc || {}).forEach(id => { const o = C.porOc[id]; if (!(o.estadoG === "enviada" || o.estadoG === "cerrada") || !o.env || !o.p0 || o.p0.slice(0, 7) !== mes) return;
+    const g = G[o.prov] = G[o.prov] || { prov: o.prov, n: 0, aT: 0, aN: 0, dias: [], fq: 0, fr: 0, comp: 0, compN: 0 }; g.n++;
+    if (o.aTiempo != null) { g.aN++; if (o.aTiempo) g.aT++; } if (o.plazoDias != null) g.dias.push(o.plazoDias);
+    if (o.estadoG === "cerrada" || masH(o.p0, 10) <= tope) o.lineas.forEach(l => { g.fq += l.q; g.fr += Math.min(l.rec, l.q); });
+    if (o.completaPrimera != null) { g.compN++; if (o.completaPrimera) g.comp++; } });
+  return Object.keys(G).sort((a, b) => a.localeCompare(b)).map(k => { const g = G[k]; return { prov: g.prov, oc: g.n, pctAT: g.aN ? g.aT / g.aN * 100 : null, med: medi(g.dias), fill: g.fq ? g.fr / g.fq * 100 : null, comp: g.compN ? g.comp / g.compN * 100 : null }; });
+}
+function crIndHtml() {
+  const I = IND(), C = CR(); if (!C) return "";
+  const M = crMes().filter(r => !CRP || r.prov === CRP), mes = HOY.slice(5, 7) + "-" + HOY.slice(0, 4);
+  const tM = M.length ? `<div class="oc-tw"><table><thead><tr><th>Proveedor</th><th class="n">OC</th><th class="n">A tiempo</th><th class="n">Plazo (días háb.)</th><th class="n">Fill rate</th><th class="n">Completas al 1.er envío</th></tr></thead><tbody>${M.map(r => `<tr><td>${esc(r.prov)}</td><td class="n">${r.oc}</td><td class="n">${pc(r.pctAT)}</td><td class="n">${r.med == null ? "—" : fn(r.med)}</td><td class="n">${pc(r.fill)}</td><td class="n">${pc(r.comp)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="oc-sub">Ninguna orden con fecha prometida en este mes.</p>`;
+  const A = I ? Object.keys(I.porProv || {}).map(k => I.porProv[k]).filter(r => (!CRP || r.prov === CRP) && r.oc > 0).sort((a, b) => a.prov.localeCompare(b.prov)) : [];
+  const tA = A.length ? `<div class="oc-tw"><table><thead><tr><th>Proveedor</th><th class="n">OC</th><th class="n">A tiempo</th><th class="n">Plazo mediana / P90</th><th class="n">Fill rate</th><th class="n">Completas al 1.er envío</th><th class="n">Nota plazo</th><th class="n">Nota fill</th></tr></thead><tbody>${A.map(r => `<tr><td>${esc(r.prov)}${r.califica ? "" : "<small>pocos casos: sin nota</small>"}</td><td class="n">${r.oc}</td><td class="n">${pc(r.plazo.pctATiempo)}</td><td class="n">${r.plazo.mediana == null ? "—" : fn(r.plazo.mediana) + " / " + fn(r.plazo.p90)}</td><td class="n">${pc(r.cumple.fill)}</td><td class="n">${pc(r.cumple.pctCompletas)}</td><td class="n">${r.plazo.nota == null ? "—" : r.plazo.nota}</td><td class="n">${r.cumple.nota == null ? "—" : r.cumple.nota}</td></tr>`).join("")}</tbody></table></div>` : `<p class="oc-sub">Aún no hay órdenes enviadas con datos para medir.</p>`;
+  return `<div class="oc-c"><h3>Plazo y Fill rate por proveedor</h3><h4>Este mes (${mes})</h4>${tM}<h4>Acumulado${I ? " · últimos " + I.ventana + " días hasta el " + dmy(I.hasta) : ""}</h4>${tA}
+    <p class="oc-sub">${esc((I && I.nota) || "Plazo: días hábiles del envío a la primera recepción. Fill rate: unidades recibidas ÷ pedidas, sin bonificadas.")} Las recepciones sin OC no entran.</p></div>`;
+}
+function crCuerpo() {
+  const F = crFilas(), cuentas = {}; F.forEach(f => { cuentas[f.x.estado] = (cuentas[f.x.estado] || 0) + 1; });
+  const res = ORDEN_EST.filter(e => cuentas[e]).map(e => cuentas[e] + " " + (ESTCR[e][1]).toLowerCase()).join(" · ");
+  return `<p class="oc-sub" id="crRes">${F.length} orden(es)${res ? " · " + esc(res) : ""}</p>${F.length ? F.map(crCard).join("") : `<div class="oc-c"><p class="oc-sub">Ninguna orden enviada coincide con el filtro.</p></div>`}${crSinOc()}${crIndHtml()}`;
+}
+function vCruce() {
+  let h = `<div class="oc-c"><h3>Cruce con el Mayor</h3><p class="oc-sub">Cada orden enviada contra las partes de entrada del Mayor Auxiliar y las facturas del Libro Mayor. Solo lectura: esta pantalla no cambia ninguna orden.</p>
+    <div class="oc-acc"><button type="button" class="oc-b" data-oc="xls-cruce">⬇ Excel del cruce</button><button type="button" class="oc-b" data-oc="cr-fin">← Volver a las órdenes</button></div><div class="oc-msg" id="ocMsg" role="status"></div></div>`;
+  const C = CR(), al = (LEER && LEER.recepAl) || (C && C.al) || "";
+  if (!LEER) return h + `<div class="oc-c"><p class="oc-sub">Cargando…</p></div>`;
+  if (!C) return h + `<div class="oc-av" id="crSin">${esc(LEER.cruceEstado || "Aún no hay recepciones para el cruce (se arman al actualizar los datos de Drive).")}</div>`;
+  const nEsp = Object.keys(C.porOc || {}).filter(id => C.porOc[id].enEspera).length, viejo = !al || dif(HOY, al) > 4;
+  if (nEsp || viejo) h += `<div class="oc-av" id="crEspera" role="status"><b>En espera de datos.</b> El Mayor Auxiliar llega hasta el ${dmy(al)}${viejo && al ? " (hace " + dif(HOY, al) + " días: está desactualizado)" : ""}${!al ? " (sin fecha de datos)" : ""}. ${nEsp ? nEsp + " orden(es) con la fecha prometida vencida quedan «en espera de datos»: no se marcan atrasadas ni incompletas hasta que el Mayor cubra su fecha." : "Ninguna orden queda marcada como atrasada por falta de datos."}</div>`;
+  const prov = [...new Set(Object.keys(C.porOc).map(i => C.porOc[i]).filter(o => o.estadoG === "enviada" || o.estadoG === "cerrada").map(o => o.prov).concat((C.sinOc || []).map(r => r[5]).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
+  const marcas = [...new Set(Object.keys(C.porOc).flatMap(i => C.porOc[i].lineas.map(l => marcaDeP(PROD[l.cod]))))].sort((a, b) => a.localeCompare(b));
+  const est = ORDEN_EST.map(e => [e, ESTCR[e][1]]);
+  h += `<div class="oc-fl"><label><span class="oc-t">Buscar (orden, factura, parte, producto)</span><input class="oc-in" id="crQ" value="${esc(CRQ)}" maxlength="60" autocomplete="off" placeholder="Ej.: OC-2026-0003 o N.º de factura"></label>
+    <label><span class="oc-t">Proveedor</span><select class="oc-in" id="crP"><option value="">Todos</option>${prov.map(p => `<option value="${esc(p)}"${p === CRP ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+    <label><span class="oc-t">Marca</span><select class="oc-in" id="crM"><option value="">Todas</option>${marcas.map(p => `<option value="${esc(p)}"${p === CRM ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+    <label><span class="oc-t">Estado del cruce</span><select class="oc-in" id="crE"><option value="">Todos</option>${est.map(([k, t]) => `<option value="${esc(k)}"${k === CRE ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>`;
+  return h + `<div id="crCuerpo">${crCuerpo()}</div>`;
+}
+function crBloqueDetalle(o) {
+  const C = CR(), x = C && C.porOc && C.porOc[o.id]; if (o.d.estado !== "enviada" && o.d.estado !== "cerrada") return "";
+  if (!C || !x) return `<div class="oc-cxd"><h4>Cruce con el Mayor</h4><p class="oc-sub">${esc((LEER && LEER.cruceEstado) || "Todavía no hay datos del cruce para esta orden.")}</p></div>`;
+  const k = (ESTCR[x.estado] || ["bo"])[0], at = atrasoTxt(x);
+  return `<div class="oc-cxd"><h4>Cruce con el Mayor</h4><p class="oc-sub"><span class="oc-est ${k}">${esc((ESTCR[x.estado] || [0, x.estado])[1])}</span> Recibidas ${fn(x.recibidas)} de ${fn(x.pedidas)} u (${pc(x.pct)})${at ? " · " + esc(at) : ""}. Datos del Mayor hasta el ${dmy((LEER && LEER.recepAl) || C.al)}.</p>${crDetalleHtml(x)}<button type="button" class="oc-b" data-oc="cruce">Ver todo el cruce</button></div>`;
+}
+function pintarCr() { const e = $("crCuerpo"); if (e) e.innerHTML = crCuerpo(); }
+function excelCruce() {
+  const C = CR(); if (!C) { msg("Todavía no hay cruce para exportar.", true); return; } if (typeof window.hwfXlsx !== "function") { msg("Falta el generador de Excel en esta app.", true); return; }
+  const F = [["HWF · Cruce de órdenes de compra con el Mayor · " + dmy(HOY)], ["Datos del Mayor hasta", dmy((LEER && LEER.recepAl) || C.al)], ["Filtro", [CRP || "todos los proveedores", CRM || "todas las marcas", CRE ? (ESTCR[CRE] || [0, CRE])[1] : "todos los estados", CRQ ? "búsqueda «" + CRQ + "»" : ""].filter(Boolean).join(" · ")], [],
+    ["N.º OC", "Proveedor", "Estado del cruce", "Enviada", "Prometida", "Vence (con gracia)", "Días de atraso", "Pedidas", "Recibidas", "% recibido", "De más", "Niveles de calce", "Partes de entrada", "Facturas calzadas", "Plazo (días hábiles)", "A tiempo"]];
+  crFilas().forEach(f => { const x = f.x; F.push([x.num, x.prov, (ESTCR[x.estado] || [0, x.estado])[1], dmy(x.env), dmy(x.p0), dmy(x.vence), x.atrasada && x.vence ? dif(HOY, x.vence) : "", x.pedidas, x.recibidas, x.pct, x.deMas,
+    [...new Set(x.entregas.filter(z => !z[5]).map(z => z[4] === "manual" ? "Manual" : z[4]))].join(" "), [...new Set(x.entregas.map(z => nParte(z[6])))].join(" "), x.facturas.map(q => q[0] + " (" + (q[3] || "—") + ")").join(" · "), x.plazoDias == null ? "" : x.plazoDias, x.aTiempo == null ? "" : x.aTiempo ? "Sí" : "No"]); });
+  F.push([], ["Recepciones sin OC (no castigan al proveedor)"], ["Fecha", "Código", "Producto", "Unidades", "Proveedor", "Parte", "Destino", "Motivo"]);
+  const q = normD(CRQ); (C.sinOc || []).filter(r => (!CRP || r[5] === CRP) && (!CRM || marcaDeP(PROD[r[1]]) === CRM) && (!q || normD([r[1], nomP(r[1]), r[5], nParte(r[6])].join(" ")).includes(q))).forEach(r => F.push([dmy(r[2]), r[1], nomP(r[1]), r[3], r[5] || "", nParte(r[6]), r[4] ? "Tienda" : "Distribuidora", r[7] || ""]));
+  F.push([], ["Indicadores · este mes"], ["Proveedor", "OC", "% a tiempo", "Plazo mediana (días hábiles)", "Fill rate %", "% completas al 1.er envío"]);
+  crMes().filter(r => !CRP || r.prov === CRP).forEach(r => F.push([r.prov, r.oc, r.pctAT == null ? "" : Math.round(r.pctAT * 10) / 10, r.med == null ? "" : r.med, r.fill == null ? "" : Math.round(r.fill * 10) / 10, r.comp == null ? "" : Math.round(r.comp * 10) / 10]));
+  const I = IND(); if (I) { F.push([], ["Indicadores · acumulado últimos " + I.ventana + " días hasta " + dmy(I.hasta)], ["Proveedor", "OC", "% a tiempo", "Plazo mediana", "Plazo P90", "Fill rate %", "% completas al 1.er envío", "Nota plazo", "Nota fill rate"]);
+    Object.keys(I.porProv || {}).map(k => I.porProv[k]).filter(r => r.oc > 0 && (!CRP || r.prov === CRP)).sort((a, b) => a.prov.localeCompare(b.prov)).forEach(r => F.push([r.prov, r.oc, r.plazo.pctATiempo == null ? "" : r.plazo.pctATiempo, r.plazo.mediana == null ? "" : r.plazo.mediana, r.plazo.p90 == null ? "" : r.plazo.p90, r.cumple.fill == null ? "" : r.cumple.fill, r.cumple.pctCompletas == null ? "" : r.cumple.pctCompletas, r.plazo.nota == null ? "" : r.plazo.nota, r.cumple.nota == null ? "" : r.cumple.nota])); }
+  try { bajar(window.hwfXlsx(F, "Cruce con el Mayor"), "Cruce_OC_con_el_Mayor_" + HOY + ".xlsx"); msg("Excel generado.", false); } catch (e) { msg("No se pudo generar el Excel.", true); }
 }
 /* ---------- pantalla «Proveedores» (menú propio): la misma ficha de contactos, sin las órdenes ---------- */
 function hTopProv() { return `<div class="oc-top"><h2>Proveedores</h2><div class="oc-acc"><button type="button" class="oc-b" data-oc="act">↻ Actualizar</button></div></div><p class="oc-sub" id="ocEst" role="status" aria-live="polite">${esc(textoEstado())}</p>`; }
@@ -687,6 +809,9 @@ function clic(e) {
   const b = e.target.closest && e.target.closest("[data-oc]"); if (!b || !b.closest("#ocApp")) return; const a = b.dataset.oc, id = b.dataset.id;
   if (a === "ver") ver(id); else if (a === "lista") { UI.vista = "lista"; UI.id = null; ED = null; PAN = null; render(); }
   else if (a === "act") { cargar(); }
+  else if (a === "cruce") { PAN = null; ED = null; UI.vista = "cruce"; render(); try { window.scrollTo(0, 0); } catch (x) {} }
+  else if (a === "cr-fin") { UI.vista = "lista"; UI.id = null; render(); }
+  else if (a === "xls-cruce") excelCruce();
   else if (a === "ct-lista") { if (UI.vista !== "contactos") CTORIG = UI.vista === "editor" || UI.vista === "detalle" ? { vista: UI.vista, id: UI.id } : { vista: "lista" }; CT = null; PAN = null; UI.vista = "contactos"; render(); try { window.scrollTo(0, 0); } catch (x) {} }
   else if (a === "ct-fin") { CT = null; if (CTORIG.vista === "editor" && ED) UI.vista = "editor"; else if (CTORIG.vista === "detalle" && OCS()[CTORIG.id]) { UI.vista = "detalle"; UI.id = CTORIG.id; } else { UI.vista = "lista"; UI.id = null; } render(); }
   else if (a === "ct-ver") { const p = provsCt().find(x => x.k === b.dataset.k); if (p) abrirCt(p.nombre, { vista: "contactos" }); }
@@ -717,6 +842,9 @@ function cambio(e) {
   const t = e.target; if (!t || !t.closest || !t.closest("#ocApp")) return; const id = t.id;
   if (id === "ocFp") { UI.fProv = t.value; lsS(LK.ui, { fProv: UI.fProv, fEst: UI.fEst }); render(); }
   else if (id === "ocFe") { UI.fEst = t.value; lsS(LK.ui, { fProv: UI.fProv, fEst: UI.fEst }); render(); }
+  else if (id === "crP") { CRP = t.value; pintarCr(); }
+  else if (id === "crE") { CRE = t.value; pintarCr(); }
+  else if (id === "crM") { CRM = t.value; pintarCr(); }
   else if (id === "ctSin") { CTSIN = !!t.checked; pintarCtLista(); }
   else if (!ED || UI.vista !== "editor") return;
   else if (id === "ocProv") elegirProveedor(t.value);
@@ -729,6 +857,7 @@ function cambio(e) {
 }
 function entrada(e) {
   const t = e.target; if (!t || !t.closest || !t.closest("#ocApp")) return;
+  if (UI.vista === "cruce") { if (t.id === "crQ") { CRQ = t.value; pintarCr(); } return; }
   if (UI.vista === "contactos") { if (t.id === "ctQ") { CTQ = t.value; pintarCtLista(); } else if (CT) { if (t.id === "ctCorreo") CT.correo = t.value; else if (t.id === "ctWa") CT.wa = t.value; else if (t.id === "ctNom") CT.contacto = t.value; else return; CT.msg = ""; CT.err = false; const m = $("ocMsg"); if (m) { m.textContent = ""; m.className = "oc-msg"; } pintarCtPrev(); } return; }
   if (!ED || UI.vista !== "editor") return;
   if (t.dataset.q != null) { const l = ED.d.lineas[Number(t.dataset.q)]; if (l) { l.q = t.value === "" ? "" : Number(t.value); pintarTot(); } }
