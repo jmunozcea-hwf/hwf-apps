@@ -1,11 +1,13 @@
-/* HWF · Órdenes de compra (OC), etapa 2: la pantalla (diseño aprobado por Gerencia 18-12-2026: docs/oc_diseno.md, muestra docs/muestras_oc/).
+/* HWF · Órdenes de compra (OC), etapas 2 y 3: la pantalla (diseño aprobado por Gerencia 18-12-2026: docs/oc_diseno.md, muestra docs/muestras_oc/).
    Un solo código para HWF Gerencia, HWF Logística y HWF Administración: web/patch_oc.py lo publica como oc.js en admin/, logistica/ y administracion/
    (idéntico), se carga al abrir el menú «Órdenes de compra» y queda precacheado por el service worker de cada app. El estado vive en el servidor
    (ocLeer / ocGuardar, script 2026-12-18.1): lo que guarda una app lo ven las otras dos.
    Alcance de esta etapa: lista (abiertas arriba, filtro por proveedor y estado), crear y editar borrador (productos del proveedor con el sugerido
    de ocDatos, editable), fecha prometida, totales neto + IVA 19 %, marcar como enviada, cerrar con faltante, anular y reabrir con motivo, quién creó
-   y quién cambió, historial y Excel. NO envía correo ni WhatsApp (etapa 3) y NO cruza con las recepciones del Mayor ni calcula indicadores
-   (etapas 4 y 5): esos botones y huecos quedan marcados «próximamente».
+   y quién cambió, historial y Excel.
+   ETAPA 3 (19-12-2026): botón «Enviar por correo» (acción ocEnviar del script: PDF + Excel al proveedor, con confirmación previa, opId idempotente,
+   cola local sin conexión que no duplica envíos y reconsulta del estado antes de reintentar) y botón WhatsApp (abre wa.me con el texto de la orden,
+   solo si el proveedor tiene WhatsApp en su ficha). NO cruza con las recepciones del Mayor ni calcula indicadores (etapas 4 y 5): quedan «próximamente».
    Guardado por operaciones con opId (idempotente) y versión por objeto; cola local sin conexión; conflictos visibles.
    Sin URL del script, sin clave y sin datos embebidos: todo llega en tiempo de ejecución con la conexión de la app. */
 (function () {
@@ -33,7 +35,7 @@ const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "
 const hoyChile = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return iso(Date.now()); } };
 const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const LK = { datos: "oc-datos", leer: "oc-leer", cola: "oc-cola", confl: "oc-confl", por: "oc-por", ui: "oc-ui" };
+const LK = { datos: "oc-datos", leer: "oc-leer", cola: "oc-cola", confl: "oc-confl", por: "oc-por", ui: "oc-ui", env: "oc-env" };
 const ESTADOS = { borrador: "Borrador", enviada: "Enviada", cerrada: "Cerrada", anulada: "Anulada" };
 const MEDIOS = { correo: "Correo", whatsapp: "WhatsApp", otro: "Otro medio" };
 /* ================= conexión (la misma de la app: código HWF1) ================= */
@@ -47,9 +49,10 @@ async function api(d) {
 }
 /* ================= estado ================= */
 let DAT = (d => d && d.ok && Array.isArray(d.productos) ? d : null)(lsG(LK.datos, null)), LEER = lsG(LK.leer, null), COLA = lsG(LK.cola, []), CONFL = lsG(LK.confl, []);
+let ENV = lsG(LK.env, []), ENVR = {}, TMRE = null;   /* envíos por correo pendientes (con su opId) y último resultado por orden */
 let BOX = null, HOY = "", PROD = {}, ED = null, PAN = null, TMR = null;
-if (!Array.isArray(COLA)) COLA = []; if (!Array.isArray(CONFL)) CONFL = [];
-const ST = { cargando: false, err: "", red: false, enviando: false, errGuardar: [], ultimaLectura: 0, bloqueo: "", aviso: "", sinNombre: false };
+if (!Array.isArray(COLA)) COLA = []; if (!Array.isArray(CONFL)) CONFL = []; if (!Array.isArray(ENV)) ENV = [];
+const ST = { pidiendo: false, envBusy: false, cargando: false, err: "", red: false, enviando: false, errGuardar: [], ultimaLectura: 0, bloqueo: "", aviso: "", sinNombre: false };
 const UI = Object.assign({ vista: "lista", id: null, fProv: "", fEst: "abiertas" }, (u => u && typeof u === "object" ? { fProv: String(u.fProv || ""), fEst: String(u.fEst || "abiertas") } : {})(lsG(LK.ui, null)));
 const POR = () => String(lsG(LK.por, "") || lsG("calce-por", "") || "").trim();
 const IVA = () => (LEER && typeof LEER.iva === "number" ? LEER.iva : 0.19);
@@ -125,7 +128,7 @@ async function enviar() {
 /* ================= lectura ================= */
 async function leer(silencioso) {
   const r = await api({ accion: "ocLeer", rev: LEER && LEER.rev != null ? LEER.rev : undefined });
-  if (r && r.ok && !r.igual) { LEER = { rev: r.rev, mod: r.mod, objetos: r.objetos || {}, parametros: r.parametros, limites: r.limites, iva: r.iva, copiaConfigurada: r.copiaConfigurada }; lsS(LK.leer, LEER); ST.ultimaLectura = Date.now(); if (!silencioso || !COLA.length) refrescar(); }
+  if (r && r.ok && !r.igual) { LEER = { rev: r.rev, mod: r.mod, objetos: r.objetos || {}, parametros: r.parametros, limites: r.limites, iva: r.iva, copiaConfigurada: r.copiaConfigurada, envioModo: r.envioModo }; lsS(LK.leer, LEER); ST.ultimaLectura = Date.now(); if (!silencioso || !COLA.length) refrescar(); }
   else if (r && r.ok) ST.ultimaLectura = Date.now();
   return r;
 }
@@ -137,7 +140,7 @@ async function cargar() {
   if (neg) { ST.bloqueo = neg.error || "Sin permiso."; DAT = null; LEER = null; indexar(); try { localStorage.removeItem(LK.datos); localStorage.removeItem(LK.leer); } catch (e) {} refrescar(); return; }
   ST.bloqueo = "";
   if (a && a.ok && Array.isArray(a.productos)) { DAT = a; lsS(LK.datos, DAT); indexar(); } else ST.err = (a && /desconocid/i.test(String(a.error || ""))) ? "El script de Google aún no tiene las órdenes de compra (se actualiza solo dentro de la hora)." : (a && a.error) || "No se pudieron leer los datos de productos.";
-  if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada }; lsS(LK.leer, LEER); }
+  if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo }; lsS(LK.leer, LEER); }
   ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar();
 }
 /* ================= vista ================= */
@@ -181,6 +184,7 @@ function textoEstado() {
   if (ST.cargando) return "Cargando las órdenes de compra…";
   const p = []; if (ST.red) p.push("Sin conexión: se muestran las últimas órdenes guardadas en este equipo.");
   if (ST.enviando) p.push("Enviando cambios…"); else if (COLA.length) p.push(COLA.length + " cambio(s) por enviar" + (POR() ? "." : ": escribe tu nombre para enviarlos."));
+  if (ENV.length) p.push(ST.envBusy ? "Enviando el correo…" : ENV.length + " envío(s) de correo pendiente(s): se mandarán al volver la conexión (no se duplican).");
   if (ST.err) p.push(ST.err);
   if (!p.length) { const a = DAT && DAT.actualizado || {}; p.push("Todo guardado." + (a.ventas ? " Datos de productos al " + dmyh(a.ventas) + "." : "")); }
   return p.join(" ");
@@ -196,6 +200,10 @@ function hAvisos() {
   if (ST.bloqueo) h += `<div class="oc-av e" role="alert">${esc(ST.bloqueo)} Esta pantalla solo se abre con la clave de Gerencia.</div>`;
   ST.errGuardar.forEach(m => { h += `<div class="oc-av e" role="alert">${esc(m)}</div>`; });
   if (ST.errGuardar.length) h += `<button type="button" class="oc-b" data-oc="oke">Entendido</button>`;
+  /* resultado de los envíos por correo: se ve en cualquier pantalla (la persona pudo salir de la orden mientras viajaba el correo) */
+  Object.keys(ENVR).forEach(id => { if (UI.vista === "detalle" && UI.id === id) return; const r = ENVR[id], pe = envPend(id);
+    h += `<div class="oc-av ${r.c}" role="status"><b>${esc(r.num || r.prov || "Orden")}${r.prov && r.num ? " · " + esc(r.prov) : ""}:</b> ${esc(r.t)} <button type="button" class="oc-b" data-oc="env-oke" data-id="${esc(id)}">Entendido</button></div>`; });
+  ENV.forEach(e => { if (UI.vista === "detalle" && UI.id === e.id) return; h += `<div class="oc-av" role="status"><b>${esc(e.num || e.prov || "Orden")}:</b> ${ST.envBusy && ENV[0] === e ? "enviando el correo…" : "envío de correo pendiente (se manda al volver la conexión; no se duplica)."}</div>`; });
   CONFL.forEach((c, i) => { const num = (c.actual && c.actual.d && c.actual.d.num) || (srv(c.id) && srv(c.id).d.num) || "";
     h += `<div class="oc-av e" role="alert" data-confl="${i}"><b>Otra persona cambió la orden ${esc(num)}.</b> ${esc(c.error)}${c.actual ? "" : " La orden ya no existe."}<br>
       <button type="button" class="oc-b" data-oc="confl-ver" data-i="${i}">Ver cómo quedó</button>${c.actual && c.op === "guardar" ? `<button type="button" class="oc-b" data-oc="confl-rep" data-i="${i}">Repetir mi cambio</button>` : ""}<button type="button" class="oc-b" data-oc="confl-des" data-i="${i}">Descartar mi cambio</button></div>`; });
@@ -227,10 +235,10 @@ function vLista() {
   else if (!F.length) h += `<div class="oc-c"><p class="oc-sub">Ninguna orden coincide con el filtro.</p></div>`;
   F.forEach(o => { const c = chip(o), t = totales(o.d), clase = o.d.estado === "borrador" ? "bo" : o.d.estado === "enviada" ? (c.venc ? "at" : "en") : o.d.estado === "cerrada" ? "ce" : "an";
     const lleg = o.d.estado === "enviada" ? (c.venc ? "la fecha prometida ya pasó hace " + dif(HOY, o.d.prometida) + " día(s)" : "prometida " + (dif(o.d.prometida, HOY) === 0 ? "para hoy" : "en " + dif(o.d.prometida, HOY) + " día(s)")) : "";
-    h += `<button type="button" class="oc-card ${clase}" data-oc="ver" data-id="${esc(o.id)}"><div class="oc-r1"><b>${esc(o.d.num || "Sin número aún")} · ${esc(o.d.prov)}</b><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}</span></div>
+    h += `<button type="button" class="oc-card ${clase}" data-oc="ver" data-id="${esc(o.id)}"><div class="oc-r1"><b>${esc(o.d.num || "Sin número aún")} · ${esc(o.d.prov)}</b><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}${envPend(o.id) ? " · correo pendiente" : ""}</span></div>
       <div class="oc-r2">Orden ${dmy(o.d.fecha)} · prometida ${dmy(o.d.prometida)} · ${esc(o.d.destino === "tienda" ? "tienda" : "distribuidora")}${lleg ? " · " + esc(lleg) : ""}</div>
       <div class="oc-r2">${t.lineas} línea(s) · ${fn(t.unid)} u · neto ${fm(t.neto)}${t.ref ? " (con costo referencial)" : ""} · creada por ${esc(o.creadoPor || "—")}${o.por && o.por !== o.creadoPor ? " · cambió " + esc(o.por) : ""}</div></button>`; });
-  return h + PRO("Próximamente: envío por correo y WhatsApp, PDF, y el cruce con las recepciones (porcentaje recibido, plazo y fill rate de cada proveedor).");
+  return h + PRO("Próximamente: el cruce con las recepciones (porcentaje recibido, plazo y fill rate de cada proveedor).");
 }
 /* ---------- detalle ---------- */
 function histHtml(o) {
@@ -239,8 +247,9 @@ function histHtml(o) {
 }
 function panHtml(o) {
   if (!PAN || PAN.id !== o.id) return "";
+  if (PAN.t === "correo") return panCorreo(o);
   const t = PAN.t, tit = { enviar: "Marcar como enviada", cerrar: "Cerrar con faltante", anular: "Anular la orden", reabrir: "Reabrir la orden", eliminar: "Eliminar el borrador" }[t];
-  const txt = { enviar: "Deja la orden como enviada y empieza a contar el plazo del proveedor. Desde ahí, para cambiar las unidades o la fecha prometida hay que escribir un motivo. (El envío automático llega en la etapa siguiente: por ahora la orden se manda como siempre y aquí se marca.)",
+  const txt = { enviar: "Deja la orden como enviada y empieza a contar el plazo del proveedor. Desde ahí, para cambiar las unidades o la fecha prometida hay que escribir un motivo. Úsalo solo si la mandaste por fuera de esta pantalla; para mandarla desde aquí usa «Enviar por correo».",
     cerrar: "Úsalo cuando el proveedor no enviará lo que falta. La orden queda cerrada y el motivo queda anotado.", anular: "Anula solo si no ha llegado nada de esta orden (se envió por error o se reemplazó). No cuenta para medir al proveedor.",
     reabrir: "La orden vuelve a «enviada» (por ejemplo, si llegó un rezago).", eliminar: "El borrador se marca como eliminado (no se borra de verdad) y sale de la lista." }[t];
   let campos = "";
@@ -250,7 +259,7 @@ function panHtml(o) {
 }
 function vDetalle() {
   const o = OCS()[UI.id]; if (!o) return `<div class="oc-c"><p>Esa orden ya no está en la lista.</p><button type="button" class="oc-b" data-oc="lista">← Volver a la lista</button></div>`;
-  const d = o.d, e = d.estado, t = totales(d), c = chip(o), hacer = (a, tx, cl) => `<button type="button" class="oc-b ${cl || ""}" data-oc="${a}" data-id="${esc(o.id)}">${tx}</button>`;
+  const d = o.d, e = d.estado, t = totales(d), c = chip(o), ocupado = !!envPend(o.id) || ST.envBusy, hacer = (a, tx, cl) => `<button type="button" class="oc-b ${cl || ""}" data-oc="${a}" data-id="${esc(o.id)}">${tx}</button>`;
   const filas = d.lineas.map(l => { const q = Number(l.q) || 0, pr = precioLinea(l), p = PROD[l.cod];
     return `<tr><td>${esc(l.nom || (p && p.nom) || l.cod)}<small>${esc(l.cod)}</small></td><td class="n">${fn(q)}</td><td class="n">${pr.p == null ? "—" : fm(pr.p)}${pr.ref ? "<small>costo referencial</small>" : ""}</td><td class="n">${pr.p == null ? "—" : fm(q * pr.p)}</td></tr>`; }).join("");
   return `<div class="oc-c"><div class="oc-r1"><h3>${esc(d.num || "Sin número aún (se asigna al enviarse)")} · ${esc(d.prov)}</h3><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}</span></div>
@@ -264,11 +273,107 @@ function vDetalle() {
     <div class="oc-tot"><span>Neto <b>${fm(t.neto)}</b></span><span>IVA ${Math.round(IVA() * 100)} % <b>${fm(t.iva)}</b></span><span>Total <b>${fm(t.total)}</b></span></div>
     ${faltaPrecio(d) ? `<div class="oc-av">Faltan precios pactados en ${faltaPrecio(d)} línea(s). Puedes guardar el borrador así, pero no se puede marcar como enviada hasta completarlos.</div>` : ""}${t.ref ? `<p class="oc-sub">${t.ref} línea(s) sin precio pactado usan el último costo de compra (costo referencial).</p>` : ""}${t.sin ? `<p class="oc-sub">${t.sin} línea(s) sin precio ni costo conocido no suman al total.</p>` : ""}
     ${PRO("Próximamente: unidades recibidas y pendientes de cada línea (cruce con las partes de entrada del Mayor). «A tiempo» = llegada hasta 1 día hábil después de la fecha prometida.")}
-    <div class="oc-acc">${e === "borrador" ? hacer("editar", "Editar") + hacer("enviada", "Marcar como enviada", "p") + hacer("eliminar", "Eliminar borrador", "r") : ""}${e === "enviada" ? hacer("editar", "Editar (con motivo)") + hacer("cerrar", "Cerrar con faltante") + hacer("anular", "Anular", "r") : ""}${e === "cerrada" ? hacer("reabrir", "Reabrir") : ""}${hacer("xls-oc", "⬇ Excel")}
-      <button type="button" class="oc-b" disabled title="Etapa siguiente">Enviar por correo · próximamente</button><button type="button" class="oc-b" disabled title="Etapa siguiente">WhatsApp · próximamente</button><button type="button" class="oc-b" disabled title="Etapa siguiente">PDF · próximamente</button></div>
-    ${panHtml(o)}<div class="oc-msg" id="ocMsg" role="status"></div></div>
+    <div class="oc-acc">${e === "borrador" ? hacer("editar", "Editar") + hacer("enviada", "Marcar como enviada") + hacer("eliminar", "Eliminar borrador", "r") : ""}${e === "enviada" ? hacer("editar", "Editar (con motivo)") + hacer("cerrar", "Cerrar con faltante") + hacer("anular", "Anular", "r") : ""}${e === "cerrada" ? hacer("reabrir", "Reabrir") : ""}${hacer("xls-oc", "⬇ Excel")}
+      ${e === "borrador" || e === "enviada" ? `<button type="button" class="oc-b ${e === "borrador" ? "p" : ""}" data-oc="correo" data-id="${esc(o.id)}"${ocupado ? " disabled" : ""}>${e === "borrador" ? "Enviar por correo" : "Reenviar por correo"}</button>${waDe(d.prov) ? hacer("wa", "WhatsApp") : ""}` : ""}</div>
+    ${envEstHtml(o)}${panHtml(o)}<div class="oc-msg" id="ocMsg" role="status"></div></div>
     <div class="oc-c"><h3>Historial</h3>${histHtml(o)}</div>
     <button type="button" class="oc-b" data-oc="lista">← Volver a la lista</button>`;
+}
+/* ---------- envío por correo y WhatsApp (etapa 3) ---------- */
+const normD = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();   /* = hpNormD_ del script (id de la ficha del proveedor) */
+const fichaProv = nom => { const T = (LEER && LEER.objetos && LEER.objetos.proveedor) || {}, f = T[normD(nom)]; return f && !f.eliminado && f.d ? f.d : null; };
+const waDe = nom => { const f = fichaProv(nom); return f && /^\d{8,15}$/.test(String(f.wa || "")) ? String(f.wa) : ""; };
+const envPend = id => ENV.find(e => e.id === id) || null;
+const ultEnvio = o => { const h = ((o && o.hist) || []).filter(x => x[1] === "envío"); return h.length ? String(h[h.length - 1][0]) : ""; };
+const modoPrueba = () => !!(LEER && LEER.envioModo === "Prueba");
+function guardarEnv() { lsS(LK.env, ENV); }
+function envEstHtml(o) {
+  const p = envPend(o.id), r = ENVR[o.id]; if (!p && !r) return "";
+  if (p) return `<div class="oc-av" id="ocEnvEst" role="status">${ST.envBusy ? "Enviando el correo…" : p.sosp ? "Envío pendiente: no hubo respuesta del servidor. Se revisará el estado de la orden y se reintentará al volver la conexión; no se duplica." : "Envío pendiente: se mandará al volver la conexión."}</div>`;
+  return `<div class="oc-av ${r.c}" id="ocEnvEst" role="status">${esc(r.t)}</div>`;
+}
+function panCorreo(o) {
+  const d = o.d, t = totales(d), f = fichaProv(d.prov), co = f && f.correo ? String(f.correo).split(",").join(", ") : "", re = d.estado !== "borrador";
+  const aviso = re ? "Es un reenvío: el estado de la orden y la fecha prometida no cambian."
+    : "Al enviar, la orden pasa a «enviada» y empieza a correr el plazo del proveedor: la fecha prometida queda registrada como la primera y, desde ahí, para cambiar las unidades o la fecha hay que escribir un motivo.";
+  return `<div class="oc-pan" id="ocPan"><b>${re ? "Reenviar por correo" : "Enviar por correo"}</b>
+    <div class="oc-k"><span>Proveedor</span><em>${esc(d.prov)}</em>${co ? `<span>Se enviará a</span><em>${esc(co)}</em>` : ""}<span>Productos</span><em>${t.lineas} línea(s) · ${fn(t.unid)} u</em><span>Neto</span><em>${fm(t.neto)}</em><span>IVA ${Math.round(IVA() * 100)} %</span><em>${fm(t.iva)}</em><span>Total</span><em>${fm(t.total)}</em></div>
+    <p class="oc-sub">Se manda el PDF y el Excel de la orden${LEER && LEER.copiaConfigurada ? ", con copia a la casilla de compras" : ""}. ${esc(aviso)}</p>
+    ${modoPrueba() ? `<div class="oc-av"><b>Modo prueba:</b> el correo NO irá al proveedor sino a una casilla de prueba, y la orden seguirá como ${esc(ESTADOS[d.estado] || d.estado).toLowerCase()}. Nadie del proveedor lo recibe.</div>` : ""}
+    <div class="oc-acc" style="margin-top:8px"><button type="button" class="oc-b p" data-oc="env-ok">Enviar ahora</button><button type="button" class="oc-b" data-oc="pan-no">Cancelar</button></div></div>`;
+}
+async function pedirCorreo(id) {
+  if (ST.pidiendo) return;
+  const chequeo = () => { const o = OCS()[id]; if (!o) return null;
+    if (ST.envBusy || envPend(id)) { msg("Esta orden ya tiene un envío en curso.", true); return null; }
+    if (!POR()) { msg("Primero escribe tu nombre (arriba).", true); ST.sinNombre = true; render(); return null; }
+    if (o.pend || COLA.some(e => e.id === id)) { msg("Hay cambios de esta orden todavía sin guardar en el servidor: espera a que se guarden y vuelve a enviar.", true); return null; }
+    if (o.d.estado !== "borrador" && o.d.estado !== "enviada") { msg("Una orden " + (ESTADOS[o.d.estado] || o.d.estado).toLowerCase() + " no se envía.", true); return null; }
+    if (faltaPrecio(o.d)) { msg("No se puede enviar: faltan precios pactados en " + faltaPrecio(o.d) + " línea(s). Edita la orden y escribe el precio de cada producto.", true); return null; }
+    return o; };
+  if (!chequeo()) return;
+  /* se relee ANTES de confirmar: el modo (Prueba o Activo) vive en «Ajustes» y no cambia la versión de las órdenes, y otra persona pudo cambiar la orden */
+  ST.pidiendo = true; msg("Revisando el estado de la orden…", false);
+  try { if (LEER) LEER.rev = -1; await leer(true); } catch (e) {} finally { ST.pidiendo = false; }
+  if (UI.vista !== "detalle" || UI.id !== id || !chequeo()) return;
+  PAN = { id, t: "correo" }; delete ENVR[id]; render();
+}
+function confirmarCorreo() {
+  const id = UI.id, o = OCS()[id]; if (!o || !PAN || PAN.t !== "correo" || PAN.id !== id) return;
+  if (ST.envBusy || envPend(id)) return;   /* doble clic: ya está en marcha */
+  const s = srv(id); if (!s || o.pend) { msg("La orden todavía no se guarda en el servidor: espera un momento.", true); return; }
+  ENV.push({ opId: uid("e"), id, v: s.v, num: o.d.num || "", prov: o.d.prov || "", por: POR(), estado0: s.d.estado, ult0: ultEnvio(s), sosp: false, n: 0 });
+  guardarEnv(); PAN = null; delete ENVR[id]; render(); despachar();
+}
+function envProgramar(ms) { clearTimeout(TMRE); TMRE = setTimeout(despachar, ms); }
+const ERR_ENV = [[/no tiene correo/i, "Este proveedor no tiene correo en su ficha, así que no se puede enviar por correo. Cuando la ficha tenga correo, vuelve a enviar; mientras, si la mandaste por otro medio usa «Marcar como enviada»."],
+  [/desconocid/i, "El script de Google aún no tiene el envío de órdenes por correo (se actualiza solo dentro de la hora)."]];
+function msgErrEnv(t) { t = String(t || "No se pudo enviar el correo."); const m = ERR_ENV.find(x => x[0].test(t)); return m ? m[1] : t; }
+function cerrarEnv(e, t, c) { ENV = ENV.filter(x => x !== e); guardarEnv(); ENVR[e.id] = { t, c: c || "", num: e.num || "", prov: e.prov || "" }; }
+async function despachar() {
+  clearTimeout(TMRE); TMRE = null; if (ST.envBusy || !ENV.length) return;
+  const e = ENV[0]; ST.envBusy = true; e.n = (e.n || 0) + 1; guardarEnv(); refrescar();
+  try {
+    if (e.sosp) {   /* hubo duda de conexión: se reconsulta el estado ANTES de reintentar (si ya salió, no se vuelve a enviar) */
+      const r0 = await leer(true);
+      if (!r0 || !r0.ok) { ST.red = true; envProgramar(30000); return; }
+      const s = srv(e.id);
+      if (!s || s.eliminado) { cerrarEnv(e, "La orden ya no existe: no se envió.", "e"); return; }
+      if (s.d.estado !== "borrador" && s.d.estado !== "enviada") { cerrarEnv(e, "La orden quedó " + (ESTADOS[s.d.estado] || s.d.estado).toLowerCase() + ": no se envió.", "e"); return; }
+      if (ultEnvio(s) !== e.ult0 || (e.estado0 === "borrador" && s.d.estado === "enviada")) {
+        const u = (s.hist || []).filter(x => x[1] === "envío").pop(), prueba = !!(u && /prueba/.test(String(u[2])));
+        cerrarEnv(e, prueba ? "El correo de prueba ya había salido antes de que se cortara la conexión: no se repitió. La orden sigue como " + (ESTADOS[s.d.estado] || s.d.estado).toLowerCase() + "." : "El correo ya había salido antes de que se cortara la conexión: no se repitió. La orden está " + (ESTADOS[s.d.estado] || s.d.estado).toLowerCase() + ".", "o"); return; }
+    }
+    const r = await api({ accion: "ocEnviar", id: e.id, v: e.v, opId: e.opId, por: e.por });
+    if (!r || r.red) { e.sosp = true; ST.red = true; guardarEnv(); envProgramar(30000); return; }
+    if (r.sinConexion) { cerrarEnv(e, r.error || "Esta app no está conectada al script de Google.", "e"); return; }
+    ST.red = false;
+    if (r.ocupado) { envProgramar(5000); return; }
+    if (r.clave === false || r.permiso === false) { ST.bloqueo = r.error || "Sin permiso."; cerrarEnv(e, "No tienes permiso para enviar órdenes de compra.", "e"); return; }
+    if (r.ok && r.enviado) {
+      const rep = r.repetida ? " (Este envío ya se había hecho: no se repitió.)" : "", est = ESTADOS[r.estado] || r.estado || "";
+      if (r.prueba) cerrarEnv(e, "Se envió una PRUEBA: el correo fue a la casilla de prueba, no al proveedor. La orden sigue como " + est.toLowerCase() + "." + rep, "o");
+      else if (r.marcada) cerrarEnv(e, "Enviada por correo" + (r.destinatarios ? " a " + r.destinatarios + " destinatario(s)" : "") + (r.copia ? " con copia" : "") + ". La orden quedó enviada y el plazo del proveedor ya corre." + rep, "o");
+      else cerrarEnv(e, "Reenviada por correo" + (r.destinatarios ? " a " + r.destinatarios + " destinatario(s)" : "") + ". El estado de la orden no cambió." + rep, "o");
+      if (LEER) LEER.rev = -1; leer(true); return; }
+    if (r.enviado && !r.ok) { cerrarEnv(e, msgErrEnv(r.error), "a"); if (LEER) LEER.rev = -1; leer(true); return; }
+    if (r.conflicto) { if (r.actual && LEER && LEER.objetos && LEER.objetos.oc) LEER.objetos.oc[e.id] = r.actual; cerrarEnv(e, msgErrEnv(r.error), "e"); if (LEER) { LEER.rev = -1; lsS(LK.leer, LEER); } return; }
+    cerrarEnv(e, msgErrEnv(r.error), "e");
+  } finally { ST.envBusy = false; refrescar(); if (ENV.length && !TMRE) envProgramar(300); }
+}
+function textoWa(o) {
+  const d = o.d, t = totales(d), f = fichaProv(d.prov), L = d.lineas.slice(0, 25).map(l => "• " + (l.nom || (PROD[l.cod] && PROD[l.cod].nom) || l.cod) + " (" + l.cod + "): " + fn(l.q) + " u a " + fm(l.precio) + " c/u" + (l.bonif ? " + " + fn(l.bonif) + " bonificadas" : ""));
+  if (d.lineas.length > 25) L.push("… y " + (d.lineas.length - 25) + " producto(s) más (van en el Excel).");
+  return "Hola" + (f && f.contacto ? " " + String(f.contacto).split(" ")[0] : "") + ", te escribimos de HWF." + (d.num ? " Orden de compra " + d.num : " Orden de compra") + (d.refProv ? " (tu referencia " + d.refProv + ")" : "") + ":\n" + L.join("\n") +
+    "\nNeto " + fm(t.neto) + " + IVA " + fm(t.iva) + " = Total " + fm(t.total) + ".\nEntrega a más tardar el " + dmy(d.prometida) + " en la bodega de " + (d.destino === "tienda" ? "la tienda" : "la distribuidora") +
+    ". Por favor confirmar la recepción y la fecha de entrega" + (d.num ? ", e indicar el N° " + d.num + " en la factura y la guía." : ".");
+}
+function abrirWa(id) {
+  const o = OCS()[id]; if (!o) return; const wa = waDe(o.d.prov); if (!wa) return;
+  if (o.pend || COLA.some(e => e.id === id)) { msg("Hay cambios de esta orden todavía sin guardar: espera a que se guarden.", true); return; }
+  if (faltaPrecio(o.d)) { msg("No se puede armar el mensaje: faltan precios pactados en " + faltaPrecio(o.d) + " línea(s).", true); return; }
+  try { window.open("https://wa.me/" + wa + "?text=" + encodeURIComponent(textoWa(o)), "_blank", "noopener"); msg("Se abrió WhatsApp con el texto de la orden. Cuando la mandes, toca «Marcar como enviada» y elige WhatsApp (WhatsApp no la marca sola).", false); }
+  catch (x) { msg("No se pudo abrir WhatsApp.", true); }
 }
 /* ---------- editor ---------- */
 const provInfo = nom => ((DAT && DAT.proveedores) || []).find(g => norm(g.prov) === norm(nom)) || null;
@@ -371,6 +476,7 @@ function pintar(box) {
   render();
   const viejo = !ST.ultimaLectura || Date.now() - ST.ultimaLectura > 60 * 1000;
   if (!DAT || !LEER || viejo) cargar(); else if (COLA.length) enviar();
+  if (ENV.length) envProgramar(400);
 }
 /* ================= Excel (solo .xlsx) ================= */
 function bajar(bl, nombre) { const u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
@@ -435,10 +541,12 @@ function clic(e) {
     if (!S.length) { ED.msg = "Este proveedor no tiene productos con sugerido hoy."; ED.err = false; render(); return; }
     const ya = new Set(ED.d.lineas.map(l => l.cod)); let n = 0; S.forEach(x => { if (!ya.has(x.cod) && ED.d.lineas.length < 80) { ED.d.lineas.push(x); n++; } }); ED.msg = n ? "Se agregaron " + n + " producto(s) sugeridos." : "Lo sugerido ya estaba en la orden."; ED.err = false; render(); }
   else if (a === "enviada" || a === "cerrar" || a === "anular" || a === "reabrir" || a === "eliminar") { PAN = { id, t: a === "enviada" ? "enviar" : a }; render(); const m = $("ocPanMot") || $("ocPanMedio"); if (m) { try { m.focus(); } catch (x) {} } }
+  else if (a === "correo") pedirCorreo(id || UI.id); else if (a === "env-ok") confirmarCorreo(); else if (a === "wa") abrirWa(id || UI.id);
   else if (a === "pan-ok") panOk(); else if (a === "pan-no") { PAN = null; render(); }
   else if (a === "xls-oc") excelOc(id || UI.id); else if (a === "xls-lista") excelLista();
   else if (a === "por") { const v = ($("ocPor") || {}).value ? $("ocPor").value.trim() : ""; if (!v) return; lsS(LK.por, v.slice(0, 60)); ST.sinNombre = false; render(); if (COLA.length) enviar(); }
   else if (a === "oke") { ST.errGuardar = []; render(); }
+  else if (a === "env-oke") { delete ENVR[id]; render(); }
   else if (a === "confl-ver") { const c = CONFL[Number(b.dataset.i)]; CONFL.splice(Number(b.dataset.i), 1); guardarCola(); if (c && c.actual) ver(c.id); else { UI.vista = "lista"; render(); } }
   else if (a === "confl-rep") { const i = Number(b.dataset.i), c = CONFL[i]; if (!c) return; CONFL.splice(i, 1); const act = c.actual ? c.actual.d : {}, d = Object.assign({}, c.datos);
     COLA.push({ opId: uid("o"), op: "guardar", id: c.id, datos: d, motivo: c.motivo || "", v: null, env: false }); guardarCola(); programar(100); render(); }
@@ -464,7 +572,7 @@ function entrada(e) {
 }
 let MONTADO = false;
 function montar() { if (MONTADO) return; MONTADO = true; document.addEventListener("click", clic); document.addEventListener("change", cambio); document.addEventListener("input", entrada);
-  window.addEventListener("online", () => { if (COLA.length) programar(500); });
+  window.addEventListener("online", () => { if (COLA.length) programar(500); if (ENV.length) envProgramar(500); });
   document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "ocPor") { e.preventDefault(); const b = document.querySelector('#ocApp [data-oc="por"]'); if (b) b.click(); } }); }
-window.hwfOc = { pintar, cargar, leer, enviar, excelOc, excelLista, totales, estado: { get COLA() { return COLA; }, get CONFL() { return CONFL; }, get LEER() { return LEER; }, get DAT() { return DAT; }, ST, UI, get ED() { return ED; } } };
+window.hwfOc = { pintar, cargar, leer, enviar, despachar, textoWa, excelOc, excelLista, totales, estado: { get ENV() { return ENV; }, get ENVR() { return ENVR; }, get COLA() { return COLA; }, get CONFL() { return CONFL; }, get LEER() { return LEER; }, get DAT() { return DAT; }, ST, UI, get ED() { return ED; } } };
 })();
