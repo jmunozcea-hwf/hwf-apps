@@ -7468,7 +7468,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261218210856", HWF_APP = "ventas";
+const HWF_VER = "20261219025226", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -9975,6 +9975,11 @@ try { if (document.getElementById("crmInicio") && SES) pintarInicio(); } catch (
         ${ST.verId === x.id && ST.verHtml ? `<iframe class="ml-pv" sandbox="" title="Correo" srcdoc="${esc(ST.verHtml)}" style="margin-top:8px"></iframe>` : ""}</div>`).join("")
         : `<div class="ml-c ml-m">${ST.ocup ? "Cargando…" : "Aún no hay campañas. Toca «Nueva campaña»."}</div>`}`;
   }
+  /* patch_mailing_competencia: posible competencia, solo cifras (campos opcionales del script 2026-12-18.7) */
+  function vComp(a) { const num = v => { const n = Number(v); return isFinite(n) && n >= 1 ? Math.floor(n) : 0; }, ex = num(a && a.excluidosCompetencia), mk = num(a && a.marcadosCompetencia); let h = "";
+    if (ex) h += `<span class="ml-comp" id="mlCompEx" title="Distribuidores, mayoristas o importadoras de alimento para mascotas sin compras reales en HWF: quedan fuera de toda campaña.">${nf(ex)} ${ex === 1 ? "excluido" : "excluidos"} por posible competencia</span>`;
+    if (mk) h += `<span class="ml-comp marc" id="mlCompMk" title="Posible competencia con compras reales en HWF: siguen en la campaña, pero quedan marcados.">${nf(mk)} ${mk === 1 ? "marcado" : "marcados"}</span>`;
+    return h; }
   function vEditor() {
     const e = ST.ed, f = e.filtros, C = e.contenido, a = ST.aud;
     return `<div class="ml-c"><div class="ml-bt"><button type="button" class="ml-b" data-a="volver">← Campañas</button><h3 style="margin:0">${e.id ? "Editar campaña" : "Nueva campaña"}</h3></div></div>
@@ -9984,7 +9989,7 @@ try { if (document.getElementById("crmInicio") && SES) pintarInicio(); } catch (
         <label>Región contiene<input type="text" data-f="region" value="${esc(f.region)}" placeholder="O'Higgins"></label>
         <label>Clientes: días sin comprar (desde – hasta)<span style="display:flex;gap:6px"><input type="number" min="0" data-f="diasMin" value="${f.diasMin || ""}" placeholder="0"><input type="number" min="0" data-f="diasMax" value="${f.diasMax || ""}" placeholder="sin límite"></span></label></div>
       <div class="ml-bt" style="margin-top:10px"><button type="button" class="ml-b" data-a="contar" ${ST.ocup ? "disabled" : ""}>Contar destinatarios</button>
-        ${a ? `<span class="ml-n">${nf(a.total)}</span><small>${Object.entries(a.porTipo || {}).map(([k, v]) => (TIPOS.find(t => t[0] === k) || [k, k])[1] + " " + nf(v)).join(" · ")}${a.tope && a.total > a.tope ? ` · <b style="color:#B42318">supera tu tope de ${nf(a.tope)}</b>` : ""}</small>` : ""}</div>
+        ${a ? `<span class="ml-n">${nf(a.total)}</span><small>${Object.entries(a.porTipo || {}).map(([k, v]) => (TIPOS.find(t => t[0] === k) || [k, k])[1] + " " + nf(v)).join(" · ")}${a.tope && a.total > a.tope ? ` · <b style="color:#B42318">supera tu tope de ${nf(a.tope)}</b>` : ""}</small>` : ""}${vComp(a)}</div>
       ${a && a.muestra && a.muestra.length ? `<div class="ml-li" style="margin-top:8px">${a.muestra.map(x => `<div><span>${esc(x.empresa || x.nombre)} · ${esc(x.correo)}</span><small>${esc(x.tipo)}${x.vendedor ? " · " + esc(x.vendedor) : ""}</small></div>`).join("")}</div>` : ""}</div>
     <div class="ml-c"><h3>2 · Contenido</h3><div class="ml-g"><label>Asunto<input type="text" data-c="asunto" value="${esc(e.asunto)}" maxlength="150" placeholder="Promociones de noviembre en HWF"></label>
       <label>Título dentro del correo<input type="text" data-c="titulo" value="${esc(C.titulo)}" maxlength="140" placeholder="(igual al asunto si lo dejas vacío)"></label></div>
@@ -13794,5 +13799,27 @@ body.m-pgraf #crmMeta{display:none!important}
   new MutationObserver(() => { const it = document.querySelector('#snPanel [data-sm="pgraf"] .sn-e'); if (it && !it.dataset.pg) { it.dataset.pg = "1"; it.innerHTML = ICO_SN; } }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+<style>/* patch_mailing_competencia */
+.ml .ml-comp{font-size:.84rem;font-weight:700;color:#8A5A00;background:#FFF3D6;border-radius:8px;padding:4px 9px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.ml .ml-comp.marc{color:#0B3146;background:#E9EEF2}
+:root[data-theme="dark"] .ml .ml-comp{background:#3A2E10;color:#F2D9A0}
+:root[data-theme="dark"] .ml .ml-comp.marc{background:#22313C;color:#D5E1EA}
+</style>
+<style>/* patch_mailing_movil */
+@media(max-width:700px){
+.ml{grid-template-columns:minmax(0,1fr);max-width:100%;min-width:0}
+.ml-c{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.ml label,.ml small,.ml h3,.ml b{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ml label{grid-template-columns:minmax(0,1fr)}
+.ml input[type=text],.ml input[type=email],.ml input[type=number],.ml input[type=datetime-local],.ml textarea,.ml select{max-width:100%;min-width:0;width:100%;box-sizing:border-box;font-size:16px}
+.ml input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-height:42px}
+.ml-g{grid-template-columns:minmax(0,1fr)}
+.ml-ck{max-width:100%}.ml-ck label{min-width:0;max-width:100%;align-items:flex-start;overflow-wrap:anywhere}.ml-ck input[type=checkbox]{flex:none;margin-top:2px}
+.ml-bt{flex-wrap:wrap;max-width:100%}
+.ml-b{min-height:44px;max-width:100%;box-sizing:border-box}
+.ml-bt>.ml-b{flex:1 1 140px}
+.ml-pv{max-width:100%;box-sizing:border-box}
+}
+</style>
 </body>
 </html>
