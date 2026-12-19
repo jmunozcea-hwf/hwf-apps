@@ -7468,7 +7468,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261219025226", HWF_APP = "ventas";
+const HWF_VER = "20261219102616", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -9489,7 +9489,7 @@ body.cl2-on #crmMeta,body.cl2-on #crmLista>.crm-tools,body.cl2-on #crmEstado,bod
   const T_ = s => typeof tc === "function" ? tc(s || "") : String(s || "");
   const nz = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const MM = v => { const a = Math.abs(v || 0); return a >= 1e6 ? "$" + (v / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : a >= 1e3 ? "$" + Math.round(v / 1e3).toLocaleString("es-CL") + " mil" : "$" + Math.round(v || 0).toLocaleString("es-CL"); };
-  const dias = f => { if (!f) return null; const t = new Date(String(f).slice(0, 10) + "T12:00:00").getTime(); return isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null; };
+  const hoyCLd = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()).split("-").map(Number), dCalD = f => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f || "")); if (!m) return null; const h = hoyCLd(); return Math.round((Date.UTC(h[0], h[1] - 1, h[2]) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 864e5); }; /* patch_dias_calendario */ const dias = f => { const d = dCalD(f); return d == null ? null : Math.max(0, d); };
   const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   const mesTxt = () => { try { return typeof nombreMes === "function" ? nombreMes() : MESES[new Date().getMonth()]; } catch (e) { return "el mes"; } };
   const EST = { falta: ["Le falta comprar", "#9A5B00", "#FFF1DC", "#E0A43A"], riesgo: ["En riesgo", "#B42318", "#FDECEA", "#E5484D"], perdido: ["Perdido", "#5B6874", "#EEF2F5", "#8A97A3"],
@@ -9990,7 +9990,7 @@ try { if (document.getElementById("crmInicio") && SES) pintarInicio(); } catch (
         <label>Clientes: días sin comprar (desde – hasta)<span style="display:flex;gap:6px"><input type="number" min="0" data-f="diasMin" value="${f.diasMin || ""}" placeholder="0"><input type="number" min="0" data-f="diasMax" value="${f.diasMax || ""}" placeholder="sin límite"></span></label></div>
       <div class="ml-bt" style="margin-top:10px"><button type="button" class="ml-b" data-a="contar" ${ST.ocup ? "disabled" : ""}>Contar destinatarios</button>
         ${a ? `<span class="ml-n">${nf(a.total)}</span><small>${Object.entries(a.porTipo || {}).map(([k, v]) => (TIPOS.find(t => t[0] === k) || [k, k])[1] + " " + nf(v)).join(" · ")}${a.tope && a.total > a.tope ? ` · <b style="color:#B42318">supera tu tope de ${nf(a.tope)}</b>` : ""}</small>` : ""}${vComp(a)}</div>
-      ${a && a.muestra && a.muestra.length ? `<div class="ml-li" style="margin-top:8px">${a.muestra.map(x => `<div><span>${esc(x.empresa || x.nombre)} · ${esc(x.correo)}</span><small>${esc(x.tipo)}${x.vendedor ? " · " + esc(x.vendedor) : ""}</small></div>`).join("")}</div>` : ""}</div>
+      ${a && a.muestra && a.muestra.length ? `<div class="ml-li" style="margin-top:8px">${a.muestra.map(x => `<div><span>${esc(x.empresa || x.nombre)} · ${esc(x.correo)}</span><small>${esc(x.tipo)}${x.vendedor ? " · " + esc(x.vendedor) : ""}${x.posibleCompetencia ? ' · <b class="ml-pc" title="Posible competencia con compras reales en HWF: sigue en la campaña, pero queda marcada.">posible competencia</b>' : ""}</small></div>`).join("")}</div>` : ""}</div>
     <div class="ml-c"><h3>2 · Contenido</h3><div class="ml-g"><label>Asunto<input type="text" data-c="asunto" value="${esc(e.asunto)}" maxlength="150" placeholder="Promociones de noviembre en HWF"></label>
       <label>Título dentro del correo<input type="text" data-c="titulo" value="${esc(C.titulo)}" maxlength="140" placeholder="(igual al asunto si lo dejas vacío)"></label></div>
       <label style="margin-top:10px">Mensaje ({nombre} y {vendedor} se reemplazan; **negrita**; líneas que empiezan con «- » son viñetas)<textarea data-c="texto">${esc(C.texto)}</textarea></label>
@@ -13820,6 +13820,10 @@ body.m-pgraf #crmMeta{display:none!important}
 .ml-bt>.ml-b{flex:1 1 140px}
 .ml-pv{max-width:100%;box-sizing:border-box}
 }
+</style>
+<style>/* patch_mailing_competencia_marca */
+.ml .ml-pc{color:#8A5A00;background:#FFF3D6;border-radius:6px;padding:1px 6px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+:root[data-theme="dark"] .ml .ml-pc{background:#3A2E10;color:#F2D9A0}
 </style>
 </body>
 </html>
