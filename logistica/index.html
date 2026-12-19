@@ -462,7 +462,7 @@ function paradasBase() { const D = DATA(), CL = {}; (D.clientes || []).forEach(c
   const L = Object.values(G).map(o => { const c = CL[norm(o.cli)] || ["", "", "", "", ""]; return Object.assign(o, { comuna: c[1] || "", dir: c[2] || "", tel: c[3] || "" }); });
   (lsGet("manuales", [])).forEach(m => L.push(Object.assign({ manual: true }, m)));
   return L; }
-const diasDesde = f => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(f || ""); if (!m) return null; return Math.round((Date.now() - new Date(+m[3], m[2] - 1, +m[1]).getTime()) / 864e5); };
+const diasDesde = f => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(f || ""); if (!m) return null; const t = new Date(Date.now()); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime() - new Date(+m[3], m[2] - 1, +m[1]).getTime()) / 864e5); }; /* patch_logistica_dias */
 
 /* ===== optimización de rutas ===== */
 function optimizar(paradas, F, P) {
@@ -634,7 +634,7 @@ if (!cfg() || !DATA()) pantallaConexion(); else { arrancar(); const t0 = Date.no
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261218210856", HWF_APP = "logistica";
+const HWF_VER = "20261219000312", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -6843,6 +6843,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   const TIPO = {
     "proveedor|costo_alza": ["Costo sube", "Costo habitual", "Costo ahora", "Cambio"], "proveedor|costo_baja": ["Costo baja", "Costo habitual", "Costo ahora", "Cambio"],
     "proveedor|costo_disperso": ["Costo variable en el mes", "Costo menor", "Costo mayor", "Diferencia"], "proveedor|margen_lista": ["Margen de lista bajo", "Costo máximo", "Último costo", "Margen"],
+    "proveedor|lista_nueva": ["Lista de precios nueva", "Esperado", "Real", "Cambio mediano"], "proveedor|alza_pendiente": ["Alza de costo sin traspasar a la lista", "Precio esperado", "Precio en la lista", "Diferencia"],
     "distribuidora|bajo_costo": ["Venta bajo costo", "Costo", "Precio", "Diferencia"], "distribuidora|descuento_alto": ["Descuento alto", "Precio de lista", "Precio cobrado", "Descuento"],
     "distribuidora|sobre_lista": ["Precio sobre la lista", "Precio de lista", "Precio cobrado", "Diferencia"], "distribuidora|lista_distinta": ["Precio distinto a la lista", "Precio de lista", "Precio que se paga", "Diferencia"],
     "distribuidora|descuento_nuevo": ["Descuento nuevo", "Precio de lista", "Precio cobrado", "Descuento"], "distribuidora|np_precio": ["Pedido con precio distinto", "Precio de lista", "Precio del pedido", "Diferencia"],
