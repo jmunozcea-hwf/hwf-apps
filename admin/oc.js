@@ -201,10 +201,10 @@ function textoEstado() {
   if (!p.length) { const a = DAT && DAT.actualizado || {}; p.push("Todo guardado." + (a.ventas ? " Datos de productos al " + dmyh(a.ventas) + "." : "")); }
   return p.join(" ");
 }
-const hTop = () => `<div class="oc-top"><h2>Órdenes de compra</h2><div class="oc-acc"><button type="button" class="oc-b p" data-oc="nueva">+ Nueva orden</button><button type="button" class="oc-b" data-oc="ct-lista">Contactos de proveedores</button><button type="button" class="oc-b" data-oc="act">↻ Actualizar</button><button type="button" class="oc-b" data-oc="xls-lista">⬇ Excel</button></div></div><p class="oc-sub" id="ocEst" role="status" aria-live="polite">${esc(textoEstado())}</p>`;
+const hTop = () => PROVMODO ? hTopProv() : `<div class="oc-top"><h2>Órdenes de compra</h2><div class="oc-acc"><button type="button" class="oc-b p" data-oc="nueva">+ Nueva orden</button><button type="button" class="oc-b" data-oc="ct-lista">Contactos de proveedores</button><button type="button" class="oc-b" data-oc="act">↻ Actualizar</button><button type="button" class="oc-b" data-oc="xls-lista">⬇ Excel</button></div></div><p class="oc-sub" id="ocEst" role="status" aria-live="polite">${esc(textoEstado())}</p>`;
 function hNombre() {
   if (POR()) return "";
-  return `<div class="oc-av" id="ocNombre"><b>¿Quién usa este equipo?</b> Cada orden guarda quién la creó y quién la cambió. Escribe tu nombre una sola vez.
+  return `<div class="oc-av" id="ocNombre"><b>¿Quién usa este equipo?</b> ${PROVMODO ? "Cada cambio de contactos guarda quién lo hizo." : "Cada orden guarda quién la creó y quién la cambió."} Escribe tu nombre una sola vez.
     <div class="oc-fl"><label><span class="oc-t">Tu nombre</span><input class="oc-in" id="ocPor" maxlength="60" autocomplete="off"></label><button type="button" class="oc-b p" data-oc="por">Guardar nombre</button></div></div>`;
 }
 function hAvisos() {
@@ -392,6 +392,7 @@ function abrirWa(id) {
 /* ---------- contactos del proveedor (etapa 3b): correo(s) y WhatsApp, ocGuardar tipo «proveedor»; el id es el nombre normalizado (= hpNormD_ del script) ---------- */
 const RE_CORREO = /^[^\s@,;<>"']{1,64}@[A-Za-z0-9.-]{1,120}\.[A-Za-z]{2,}$/;   /* = ocCorreoOk_ del script */
 let CTORIG = { vista: "lista" };
+/* patch_proveedores_menu */ let PROVMODO = false, PROVPREV = null;   /* PROVMODO: pantalla propia «Proveedores» (menú aparte): solo contactos, sin órdenes */
 function FICHAS() {   /* fichas guardadas + lo pendiente en la cola (lo que ve la pantalla) */
   const base = (LEER && LEER.objetos && LEER.objetos.proveedor) || {}, out = {};
   Object.keys(base).forEach(k => { const o = base[k]; if (o && !o.eliminado && o.d) out[k] = Object.assign({}, o, { pend: false }); });
@@ -424,11 +425,11 @@ function ctFiltrados() { const q = normD(CTQ); return provsCt().filter(p => (!q 
 function ctFilas() { const F = ctFiltrados(); return F.length ? F.map(filaCt).join("") : `<div class="oc-c"><p class="oc-sub">Ningún proveedor coincide con la búsqueda.</p></div>`; }
 function vCtLista() {
   const P = provsCt(), sinC = P.filter(p => !listaCorreos(p.f)).length, sinW = P.filter(p => !(p.f && p.f.d && p.f.d.wa)).length;
-  return `<div class="oc-c"><h3>Contactos de proveedores</h3>
+  return `<div class="oc-c"><h3>${PROVMODO ? "Proveedores" : "Contactos de proveedores"}</h3>
     <p class="oc-sub">Correo(s) y WhatsApp a los que se mandan las órdenes de compra. Se guardan en el servidor (no en esta app) y los ven las otras personas. ${P.length} proveedor(es) · ${sinC} sin correo · ${sinW} sin WhatsApp.</p>
     <div class="oc-fl"><label><span class="oc-t">Buscar proveedor</span><input class="oc-in" id="ctQ" value="${esc(CTQ)}" maxlength="60" autocomplete="off" placeholder="Nombre del proveedor"></label>
       <label style="flex:0 0 auto"><input type="checkbox" id="ctSin"${CTSIN ? " checked" : ""}> Solo los que no tienen correo</label></div>
-    <div id="ctLista">${ctFilas()}</div></div><button type="button" class="oc-b" data-oc="ct-fin">← Volver a las órdenes</button>`;
+    <div id="ctLista">${ctFilas()}</div></div>${PROVMODO ? "" : '<button type="button" class="oc-b" data-oc="ct-fin">← Volver a las órdenes</button>'}`;
 }
 function pintarCtLista() { const e = $("ctLista"); if (e) e.innerHTML = ctFilas(); }
 function validarCt() {
@@ -595,7 +596,7 @@ function guardarED() {
   UI.vista = "detalle"; UI.id = ED.id; ED = null; render();
 }
 /* ---------- render ---------- */
-function vista() { return UI.vista === "contactos" ? (CT ? vCtEd() : vCtLista()) : UI.vista === "editor" && ED ? vEditor() : UI.vista === "detalle" ? vDetalle() : vLista(); }
+function vista() { return PROVMODO || UI.vista === "contactos" ? (CT ? vCtEd() : vCtLista()) : UI.vista === "editor" && ED ? vEditor() : UI.vista === "detalle" ? vDetalle() : vLista(); }
 function render() {
   if (!BOX) return; css(); HOY = (DAT && okF(DAT.hoy) && DAT.hoy) || hoyChile();
   const y = window.scrollY;
@@ -608,9 +609,23 @@ function refrescar() { if (UI.vista === "editor" || (UI.vista === "contactos" &&
   if (UI.vista === "contactos" && document.activeElement && document.activeElement.id === "ctQ") { avisarEstado(); pintarCtLista(); return; }   /* no quitar el foco del buscador */
   render(); }
 function pintar(box) {
+  if (BOX && BOX !== box) BOX.innerHTML = "";   /* Logística: cada pantalla tiene su sección; sin ids repetidos de la otra */
   BOX = box; css(); montar();
+  if (PROVMODO) { PROVMODO = false; CT = null; if (PROVPREV) { UI.vista = PROVPREV.vista; UI.id = PROVPREV.id; } PROVPREV = null; }   /* vuelve de «Proveedores» a donde estaba en las órdenes */
   if (UI.vista === "editor" && !ED) UI.vista = "lista";
   if (UI.vista === "contactos" && !CT) CTQ = CTQ || "";
+  render();
+  const viejo = !ST.ultimaLectura || Date.now() - ST.ultimaLectura > 60 * 1000;
+  if (!DAT || !LEER || viejo) cargar(); else if (COLA.length) enviar();
+  if (ENV.length) envProgramar(400);
+}
+/* ---------- pantalla «Proveedores» (menú propio): la misma ficha de contactos, sin las órdenes ---------- */
+function hTopProv() { return `<div class="oc-top"><h2>Proveedores</h2><div class="oc-acc"><button type="button" class="oc-b" data-oc="act">↻ Actualizar</button></div></div><p class="oc-sub" id="ocEst" role="status" aria-live="polite">${esc(textoEstado())}</p>`; }
+function pintarProv(box) {
+  if (BOX && BOX !== box) BOX.innerHTML = "";
+  BOX = box; css(); montar();
+  if (!PROVMODO) { PROVPREV = { vista: UI.vista, id: UI.id }; PROVMODO = true; CT = null; }
+  UI.vista = "contactos"; CTQ = CTQ || "";
   render();
   const viejo = !ST.ultimaLectura || Date.now() - ST.ultimaLectura > 60 * 1000;
   if (!DAT || !LEER || viejo) cargar(); else if (COLA.length) enviar();
@@ -724,5 +739,5 @@ let MONTADO = false;
 function montar() { if (MONTADO) return; MONTADO = true; document.addEventListener("click", clic); document.addEventListener("change", cambio); document.addEventListener("input", entrada);
   window.addEventListener("online", () => { if (COLA.length) programar(500); if (ENV.length) envProgramar(500); });
   document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "ocPor") { e.preventDefault(); const b = document.querySelector('#ocApp [data-oc="por"]'); if (b) b.click(); } }); }
-window.hwfOc = { pintar, cargar, abrirCt, validarCt, FICHAS, leer, enviar, despachar, textoWa, excelOc, excelLista, totales, estado: { get ENV() { return ENV; }, get ENVR() { return ENVR; }, get COLA() { return COLA; }, get CONFL() { return CONFL; }, get LEER() { return LEER; }, get DAT() { return DAT; }, ST, UI, get ED() { return ED; } } };
+window.hwfOc = { pintar, pintarProv, cargar, abrirCt, validarCt, FICHAS, leer, enviar, despachar, textoWa, excelOc, excelLista, totales, estado: { get ENV() { return ENV; }, get ENVR() { return ENVR; }, get COLA() { return COLA; }, get CONFL() { return CONFL; }, get LEER() { return LEER; }, get DAT() { return DAT; }, ST, UI, get ED() { return ED; } } };
 })();

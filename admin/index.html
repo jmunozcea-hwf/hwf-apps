@@ -1581,6 +1581,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="linkedin" aria-pressed="false">LinkedIn</button>
       <button type="button" data-m="postul" aria-pressed="false">Postulaciones</button>
       <button type="button" data-m="personal" aria-pressed="false">Personal</button>
+      <button type="button" data-m="proveedores" aria-pressed="false">Proveedores</button>
       <button type="button" data-m="auditor" aria-pressed="false">Auditor</button>
       <button type="button" data-m="conduccion" aria-pressed="false">Conducción</button>
       <button type="button" data-m="ranking" aria-pressed="false">Ranking</button>
@@ -5620,8 +5621,35 @@ function pintarAbast() {
   try { if (typeof vistaMas !== "undefined" && vistaMas === "oc" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
 })();
 </script>
+<script id="provCarga">/* patch_proveedores_menu: menú «Proveedores» en «Más» (la pantalla vive en oc.js, se carga al abrirla) */
+(function () {
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg")) return;
+  const GL = "<path d=\"M2 6h11v10H2z\"/><path d=\"M13 9h4l4 4v3h-8z\"/><circle cx=\"6.5\" cy=\"17.5\" r=\"2\"/><circle cx=\"17\" cy=\"17.5\" r=\"2\"/>", ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mprov\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3D8BB0\"/><stop offset=\"1\" stop-color=\"#1F5673\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mprov)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 6h11v10H2z\"/><path d=\"M13 9h4l4 4v3h-8z\"/><circle cx=\"6.5\" cy=\"17.5\" r=\"2\"/><circle cx=\"17\" cy=\"17.5\" r=\"2\"/></g></svg>";
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.proveedores = "Proveedores"; if (typeof NAV_MICO !== "undefined") NAV_MICO.proveedores = GL; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="proveedores"]'); if (b && !b.querySelector("svg path,svg rect")) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GL}</svg><span>Proveedores</span>`; }
+  { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="proveedores"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    let n = 0; const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) { if (++n > 100) clearInterval(iv); return; } clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  let prom = null;
+  const cargar = () => window.hwfOc ? Promise.resolve() : prom || (prom = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "oc.js"; s.onload = () => window.hwfOc ? ok() : no(); s.onerror = () => { prom = null; s.remove(); no(); }; document.head.appendChild(s); }));
+  const espera = '<div style="min-height:70vh;display:flex;justify-content:center;padding-top:40px;color:var(--muted,#5B6874)">Cargando los proveedores…</div>';
+  const _pm = pintarMas;
+  pintarMas = function () {
+    if (typeof vistaMas !== "undefined" && vistaMas === "proveedores") {
+      const box = document.getElementById("masBody"); if (!box) return;
+      if (window.hwfOc) { window.hwfOc.pintarProv(box); return; }
+      box.innerHTML = espera;
+      cargar().then(() => { if (vistaMas === "proveedores") window.hwfOc.pintarProv(box); }, () => { if (vistaMas !== "proveedores") return;
+        box.innerHTML = '<div class="card" style="padding:16px"><p>No se pudo abrir los proveedores (sin conexión y sin copia guardada).</p><button type="button" class="btn" id="provRe">Reintentar</button></div>';
+        const r = document.getElementById("provRe"); if (r) r.onclick = () => pintarMas(); });
+      return;
+    }
+    return _pm.apply(this, arguments);
+  };
+  try { if (typeof vistaMas !== "undefined" && vistaMas === "proveedores" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
+})();
+</script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261219124658", HWF_APP = "admin";
+const HWF_VER = "20261219193620", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -11931,7 +11959,7 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["", ["m:dash", "m:cmp"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:tablero", "m:auditor", "m:conduccion"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+  const GA = [["", ["m:dash", "m:cmp"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:proveedores", "m:tablero", "m:auditor", "m:conduccion"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:oc", "m:pedori", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
