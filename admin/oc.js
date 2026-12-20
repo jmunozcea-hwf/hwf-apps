@@ -629,7 +629,7 @@ function pintar(box) {
   if (ENV.length) envProgramar(400);
 }
 /* ---------- Cruce con el Mayor (etapa 4c, 19-12-2026): SOLO LECTURA. Usa lo que ocLeer ya trae (cruce, indicadores, recepAl, cruceEstado); no escribe nada al servidor ---------- */
-let CRQ = "", CRP = "", CRE = "", CRM = "";
+let CRQ = "", CRP = "", CRE = "", CRM = "", CRO = "est";   /* CRO: orden de la lista (est = por estado; alza = mayor alza de precio recibido vs pactado primero; baja = mayor baja primero) */
 const CR = () => (LEER && LEER.cruce) || null, IND = () => (LEER && LEER.indicadores) || null;
 const ESTCR = { "recibida": ["ok", "Recibida"], "recibida parcial": ["pa", "Recibida parcial"], "atrasada": ["at", "Atrasada"], "en espera de datos": ["es", "En espera de datos"], "enviada": ["en", "Enviada, sin recepción"], "de más": ["dm", "Recibida de más"], "cerrada": ["ce", "Cerrada"], "cerrada con faltante": ["cf", "Cerrada con faltante"] };
 const ORDEN_EST = ["atrasada", "en espera de datos", "recibida parcial", "enviada", "de más", "cerrada con faltante", "recibida", "cerrada"];
@@ -645,25 +645,33 @@ function crFilas() {
     if (CRP && x.prov !== CRP) return; if (CRE && x.estado !== CRE) return; if (CRM && !marcas.includes(CRM)) return;
     if (q && !normD([x.num, x.prov, marcas.join(" "), x.entregas.map(z => nParte(z[6]) + " " + z[2]).join(" "), x.facturas.map(f => f[0]).join(" "), x.lineas.map(l => l.cod + " " + nomP(l.cod)).join(" ")].join(" ")).includes(q)) return;
     out.push({ id, x, marcas }); });
+  const dPr = f => { const d = f.x.lineas.map(l => l.difPrecioPct).filter(v => v != null); return d.length ? (CRO === "baja" ? Math.min.apply(null, d) : Math.max.apply(null, d)) : null; };
+  if (CRO === "alza" || CRO === "baja") { const sg = CRO === "baja" ? 1 : -1; out.forEach(f => { f.dp = dPr(f); }); out.sort((a, b) => a.dp == null ? (b.dp == null ? 0 : 1) : b.dp == null ? -1 : sg * (a.dp - b.dp) || String(a.x.num).localeCompare(String(b.x.num))); return out; }
   return out.sort((a, b) => (ORDEN_EST.indexOf(a.x.estado) + 1 || 99) - (ORDEN_EST.indexOf(b.x.estado) + 1 || 99) || String(a.x.p0).localeCompare(String(b.x.p0)) || String(a.x.num).localeCompare(String(b.x.num)));
 }
 function atrasoTxt(x) {
   if (!x.vence || x.vence >= HOY || ["recibida", "cerrada", "de más", "cerrada con faltante"].includes(x.estado)) return "";
   const n = dif(HOY, x.vence); return x.atrasada ? n + " día(s) de atraso (venció el " + dmy(x.vence) + ")" : x.enEspera ? "venció el " + dmy(x.vence) + " (el Mayor aún no lo cubre)" : "pasó la fecha prometida hace " + n + " día(s)";
 }
-function crDetalleHtml(x) {
+const pactadoDe = (id, l) => { const o = id && srv(id), ln = o && o.d && (o.d.lineas || []).find(z => String(z.cod) === String(l.cod) && z.precio != null && z.precio !== ""); return ln ? Number(ln.precio) : (l.costoRec != null && l.difPrecioPct != null ? Math.round(l.costoRec / (1 + l.difPrecioPct / 100)) : null); };
+function crDetalleHtml(x, id) {
   const par = crPar();
   const filas = x.lineas.map(l => { const tq = tolQ(l.q);
     const pend = l.pend > tq ? `<b class="oc-mal">${fn(l.pend)}</b><small class="oc-mal">fuera de la tolerancia</small>` : l.pend > 0 ? `${fn(l.pend)}<small>dentro de la tolerancia (${fn(tq)} u)</small>` : "0";
     const mas = l.deMas > tq ? `<b class="oc-mal">${fn(l.deMas)}</b><small class="oc-mal">fuera de la tolerancia</small>` : l.deMas > 0 ? `${fn(l.deMas)}<small>dentro de la tolerancia</small>` : "0";
     const pr = l.costoRec == null ? "—" : fm(l.costoRec) + (l.difPrecioPct == null ? "" : `<small${l.avisoPrecio ? ' class="oc-mal"' : ""}>${l.difPrecioPct > 0 ? "+" : ""}${String(l.difPrecioPct).replace(".", ",")} % vs pactado${l.avisoPrecio ? " · sobre el " + par.aviso + " %" : ""}</small>`);
-    return `<tr><td>${esc(nomP(l.cod))}<small>${esc(l.cod)}</small></td><td class="n">${fn(l.q)}</td><td class="n">${fn(l.rec)}</td><td class="n">${pend}</td><td class="n">${mas}</td><td class="n">${pr}</td></tr>`; }).join("");
+    return `<tr><td>${esc(nomP(l.cod))}<small>${esc(l.cod)}</small></td><td class="n">${fn(l.q)}</td><td class="n">${fn(l.rec)}</td><td class="n">${pend}</td><td class="n">${mas}</td><td class="n">${pr}</td><td class="n">${(pa => pa == null ? "—" : fm(pa))(pactadoDe(id, l))}</td></tr>`; }).join("");
   const ent = x.entregas.length ? `<ul class="oc-hi">${x.entregas.map(z => `<li><b>${dmy(z[1])}</b> · parte N° ${esc(nParte(z[6]))} · ${esc(nomP(z[2]))} · ${fn(z[3])} u · calce <span class="oc-nv">${esc(z[4] === "manual" ? "Manual" : z[4])}</span>${z[5] ? " · bonificada" : ""}</li>`).join("")}</ul>` : `<p class="oc-sub">Aún no hay partes de entrada calzadas con esta orden.</p>`;
   const fac = x.facturas.length ? `<ul class="oc-hi">${x.facturas.map(f => `<li>Factura N° ${esc(f[0])} · ${dmy(f[1])} · total ${fm(f[2])} con IVA · calce parte ↔ factura (nivel B): <span class="oc-nv">${esc(f[3] || "—")}</span></li>`).join("")}</ul>` : `<p class="oc-sub">Sin factura calzada todavía (nivel B).</p>`;
-  return `<div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedidas</th><th class="n">Recibidas</th><th class="n">Pendientes</th><th class="n">De más</th><th class="n">Costo recibido</th></tr></thead><tbody>${filas}</tbody></table></div>
+  return `<div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedidas</th><th class="n">Recibidas</th><th class="n">Pendientes</th><th class="n">De más</th><th class="n">Costo recibido</th><th class="n">Pactado</th></tr></thead><tbody>${filas}</tbody></table></div>
     ${x.noPedido > 0 ? `<p class="oc-sub oc-mal">Llegaron ${fn(x.noPedido)} u de productos que no estaban en la orden.</p>` : ""}${x.bonifSinPedir > 0 ? `<p class="oc-sub">Bonificadas sin pedir: ${fn(x.bonifSinPedir)} u (no cuentan como «de más»).</p>` : ""}
     <h4>Partes de entrada</h4>${ent}<h4>Facturas</h4>${fac}
     <p class="oc-sub">Plazo: ${x.plazoDias == null ? "sin primera recepción" : x.plazoDias + " día(s) hábil(es) del envío a la primera recepción"}${x.aTiempo == null ? "" : x.aTiempo ? " · llegó a tiempo" : " · fuera de plazo"}. Tolerancias: línea completa con 98 % o a 1 unidad de lo pedido; aviso de precio sobre ${par.aviso} %; atraso ${par.grac ? "con " + par.grac + " día(s) hábil(es) de gracia" : "sin días de gracia"}, y solo si el Mayor cubre la fecha.</p>`;
+}
+function prLinea(x) {   /* costo recibido contra pactado, a nivel de orden: la línea con la mayor diferencia (en valor absoluto) */
+  const L = x.lineas.filter(l => l.difPrecioPct != null); if (!L.length) return "";
+  const m = L.reduce((a, l) => Math.abs(l.difPrecioPct) > Math.abs(a.difPrecioPct) ? l : a, L[0]), sg = m.difPrecioPct > 0 ? "+" : "";
+  return `<div class="oc-r2 oc-pr">Costo recibido vs pactado: <b${m.avisoPrecio ? ' class="oc-mal"' : ""}>${sg}${String(m.difPrecioPct).replace(".", ",")} %</b> (${esc(nomP(m.cod))})</div>`;
 }
 function crCard(f) {
   const x = f.x, k = (ESTCR[x.estado] || ["bo"])[0], et = (ESTCR[x.estado] || [0, x.estado])[1], niv = [...new Set(x.entregas.filter(z => !z[5]).map(z => z[4] === "manual" ? "Manual" : z[4]))], at = atrasoTxt(x);
@@ -671,7 +679,7 @@ function crCard(f) {
   return `<details class="oc-cx ${k}" data-cr="${esc(f.id)}"><summary><div class="oc-r1"><b>${esc(x.num || "Sin número")} · ${esc(x.prov)}</b><span class="oc-est ${k}">${esc(et)}</span></div>
     <div class="oc-r2">Enviada ${dmy(x.env)} · prometida ${dmy(x.p0)}${x.vence && x.vence !== x.p0 ? " (con gracia hasta " + dmy(x.vence) + ")" : ""} · ${esc(x.destino)}</div>
     <div class="oc-r2">Pedidas ${fn(x.pedidas)} u · recibidas ${fn(x.recibidas)} u (${pc(x.pct)})${x.deMas > 0 ? " · de más " + fn(x.deMas) + " u" : ""}${at ? ' · <span class="oc-mal">' + esc(at) + "</span>" : ""}</div>
-    <div class="oc-r2">Calce: ${niv.length ? niv.map(n => `<span class="oc-nv">${esc(n)}</span>`).join(" ") : "sin recepciones calzadas"}${pk ? " · parte N° " + esc(pk) : ""} · ${fa ? "factura " + esc(fa) : "sin factura calzada"}</div></summary><div class="oc-cxi">${crDetalleHtml(x)}</div></details>`;
+    ${prLinea(x)}<div class="oc-r2">Calce: ${niv.length ? niv.map(n => `<span class="oc-nv">${esc(n)}</span>`).join(" ") : "sin recepciones calzadas"}${pk ? " · parte N° " + esc(pk) : ""} · ${fa ? "factura " + esc(fa) : "sin factura calzada"}</div></summary><div class="oc-cxi">${crDetalleHtml(x, f.id)}</div></details>`;
 }
 function crSinOc() {
   const C = CR(), q = normD(CRQ);
@@ -719,6 +727,7 @@ function vCruce() {
   h += `<div class="oc-fl"><label><span class="oc-t">Buscar (orden, factura, parte, producto)</span><input class="oc-in" id="crQ" value="${esc(CRQ)}" maxlength="60" autocomplete="off" placeholder="Ej.: OC-2026-0003 o N.º de factura"></label>
     <label><span class="oc-t">Proveedor</span><select class="oc-in" id="crP"><option value="">Todos</option>${prov.map(p => `<option value="${esc(p)}"${p === CRP ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
     <label><span class="oc-t">Marca</span><select class="oc-in" id="crM"><option value="">Todas</option>${marcas.map(p => `<option value="${esc(p)}"${p === CRM ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+    <label><span class="oc-t">Ordenar por</span><select class="oc-in" id="crO"><option value="est"${CRO === "est" ? " selected" : ""}>Estado del cruce</option><option value="alza"${CRO === "alza" ? " selected" : ""}>Mayor alza de precio (costo recibido vs pactado)</option><option value="baja"${CRO === "baja" ? " selected" : ""}>Mayor baja de precio</option></select></label>
     <label><span class="oc-t">Estado del cruce</span><select class="oc-in" id="crE"><option value="">Todos</option>${est.map(([k, t]) => `<option value="${esc(k)}"${k === CRE ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>`;
   return h + `<div id="crCuerpo">${crCuerpo()}</div>`;
 }
@@ -726,7 +735,7 @@ function crBloqueDetalle(o) {
   const C = CR(), x = C && C.porOc && C.porOc[o.id]; if (o.d.estado !== "enviada" && o.d.estado !== "cerrada") return "";
   if (!C || !x) return `<div class="oc-cxd"><h4>Cruce con el Mayor</h4><p class="oc-sub">${esc((LEER && LEER.cruceEstado) || "Todavía no hay datos del cruce para esta orden.")}</p></div>`;
   const k = (ESTCR[x.estado] || ["bo"])[0], at = atrasoTxt(x);
-  return `<div class="oc-cxd"><h4>Cruce con el Mayor</h4><p class="oc-sub"><span class="oc-est ${k}">${esc((ESTCR[x.estado] || [0, x.estado])[1])}</span> Recibidas ${fn(x.recibidas)} de ${fn(x.pedidas)} u (${pc(x.pct)})${at ? " · " + esc(at) : ""}. Datos del Mayor hasta el ${dmy((LEER && LEER.recepAl) || C.al)}.</p>${crDetalleHtml(x)}<button type="button" class="oc-b" data-oc="cruce">Ver todo el cruce</button></div>`;
+  return `<div class="oc-cxd"><h4>Cruce con el Mayor</h4><p class="oc-sub"><span class="oc-est ${k}">${esc((ESTCR[x.estado] || [0, x.estado])[1])}</span> Recibidas ${fn(x.recibidas)} de ${fn(x.pedidas)} u (${pc(x.pct)})${at ? " · " + esc(at) : ""}. Datos del Mayor hasta el ${dmy((LEER && LEER.recepAl) || C.al)}.</p>${crDetalleHtml(x, o.id)}<button type="button" class="oc-b" data-oc="cruce">Ver todo el cruce</button></div>`;
 }
 function pintarCr() { const e = $("crCuerpo"); if (e) e.innerHTML = crCuerpo(); }
 function excelCruce() {
@@ -846,6 +855,7 @@ function cambio(e) {
   else if (id === "ocFe") { UI.fEst = t.value; lsS(LK.ui, { fProv: UI.fProv, fEst: UI.fEst }); render(); }
   else if (id === "crP") { CRP = t.value; pintarCr(); }
   else if (id === "crE") { CRE = t.value; pintarCr(); }
+  else if (id === "crO") { CRO = t.value === "alza" || t.value === "baja" ? t.value : "est"; pintarCr(); }
   else if (id === "crM") { CRM = t.value; pintarCr(); }
   else if (id === "ctSin") { CTSIN = !!t.checked; pintarCtLista(); }
   else if (!ED || UI.vista !== "editor") return;

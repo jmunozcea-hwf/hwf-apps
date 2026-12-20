@@ -25,7 +25,7 @@ const nz = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u0
 const sano = s => String(s || "x").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "x";
 const num = v => { const t = String(v == null ? "" : v).trim().replace(/\./g, "").replace(",", "."); if (t === "") return null; const n = Number(t); return isFinite(n) && n >= 0 ? r2(n) : NaN; };
 const ev = f => { try { return (0, eval)(f); } catch (e) { return undefined; } };
-const LK = { leer: "barras-leer", cola: "barras-cola", confl: "barras-confl", por: "barras-por", ui: "barras-ui", son: "barras-sonido", cnt: "barras-cnt:", rec: "barras-recep", oc: "barras-oc", rec_ult: "barras-ult" };
+const LK = { leer: "barras-leer", cola: "barras-cola", confl: "barras-confl", por: "barras-por", ui: "barras-ui", son: "barras-sonido", cnt: "barras-cnt:", rec: "barras-recep", oc: "barras-oc", rec_ult: "barras-ult", cam: "barras-cam" };
 /* ================= códigos: limpieza, clave y dígito verificador ================= */
 const limpiar = c => String(c == null ? "" : c).replace(/[\u0000-\u001f\u007f\u200b-\u200f\ufeff]/g, "").replace(/^\][A-Za-z][0-9A-Za-z]/, "").trim();   /* quita prefijos AIM de algunos lectores («]E0») */
 const soloDig = s => /^\d+$/.test(s);
@@ -91,6 +91,8 @@ const UI = Object.assign({ vista: "inv", bodega: "", fecha: "", fProd: "", soloD
 let BOX = null, TMR = null, IDX = null, ASOC_OK = [];
 const POR = () => String(lsG(LK.por, "") || lsG("oc-por", "") || lsG("calce-por", "") || "").trim();
 const SONIDO = () => lsG(LK.son, true) !== false;
+const ajCam = () => { const a = lsG(LK.cam, null); return a && typeof a === "object" ? { luz: a.luz === true, zoom: Number(a.zoom) > 0 ? Number(a.zoom) : null } : { luz: false, zoom: null }; };
+const ajCamGuardar = d => lsS(LK.cam, Object.assign(ajCam(), d));
 function guardarCola() { lsS(LK.cola, COLA); lsS(LK.confl, CONFL); }
 /* ---------- índice código → producto(s): lo confirmado por el servidor + lo que este equipo asoció y aún no se envía ---------- */
 function indice() {
@@ -252,7 +254,11 @@ async function abrirCamara() {
       lector = { detect: async v => { const w = v.videoWidth || 640, hh = v.videoHeight || 480, k = Math.min(1, 960 / w); s.cv.width = Math.round(w * k); s.cv.height = Math.round(hh * k); const cx = s.cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(v, 0, 0, s.cv.width, s.cv.height);
         try { const r = rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(s.cv)))); return [{ rawValue: r.getText() }]; } catch (e) { return []; } } }; }
     s.lector = lector; s.dt = s.modo === "nativo" ? 140 : 260;
-    let luz = false; try { const cp = s.track && s.track.getCapabilities ? s.track.getCapabilities() : {}; luz = !!cp.torch; } catch (e) {} s.luz = luz; s.msgVideo(""); s.pintarBotones(); ciclo(s);
+    let luz = false, zm = null; try { const cp = s.track && s.track.getCapabilities ? s.track.getCapabilities() : {}; luz = !!cp.torch; if (cp.zoom && Number(cp.zoom.max) > Number(cp.zoom.min)) zm = { min: Number(cp.zoom.min), max: Number(cp.zoom.max), step: Number(cp.zoom.step) > 0 ? Number(cp.zoom.step) : 0.1 }; } catch (e) {} s.luz = luz; s.zm = zm;
+    const aj = ajCam(); s.luzOn = false; s.zoomV = zm ? Math.min(zm.max, Math.max(zm.min, Number(aj.zoom) || zm.min)) : 0;   /* linterna y zoom recordados por equipo */
+    if (luz && aj.luz) { s.luzOn = true; try { s.track.applyConstraints({ advanced: [{ torch: true }] }).catch(() => { s.luzOn = false; s.pintarBotones(); }); } catch (x) { s.luzOn = false; } }
+    if (zm && aj.zoom != null && s.zoomV !== zm.min) { try { s.track.applyConstraints({ advanced: [{ zoom: s.zoomV }] }).catch(() => {}); } catch (x) {} }
+    s.msgVideo(""); s.pintarBotones(); ciclo(s);
   } catch (e) {
     if (SC === s && s.gen === nuevo) { s.camErr = errCamara(e); s.msgVideo(s.camErr); s.pintarBotones(); }
   } finally { clearTimeout(tarda); }
@@ -262,13 +268,16 @@ async function ciclo(s) {
   try { if (s.video.readyState >= 2 && !s.pausa && s.lector) { const r = await s.lector.detect(s.video); if (SC === s && s.vivaCam && !s.pausa) (r || []).forEach(x => leida(s, x.rawValue, "cámara")); } } catch (e) {}
   if (SC === s && s.vivaCam) s.timer = setTimeout(() => ciclo(s), s.dt);
 }
-/* una lectura de la cámara: se acepta si es un GTIN válido o si se repite en dos lecturas seguidas; el mismo código no se repite antes de 1,8 s */
+/* una lectura de la cámara: se acepta si es un GTIN válido o si se repite en dos lecturas seguidas. El MISMO código sostenido delante de la cámara cuenta UNA vez:
+   para contarlo otra vez tiene que salir del cuadro (1,5 s sin verse) o leerse antes otro código. El lector USB/teclado y lo escrito a mano no pasan por aquí. */
+const SALIDA_MS = 1500;
 function leida(s, valor, fuente) {
   const c = limpiar(valor); if (!c || s.pausa) return; const k = clave(c), ahora = Date.now();
   if (fuente === "cámara") { const bueno = gtinOk(c) === true;
+    if (s.ult && s.ult.k === k) { const visto = s.ult.v || 0; s.ult.v = ahora; if (ahora - visto < SALIDA_MS) return; }   /* sigue delante de la cámara: no se cuenta otra vez */
     if (!bueno) { if (s.cand && s.cand.k === k) s.cand.n++; else s.cand = { k, n: 1 }; if (s.cand.n < 2) return; }
-    if (s.ult && s.ult.k === k && ahora - s.ult.t < 1800) return; }
-  s.ult = { k, t: ahora }; s.cand = null; entregar(s, c, fuente);
+  }
+  s.ult = { k, t: ahora, v: ahora }; s.cand = null; entregar(s, c, fuente);
 }
 async function entregar(s, c, fuente) {
   let r; try { r = await s.op.onCodigo(c, fuente); } catch (e) { r = { ok: false, tono: "err", msg: "Error al procesar el código: " + (e && e.message || e) }; }
@@ -286,15 +295,17 @@ function escanear(op) {
   document.body.appendChild(ov);
   const s = SC = { op, ov, video: ov.querySelector("#bcVid"), stream: null, track: null, lector: null, timer: null, gen: 0, pausa: false, ult: null, cand: null, feed: [], vivaCam: false, camErr: "", luz: false, luzOn: false, modo: "", prevFoco, dt: 200 };
   s.msgVideo = t => { const m = $("bcVm"); if (m) { m.textContent = t; m.hidden = !t; } };
-  s.pintarBotones = () => { const b = $("bcBot"); if (!b) return; b.innerHTML = (s.luz ? `<button type="button" class="bc-b" data-bco="luz" aria-pressed="${s.luzOn}">Linterna ${s.luzOn ? "encendida" : "apagada"}</button>` : "") + (s.camErr || !s.vivaCam ? `<button type="button" class="bc-b" data-bco="reint">Reintentar la cámara</button>` : "") + `<button type="button" class="bc-b" data-bco="son" aria-pressed="${SONIDO()}">Sonido y vibración: ${SONIDO() ? "sí" : "no"}</button>`; };
+  s.pintarBotones = () => { const b = $("bcBot"); if (!b) return; b.innerHTML = (s.luz ? `<button type="button" class="bc-b" data-bco="luz" aria-pressed="${s.luzOn}">Linterna ${s.luzOn ? "encendida" : "apagada"}</button>` : "") + (s.zm ? `<label class="bc-zm"><span>Zoom ${esc(String(Math.round(s.zoomV * 10) / 10).replace(".", ","))}×</span><input type="range" data-bcz="1" min="${s.zm.min}" max="${s.zm.max}" step="${s.zm.step}" value="${s.zoomV}" aria-label="Zoom de la cámara"></label>` : "") + (s.camErr || !s.vivaCam ? `<button type="button" class="bc-b" data-bco="reint">Reintentar la cámara</button>` : "") + `<button type="button" class="bc-b" data-bco="son" aria-pressed="${SONIDO()}">Sonido y vibración: ${SONIDO() ? "sí" : "no"}</button>`; };
   s.pintarFeed = () => { const f = $("bcFd"); if (!f) return; f.innerHTML = s.feed.map(x => `<div class="bc-fi ${x.tono}"><span>${x.ok ? "✓" : "✗"} ${esc(x.msg)}</span><small>${esc(x.t)} · ${esc(x.c)}</small>${x.asociar ? `<button type="button" class="bc-b" data-bco="asoc" data-c="${esc(x.asociar)}">Asociar a un producto</button>` : ""}</div>`).join("") || `<p class="bc-sub">${esc(op.ayuda || "Apunta la cámara al código de barras, o usa el lector.")}</p>`; };
   s.pintarBotones(); s.pintarFeed(); pintarEstado();
   ov.addEventListener("click", e => { const b = e.target.closest("[data-bco]"); if (!b) return; const a = b.dataset.bco;
     if (a === "x") return void cerrarEscaner(); if (a === "reint") return void abrirCamara();
     if (a === "son") { lsS(LK.son, !SONIDO()); return s.pintarBotones(); }
-    if (a === "luz") { s.luzOn = !s.luzOn; try { s.track.applyConstraints({ advanced: [{ torch: s.luzOn }] }).catch(() => { s.luzOn = false; s.pintarBotones(); }); } catch (x) { s.luzOn = false; } return s.pintarBotones(); }
+    if (a === "luz") { s.luzOn = !s.luzOn; ajCamGuardar({ luz: s.luzOn }); try { s.track.applyConstraints({ advanced: [{ torch: s.luzOn }] }).catch(() => { s.luzOn = false; s.pintarBotones(); }); } catch (x) { s.luzOn = false; } return s.pintarBotones(); }
     if (a === "asoc") { s.pausa = true; const w = $("bcAsw"); w.hidden = false; $("bcFd").hidden = true; asociarForm(w, { codigo: b.dataset.c, onListo: x => { w.hidden = true; w.innerHTML = ""; $("bcFd").hidden = false; s.pausa = false; s.ult = null; entregar(s, x.codigo, "asociado"); }, onCancel: () => { w.hidden = true; w.innerHTML = ""; $("bcFd").hidden = false; s.pausa = false; } }); } });
-  ov.querySelector("#bcManF").addEventListener("submit", e => { e.preventDefault(); const i = $("bcMan"), c = limpiar(i.value); i.value = ""; if (c) { s.ult = { k: clave(c), t: Date.now() }; entregar(s, c, "manual"); } i.focus(); });
+  ov.addEventListener("input", e => { const z = e.target && e.target.dataset && e.target.dataset.bcz ? e.target : null; if (!z || !s.zm) return; s.zoomV = Number(z.value) || s.zm.min; ajCamGuardar({ zoom: s.zoomV });
+    try { s.track.applyConstraints({ advanced: [{ zoom: s.zoomV }] }).catch(() => {}); } catch (x) {} const t = z.parentNode && z.parentNode.querySelector("span"); if (t) t.textContent = "Zoom " + String(Math.round(s.zoomV * 10) / 10).replace(".", ",") + "×"; });
+  ov.querySelector("#bcManF").addEventListener("submit", e => { e.preventDefault(); const i = $("bcMan"), c = limpiar(i.value); i.value = ""; if (c) { s.ult = { k: clave(c), t: Date.now(), v: Date.now() }; entregar(s, c, "manual"); } i.focus(); });
   ov.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); cerrarEscaner(); } else if (e.key === "Tab") { const f = [...ov.querySelectorAll("button:not([disabled]),input:not([disabled]),select")].filter(x => x.offsetParent !== null); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
   document.addEventListener("visibilitychange", visib); window.addEventListener("pagehide", cerrarEscaner);
   const m = $("bcMan"); if (m) m.focus();
@@ -486,7 +497,7 @@ const CSS = `#bcApp{min-width:0;color:inherit}#bcApp *{box-sizing:border-box}#bc
 .bc-c{background:var(--surface,#fff);border:1px solid var(--line,#DAE1E7);border-radius:14px;padding:12px;margin:8px 0;min-width:0}
 .bc-av{font-size:.85rem;border-radius:10px;padding:10px 12px;margin:8px 0;background:#FFF7E6;color:#8A5300;overflow-wrap:anywhere}.bc-av.e{background:#FDECEA;color:#B42318}.bc-av.o{background:#EAF6EF;color:#1C7A4E}.bc-av .bc-b{margin:6px 6px 0 0;min-height:40px}
 .bc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bc-tabs .bc-b{flex:1 1 120px}
-.bc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.bc-acc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.bc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.bc-acc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.bc-zm{display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:0;font-size:.85rem}.bc-zm input{flex:1;min-width:0;min-height:44px}
 .bc-fl{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:6px 0}.bc-fl label{flex:1 1 150px;min-width:0}
 .bc-in{width:100%;min-height:44px;font:inherit;border:1px solid var(--line,#D5DEE5);border-radius:12px;padding:8px 10px;background:var(--surface,#fff);color:inherit;min-width:0}
 .bc-k{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.85rem;margin:6px 0}.bc-k b{font-variant-numeric:tabular-nums}
@@ -568,7 +579,7 @@ function vRec() {
   return sel + `<div class="bc-c"><h3>Orden ${esc(o.d.num || "")} · ${esc(o.d.prov || "")}</h3>
     ${(R => `<p class="bc-sub" role="status">${R.pend || COLA.some(x => x.k === "recep" && x.d.ocId === o.id) ? "Lo contado está en este equipo y se enviará al servidor." : R.v ? "Guardado en el servidor" + (R.srvMod ? " (" + esc(R.srvMod) + ")" : "") + (R.cump != null ? " · cumplimiento " + fn(R.cump) + " %" : "") + "." : "Aún no hay nada contado."}${(R.otros || []).length ? " También contaron esta orden: " + R.otros.map(y => esc(y.por) + (y.contadas != null ? " (" + fn(y.contadas) + " u.)" : "")).join(" · ") + ". Sus conteos no se mezclan con el tuyo." : ""}</p>`)(recGet(o.id))}
     <div class="bc-acc"><button type="button" class="bc-b p" data-bc="r-scan">📷 Escanear con la cámara</button><button type="button" class="bc-b" data-bc="r-xls">⬇ Excel</button><button type="button" class="bc-b r" data-bc="r-reset">Reiniciar el conteo</button></div>
-    ${(ll => `<p class="bc-sub" role="status">${ll ? "Llegada física registrada el " + esc(dmy(ll)) + "." : "Si el camión ya llegó pero Defontana registra la entrada después, marca la llegada: el plazo del proveedor usa esa fecha."}</p>${ll ? "" : `<button type="button" class="bc-b" data-bc="r-llegada">Marcar llegada física (hoy)</button>`}`)(llegadaDe(o))}
+    ${(ll => `<p class="bc-sub" role="status">${ll ? "Llegada física registrada el " + esc(dmy(ll)) + "." : "Si el camión ya llegó pero Defontana registra la entrada después, marca la llegada: el plazo del proveedor usa esa fecha."}</p>${ll ? "" : `<button type="button" class="bc-b" data-bc="r-llegada">${recLineas(recGet(o.id)).length ? "Marcar llegada física y guardar la recepción" : "Marcar llegada física (hoy)"}</button>`}`)(llegadaDe(o))}
     ${ST.pidReset ? `<div class="bc-av" role="alertdialog" aria-label="Reiniciar"><b>¿Reiniciar lo contado de esta orden?</b> Se borra solo este conteo en este equipo.<br><button type="button" class="bc-b r" data-bc="r-reset-si">Sí, reiniciar</button><button type="button" class="bc-b" data-bc="r-reset-no">Cancelar</button></div>` : ""}
     <label><span class="bc-t">Código de barras (lector o escribir) y Enter</span><input class="bc-in" id="bcScan" data-bcscan="1" data-bcf="scan" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Código de barras"></label>
     ${UI.asCodigo ? `<div class="bc-av e" role="alert">Código desconocido: <b>${esc(UI.asCodigo)}</b>. <button type="button" class="bc-b" data-bc="ir-aso">Asociarlo a un producto</button><button type="button" class="bc-b" data-bc="as-no">Ignorar</button></div>` : ""}
@@ -637,7 +648,11 @@ function accion(b) {
   if (a === "i-mas") { invSumar(cod, 1, ""); return render(); } if (a === "i-menos") { const l = INV.lineas[cod]; if (l) invFijar(cod, Math.max(0, r2(l.cant - 1))); return render(); }
   if (a === "i-quitar") { invQuitar(cod); return render(); }
   if (a === "r-mas" || a === "r-menos") { const o = ordenes().find(x => x.id === UI.ocSel); if (!o) return; const R = recGet(o.id); R.cont[cod] = Math.max(0, r2((R.cont[cod] || 0) + (a === "r-mas" ? 1 : -1))); R.mod = new Date().toISOString(); R.por = POR(); recCambio(o.id); return render(); }
-  if (a === "r-llegada") { const o = ordenes().find(x => x.id === UI.ocSel); if (!o) return; if (!POR()) return void msgGlobal("Escribe tu nombre arriba para registrar la llegada.", true); if (COLA.some(x => x.k === "llegada" && x.d.ocId === o.id)) return void msgGlobal("La llegada ya está por enviarse.", false); encolar("llegada", { oc: o.id, ocId: o.id, fecha: hoyChile(), nota: "" }); msgGlobal("Llegada registrada; se envía al servidor.", false); return render(); }
+  if (a === "r-llegada") { const o = ordenes().find(x => x.id === UI.ocSel); if (!o) return; if (!POR()) return void msgGlobal("Escribe tu nombre arriba para registrar la llegada.", true); if (COLA.some(x => x.k === "llegada" && x.d.ocId === o.id)) return void msgGlobal("La llegada ya está por enviarse.", false);
+    const R = recGet(o.id), hay = recLineas(R).length, nuevo = hay && (R.pend || !R.v);   /* un solo paso: llegada física + lo contado hasta ahora (la recepción ya en cola o guardada no se vuelve a mandar) */
+    if (nuevo && !COLA.some(x => x.k === "recep" && x.clv === recClv(o.id, R.fecha || hoyChile()) && !x.env)) recCambio(o.id);
+    encolar("llegada", { oc: o.id, ocId: o.id, fecha: hoyChile(), nota: "" }); programar(0);
+    msgGlobal(hay ? "Llegada registrada y recepción guardada (" + hay + " producto" + (hay === 1 ? "" : "s") + " contado" + (hay === 1 ? "" : "s") + "); se envía al servidor." : "Llegada registrada; se envía al servidor.", false); return render(); }
   if (a === "r-xls") { const o = ordenes().find(x => x.id === UI.ocSel); if (o) recExcel(o); return; }
   if (a === "r-reset") { ST.pidReset = true; return render(); } if (a === "r-reset-no") { ST.pidReset = false; return render(); }
   if (a === "r-reset-si") { ST.pidReset = false; const R0 = RECEP[UI.ocSel]; if (R0) { R0.cont = {}; R0.extra = {}; R0.orden = []; R0.leido = {}; R0.mod = new Date().toISOString(); R0.por = POR(); if (R0.v || R0.pend) recCambio(UI.ocSel); else delete RECEP[UI.ocSel]; } recGuardar(); return render(); }
