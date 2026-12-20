@@ -281,7 +281,8 @@ function vDetalle() {
   const d = o.d, e = d.estado, t = totales(d), c = chip(o), ocupado = !!envPend(o.id) || ST.envBusy, hacer = (a, tx, cl) => `<button type="button" class="oc-b ${cl || ""}" data-oc="${a}" data-id="${esc(o.id)}">${tx}</button>`;
   const filas = d.lineas.map(l => { const q = Number(l.q) || 0, pr = precioLinea(l), p = PROD[l.cod];
     return `<tr><td>${esc(l.nom || (p && p.nom) || l.cod)}<small>${esc(l.cod)}</small></td><td class="n">${fn(q)}</td><td class="n">${pr.p == null ? "—" : fm(pr.p)}${pr.ref ? "<small>costo referencial</small>" : ""}</td><td class="n">${pr.p == null ? "—" : fm(q * pr.p)}</td></tr>`; }).join("");
-  return `<div class="oc-c"><div class="oc-r1"><h3>${esc(d.num || "Sin número aún (se asigna al enviarse)")} · ${esc(d.prov)}</h3><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}</span></div>
+  const cartel = modoPrueba() && (e === "borrador" || e === "enviada") ? `<div class="oc-av" id="ocModoPruebaDet" role="status"><b>Envío en modo Prueba:</b> si envías esta orden, el correo va solo a la casilla de prueba y la orden no queda como enviada.</div>` : "";   /* mejora 20-12-2026: el mismo aviso de la lista, en el detalle */
+  return cartel + `<div class="oc-c"><div class="oc-r1"><h3>${esc(d.num || "Sin número aún (se asigna al enviarse)")} · ${esc(d.prov)}</h3><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}</span></div>
     <div class="oc-k"><span>Destino</span><em>${d.destino === "tienda" ? "Tienda" : "Distribuidora"}</em><span>Fecha de la orden</span><em>${dmy(d.fecha)}</em>
       <span>Fecha prometida${d.prometida0 && d.prometida0 !== d.prometida ? " (la primera era " + dmy(d.prometida0) + ")" : ""}</span><em>${dmy(d.prometida)}${c.venc ? " · ya pasó" : ""}</em>
       ${d.enviada ? `<span>Enviada</span><em>${esc(dmyh(d.enviada))}${d.medio ? " · " + esc(MEDIOS[d.medio] || d.medio) : ""}</em>` : ""}

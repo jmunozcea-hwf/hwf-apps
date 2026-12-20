@@ -1532,6 +1532,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
 }
 </style>
 <!-- patch_quiebres_nota -->
+<style id="desbordes360">/* patch_desbordes_360 */.iv{grid-template-columns:minmax(0,1fr)}.iv-c{min-width:0;max-width:100%;overflow-wrap:anywhere}.iv-c table{max-width:100%}.iv-c select,.iv-c input{max-width:100%}</style>
 </head>
 <body><!-- HWF-NAVIDAD-PRE:INICIO --><style>.hwf-nv-cruz{display:block;box-sizing:border-box;width:100%;min-height:20px;padding:3px 10px;margin:0;background:#7A1F3D;color:#F4EBDD;text-align:center;pointer-events:none;font:600 11.5px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.01em}@media (max-width:440px){.hwf-nv-cruz{font-size:11px;padding:3px 4px;letter-spacing:0}}@media (max-width:440px){.hwf-nv-cruz{font-size:11px;padding:3px 4px;letter-spacing:0}}.hwf-nv-gt{padding-top:36px!important}.hwf-nv-gt .hwf-nv-ov .hl,.auth>.hwf-nv-ov .hl{display:none}.hwf-nv-gt>.hwf-nv-cruz{position:fixed;left:0;right:0;top:0;width:auto;z-index:5}@media print{.hwf-nv-cruz{display:none!important}}</style><script>/* patch_navidad: franja antes del primer pintado */(function(){function act(){var q=null;try{q=new URLSearchParams(location.search).get('navidad')}catch(e){}if(q==='1')return true;if(q==='0')return false;var m,d;try{var p=new Intl.DateTimeFormat('en-US',{timeZone:'America/Santiago',month:'numeric',day:'numeric'}).formatToParts(new Date());p.forEach(function(x){if(x.type==='month')m=+x.value;if(x.type==='day')d=+x.value})}catch(e){}if(!m){var n=new Date();m=n.getMonth()+1;d=n.getDate()}return m===12||(m===1&&d<=6)}if(!act()||!document.body||document.querySelector('body>.hwf-nv-cruz'))return;var Z=document.createElement('div');Z.className='hwf-nv-cruz';Z.textContent='Navidad: celebramos el cumplea\u00f1os de nuestro Se\u00f1or Jesucristo \u271d';document.body.insertBefore(Z,document.body.firstChild)})();</script><!-- HWF-NAVIDAD-PRE:FIN -->
 <div class="lock" id="lock" hidden>
@@ -1590,6 +1591,7 @@ window.prConvTxt = o => { if (!window.prConv(o)) return ""; const f = /^(\d{4})-
       <button type="button" data-m="cots" aria-pressed="false">NP Defontana</button>
       <button type="button" data-m="pedidos" aria-pressed="false">Pedidos</button>
       <button type="button" data-m="piq" aria-pressed="false">Piqueo</button>
+      <button type="button" data-m="barras" aria-pressed="false">Inventario y escáner</button>
       <button type="button" data-m="traza" aria-pressed="false">Trazabilidad</button>
       <button type="button" data-m="caldesp" aria-pressed="false">Despachos del mes</button>
       <button type="button" data-m="tablero" aria-pressed="false">Tablero de servicio</button>
@@ -5680,8 +5682,43 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
   try { if (typeof vistaMas !== "undefined" && vistaMas === "proveedores" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
 })();
 </script>
+<script id="barrasPiq">/* patch_barras: Piqueo con lector de códigos de barras (el módulo vive en barras.js, se carga al abrir un pedido en Piqueo) */
+(function () {
+  let prom = null, t = null;
+  const cargar = () => window.hwfBarras ? Promise.resolve() : prom || (prom = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "barras.js"; s.onload = () => window.hwfBarras ? ok() : no(); s.onerror = () => { prom = null; s.remove(); no(); }; document.head.appendChild(s); }));
+  const ver = () => { t = null; if (!document.querySelector(".pq-w [data-pqcod]")) return; cargar().then(() => { try { window.hwfBarras.piqueoVer(); } catch (e) { console.error(e); } }, () => {}); };
+  new MutationObserver(() => { if (!t) t = setTimeout(ver, 250); }).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script id="barrasCarga">/* patch_barras: menú «Inventario y escáner» en «Más» (la pantalla vive en barras.js, se carga al abrirla) */
+(function () {
+  if (typeof pintarMas !== "function" || !document.getElementById("masSeg")) return;
+  const GL = "<path d=\"M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16\"/><path d=\"M8 8v8M11 8v8M14 8v8M17 8v8\"/>", ICO = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\" class=\"hic\"><defs><linearGradient id=\"hic-mbarras\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3FBF7F\"/><stop offset=\"1\" stop-color=\"#1C7A4E\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"9\" fill=\"url(#hic-mbarras)\"/><path d=\"M4 4h24v10C20 9 11 9 4 13z\" fill=\"#fff\" opacity=\".12\"/><g transform=\"translate(5.5 5.5) scale(.875)\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16\"/><path d=\"M8 8v8M11 8v8M14 8v8M17 8v8\"/></g></svg>";
+  try { if (typeof NAV_MNOM !== "undefined") NAV_MNOM.barras = "Inventario y escáner"; if (typeof NAV_MICO !== "undefined") NAV_MICO.barras = GL; } catch (e) {}
+  { const b = document.querySelector('#masSeg [data-m="barras"]'); if (b && !b.querySelector("svg path,svg rect")) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GL}</svg><span>Inventario y escáner</span>`; }
+  { const poner = () => { const p = document.getElementById("snPanel"); if (!p) return; p.querySelectorAll('[data-m="barras"] .sn-e').forEach(e => { if (e.dataset.ic !== "1") { e.innerHTML = ICO; e.dataset.ic = "1"; } }); };
+    let n = 0; const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) { if (++n > 100) clearInterval(iv); return; } clearInterval(iv); poner(); new MutationObserver(() => setTimeout(poner, 30)).observe(p, { childList: true, subtree: true }); }, 300); }
+  let prom = null;
+  const cargar = () => window.hwfBarras ? Promise.resolve() : prom || (prom = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "barras.js"; s.onload = () => window.hwfBarras ? ok() : no(); s.onerror = () => { prom = null; s.remove(); no(); }; document.head.appendChild(s); }));
+  const espera = '<div style="min-height:70vh;display:flex;justify-content:center;padding-top:40px;color:var(--muted,#5B6874)">Cargando el escáner…</div>';
+  const _pm = pintarMas;
+  pintarMas = function () {
+    if (typeof vistaMas !== "undefined" && vistaMas === "barras") {
+      const box = document.getElementById("masBody"); if (!box) return;
+      if (window.hwfBarras) { window.hwfBarras.pintar(box); return; }
+      box.innerHTML = espera;
+      cargar().then(() => { if (vistaMas === "barras") window.hwfBarras.pintar(box); }, () => { if (vistaMas !== "barras") return;
+        box.innerHTML = '<div class="card" style="padding:16px"><p>No se pudo abrir el escáner (sin conexión y sin copia guardada).</p><button type="button" class="btn" id="bcRe">Reintentar</button></div>';
+        const r = document.getElementById("bcRe"); if (r) r.onclick = () => pintarMas(); });
+      return;
+    }
+    return _pm.apply(this, arguments);
+  };
+  try { if (typeof vistaMas !== "undefined" && vistaMas === "barras" && typeof TAB !== "undefined" && TAB === "mas") pintarMas(); } catch (e) {}
+})();
+</script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261220013313", HWF_APP = "admin";
+const HWF_VER = "20261220101524", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -11991,7 +12028,7 @@ body.m-b2b #crmMeta{display:none!important}
   const VEN = typeof NAV_ORDEN !== "undefined" && typeof setModo === "function" && !!document.getElementById("mInicio"), ADM = !VEN && !!document.querySelector("nav.bottom") && !!document.getElementById("s-res");
   const LOG = !VEN && !ADM && !!document.querySelector('#nav [data-s="rutas"]'), TND = !VEN && !ADM && !!document.getElementById("tNav");
   const GV = [["Mi día", ["inicio", "pedido", "peds", "traza", "clientes", "agenda", "ruta", "cobranza", "comp", "embudo", "cat"]], ["Equipo", ["act"]], ["Análisis", ["dash", "avance", "bi", "eerr", "met"]], ["", ["nut"]], ["Aprender", ["tec"]], ["Redes sociales", ["ig"]]];
-  const GA = [["", ["m:dash", "m:cmp"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:proveedores", "m:tablero", "m:auditor", "m:conduccion"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
+  const GA = [["", ["m:dash", "m:cmp"]], ["Dirección", ["t:hal", "m:intel", "m:personal", "m:proveedores", "m:tablero", "m:auditor", "m:conduccion"]], ["Actividades", ["m:actividades"]], ["Equipo", ["m:postul"]], ["Ventas", ["t:res", "t:ven", "t:cli", "t:pro", "m:ranking", "m:plan", "m:zonas", "m:terreno", "m:bonif"]], ["Tienda", ["m:tavance", "m:ptienda"]], ["Pedidos y cobranza", ["m:pedidos", "m:piq", "m:barras", "m:traza", "m:caldesp", "m:cots", "m:napp", "m:cobranza", "m:comp", "m:embudo"]],
     ["BI y compras", ["b:v", "b:l", "t:mar", "m:eerr", "m:fcaja", "m:calce", "m:oc", "m:pedori", "m:cadena", "m:abast"]], ["Web y portal B2B", ["m:metricas", "m:instagram", "m:linkedin", "m:b2b", "m:mail", "m:invita", "m:roi"]], ["Archivos y datos", ["m:catalogo", "m:cambios", "m:datos", "m:uso"]]];   /* 22-11-2026: métricas web y B2B en su propio grupo */
   const pos = (G, k) => { let n = 0; for (const [, l] of G) { const i = l.indexOf(k); if (i >= 0) return n + i; n += l.length; } return 999; };
   if (VEN) { const ord = () => { const a = NAV_ORDEN.slice(); a.sort((x, y) => pos(GV, x[0]) - pos(GV, y[0])); NAV_ORDEN.splice(0, NAV_ORDEN.length, ...a); };
@@ -16811,7 +16848,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const r = reg(p), L = ordenPiqueo(p), rs = resumen(p), T = totales(L), pt = parteDe(p);
     const filas = L.map(x => { const e = estLinea(r, x), rr = r && r.l[x.i], qv = e.s === "dif" ? e.q : e.s === "ok" ? x.q : (rr && rr[2] != null ? rr[2] : "");
       const ro = SOLO(), btn = ro ? `<span class="pq-okb ro" aria-label="${e.s === "ok" ? "OK" : e.s === "dif" ? "Con diferencia" : "Sin marcar"} línea ${x.n}">${e.s === "dif" ? "!" : e.s === "ok" ? "✓" : ""}</span>` : `<button type="button" class="pq-okb" data-pqok="${x.i}" aria-pressed="${e.s === "ok"}" aria-label="OK línea ${x.n}">${e.s === "dif" ? "!" : "✓"}</button>`;
-      return `<div class="pq-l ${e.s}" data-pqi="${x.i}">${btn}
+      return `<div class="pq-l ${e.s}" data-pqi="${x.i}" data-pqcod="${es(x.cod)}" data-pqp="${x.q}">${btn}
         <div><div class="pq-nm"><span class="pq-n">${x.n}</span>${es(x.nombre)}${x.reg ? '<span class="pq-rg">regalo</span>' : ""}</div>
         <small>${x.cod ? "Cód. " + es(x.cod) + " · " : ""}pedido ${num(x.q, 2)} u. · ${x.peso == null ? "sin peso detectable" : kgTxt(x.peso) + " kg c/u" + " · " + kgTxt(x.tot) + " kg"}</small>
         ${ro ? `<div class="pq-f">${e.s ? `<span class="pq-df" style="color:inherit">Piqueado: ${num(qv, 2)} de ${num(x.q, 2)}</span>` : ""}${e.s === "dif" ? `<span class="pq-df">Con diferencia (${e.q - x.q > 0 ? "+" : "−"}${num(Math.abs(e.q - x.q), 2)})${e.m ? " · " + es(e.m) : ""}</span>` : ""}</div>` : `<div class="pq-f"><label>Piqueado <input class="pq-cant" data-pqq="${x.i}" inputmode="decimal" placeholder="${num(x.q, 2)}" value="${qv === "" ? "" : es(String(qv).replace(".", ","))}" aria-label="Cantidad piqueada línea ${x.n}"></label>
