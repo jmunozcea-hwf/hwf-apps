@@ -5566,6 +5566,38 @@ function pintarAbast() {
   } catch (e) {}
 })();
 </script>
+<style id="arranqueBotonCss">/* patch_arranque_boton: bloque FIJO al pie del menú ☰ (fuera del flujo del menú: no mueve ningún ítem aunque otros parches los agreguen o redibujen) */
+#snArranque{display:none;position:fixed;left:0;bottom:0;box-sizing:border-box;width:min(290px,84vw);margin:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--surface,#fff);border-top:1px solid var(--line,#DAE1E7);z-index:9701}
+#snPanel.on ~ #snArranque{display:block}
+@media (min-width:1000px){html.sn-fijo #snArranque{display:block;width:240px;z-index:41}}
+html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important}
+#snArranque b{display:block;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#5B6874);margin-bottom:6px}
+#snArranque .sn-ar-b{display:flex;gap:6px}
+#snArranque button{flex:1 1 0;min-width:0;min-height:44px;border:1px solid var(--line,#DAE1E7);border-radius:10px;background:var(--sunk,#EEF2F5);font:inherit;font-weight:700;font-size:.9rem;color:var(--ink,#0F1E29);cursor:pointer;padding:6px 8px;overflow-wrap:anywhere}
+#snArranque button[aria-pressed="true"]{background:#0B3146;border-color:#0B3146;color:#fff}
+#snArranque small{display:block;margin-top:6px;font-size:.76rem;color:var(--muted,#5B6874)}
+</style>
+<script id="arranqueBoton">/* patch_arranque_boton: elegir el arranque de Gerencia (Inicio | Panel gráfico) desde el menú ☰ */
+(function () {
+  const K = "hwf-arranque";
+  const leer = () => { let p = null; try { p = localStorage.getItem(K); } catch (e) {} return p === "inicio" ? "inicio" : p === "panel" ? "panel" : (navigator.webdriver ? "inicio" : "panel"); };
+  let nota = "Se aplica la próxima vez que abras la app.";
+  const guardar = v => { try { localStorage.setItem(K, v); return true; } catch (e) { return false; } };
+  function crear() {
+    const pan = document.getElementById("snPanel"); if (!pan || document.getElementById("snArranque")) return !!pan;
+    const b = document.createElement("div"); b.id = "snArranque"; b.setAttribute("role", "group"); b.setAttribute("aria-label", "Pantalla al abrir Gerencia");
+    b.innerHTML = '<b>Al abrir Gerencia</b><div class="sn-ar-b"><button type="button" data-ar="inicio">Inicio</button><button type="button" data-ar="panel">Panel gráfico</button></div><small id="snArranqueNota"></small>';
+    const pintar = () => { const v = leer(); b.querySelectorAll("[data-ar]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.ar === v))); b.querySelector("#snArranqueNota").textContent = nota; };
+    b.addEventListener("click", e => { const x = e.target.closest("[data-ar]"); if (!x) return; const ok = guardar(x.dataset.ar);
+      nota = ok ? (x.dataset.ar === "panel" ? "Listo: la próxima vez Gerencia abrirá en el Panel gráfico." : "Listo: la próxima vez Gerencia abrirá en Inicio.") : "No se pudo guardar en este equipo."; pintar(); });
+    pan.insertAdjacentElement("afterend", b); pintar();
+    const btn = document.getElementById("snBtn"); if (btn) btn.addEventListener("click", pintar, true);   /* refleja la preferencia vigente cada vez que se abre el menú */
+    return true;
+  }
+  let n = 0; const iv = setInterval(() => { if (crear() || ++n > 100) clearInterval(iv); }, 150);
+})();
+</script>
+
 
 <script id="pedoriCarga">/* patch_pedidos_origen: menú «Pedidos por origen» (la pantalla vive en pedidos_origen.js, se carga al abrirla) */
 (function () {
@@ -5649,7 +5681,7 @@ function pintarAbast() {
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261219193620", HWF_APP = "admin";
+const HWF_VER = "20261220013313", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};

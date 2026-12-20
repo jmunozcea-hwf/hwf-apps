@@ -246,7 +246,8 @@ function vLista() {
   if (UI.fProv && !provs.includes(UI.fProv)) provs.push(UI.fProv);
   const F = filtradas(), ab = L.filter(abierta).length, venc = L.filter(o => chip(o).venc).length;
   const est = [["abiertas", "Abiertas (borrador y enviada)"], ["todas", "Todas"], ["borrador", "Borrador"], ["enviada", "Enviada"], ["cerrada", "Cerrada"], ["anulada", "Anulada"]];
-  let h = `<div class="oc-fl"><label><span class="oc-t">Proveedor</span><select class="oc-in" id="ocFp"><option value="">Todos</option>${provs.map(p => `<option value="${esc(p)}"${p === UI.fProv ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+  let h = modoPrueba() ? `<div class="oc-av" id="ocModoPrueba" role="status"><b>Envío en modo Prueba:</b> el correo va solo a la casilla de prueba, la orden no queda como enviada.</div>` : "";   /* mejora 19-12-2026: aviso visible; el modo viene en ocLeer/ocDatos (oc_envio_modo, solo se cambia en «Ajustes») */
+  h += `<div class="oc-fl"><label><span class="oc-t">Proveedor</span><select class="oc-in" id="ocFp"><option value="">Todos</option>${provs.map(p => `<option value="${esc(p)}"${p === UI.fProv ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
     <label><span class="oc-t">Estado</span><select class="oc-in" id="ocFe">${est.map(([k, t]) => `<option value="${k}"${k === UI.fEst ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>
     <p class="oc-sub">${ab} abierta(s)${venc ? " · " + venc + " con la fecha prometida ya vencida" : ""} · ${L.length} en total</p>`;
   if (!L.length) h += `<div class="oc-c"><b>Aún no hay órdenes de compra.</b><p class="oc-sub">Toca «+ Nueva orden»: eliges el proveedor, la app carga lo que conviene pedir (lo puedes cambiar) y guardas el borrador.</p></div>`;
