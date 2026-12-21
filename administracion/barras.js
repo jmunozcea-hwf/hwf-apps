@@ -25,7 +25,7 @@ const nz = s => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u0
 const sano = s => String(s || "x").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "x";
 const num = v => { const t = String(v == null ? "" : v).trim().replace(/\./g, "").replace(",", "."); if (t === "") return null; const n = Number(t); return isFinite(n) && n >= 0 ? r2(n) : NaN; };
 const ev = f => { try { return (0, eval)(f); } catch (e) { return undefined; } };
-const LK = { leer: "barras-leer", cola: "barras-cola", confl: "barras-confl", por: "barras-por", ui: "barras-ui", son: "barras-sonido", cnt: "barras-cnt:", rec: "barras-recep", oc: "barras-oc", rec_ult: "barras-ult", cam: "barras-cam" };
+const LK = { leer: "barras-leer", cola: "barras-cola", confl: "barras-confl", por: "barras-por", ui: "barras-ui", son: "barras-sonido", cnt: "barras-cnt:", rec: "barras-recep", oc: "barras-oc", rec_ult: "barras-ult", cam: "barras-cam", eti: "barras-eti", rep: "barras-repite", exa: "barras-exa" };
 /* ================= códigos: limpieza, clave y dígito verificador ================= */
 const limpiar = c => String(c == null ? "" : c).replace(/[\u0000-\u001f\u007f\u200b-\u200f\ufeff]/g, "").replace(/^\][A-Za-z][0-9A-Za-z]/, "").trim();   /* quita prefijos AIM de algunos lectores («]E0») */
 const soloDig = s => /^\d+$/.test(s);
@@ -87,8 +87,9 @@ function buscarProd(q, max) {
 let BAR = (b => b && b.codigos && typeof b.codigos === "object" ? b : null)(lsG(LK.leer, null)), COLA = lsG(LK.cola, []), CONFL = lsG(LK.confl, []);
 if (!Array.isArray(COLA)) COLA = []; if (!Array.isArray(CONFL)) CONFL = [];
 const ST = { enviando: false, red: false, bloqueo: "", sinSoporte: false, cargando: false, errores: [], sinNombre: false, avisoDesc: null, ultLectura: 0 };
-const UI = Object.assign({ vista: "inv", bodega: "", fecha: "", fProd: "", soloDif: false, ocSel: "", conQ: "", conCod: "", asCodigo: "" }, (u => u && typeof u === "object" ? { vista: String(u.vista || "inv"), bodega: String(u.bodega || "") } : {})(lsG(LK.ui, null)));
+const UI = Object.assign({ vista: "inv", bodega: "", fecha: "", fProd: "", soloDif: false, ocSel: "", conQ: "", conCod: "", asCodigo: "" }, (u => u && typeof u === "object" ? { vista: String(u.vista || "inv"), bodega: String(u.bodega || ""), ocSel: String(u.oc || "") } : {})(lsG(LK.ui, null)));
 let BOX = null, TMR = null, IDX = null, ASOC_OK = [];
+const uiGuardar = () => lsS(LK.ui, { vista: UI.vista, bodega: UI.bodega, oc: UI.ocSel });   /* 21-12-2026: la bodega y la última orden elegidas se recuerdan por equipo (localStorage con try/catch dentro de lsS) */
 const POR = () => String(lsG(LK.por, "") || lsG("oc-por", "") || lsG("calce-por", "") || "").trim();
 const SONIDO = () => lsG(LK.son, true) !== false;
 const ajCam = () => { const a = lsG(LK.cam, null); return a && typeof a === "object" ? { luz: a.luz === true, zoom: Number(a.zoom) > 0 ? Number(a.zoom) : null } : { luz: false, zoom: null }; };
@@ -126,6 +127,7 @@ function cuerpo(e) {
   if (e.k === "asoc") return { accion: "barrasGuardar", codigo: e.d.codigo, cod: e.d.cod, tipo: e.d.tipo, und: e.d.und, opId: e.opId, por };
   if (e.k === "llegada") return { accion: "ocGuardar", ops: [{ op: "guardar", tipo: "llegada", v: 0, opId: e.opId, datos: { oc: e.d.oc, fecha: e.d.fecha, nota: e.d.nota || "" } }], por };
   if (e.k === "recep") { const R = RECEP[e.d.ocId]; return { accion: "recepcionGuardar", oc: e.d.ocId, fecha: e.d.fecha, lineas: e.d.lineas, opId: e.opId, por, v: R && R.v && R.fecha === e.d.fecha ? R.v : undefined }; }
+  if (e.k === "reabrir") { const c = cntGet(e.d.bodega, e.d.fecha); return { accion: "conteoReabrir", id: e.d.id, v: e.d.propio && c && c.v ? c.v : e.d.v, motivo: e.d.motivo, opId: e.opId, por }; }   /* 21-12-2026: solo Gerencia y Administración (el script lo exige) */
   const c = cntGet(e.d.bodega, e.d.fecha), v = c && c.v ? c.v : undefined;   /* versión del conteo en el servidor (se toma al enviar: un envío anterior pudo subirla) */
   if (e.k === "conteo") return { accion: "conteoGuardar", fecha: e.d.fecha, bodega: e.d.bodega, lineas: e.d.lineas, nota: e.d.nota || "", opId: e.opId, por, v };
   return { accion: "conteoCerrar", fecha: e.d.fecha, bodega: e.d.bodega, opId: e.opId, por, v };
@@ -148,7 +150,7 @@ async function enviar() {
         if (r.actual && r.actual.v != null) { R.v = Number(r.actual.v); ST.errores.push("La recepción de la orden " + ordNum(e.d.ocId) + " ya la había cambiado otro equipo: se guardó lo contado en este, que reemplaza lo anterior. Si no es lo que querías, vuelve a contar."); }
         else { const x = await api({ accion: "recepcionLeer", oc: e.d.ocId, fecha: e.d.fecha, por: POR() }); const m = x && x.ok && Array.isArray(x.recepciones) ? x.recepciones.find(y => y.fecha === e.d.fecha && canonP(y.por) === canonP(POR())) : null; R.v = m ? Number(m.v) : 0; }
         e.env = false; recGuardar(); guardarCola(); continue; }
-      if (e.k !== "asoc" && e.k !== "llegada" && e.k !== "recep" && !r.ok) { const c = cntGet(e.d.bodega, e.d.fecha);
+      if (e.k !== "asoc" && e.k !== "llegada" && e.k !== "recep" && e.k !== "reabrir" && !r.ok) { const c = cntGet(e.d.bodega, e.d.fecha);
         if (r.cerrado && c) { c.cerrado = true; c.cierrePend = false; c.pend = false; cntSet(c); COLA.shift(); if (INV && INV.bodega === c.bodega && INV.fecha === c.fecha) { INV.cerrado = true; INV.cierrePend = false; invLeerServidor(INV); } ST.errores.push("El conteo de " + e.d.bodega + " (" + dmy(e.d.fecha) + ") ya estaba cerrado: lo que sumaste después no se guardó."); guardarCola(); invalidarIdx(); continue; }
         if (r.conflicto && c && (e.reint = (e.reint || 0) + 1) <= 2) { e.env = false; await invAjustarV(c, r); guardarCola(); continue; } }   /* otra versión en el servidor: se toma la suya y se reintenta con lo de este equipo */
       COLA.shift();
@@ -161,6 +163,8 @@ async function enviar() {
 function okOp(e, r) {
   if (e.k === "llegada") { const R = recGet(e.d.ocId); R.llegada = e.d.fecha; recGuardar(); }
   else if (e.k === "recep") { const R = recGet(e.d.ocId); if (r.v) R.v = r.v; R.srvMod = horaChile(); if (r.cumplimiento !== undefined) R.cump = r.cumplimiento; R.pend = COLA.some(x => x !== e && x.k === "recep" && x.clv === e.clv); recGuardar(); }
+  else if (e.k === "reabrir") { const c = cntGet(e.d.bodega, e.d.fecha); if (c) { if (e.d.propio) { if (r.v) c.v = r.v; c.cerrado = false; c.cierrePend = false; cntSet(c); if (INV && INV.bodega === c.bodega && INV.fecha === c.fecha) { INV.v = c.v; INV.cerrado = false; INV.cierrePend = false; } }
+      if (INV && INV.bodega === e.d.bodega && INV.fecha === e.d.fecha) invLeerServidor(INV); } msgGlobal("Conteo reabierto" + (e.d.propio ? ": ya puedes seguir contando y volver a cerrarlo." : ": la persona que lo contó puede seguir y volver a cerrarlo."), false); }
   else if (e.k === "asoc") { BAR = BAR || { v: 0, codigos: {}, conflictos: [], sinCodigo: null }; BAR.codigos[e.d.codigo] = { cod: e.d.cod, tipo: e.d.tipo, und: e.d.und }; lsS(LK.leer, BAR); ASOC_OK.push(e.d.codigo); }
   else { const c = cntGet(e.d.bodega, e.d.fecha); if (c) { if (r.v) c.v = r.v; if (e.k === "conteo") { c.srvMod = r.mod || horaChile(); c.pend = COLA.some(x => x.k === "conteo" && x.clv === e.clv); } else { c.cierrePend = false; c.cerrado = true; } cntSet(c); if (INV && INV.bodega === c.bodega && INV.fecha === c.fecha) { INV.v = c.v; if (e.k === "cierre") { INV.cerrado = true; INV.cierrePend = false; invLeerServidor(INV); } } } }
   refrescarSiVisible();
@@ -169,6 +173,7 @@ function errOp(e, r) {
   const msg = String(r && r.error || "El script no aceptó el cambio.");
   if (e.k === "llegada") ST.errores.push("No se registró la llegada de la orden: " + msg);
   else if (e.k === "recep") { const R = recGet(e.d.ocId); R.pend = false; recGuardar(); ST.errores.push("No se guardó en el servidor lo contado de la orden " + ordNum(e.d.ocId) + ": " + msg + " Sigue guardado en este equipo y en el Excel."); }
+  else if (e.k === "reabrir") { ST.errores.push("No se reabrió el conteo de " + e.d.bodega + " (" + dmy(e.d.fecha) + "): " + msg); if (INV && INV.bodega === e.d.bodega && INV.fecha === e.d.fecha) invLeerServidor(INV); }
   else if (e.k === "asoc") CONFL.push({ k: "asoc", codigo: e.d.codigo, cod: e.d.cod, actual: r.actual || null, error: msg, t: Date.now() });
   else { if (e.k === "cierre") { const c = cntGet(e.d.bodega, e.d.fecha); if (c) { c.cierrePend = false; cntSet(c); if (INV && INV.bodega === c.bodega && INV.fecha === c.fecha) INV.cierrePend = false; } }
     ST.errores.push("No se guardó el " + (e.k === "cierre" ? "cierre" : "conteo") + " de " + e.d.bodega + " (" + dmy(e.d.fecha) + "): " + msg); }
@@ -271,12 +276,14 @@ async function ciclo(s) {
 /* una lectura de la cámara: se acepta si es un GTIN válido o si se repite en dos lecturas seguidas. El MISMO código sostenido delante de la cámara cuenta UNA vez:
    para contarlo otra vez tiene que salir del cuadro (1,5 s sin verse) o leerse antes otro código. El lector USB/teclado y lo escrito a mano no pasan por aquí. */
 const SALIDA_MS = 1500;
+const repiteConf = () => lsG(LK.rep, false) === true;   /* 21-12-2026: opción por equipo, APAGADA por defecto: al reaparecer el mismo código tras salir del cuadro, pregunta «¿contar otra vez?» */
 function leida(s, valor, fuente) {
   const c = limpiar(valor); if (!c || s.pausa) return; const k = clave(c), ahora = Date.now();
   if (fuente === "cámara") { const bueno = gtinOk(c) === true;
     if (s.ult && s.ult.k === k) { const visto = s.ult.v || 0; s.ult.v = ahora; if (ahora - visto < SALIDA_MS) return; }   /* sigue delante de la cámara: no se cuenta otra vez */
     if (!bueno) { if (s.cand && s.cand.k === k) s.cand.n++; else s.cand = { k, n: 1 }; if (s.cand.n < 2) return; }
   }
+  if (fuente === "cámara" && repiteConf() && s.ult && s.ult.k === k) { if (!s.preg) { s.preg = { c, k }; s.pausa = true; s.pintarPregunta(); } return; }   /* mismo código que reaparece: se pide confirmación antes de contarlo otra vez */
   s.ult = { k, t: ahora, v: ahora }; s.cand = null; entregar(s, c, fuente);
 }
 async function entregar(s, c, fuente) {
@@ -290,17 +297,22 @@ function escanear(op) {
   ov.innerHTML = `<div class="bc-pn"><div class="bc-hd"><b id="bcOvT">${esc(op.titulo || "Escanear códigos")}</b><button type="button" class="bc-b" data-bco="x" aria-label="Cerrar el escáner">Cerrar</button></div>
     <p class="bc-sub" id="bcNet" role="status" aria-live="polite" hidden></p><div class="bc-vw" id="bcVw"><video id="bcVid" playsinline muted></video><div class="bc-mira" aria-hidden="true"></div><div class="bc-vm" id="bcVm" role="status" aria-live="polite"></div></div>
     <div class="bc-acc" id="bcBot"></div>
+    <div class="bc-av" id="bcPreg" role="alertdialog" aria-live="assertive" hidden></div>
     <form class="bc-man" id="bcManF"><input class="bc-in" id="bcMan" data-bcscan="1" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Escribe o escanea con el lector y Enter" aria-label="Código de barras"><button type="submit" class="bc-b p">Agregar</button></form>
     <div class="bc-asw" id="bcAsw" hidden></div><div class="bc-fd" id="bcFd" aria-live="polite"></div></div>`;
   document.body.appendChild(ov);
   const s = SC = { op, ov, video: ov.querySelector("#bcVid"), stream: null, track: null, lector: null, timer: null, gen: 0, pausa: false, ult: null, cand: null, feed: [], vivaCam: false, camErr: "", luz: false, luzOn: false, modo: "", prevFoco, dt: 200 };
   s.msgVideo = t => { const m = $("bcVm"); if (m) { m.textContent = t; m.hidden = !t; } };
-  s.pintarBotones = () => { const b = $("bcBot"); if (!b) return; b.innerHTML = (s.luz ? `<button type="button" class="bc-b" data-bco="luz" aria-pressed="${s.luzOn}">Linterna ${s.luzOn ? "encendida" : "apagada"}</button>` : "") + (s.zm ? `<label class="bc-zm"><span>Zoom ${esc(String(Math.round(s.zoomV * 10) / 10).replace(".", ","))}×</span><input type="range" data-bcz="1" min="${s.zm.min}" max="${s.zm.max}" step="${s.zm.step}" value="${s.zoomV}" aria-label="Zoom de la cámara"></label>` : "") + (s.camErr || !s.vivaCam ? `<button type="button" class="bc-b" data-bco="reint">Reintentar la cámara</button>` : "") + `<button type="button" class="bc-b" data-bco="son" aria-pressed="${SONIDO()}">Sonido y vibración: ${SONIDO() ? "sí" : "no"}</button>`; };
+  s.pintarBotones = () => { const b = $("bcBot"); if (!b) return; b.innerHTML = (s.luz ? `<button type="button" class="bc-b" data-bco="luz" aria-pressed="${s.luzOn}">Linterna ${s.luzOn ? "encendida" : "apagada"}</button>` : "") + (s.zm ? `<label class="bc-zm"><span>Zoom ${esc(String(Math.round(s.zoomV * 10) / 10).replace(".", ","))}×</span><input type="range" data-bcz="1" min="${s.zm.min}" max="${s.zm.max}" step="${s.zm.step}" value="${s.zoomV}" aria-label="Zoom de la cámara"></label>` : "") + (s.camErr || !s.vivaCam ? `<button type="button" class="bc-b" data-bco="reint">Reintentar la cámara</button>` : "") + `<button type="button" class="bc-b" data-bco="son" aria-pressed="${SONIDO()}">Sonido y vibración: ${SONIDO() ? "sí" : "no"}</button><button type="button" class="bc-b" data-bco="rep" aria-pressed="${repiteConf()}">Preguntar antes de contar otra vez: ${repiteConf() ? "sí" : "no"}</button>`; };
+  s.pintarPregunta = () => { const q = $("bcPreg"); if (!q) return; if (!s.preg) { q.hidden = true; q.innerHTML = ""; return; } q.hidden = false; q.innerHTML = `<b>¿Contar otra vez ${esc(s.preg.c)}?</b> El mismo código volvió a aparecer en la cámara.<br><button type="button" class="bc-b p" data-bco="preg-si">Sí, contar otra vez</button><button type="button" class="bc-b" data-bco="preg-no">No, ya estaba contado</button>`; try { const y = q.querySelector("[data-bco='preg-si']"); if (y) y.focus(); } catch (x) {} };
   s.pintarFeed = () => { const f = $("bcFd"); if (!f) return; f.innerHTML = s.feed.map(x => `<div class="bc-fi ${x.tono}"><span>${x.ok ? "✓" : "✗"} ${esc(x.msg)}</span><small>${esc(x.t)} · ${esc(x.c)}</small>${x.asociar ? `<button type="button" class="bc-b" data-bco="asoc" data-c="${esc(x.asociar)}">Asociar a un producto</button>` : ""}</div>`).join("") || `<p class="bc-sub">${esc(op.ayuda || "Apunta la cámara al código de barras, o usa el lector.")}</p>`; };
   s.pintarBotones(); s.pintarFeed(); pintarEstado();
   ov.addEventListener("click", e => { const b = e.target.closest("[data-bco]"); if (!b) return; const a = b.dataset.bco;
     if (a === "x") return void cerrarEscaner(); if (a === "reint") return void abrirCamara();
     if (a === "son") { lsS(LK.son, !SONIDO()); return s.pintarBotones(); }
+    if (a === "rep") { lsS(LK.rep, !repiteConf()); return s.pintarBotones(); }
+    if ((a === "preg-si" || a === "preg-no") && s.preg) { const q = s.preg; s.preg = null; s.pausa = false; s.pintarPregunta(); const ahora = Date.now();
+      if (a === "preg-si") { s.ult = { k: q.k, t: ahora, v: ahora }; s.cand = null; return void entregar(s, q.c, "cámara"); } if (s.ult) s.ult.v = ahora; return; }
     if (a === "luz") { s.luzOn = !s.luzOn; ajCamGuardar({ luz: s.luzOn }); try { s.track.applyConstraints({ advanced: [{ torch: s.luzOn }] }).catch(() => { s.luzOn = false; s.pintarBotones(); }); } catch (x) { s.luzOn = false; } return s.pintarBotones(); }
     if (a === "asoc") { s.pausa = true; const w = $("bcAsw"); w.hidden = false; $("bcFd").hidden = true; asociarForm(w, { codigo: b.dataset.c, onListo: x => { w.hidden = true; w.innerHTML = ""; $("bcFd").hidden = false; s.pausa = false; s.ult = null; entregar(s, x.codigo, "asociado"); }, onCancel: () => { w.hidden = true; w.innerHTML = ""; $("bcFd").hidden = false; s.pausa = false; } }); } });
   ov.addEventListener("input", e => { const z = e.target && e.target.dataset && e.target.dataset.bcz ? e.target : null; if (!z || !s.zm) return; s.zoomV = Number(z.value) || s.zm.min; ajCamGuardar({ zoom: s.zoomV });
@@ -371,6 +383,7 @@ async function invAjustarV(c, r) {   /* tras un conflicto de versión: toma la v
   if (v == null) { const x = await api({ accion: "conteoLeer", fecha: c.fecha, bodega: c.bodega }); if (x && x.ok) { const m = miConteo(x, c).mio; if (m) { v = Number(m.v); cer = m.estado === "cerrado"; } else v = 0; } }
   if (v != null) { c.v = v; if (cer) c.cerrado = true; cntSet(c); if (INV && INV.bodega === c.bodega && INV.fecha === c.fecha) { INV.v = c.v; if (cer) INV.cerrado = true; } }
 }
+const reapsDe = k => (Array.isArray(k && k.reaperturas) ? k.reaperturas : []).slice(-20).map(x => ({ en: String(x.en || ""), por: String(x.por || ""), app: String(x.app || ""), motivo: String(x.motivo || ""), cierreEn: String(x.cierreEn || ""), cierrePor: String(x.cierrePor || "") }));
 async function invLeerServidor(c) {
   const r = await api({ accion: "conteoLeer", fecha: c.fecha, bodega: c.bodega });
   if (INV !== c) return;
@@ -379,14 +392,16 @@ async function invLeerServidor(c) {
   if (sinSoporte(r)) { ST.sinSoporte = true; return refrescarSiVisible(); }
   if (!r || !r.ok) { if (r && r.error) ST.errores.push("No se pudo leer el conteo: " + r.error); return refrescarSiVisible(); }
   ST.red = false; const { mio, otros } = miConteo(r, c);
-  c.otros = otros.map(k => ({ por: k.por, productos: k.productos, unidades: k.unidades, estado: k.estado }));
+  c.otros = otros.map(k => ({ id: k.id || "", v: Number(k.v) || 0, por: k.por, productos: k.productos, unidades: k.unidades, estado: k.estado, reaps: reapsDe(k) }));
   const d = (mio && mio.dif) || (otros[0] && otros[0].dif) || null;   /* «sistema» por producto: lo que el servidor comparó (informe de inventario de esa bodega) */
   if (d) { c.avisos = Array.isArray(d.avisos) ? d.avisos.slice(0, 3) : []; if (d.bodegaInventario !== undefined) c.sistema = c.sistema || {};
     if (d.bodegaInventario) { c.sistema = {}; (d.lineas || []).forEach(x => { if (x && x.cod != null && x.sistema != null) c.sistema[x.cod] = Number(x.sistema); }); ((d.noContados && d.noContados.lista) || []).forEach(x => { if (x && x.cod != null && x.sistema != null) c.sistema[x.cod] = Number(x.sistema); }); } else c.sistema = null; }
   const hayPend = COLA.some(x => x.clv === cntKey(c.bodega, c.fecha) && x.k !== "asoc");   /* lo que este equipo aún no envió manda sobre lo del servidor */
+  c.srvId = mio && mio.id ? String(mio.id) : c.srvId || ""; c.reaps = mio ? reapsDe(mio) : c.reaps || [];   /* 21-12-2026: id del conteo en el servidor e historial de reaperturas (conteoLeer) */
   if (mio) { c.v = Number(mio.v) || c.v;
     if (!hayPend && !c.pend && Array.isArray(mio.lineas)) { const nl = {}, orden = []; mio.lineas.forEach(l => { if (l && l.cod != null) { const lei = Array.isArray(l.leidos) ? l.leidos : []; nl[String(l.cod)] = { cod: String(l.cod), cant: Number(l.cant) || 0, codigoLeido: lei[lei.length - 1] || "", t: "" }; orden.push(String(l.cod)); } }); c.lineas = nl; c.orden = orden; }
     if (mio.estado === "cerrado") { c.cerrado = true; c.cierrePend = false; }
+    else if (mio.estado === "abierto" && c.cerrado && !COLA.some(x => x.clv === cntKey(c.bodega, c.fecha) && x.k === "cierre")) c.cerrado = false;   /* lo reabrieron (este u otro equipo) */
     if (mio.nota != null && !c.nota) c.nota = String(mio.nota); c.srvMod = mio.mod || c.srvMod; }
   cntSet(c); refrescarSiVisible();
 }
@@ -504,6 +519,7 @@ const CSS = `#bcApp{min-width:0;color:inherit}#bcApp *{box-sizing:border-box}#bc
 .bc-k{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.85rem;margin:6px 0}.bc-k b{font-variant-numeric:tabular-nums}
 .bc-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;border-top:1px solid var(--line,#E3E9EE);padding:8px 0;align-items:center}.bc-l.hit{background:#FFF7E6}
 .bc-l .bc-n{min-width:0;overflow-wrap:anywhere}.bc-l small{display:block;font-size:.72rem;color:var(--muted,#5B6874);overflow-wrap:anywhere}
+.bc-ub{display:block;margin-top:4px}.bc-ub .bc-in{max-width:150px;min-height:38px}
 .bc-q{display:flex;gap:4px;align-items:center;justify-content:flex-end}.bc-q input{width:68px;text-align:center;min-height:44px;font:inherit;border:1px solid var(--line,#D5DEE5);border-radius:10px;background:var(--surface,#fff);color:inherit;padding:4px}.bc-q .bc-b{min-width:44px;padding:4px 8px}
 .bc-d{font-weight:800;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:999px;font-size:.78rem;white-space:nowrap;background:#EAF6EF;color:#1C7A4E}.bc-d.f{background:#FDECEA;color:#B42318}.bc-d.s{background:#FFF1DC;color:#8A5300}.bc-d.n{background:var(--sunk,#EEF2F5);color:var(--muted,#5B6874)}
 .bc-r{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface,#fff);border:1px solid var(--line,#DAE1E7);border-radius:12px;padding:8px 10px;margin:4px 0;cursor:pointer;min-height:44px;overflow-wrap:anywhere}.bc-r small{display:block;color:var(--muted,#5B6874);font-size:.72rem}
@@ -515,7 +531,7 @@ const CSS = `#bcApp{min-width:0;color:inherit}#bcApp *{box-sizing:border-box}#bc
 .bc-vw{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:42dvh;width:100%}.bc-vw video{width:100%;height:100%;object-fit:cover;display:block}
 .bc-mira{position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid #F0A818;border-radius:10px;pointer-events:none}.bc-vm{position:absolute;left:0;right:0;bottom:0;padding:8px 10px;background:rgba(0,0,0,.65);color:#fff;font-size:.8rem;overflow-wrap:anywhere}
 .bc-man{display:flex;gap:6px;margin:8px 0}.bc-man .bc-in{flex:1 1 auto}.bc-fd{margin:6px 0}.bc-fi{border-left:5px solid #1C7A4E;background:#EAF6EF;color:#14532D;border-radius:10px;padding:8px 10px;margin:4px 0;overflow-wrap:anywhere;font-size:.85rem}.bc-fi small{display:block;opacity:.75;font-size:.7rem}.bc-fi.err{border-color:#B42318;background:#FDECEA;color:#7A1710}.bc-fi.aviso{border-color:#B07810;background:#FFF1DC;color:#6B4400}.bc-fi .bc-b{margin-top:6px;min-height:40px}
-.bc-as{margin:6px 0}@media (min-width:700px){.bc-ov{align-items:center}.bc-pn{border-radius:18px}}`;
+.bc-hr{font-size:.8rem;margin:6px 0}.bc-hr ul{margin:4px 0;padding-left:18px}.bc-hr li{margin:3px 0;overflow-wrap:anywhere}.bc-tw{overflow-x:auto;max-width:100%}.bc-tw table{border-collapse:collapse;width:100%;font-size:.8rem}.bc-tw th,.bc-tw td{padding:5px 8px;border-bottom:1px solid var(--line,#E3E9EE);text-align:left;white-space:nowrap}.bc-tw .n{text-align:right;font-variant-numeric:tabular-nums}.bc-tw tr.t td{font-weight:800;background:rgba(127,127,127,.08)}.bc-as{margin:6px 0}@media (min-width:700px){.bc-ov{align-items:center}.bc-pn{border-radius:18px}}`;
 function css() { if ($("bcCss")) return; const s = document.createElement("style"); s.id = "bcCss"; s.textContent = CSS; document.head.appendChild(s); }
 function msgGlobal(t, mal) { ST.msg = { t, mal: !!mal }; clearTimeout(msgGlobal.t); msgGlobal.t = setTimeout(() => { ST.msg = null; pintarEstado(); }, 6000); pintarEstado(); }
 function textoEstado() {
@@ -541,12 +557,36 @@ function hAvisos() {
   return h;
 }
 function hTop() {
-  const T = [["inv", "Inventario físico"], ["rec", "Recepción"], ["con", "Consulta"], ["aso", "Asociar código"], ["eti", "Etiquetas"]];
+  const T = [["inv", "Inventario físico"], ["rec", "Recepción"], ["con", "Consulta"], ["aso", "Asociar código"], ["eti", "Etiquetas"]].concat(ADM ? [["exa", "Exactitud de inventario"]] : []);
   return `<div class="bc-top"><h2>Inventario y escáner</h2><div class="bc-acc"><button type="button" class="bc-b" data-bc="act">↻ Actualizar</button><button type="button" class="bc-b" data-bc="son" aria-pressed="${SONIDO()}">Sonido: ${SONIDO() ? "sí" : "no"}</button></div></div>
     <p class="bc-sub" id="bcEst" role="status" aria-live="polite">${esc(textoEstado())}</p><div class="bc-av ${ST.msg && ST.msg.mal ? "e" : "o"}" id="bcMsg" role="status"${ST.msg ? "" : " hidden"}>${ST.msg ? esc(ST.msg.t) : ""}</div><div id="bcCola">${hAvisos()}</div>${hNombre()}
     <div class="bc-tabs" role="tablist" aria-label="Qué quieres hacer">${T.map(([k, t]) => `<button type="button" class="bc-b" role="tab" data-bc="v:${k}" aria-selected="${UI.vista === k}" aria-pressed="${UI.vista === k}">${t}</button>`).join("")}</div>`;
 }
 function selBodega() { const l = bodegas(); if (!UI.bodega || !l.includes(UI.bodega)) UI.bodega = l[0]; if (!UI.fecha) UI.fecha = hoyChile(); return l; }
+const ADM = APP !== "logistica";   /* Reabrir conteo y Exactitud: solo Gerencia y Administración (Logística no los ve; el script también lo niega) */
+const dmyh = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || "")) ? dmy(String(s).slice(0, 10)) + String(s).slice(10, 16) : "—";
+const fm = n => { n = Math.round(Number(n) || 0); return (n < 0 ? "−$" : "$") + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); };
+/* ---------- reabrir un conteo cerrado (21-12-2026, conteoReabrir del script 2026-12-21.1): motivo obligatorio, confirmación y historial; el cierre anterior no se borra ---------- */
+function reabDestinos() {
+  const d = []; if (!INV) return d;
+  if (INV.srvId && (INV.cerrado || INV.cierrePend)) d.push({ id: INV.srvId, v: INV.v, propio: true, por: POR(), cerrado: !!INV.cerrado && !INV.cierrePend });
+  (INV.otros || []).forEach(o => { if (o.id && o.estado === "cerrado") d.push({ id: o.id, v: o.v, propio: false, por: o.por, cerrado: true }); });
+  return d;
+}
+function hReab() {
+  if (!INV) return ""; let h = "";
+  if (ADM) reabDestinos().forEach(d => { if (!d.cerrado) return;
+    const de = d.propio ? "" : " de " + esc(d.por);
+    if (COLA.some(x => x.k === "reabrir" && x.d.id === d.id)) { h += `<div class="bc-av" role="status">Reapertura${d.propio ? "" : " del conteo de " + esc(d.por)} pendiente de enviar${ST.red ? " (sin conexión: se envía al volver)" : ""}.</div>`; return; }
+    if (ST.pidReab === d.id) { const n = String(UI.reabMotivo || "").trim().length;
+      h += `<div class="bc-av" role="alertdialog" aria-label="Reabrir el conteo"><b>¿Reabrir el conteo${de} de ${esc(INV.bodega)} del ${esc(dmy(INV.fecha))}?</b> Vuelve a quedar abierto para corregirlo y cerrarlo de nuevo. El cierre anterior y este motivo quedan guardados; no se borra nada.
+        <label><span class="bc-t">Motivo (obligatorio, de 5 a 300 caracteres)</span><textarea class="bc-in" id="bcReabMot" data-bcf="reab-motivo" maxlength="300" rows="3" aria-label="Motivo de la reapertura">${esc(UI.reabMotivo || "")}</textarea></label><span class="bc-sub" id="bcReabN">${n}/300</span><br>
+        <button type="button" class="bc-b p" id="bcReabSi" data-bc="i-reab-si"${n >= 5 ? "" : " disabled"}>Sí, reabrir</button><button type="button" class="bc-b" data-bc="i-reab-no">Cancelar</button></div>`; }
+    else h += `<div class="bc-acc"><button type="button" class="bc-b" data-bc="i-reab" data-bcid="${esc(d.id)}">Reabrir conteo${de}</button></div>`; });
+  const H = [].concat((INV.reaps || []).map(x => Object.assign({ de: "" }, x)), (INV.otros || []).reduce((a, o) => a.concat((o.reaps || []).map(x => Object.assign({ de: o.por }, x))), [])).sort((a, b) => a.en < b.en ? 1 : -1);
+  if (H.length) h += `<details class="bc-hr" id="bcReabHist"><summary>Historial de reaperturas (${H.length})</summary><ul>${H.map(x => `<li>${esc(dmyh(x.en))} · ${esc(x.por || "—")} reabrió el conteo${x.de ? " de " + esc(x.de) : ""}: «${esc(x.motivo)}»${x.cierreEn ? ` <small>(cierre anterior ${esc(dmyh(x.cierreEn))}${x.cierrePor ? " por " + esc(x.cierrePor) : ""})</small>` : ""}</li>`).join("")}</ul></details>`;
+  return h;
+}
 function vInv() {
   const bs = selBodega(); if (!INV || INV.bodega !== UI.bodega || INV.fecha !== UI.fecha) invAbrir(UI.bodega, UI.fecha);
   const cerr = INV.cerrado || INV.cierrePend, rows = invFilas(), T = invTotales(rows), vis = (UI.soloDif ? rows.filter(x => x.dif != null && x.dif !== 0) : rows), bus = UI.fProd.trim() ? buscarProd(UI.fProd, 6) : [];
@@ -555,7 +595,7 @@ function vInv() {
     <div class="bc-fl"><label><span class="bc-t">Bodega</span><select class="bc-in" id="bcBod" data-bcf="bod">${bs.map(b => `<option value="${esc(b)}"${b === UI.bodega ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label>
     <label><span class="bc-t">Fecha del conteo</span><input class="bc-in" type="date" id="bcFec" data-bcf="fec" value="${esc(UI.fecha)}" max="${esc(hoyChile())}"></label></div>
     <p class="bc-sub" role="status">${cerr ? (INV.cierrePend ? "Conteo cerrado: el cierre se enviará al volver la conexión." : "Conteo CERRADO: solo lectura.") : "Conteo abierto"} · ${T.lineas} producto(s) · ${fn(T.unidades)} unidad(es)${INV.mod ? " · guardado " + esc(horaChile()) + (INV.pend ? " en este equipo (por enviar)" : "") : ""}</p>
-    ${(INV.avisos || []).map(t => `<div class="bc-av" role="status">${esc(t)}</div>`).join("")}${(INV.otros || []).length ? `<p class="bc-sub">También contaron esta bodega este día: ${INV.otros.map(x => esc(x.por) + " (" + fn(x.productos) + " producto(s), " + (x.estado === "cerrado" ? "cerrado" : "abierto") + ")").join(" · ")}. Sus conteos no se mezclan con el tuyo.</p>` : ""}
+    ${hReab()}${(INV.avisos || []).map(t => `<div class="bc-av" role="status">${esc(t)}</div>`).join("")}${(INV.otros || []).length ? `<p class="bc-sub">También contaron esta bodega este día: ${INV.otros.map(x => esc(x.por) + " (" + fn(x.productos) + " producto(s), " + (x.estado === "cerrado" ? "cerrado" : "abierto") + ")").join(" · ")}. Sus conteos no se mezclan con el tuyo.</p>` : ""}
     ${cerr ? "" : `<div class="bc-acc"><button type="button" class="bc-b p" data-bc="i-scan">📷 Escanear con la cámara</button><button type="button" class="bc-b" data-bc="i-guardar">Guardar ahora</button><button type="button" class="bc-b" data-bc="i-cerrar">Cerrar conteo</button></div>`}
     <div class="bc-acc"><button type="button" class="bc-b" data-bc="i-xls"${T.lineas || INV.completo ? "" : " disabled"}>⬇ Excel</button></div>
     ${ST.pidCierre ? `<div class="bc-av" role="alertdialog" aria-label="Cerrar el conteo"><b>¿Cerrar el conteo de ${esc(INV.bodega)} del ${esc(dmy(INV.fecha))}?</b> ${T.lineas} producto(s), ${fn(T.unidades)} unidad(es), ${T.conDif} con diferencia. Después ya no se puede seguir sumando.<br><button type="button" class="bc-b p" data-bc="i-cerrar-si">Sí, cerrar</button><button type="button" class="bc-b" data-bc="i-cerrar-no">Cancelar</button></div>` : ""}
@@ -618,22 +658,27 @@ const EAN_L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001",
   EAN_R = ["1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100"], EAN_P = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
 const eanDv = d12 => { let t = 0; for (let i = 0; i < 12; i++) t += Number(d12[i]) * (i % 2 ? 3 : 1); return (10 - (t % 10)) % 10; };
 function eanBits(c) { let b = "101"; const par = EAN_P[Number(c[0])]; for (let i = 0; i < 6; i++) b += (par[i] === "L" ? EAN_L : EAN_G)[Number(c[i + 1])]; b += "01010"; for (let i = 0; i < 6; i++) b += EAN_R[Number(c[i + 7])]; return b + "101"; }
-function codigoInterno(cod) {
+function codigoInterno(cod, caja) {   /* caja: prefijo 201 (unidad = 200); los dos son del rango GS1 de uso interno y no se pueden confundir */
   const c = String(cod == null ? "" : cod).trim(); if (!c) return { ok: false, motivo: "El producto no tiene código." };
   let t, n;
   if (/^(0|[1-9]\d{0,7})$/.test(c)) { t = 0; n = Number(c); }
   else if (/^[A-Za-z0-9]{1,5}$/.test(c)) { t = 1; n = 0; for (const ch of c.toUpperCase()) n = n * 37 + (ch <= "9" ? Number(ch) + 1 : ch.charCodeAt(0) - 54); }
   else { t = 2; let h = 2166136261; for (const ch of c.toUpperCase()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } n = h % 100000000; }
-  const d12 = "200" + t + String(n).padStart(8, "0"); return { ok: true, codigo: d12 + eanDv(d12), nivel: t };
+  const d12 = (caja ? "201" : "200") + t + String(n).padStart(8, "0"); return { ok: true, codigo: d12 + eanDv(d12), nivel: t, caja: !!caja };
 }
-const esInterno = c => /^200\d{10}$/.test(limpiar(c)) && gtinOk(c) === true;
+const esInterno = c => /^20[01]\d{10}$/.test(limpiar(c)) && gtinOk(c) === true;
 /* geometría de la hoja: A4 vertical, 3 columnas × 8 filas de 63,5 × 33,9 mm (hojas de etiquetas A4 de 24) */
 const ETI_G = { cols: 3, filas: 8, w: 180, h: 96, mx: (595.28 - 540) / 2, my: (841.89 - 768) / 2, mod: 1.2, bh: 38, max: 480 };
-const ETI = { sel: {}, asoc: true, borde: true, msg: "", ok: false };
+/* otra hoja: A4 de 40 etiquetas (4 × 10 de 48,5 × 25,4 mm). La de 24 es la de siempre y sigue siendo la que se usa por omisión. Los campos fz/fy/fl/by/td/tz/pz/pb/gd ajustan el dibujo a la altura de la etiqueta. */
+Object.assign(ETI_G, { fz: 7.5, fy: 12, fl: 9, by: 30, td: 12, tz: 8, pz: 6.5, pb: 5, gd: 4, nom: "24 por hoja (3 × 8, 63,5 × 33,9 mm)" });
+const ETI_F = { "24": ETI_G, "40": { cols: 4, filas: 10, w: 48.5 * 72 / 25.4, h: 72, mx: (595.28 - 4 * 48.5 * 72 / 25.4) / 2, my: (841.89 - 720) / 2, mod: 1, bh: 22, max: 480, fz: 6.5, fy: 9, fl: 8, by: 19, td: 9, tz: 6.5, pz: 5.5, pb: 4, gd: 3, nom: "40 por hoja (4 × 10, 48,5 × 25,4 mm)" } };
+const ETI = { sel: {}, und: {}, asoc: true, borde: true, msg: "", ok: false, tipo: "u", fmt: (f => ETI_F[f] ? f : "24")((lsG(LK.eti, null) || {}).fmt) };   /* tipo: u = unidad, caja = etiqueta de caja (código 201…, con las unidades por caja); fmt se recuerda por equipo */
+const etiGeo = () => ETI_F[ETI.fmt] || ETI_G, etiPorHoja = () => etiGeo().cols * etiGeo().filas;
+const unidOk = v => { const n = Number(v); return Number.isInteger(n) && n >= 2 && n <= 1000; };
 function etiPlan() {
   const cat = [...catalogo().values()], idx = indice(), reales = new Set(), porInt = new Map();
-  idx.forEach(v => v.forEach(x => { if (!esInterno(x.codigo)) reales.add(x.cod); }));
-  const filas = cat.map(p => { const x = codigoInterno(p.cod); return { cod: p.cod, nombre: p.nombre || p.cod, int: x.ok ? x.codigo : "", motivo: x.motivo || "", tiene: reales.has(String(p.cod)), estado: x.ok ? "ok" : "sin" }; });
+  idx.forEach(v => v.forEach(x => { if (!esInterno(x.codigo) && (ETI.tipo === "caja" ? x.tipo === "caja" : x.tipo !== "caja")) reales.add(x.cod); }));
+  const caja = ETI.tipo === "caja", filas = cat.map(p => { const x = codigoInterno(p.cod, caja); return { cod: p.cod, nombre: p.nombre || p.cod, int: x.ok ? x.codigo : "", motivo: x.motivo || "", tiene: reales.has(String(p.cod)), estado: x.ok ? "ok" : "sin" }; });
   filas.forEach(f => { if (f.int) { if (!porInt.has(f.int)) porInt.set(f.int, []); porInt.get(f.int).push(f.cod); } });
   filas.forEach(f => { if (!f.int) return; const ya = idx.get(clave(f.int)) || [], otros = porInt.get(f.int);
     if (otros.length > 1) { f.estado = "colision"; f.motivo = "El código interno coincidiría con el de otro producto (" + otros.filter(c => c !== f.cod).map(c => nombreDe(c) + " " + c).join(", ") + "): no se genera."; }
@@ -642,53 +687,113 @@ function etiPlan() {
   return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 function etiFiltradas() { const q = nz(UI.etiQ || ""), T = q.split(" ").filter(Boolean); return etiPlan().filter(f => (UI.etiTodos || !f.tiene) && T.every(t => nz(f.nombre + " " + f.cod).includes(t))); }
-const etiItems = () => { const P = new Map(etiPlan().map(f => [String(f.cod), f])); return Object.keys(ETI.sel).map(c => ({ f: P.get(c), copias: Math.max(0, Math.floor(Number(ETI.sel[c]) || 0)) })).filter(x => x.f && x.copias > 0 && (x.f.estado === "ok" || x.f.estado === "ya")).map(x => ({ cod: x.f.cod, nombre: x.f.nombre, codigo: x.f.int, copias: x.copias })); };
+const etiItems = () => { const P = new Map(etiPlan().map(f => [String(f.cod), f])); return Object.keys(ETI.sel).map(c => ({ f: P.get(c), copias: Math.max(0, Math.floor(Number(ETI.sel[c]) || 0)) })).filter(x => x.f && x.copias > 0 && (x.f.estado === "ok" || x.f.estado === "ya")).filter(x => ETI.tipo !== "caja" || unidOk(ETI.und[x.f.cod])).map(x => ({ cod: x.f.cod, nombre: x.f.nombre, codigo: x.f.int, copias: x.copias, caja: ETI.tipo === "caja", und: ETI.tipo === "caja" ? Number(ETI.und[x.f.cod]) : 1 })); };
+const etiSinUnd = () => ETI.tipo !== "caja" ? [] : Object.keys(ETI.sel).filter(c => (Number(ETI.sel[c]) || 0) > 0 && !unidOk(ETI.und[c]));   /* marcados sin «unidades por caja» válidas (2 a 1.000): no entran al PDF */
 const etiTotal = L => L.reduce((t, x) => t + x.copias, 0);
 function vEti() {
-  const F = etiFiltradas(), ver = F.slice(0, 60), L = etiItems(), tot = etiTotal(L), pag = Math.ceil(tot / (ETI_G.cols * ETI_G.filas));
+  const F = etiFiltradas(), ver = F.slice(0, 60), L = etiItems(), tot = etiTotal(L), G = etiGeo(), pag = Math.ceil(tot / etiPorHoja()), caja = ETI.tipo === "caja", sinU = etiSinUnd().length;
   const fila = f => { const c = Number(ETI.sel[f.cod]) || 0, bloq = f.estado === "colision" || f.estado === "otro" || f.estado === "sin";
-    return `<div class="bc-l"><div class="bc-n"><b>${esc(f.nombre)}</b><small>${esc(f.cod)}${f.int ? " · " + esc(f.int) : ""}${f.estado === "ya" ? " · ya asociado, se puede reimprimir" : ""}${f.tiene ? " · ya tiene código de barras" : ""}</small>${bloq ? `<small style="color:#B42318">${esc(f.motivo)}</small>` : ""}</div>
+    return `<div class="bc-l"><div class="bc-n"><b>${esc(f.nombre)}</b><small>${esc(f.cod)}${f.int ? " · " + esc(f.int) : ""}${f.estado === "ya" ? " · ya asociado, se puede reimprimir" : ""}${f.tiene ? (caja ? " · ya tiene código de caja" : " · ya tiene código de barras") : ""}</small>${caja && !bloq ? `<label class="bc-ub"><span class="bc-t">Unidades por caja</span><input class="bc-in" data-bce-und="${esc(f.cod)}" data-bcf="u-${esc(f.cod)}" inputmode="numeric" value="${esc(ETI.und[f.cod] == null ? "" : ETI.und[f.cod])}" aria-label="Unidades por caja de ${esc(f.nombre)}" placeholder="2 o más"></label>` : ""}${bloq ? `<small style="color:#B42318">${esc(f.motivo)}</small>` : ""}</div>
       <div class="bc-q">${bloq ? "" : `<button type="button" class="bc-b" data-bc="e-menos" data-bcod="${esc(f.cod)}" aria-label="Quitar una etiqueta de ${esc(f.nombre)}">−</button><input data-bce="${esc(f.cod)}" data-bcf="e-${esc(f.cod)}" inputmode="numeric" value="${c}" aria-label="Etiquetas de ${esc(f.nombre)}"><button type="button" class="bc-b" data-bc="e-mas" data-bcod="${esc(f.cod)}" aria-label="Sumar una etiqueta de ${esc(f.nombre)}">+</button>`}</div></div>`; };
   return `<div class="bc-c" id="bcEti"><h3>Etiquetas con código interno</h3>
-    <p class="bc-sub">Para los productos que no traen código de barras: imprime etiquetas (PDF) con un código EAN-13 propio que empieza con 200. El mismo producto siempre da el mismo código y no choca con los códigos de fábrica. Al generar el PDF el código queda asociado al producto, así el lector lo reconoce en inventario, recepción y piqueo.</p>
-    <label class="bc-chk"><input type="checkbox" data-bce-opt="todos"${UI.etiTodos ? " checked" : ""}> Mostrar también los productos que ya tienen código de barras</label>
+    <p class="bc-sub">Para los productos que no traen código de barras: imprime etiquetas (PDF) con un código EAN-13 propio que empieza con 200 (las de caja, con 201). El mismo producto siempre da el mismo código y no choca con los códigos de fábrica. Al generar el PDF el código queda asociado al producto, así el lector lo reconoce en inventario, recepción y piqueo.</p>
+    <div class="bc-fl"><label><span class="bc-t">Etiqueta de</span><select class="bc-in" data-bce-tipo="1" data-bcf="e-tipo"><option value="u"${caja ? "" : " selected"}>Unidad (código 200…)</option><option value="caja"${caja ? " selected" : ""}>Caja (código 201…, con unidades por caja)</option></select></label>
+    <label><span class="bc-t">Hoja de etiquetas</span><select class="bc-in" data-bce-fmt="1" data-bcf="e-fmt">${Object.keys(ETI_F).map(k => `<option value="${k}"${k === ETI.fmt ? " selected" : ""}>${esc(ETI_F[k].nom)}</option>`).join("")}</select></label></div>
+    <label class="bc-chk"><input type="checkbox" data-bce-opt="todos"${UI.etiTodos ? " checked" : ""}> Mostrar también los productos que ya tienen código ${caja ? "de caja" : "de barras"}</label>
     <label><span class="bc-t">Buscar producto (nombre o código)</span><input class="bc-in" id="bcEq" data-bcf="eq" autocomplete="off" value="${esc(UI.etiQ || "")}" aria-label="Buscar producto para etiquetar"></label>
     <div class="bc-acc"><button type="button" class="bc-b" data-bc="e-todos">Marcar los ${fn(F.filter(f => f.estado === "ok" || f.estado === "ya").length)} de la lista (1 etiqueta c/u)</button><button type="button" class="bc-b" data-bc="e-nada">Quitar todo</button></div>
-    <div id="bcEtiLista">${ver.map(fila).join("") || `<p class="bc-sub">${UI.etiQ ? "Sin resultados." : UI.etiTodos ? "No hay productos cargados." : "Todos los productos cargados ya tienen código de barras."}</p>`}${F.length > ver.length ? `<p class="bc-sub">Se muestran ${ver.length} de ${fn(F.length)}: busca por nombre para ver otros.</p>` : ""}</div>
-    <p class="bc-sub" role="status" id="bcEtiRes"><b>${fn(L.length)}</b> producto(s) · <b>${fn(tot)}</b> etiqueta(s) · ${pag} página(s) de 24${tot > ETI_G.max ? ` · <span class="bc-d f">máximo ${ETI_G.max} por archivo</span>` : ""}</p>
+    <div id="bcEtiLista">${ver.map(fila).join("") || `<p class="bc-sub">${UI.etiQ ? "Sin resultados." : UI.etiTodos ? "No hay productos cargados." : (caja ? "Todos los productos cargados ya tienen código de caja." : "Todos los productos cargados ya tienen código de barras.")}</p>`}${F.length > ver.length ? `<p class="bc-sub">Se muestran ${ver.length} de ${fn(F.length)}: busca por nombre para ver otros.</p>` : ""}</div>
+    <p class="bc-sub" role="status" id="bcEtiRes"><b>${fn(L.length)}</b> producto(s) · <b>${fn(tot)}</b> etiqueta(s) · ${pag} página(s) de ${etiPorHoja()}${tot > G.max ? ` · <span class="bc-d f">máximo ${G.max} por archivo</span>` : ""}${sinU ? ` · <span class="bc-d f">${sinU} sin unidades por caja: no entran</span>` : ""}</p>
     <label class="bc-chk"><input type="checkbox" data-bce-opt="asoc"${ETI.asoc ? " checked" : ""}> Asociar el código al producto en el servidor al generar</label>
     <label class="bc-chk"><input type="checkbox" data-bce-opt="borde"${ETI.borde ? " checked" : ""}> Dibujar el borde de cada etiqueta (para papel común)</label>
     ${ETI.msg ? `<div class="bc-av ${ETI.ok ? "o" : "e"}" role="alert">${esc(ETI.msg)}</div>` : ""}
-    <div class="bc-acc"><button type="button" class="bc-b p" data-bc="e-pdf"${tot && tot <= ETI_G.max ? "" : " disabled"}>⬇ Generar PDF</button><button type="button" class="bc-b" data-bc="e-imp"${tot && tot <= ETI_G.max ? "" : " disabled"}>Imprimir</button></div></div>`;
+    <div class="bc-acc"><button type="button" class="bc-b p" data-bc="e-pdf"${tot && tot <= G.max ? "" : " disabled"}>⬇ Generar PDF</button><button type="button" class="bc-b" data-bc="e-imp"${tot && tot <= G.max ? "" : " disabled"}>Imprimir</button></div></div>`;
 }
-function etiDibujar(d, x0, y0, it, borde) {
-  const G = ETI_G, bits = eanBits(it.codigo), m = G.mod, bx = x0 + (G.w - 95 * m) / 2, by = y0 + 30, N = [0, 0, 0];
+function etiDibujar(d, x0, y0, it, borde, G) {
+  G = G || ETI_G; const bits = eanBits(it.codigo), m = G.mod, bx = x0 + (G.w - 95 * m) / 2, by = y0 + G.by, N = [0, 0, 0];
   if (borde) { const c = [190, 198, 205]; d.linea(x0, y0, x0 + G.w, y0, c, 0.4); d.linea(x0, y0 + G.h, x0 + G.w, y0 + G.h, c, 0.4); d.linea(x0, y0, x0, y0 + G.h, c, 0.4); d.linea(x0 + G.w, y0, x0 + G.w, y0 + G.h, c, 0.4); }
-  const ls = d.partir(it.nombre, G.w - 14, 7.5, 1).slice(0, 2); ls.forEach((l, j) => d.texto(x0 + G.w / 2, y0 + 12 + j * 9, j === 1 || ls.length === 1 ? d.corta(l, G.w - 14, 7.5, 1) : l, { sz: 7.5, b: 1, al: "c" }));
+  const ls = d.partir(it.nombre, G.w - 14, G.fz, 1).slice(0, 2); ls.forEach((l, j) => d.texto(x0 + G.w / 2, y0 + G.fy + j * G.fl, j === 1 || ls.length === 1 ? d.corta(l, G.w - 14, G.fz, 1) : l, { sz: G.fz, b: 1, al: "c" }));
   for (let i = 0; i < 95;) { if (bits[i] !== "1") { i++; continue; } let j = i; while (j < 95 && bits[j] === "1") j++; const guarda = i <= 2 || (i >= 45 && i <= 49) || i >= 92;
-    d.rect(bx + i * m, by, (j - i) * m, G.bh + (guarda ? 4 : 0), N); i = j; }
-  const ty = by + G.bh + 12; d.texto(bx - 5, ty, it.codigo[0], { sz: 8, al: "c" });
-  for (let i = 0; i < 6; i++) d.texto(bx + (3 + i * 7 + 3.5) * m, ty, it.codigo[i + 1], { sz: 8, al: "c" }); for (let i = 0; i < 6; i++) d.texto(bx + (50 + i * 7 + 3.5) * m, ty, it.codigo[i + 7], { sz: 8, al: "c" });
-  d.texto(x0 + G.w / 2, y0 + G.h - 5, "Cód. " + d.corta(String(it.cod), 90, 6.5) + " · uso interno HWF", { sz: 6.5, c: [91, 104, 116], al: "c" });
+    d.rect(bx + i * m, by, (j - i) * m, G.bh + (guarda ? G.gd : 0), N); i = j; }
+  const ty = by + G.bh + G.td; d.texto(bx - 5, ty, it.codigo[0], { sz: G.tz, al: "c" });
+  for (let i = 0; i < 6; i++) d.texto(bx + (3 + i * 7 + 3.5) * m, ty, it.codigo[i + 1], { sz: G.tz, al: "c" }); for (let i = 0; i < 6; i++) d.texto(bx + (50 + i * 7 + 3.5) * m, ty, it.codigo[i + 7], { sz: G.tz, al: "c" });
+  d.texto(x0 + G.w / 2, y0 + G.h - G.pb, (it.caja ? "Caja de " + it.und + " u · " : "") + "Cód. " + d.corta(String(it.cod), 90, G.pz) + " · uso interno HWF", { sz: G.pz, c: [91, 104, 116], al: "c" });
 }
-function etiPdf(L, borde) {
-  const K = window.hwfPdfKit; if (!K || !K.Pdf) return null; const G = ETI_G, d = K.Pdf(); let n = 0;
-  L.forEach(it => { for (let k = 0; k < it.copias; k++) { const pos = n % (G.cols * G.filas); if (n && !pos) d.pagina(); etiDibujar(d, G.mx + (pos % G.cols) * G.w, G.my + Math.floor(pos / G.cols) * G.h, it, borde !== false); n++; } });
-  return { bytes: d.bytes(), paginas: d.paginas(), nombre: "Etiquetas_codigo_interno_" + hoyChile() + ".pdf", msg: n + " etiqueta(s) con código interno" };
+function etiPdf(L, borde, fmt) {
+  const K = window.hwfPdfKit; if (!K || !K.Pdf) return null; const G = ETI_F[fmt || ETI.fmt] || ETI_G, d = K.Pdf(); let n = 0;
+  L.forEach(it => { for (let k = 0; k < it.copias; k++) { const pos = n % (G.cols * G.filas); if (n && !pos) d.pagina(); etiDibujar(d, G.mx + (pos % G.cols) * G.w, G.my + Math.floor(pos / G.cols) * G.h, it, borde !== false, G); n++; } });
+  const caja = L.some(x => x.caja);
+  return { bytes: d.bytes(), paginas: d.paginas(), nombre: "Etiquetas_" + (caja ? "caja_" : "") + "codigo_interno_" + hoyChile() + ".pdf", msg: n + " etiqueta(s) con código interno" };
 }
 function etiGenerar(modo) {
   const L = etiItems(), tot = etiTotal(L); ETI.ok = false;
-  if (!tot) { ETI.msg = "Marca al menos un producto."; return render(); } if (tot > ETI_G.max) { ETI.msg = "Son " + tot + " etiquetas: el máximo es " + ETI_G.max + " por archivo."; return render(); }
+  if (!tot && !etiSinUnd().length) { ETI.msg = "Marca al menos un producto."; return render(); } if (etiSinUnd().length) { ETI.msg = "Escribe las unidades por caja (2 o más) de " + etiSinUnd().length + " producto(s) marcado(s), o quítalos."; return render(); } if (tot > etiGeo().max) { ETI.msg = "Son " + tot + " etiquetas: el máximo es " + etiGeo().max + " por archivo."; return render(); }
   if (typeof window.hwfPdfKit !== "object" && typeof window.hwfPdfKit !== "function") { ETI.msg = "Falta el generador de PDF en esta app."; return render(); }
   if (ETI.asoc && !POR() && !lsG(LK.por, "")) { ETI.msg = "Escribe tu nombre arriba (¿Quién usa este equipo?) para asociar los códigos, o desmarca «Asociar el código al producto»."; return render(); }
   let P; try { P = etiPdf(L, ETI.borde); } catch (e) { P = null; } if (!P) { ETI.msg = "No se pudo generar el PDF."; return render(); }
-  let a = { n: 0, ya: 0 }; if (ETI.asoc) { L.forEach(it => { const ix = indice().get(clave(it.codigo)) || []; if (ix.some(x => x.cod === String(it.cod))) a.ya++; else if (!ix.length) { encolar("asoc", { codigo: it.codigo, cod: String(it.cod), tipo: "u", und: 1 }); a.n++; } }); }
+  let a = { n: 0, ya: 0 }; if (ETI.asoc) { L.forEach(it => { const ix = indice().get(clave(it.codigo)) || []; if (ix.some(x => x.cod === String(it.cod))) a.ya++; else if (!ix.length) { encolar("asoc", { codigo: it.codigo, cod: String(it.cod), tipo: it.caja ? "caja" : "u", und: it.caja ? it.und : 1 }); a.n++; } }); }
   try { if (modo === "imp" && window.hwfPdfKit.imprimir) window.hwfPdfKit.imprimir(P); else window.hwfPdfKit.bajar(P); } catch (e) { ETI.msg = "No se pudo entregar el PDF."; return render(); }
   ETI.ok = true; ETI.msg = "PDF listo: " + tot + " etiqueta(s) en " + P.paginas + " página(s)." + (ETI.asoc ? " Códigos asociados al producto: " + a.n + (a.ya ? " (" + a.ya + " ya lo estaban)" : "") + (a.n ? "; se envían al servidor." : ".") : " Los códigos NO se asociaron: al escanear una etiqueta el lector pedirá asociarla.");
   render();
 }
 const ASOC_VISTAS = [];
-function cuerpoVista() { return UI.vista === "rec" ? vRec() : UI.vista === "con" ? vCon() : UI.vista === "aso" ? vAso() : UI.vista === "eti" ? vEti() : vInv(); }
+/* ================= Exactitud de inventario (21-12-2026): SOLO LECTURA de conteoExactitud (script 2026-12-21.1, docs/barras_contrato.md §6). Solo Gerencia y Administración.
+   Por mes y bodega: % de productos exactos y valor a costo de las diferencias de los conteos CERRADOS. Sin conexión se muestra lo último guardado en este equipo y se avisa. ================= */
+let EXA = (x => x && x.r && typeof x.r === "object" && x.f ? x : null)(lsG(LK.exa, null));
+const EXS = { cargando: false, red: false, err: "", sinSoporte: false };
+const mesActual = () => hoyChile().slice(0, 7), mesOk = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m || ""));
+const mesMenos = (m, n) => { const t = Number(m.slice(0, 4)) * 12 + Number(m.slice(5)) - 1 - n; return String(Math.floor(t / 12)).padStart(4, "0") + "-" + String(t % 12 + 1).padStart(2, "0"); };
+const mesTxt = m => mesOk(m) ? m.slice(5) + "-" + m.slice(0, 4) : "—";
+const pcx = n => n == null ? "—" : String(Math.round(Number(n) * 10) / 10).replace(".", ",") + " %";
+function exaFiltros() { const h = mesOk(UI.exaHasta) ? UI.exaHasta : mesActual(), d = mesOk(UI.exaDesde) && UI.exaDesde <= h ? UI.exaDesde : mesMenos(h, 11); return { desde: d, hasta: h, bodega: UI.exaBod || "" }; }
+async function exaLeer(manual) {
+  if (EXS.cargando) { EXS.otra = true; return; }   /* si cambió un filtro mientras consultaba, se vuelve a consultar al terminar */
+  const f = exaFiltros(); EXS.cargando = true; EXS.err = ""; refrescarSiVisible();
+  const r = await api(Object.assign({ accion: "conteoExactitud", desde: f.desde, hasta: f.hasta }, f.bodega ? { bodega: f.bodega } : {}));
+  EXS.cargando = false;
+  if (r && (r.red || r.sinConexion)) EXS.red = true;
+  else { EXS.red = false;
+    if (r && (r.clave === false || r.permiso === false)) EXS.err = r.error || "Sin permiso para ver la exactitud.";
+    else if (sinSoporte(r)) EXS.sinSoporte = true;
+    else if (!r || !r.ok) EXS.err = (r && r.error) || "No se pudo leer la exactitud de inventario.";
+    else { EXS.sinSoporte = false; EXA = { r, f, t: Date.now() }; lsS(LK.exa, EXA); } }
+  refrescarSiVisible(); if (EXS.otra) { EXS.otra = false; exaLeer(false); }
+}
+function exaFilas(R) {   /* [{ mes, bodega, M, tipo: "b" | "m" | "t" }] */
+  const F = []; (R.meses || []).forEach(m => { (m.bodegas || []).forEach(b => F.push({ mes: m.mes, bodega: b.bodega, M: b, tipo: "b" })); if ((m.bodegas || []).length > 1) F.push({ mes: m.mes, bodega: "Total del mes", M: m.total, tipo: "m" }); });
+  if (R.total) F.push({ mes: "", bodega: "Total del período", M: R.total, tipo: "t" }); return F;
+}
+function vExa() {
+  const f = exaFiltros(), bs = bodegas(), R = EXA && EXA.r, igual = EXA && EXA.f && EXA.f.desde === f.desde && EXA.f.hasta === f.hasta && EXA.f.bodega === f.bodega;
+  let h = `<div class="bc-c"><h3>Exactitud de inventario</h3><p class="bc-sub">Cuánto coincide lo contado con lo que decía el sistema, por mes y bodega, con los conteos CERRADOS (las diferencias quedan congeladas al cerrar). Solo lectura: no cambia ningún conteo.</p>
+    <div class="bc-fl"><label><span class="bc-t">Desde (mes)</span><input class="bc-in" type="month" id="bcXd" data-bcx="Desde" value="${esc(f.desde)}" max="${esc(mesActual())}" aria-label="Mes inicial"></label>
+    <label><span class="bc-t">Hasta (mes)</span><input class="bc-in" type="month" id="bcXh" data-bcx="Hasta" value="${esc(f.hasta)}" max="${esc(mesActual())}" aria-label="Mes final"></label>
+    <label><span class="bc-t">Bodega</span><select class="bc-in" id="bcXb" data-bcx="Bod" aria-label="Bodega"><option value="">Todas</option>${bs.map(b => `<option value="${esc(b)}"${b === f.bodega ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label></div>
+    <div class="bc-acc"><button type="button" class="bc-b p" data-bc="x-ver">↻ Consultar</button><button type="button" class="bc-b" data-bc="x-xls"${R ? "" : " disabled"}>⬇ Excel</button></div>
+    <p class="bc-sub" id="bcXEst" role="status">${EXS.cargando ? "Consultando…" : R ? "Última consulta guardada: " + esc(dmy(new Date(EXA.t).toLocaleDateString("sv-SE", { timeZone: "America/Santiago" }))) + " " + esc(new Date(EXA.t).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false })) + "." : "Todavía no hay una consulta guardada en este equipo."}</p>`;
+  if (EXS.red) h += `<div class="bc-av" role="status">Sin conexión: ${R ? "se muestra lo último guardado en este equipo (" + esc(mesTxt(EXA.f.desde)) + " a " + esc(mesTxt(EXA.f.hasta)) + ")." : "no hay nada guardado todavía."} Se actualiza al consultar con conexión.</div>`;
+  if (EXS.sinSoporte) h += `<div class="bc-av" role="status">El script de Google todavía no trae este informe${R ? "; se muestra lo último guardado." : "."}</div>`;
+  if (EXS.err) h += `<div class="bc-av e" role="alert">${esc(EXS.err)}</div>`;
+  if (R && !igual && !EXS.cargando && !EXS.err) h += `<div class="bc-av" role="status">Lo mostrado es de ${esc(mesTxt(EXA.f.desde))} a ${esc(mesTxt(EXA.f.hasta))}${EXA.f.bodega ? " · " + esc(EXA.f.bodega) : ""}. Toca «Consultar» para el período elegido.</div>`;
+  if (!R) return h + `</div>`;
+  const T = R.total || {}, F = exaFilas(R);
+  h += `<div class="bc-k"><span>% exactos: <b>${esc(pcx(T.pctExactos))}</b></span><span>Productos contados: <b>${fn(T.productos)}</b></span><span>Valor de las diferencias: <b>${esc(fm(T.valorAbsoluto))}</b></span><span>Conteos cerrados: <b>${fn(R.conteosCerrados)}</b></span></div>`;
+  (R.avisos || []).forEach(t => { h += `<div class="bc-av" role="status">${esc(t)}</div>`; });
+  if (R.sinComparar) h += `<p class="bc-sub">${fn(R.sinComparar)} conteo(s) cerrado(s) no se pudieron comparar con el sistema y no entran en el porcentaje.</p>`;
+  if (!(R.meses || []).length) return h + `<p class="bc-sub">No hay conteos cerrados en ese período.</p></div>`;
+  h += `<div class="bc-tw"><table><thead><tr><th>Mes</th><th>Bodega</th><th class="n">Conteos</th><th class="n">Productos</th><th class="n">Exactos</th><th class="n">% exactos</th><th class="n">Con sobrante</th><th class="n">Con faltante</th><th class="n">Valor sobrante</th><th class="n">Valor faltante</th><th class="n">Valor de diferencias</th></tr></thead><tbody>${F.map(x => `<tr${x.tipo === "b" ? "" : ' class="t"'}><td>${esc(mesTxt(x.mes))}</td><td>${esc(x.bodega)}</td><td class="n">${fn(x.M.conteos)}</td><td class="n">${fn(x.M.productos)}</td><td class="n">${fn(x.M.exactos)}</td><td class="n">${esc(pcx(x.M.pctExactos))}</td><td class="n">${fn(x.M.sobrantes)}</td><td class="n">${fn(x.M.faltantes)}</td><td class="n">${esc(fm(x.M.valorSobrante))}</td><td class="n">${esc(fm(x.M.valorFaltante))}</td><td class="n">${esc(fm(x.M.valorAbsoluto))}</td></tr>`).join("")}</tbody></table></div>`;
+  if (T.sinCosto) h += `<p class="bc-sub">${fn(T.sinCosto)} línea(s) sin costo conocido: cuentan en el porcentaje pero no suman valor.</p>`;
+  return h + `<p class="bc-sub">${esc(R.nota || "")}${(R.archivoIncluido || []).length ? " Incluye lo archivado de " + esc(R.archivoIncluido.join(", ")) + "." : ""}</p></div>`;
+}
+function exaExcel() {
+  const R = EXA && EXA.r; if (!R) return; if (typeof window.hwfXlsx !== "function") return void msgGlobal("Falta el generador de Excel en esta app.", true);
+  const F = [["HWF · Exactitud de inventario"], ["Período", mesTxt(R.desde) + " a " + mesTxt(R.hasta)], ["Bodega", R.bodega || "Todas"], ["Consultado", dmy(new Date(EXA.t).toLocaleDateString("sv-SE", { timeZone: "America/Santiago" }))], [],
+    ["Mes", "Bodega", "Conteos", "Productos contados", "Exactos", "% exactos", "Con sobrante", "Con faltante", "Valor sobrante ($)", "Valor faltante ($)", "Valor de diferencias ($)", "Diferencia neta ($)", "Líneas sin costo"]];
+  exaFilas(R).forEach(x => F.push([mesTxt(x.mes), x.bodega, x.M.conteos, x.M.productos, x.M.exactos, x.M.pctExactos == null ? "" : x.M.pctExactos, x.M.sobrantes, x.M.faltantes, Math.round(x.M.valorSobrante || 0), Math.round(x.M.valorFaltante || 0), Math.round(x.M.valorAbsoluto || 0), Math.round(x.M.valorNeto || 0), x.M.sinCosto || 0]));
+  F.push([], ["Conteos cerrados sin comparar", R.sinComparar || 0]); (R.avisos || []).forEach(t => F.push(["Aviso", t])); if (R.nota) F.push(["Nota", R.nota]);
+  try { bajar(window.hwfXlsx(F, "Exactitud"), "Exactitud_inventario_" + R.desde + "_a_" + R.hasta + ".xlsx"); msgGlobal("Excel generado.", false); } catch (e) { msgGlobal("No se pudo generar el Excel.", true); }
+}
+function cuerpoVista() { return UI.vista === "exa" && ADM ? vExa() : UI.vista === "rec" ? vRec() : UI.vista === "con" ? vCon() : UI.vista === "aso" ? vAso() : UI.vista === "eti" ? vEti() : vInv(); }
 /* se vuelve a pintar manteniendo el foco y el texto del campo donde estaba la persona */
 function render() {
   if (!BOX || !BOX.isConnected) return; css(); const a = document.activeElement, dentro = a && BOX.contains(a) && a.dataset && a.dataset.bcf ? { k: a.dataset.bcf, s: a.selectionStart, e: a.selectionEnd } : null;
@@ -708,7 +813,7 @@ function manejaCodigo(c) {
 }
 function accion(b) {
   const a = b.dataset.bc, cod = b.dataset.bcod;
-  if (a.startsWith("v:")) { UI.vista = a.slice(2); lsS(LK.ui, { vista: UI.vista, bodega: UI.bodega }); if (UI.vista === "rec") { leerOrdenes(); const oo = ordenes().find(x => x.id === UI.ocSel); if (oo) recLeerServidor(oo); } return render(); }
+  if (a.startsWith("v:")) { UI.vista = a.slice(2); uiGuardar(); if (UI.vista === "exa") exaLeer(false); if (UI.vista === "rec") { leerOrdenes(); const oo = ordenes().find(x => x.id === UI.ocSel); if (oo) recLeerServidor(oo); } return render(); }
   if (a === "act") { leerBarras(); if (UI.vista === "rec") leerOrdenes(); if (UI.vista === "inv" && INV) invLeerServidor(INV); programar(100); return; }
   if (a === "son") { lsS(LK.son, !SONIDO()); return render(); }
   if (a === "por") { const v = ($("bcPor") || {}).value || ""; if (v.trim()) { lsS(LK.por, v.trim().slice(0, 60)); ST.sinNombre = false; render(); programar(200); } return; }
@@ -723,6 +828,14 @@ function accion(b) {
   if (a === "i-guardar") { invGuardarLocal(); programar(50); msgGlobal("Conteo guardado en este equipo; se envía al servidor.", false); return render(); }
   if (a === "i-cerrar") { ST.pidCierre = true; return render(); } if (a === "i-cerrar-no") { ST.pidCierre = false; return render(); }
   if (a === "i-cerrar-si") { ST.pidCierre = false; INV.cierrePend = true; cntSet(INV); invGuardarLocal(); encolar("cierre", { fecha: INV.fecha, bodega: INV.bodega }, cntKey(INV.bodega, INV.fecha)); return render(); }
+  if (a === "i-reab") { ST.pidReab = b.dataset.bcid; UI.reabMotivo = ""; return render(); } if (a === "i-reab-no") { ST.pidReab = ""; return render(); }
+  if (a === "i-reab-si") { const m = String(UI.reabMotivo || "").trim(), d = reabDestinos().find(x => x.id === ST.pidReab);
+    if (!d || !ADM) { ST.pidReab = ""; return render(); }
+    if (!POR()) return void msgGlobal("Escribe tu nombre arriba para reabrir el conteo.", true);
+    if (m.length < 5 || m.length > 300) return void msgGlobal("El motivo debe tener entre 5 y 300 caracteres.", true);
+    encolar("reabrir", { id: d.id, v: d.v, propio: d.propio, motivo: m, bodega: INV.bodega, fecha: INV.fecha }, cntKey(INV.bodega, INV.fecha)); ST.pidReab = ""; UI.reabMotivo = ""; programar(50);
+    msgGlobal("Reapertura guardada en este equipo; se envía al servidor.", false); return render(); }
+  if (a === "x-xls") return exaExcel(); if (a === "x-ver") return exaLeer(true);
   if (a === "i-xls") return invExcel(); if (a === "i-sd") { UI.soloDif = !UI.soloDif; return render(); }
   if (a === "i-comp") { INV.completo = !INV.completo; cntSet(INV); return render(); }
   if (a === "i-add") { invSumar(cod, 1, ""); ST.hit = cod; UI.fProd = ""; return render(); }
@@ -746,14 +859,18 @@ function montar() {
   if (BOX.__bc) return; BOX.__bc = 1;
   BOX.addEventListener("click", e => { const b = e.target.closest("button[data-bc]"); if (b && BOX.contains(b)) accion(b); });
   BOX.addEventListener("change", e => { const t = e.target;
-    if (t.id === "bcBod") { UI.bodega = t.value; lsS(LK.ui, { vista: UI.vista, bodega: UI.bodega }); INV = null; return render(); }
+    if (t.id === "bcBod") { UI.bodega = t.value; uiGuardar(); INV = null; return render(); }
     if (t.id === "bcFec") { if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) { UI.fecha = t.value; INV = null; } return render(); }
-    if (t.id === "bcOc") { UI.ocSel = t.value; ST.pidReset = false; const oo = ordenes().find(x => x.id === UI.ocSel); if (oo) recLeerServidor(oo); return render(); }
+    if (t.dataset.bcx) { UI["exa" + t.dataset.bcx] = t.value; exaLeer(false); return render(); }
+    if (t.id === "bcOc") { UI.ocSel = t.value; uiGuardar(); ST.pidReset = false; const oo = ordenes().find(x => x.id === UI.ocSel); if (oo) recLeerServidor(oo); return render(); }
+    if (t.dataset.bceTipo) { ETI.tipo = t.value === "caja" ? "caja" : "u"; ETI.sel = {}; ETI.msg = ""; return render(); }
+    if (t.dataset.bceFmt) { ETI.fmt = ETI_F[t.value] ? t.value : "24"; lsS(LK.eti, { fmt: ETI.fmt }); ETI.msg = ""; return render(); }
+    if (t.dataset.bceUnd != null) { const v = Math.floor(Number(String(t.value).replace(",", "."))); if (t.value === "" || !isFinite(v)) delete ETI.und[t.dataset.bceUnd]; else ETI.und[t.dataset.bceUnd] = Math.max(0, Math.min(v, 1000)); ETI.msg = ""; return render(); }
     if (t.dataset.bceOpt) { const k = t.dataset.bceOpt; if (k === "todos") UI.etiTodos = t.checked; else if (k === "asoc") ETI.asoc = t.checked; else if (k === "borde") ETI.borde = t.checked; return render(); }
     if (t.dataset.bce != null) { const v = Math.floor(Number(String(t.value).replace(",", "."))); if (!isFinite(v) || v < 0) { msgGlobal("Escribe un número (0 o más).", true); return render(); } if (v) ETI.sel[t.dataset.bce] = Math.min(v, ETI_G.max); else delete ETI.sel[t.dataset.bce]; ETI.msg = ""; return render(); }
     if (t.dataset.bci != null) { const v = num(t.value); if (Number.isNaN(v) || v == null) { msgGlobal("Escribe un número (0 o más).", true); return render(); } invFijar(t.dataset.bci, v); return render(); }
     if (t.dataset.bcr != null) { const v = num(t.value), o = ordenes().find(x => x.id === UI.ocSel); if (!o || Number.isNaN(v) || v == null) { msgGlobal("Escribe un número (0 o más).", true); return render(); } const R = recGet(o.id); R.cont[t.dataset.bcr] = v; R.mod = new Date().toISOString(); R.por = POR(); recCambio(o.id); return render(); } });
-  BOX.addEventListener("input", e => { const t = e.target; if (t.id === "bcEq") { UI.etiQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); return; } if (t.id === "bcBus") { if (UI.vista === "inv") UI.fProd = t.value; else UI.conQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); } });
+  BOX.addEventListener("input", e => { const t = e.target; if (t.dataset && t.dataset.bcf === "reab-motivo") { UI.reabMotivo = t.value; const n = $("bcReabN"), sb = $("bcReabSi"), l = t.value.trim().length; if (n) n.textContent = l + "/300"; if (sb) sb.disabled = l < 5; return; } if (t.id === "bcEq") { UI.etiQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); return; } if (t.id === "bcBus") { if (UI.vista === "inv") UI.fProd = t.value; else UI.conQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); } });
   BOX.addEventListener("keydown", e => { const t = e.target; if (e.key === "Enter" && t.id === "bcScan") { e.preventDefault(); const c = limpiar(t.value); t.value = ""; if (c) manejaCodigo(c); else t.focus(); setTimeout(() => { const n = $("bcScan"); if (n) n.focus(); }, 0); } });
 }
 function pintar(box) {
@@ -794,6 +911,6 @@ function piqueoVer() {
 }
 /* ================= API pública ================= */
 window.hwfBarras = { pintar, piqueoVer, escanear, cerrarEscaner, resolver, clave, gtinOk, limpiar, teclado, catalogo, leer: leerBarras, asociarForm, versionZxing: "0.21.3",
-  estado: () => ({ cola: COLA.length, conflictos: CONFL.length, codigos: BAR ? Object.keys(BAR.codigos || {}).length : 0, camara: !!(SC && SC.vivaCam), modo: SC ? SC.modo : "" }), etiquetas: { interno: codigoInterno, dv: eanDv, bits: eanBits, plan: etiPlan, items: etiItems, pdf: etiPdf, geom: ETI_G, esInterno },
+  estado: () => ({ cola: COLA.length, conflictos: CONFL.length, codigos: BAR ? Object.keys(BAR.codigos || {}).length : 0, camara: !!(SC && SC.vivaCam), modo: SC ? SC.modo : "" }), etiquetas: { interno: codigoInterno, dv: eanDv, bits: eanBits, plan: etiPlan, items: etiItems, pdf: etiPdf, geom: ETI_G, geoms: ETI_F, geo: etiGeo, esInterno, sinUnd: etiSinUnd },
   _t: { enviar, invScan, recScan, piqScan, invFilas, invTotales, ordenes, decodificar: cv => { const Z = zxing(), rd = new Z.MultiFormatReader(), h = new Map(); h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13]); h.set(Z.DecodeHintType.TRY_HARDER, true); rd.setHints(h); try { return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText(); } catch (e) { return ""; } } } };
 })();

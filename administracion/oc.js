@@ -43,7 +43,7 @@ const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "
 const hoyChile = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return iso(Date.now()); } };
 const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const LK = { datos: "oc-datos", leer: "oc-leer", cola: "oc-cola", confl: "oc-confl", por: "oc-por", ui: "oc-ui", env: "oc-env", rec: "oc-recep" };
+const LK = { datos: "oc-datos", leer: "oc-leer", cola: "oc-cola", confl: "oc-confl", por: "oc-por", ui: "oc-ui", env: "oc-env", rec: "oc-recep", rsp: "oc-rsp", amb: "oc-amb" };
 const ESTADOS = { borrador: "Borrador", enviada: "Enviada", cerrada: "Cerrada", anulada: "Anulada" };
 const MEDIOS = { correo: "Correo", whatsapp: "WhatsApp", otro: "Otro medio" };
 /* ================= conexión (la misma de la app: código HWF1) ================= */
@@ -58,7 +58,10 @@ async function api(d) {
 /* ================= estado ================= */
 let DAT = (d => d && d.ok && Array.isArray(d.productos) ? d : null)(lsG(LK.datos, null)), LEER = lsG(LK.leer, null), COLA = lsG(LK.cola, []), CONFL = lsG(LK.confl, []);
 let ENV = lsG(LK.env, []), ENVR = {}, TMRE = null;   /* envíos por correo pendientes (con su opId) y último resultado por orden */
-let RECS = (r => r && typeof r === "object" && !Array.isArray(r) ? r : {})(lsG(LK.rec, {})), RECST = {}, RECTODAS = 0;   /* recepciones contadas (solo lectura, recepcionLeer): último dato guardado por orden, estado de lectura por orden */
+let RECS = (r => r && typeof r === "object" && !Array.isArray(r) ? r : {})(lsG(LK.rec, {})), RECST = {}, RECTODAS = 0;
+const ADM = APP !== "logistica";   /* facturas ambiguas: solo Gerencia y Administración (Logística ve el respaldo PDF pero no esta lista) */
+let RSP = (r => r && typeof r === "object" && !Array.isArray(r) && Array.isArray(r.respaldos) ? r : null)(lsG(LK.rsp, null)), RSPST = { red: false, err: "", cargando: false, t: 0 };   /* respaldos PDF de «OC enviadas» (ocRespaldos, solo lectura): último dato guardado en este equipo */
+let AMB = (r => r && typeof r === "object" && !Array.isArray(r) && r.r && Array.isArray(r.r.ambiguas) ? r : null)(lsG(LK.amb, null)), AMBST = { red: false, err: "", cargando: false, t: 0, sinSoporte: false };   /* facturas ambiguas del cruce (ocAmbiguas, solo lectura) */   /* recepciones contadas (solo lectura, recepcionLeer): último dato guardado por orden, estado de lectura por orden */
 let BOX = null, HOY = "", PROD = {}, ED = null, PAN = null, TMR = null, CT = null, CTQ = "", CTSIN = false;   /* CT = ficha de contactos en edición */
 if (!Array.isArray(COLA)) COLA = []; if (!Array.isArray(CONFL)) CONFL = []; if (!Array.isArray(ENV)) ENV = [];
 const ST = { pidiendo: false, envBusy: false, cargando: false, err: "", red: false, enviando: false, errGuardar: [], ultimaLectura: 0, bloqueo: "", aviso: "", sinNombre: false };
@@ -150,7 +153,7 @@ async function cargar() {
   ST.bloqueo = "";
   if (a && a.ok && Array.isArray(a.productos)) { DAT = a; lsS(LK.datos, DAT); indexar(); } else ST.err = (a && /desconocid/i.test(String(a.error || ""))) ? "El script de Google aún no tiene las órdenes de compra (se actualiza solo dentro de la hora)." : (a && a.error) || "No se pudieron leer los datos de productos.";
   if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo, cruce: b.cruce || null, indicadores: b.indicadores || null, recepAl: b.recepAl || "", baseV: b.baseV || "", cruceEstado: b.cruceEstado || "" }; lsS(LK.leer, LEER); }
-  ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar(); recepTodas();
+  ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar(); recepTodas(); respaldosCargar(false);
 }
 /* ================= vista ================= */
 const CSS = `#ocApp{min-width:0;color:inherit}#ocApp *{box-sizing:border-box}
@@ -193,7 +196,7 @@ const CSS = `#ocApp{min-width:0;color:inherit}#ocApp *{box-sizing:border-box}
 #ocApp .oc-stk .r2{display:flex;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;font-size:.84rem;margin-top:2px}#ocApp .oc-stk .r2 span{min-width:0;white-space:nowrap}#ocApp .oc-stk .r2 b{font-variant-numeric:tabular-nums}
 #ocApp h4{margin:10px 0 4px;font-size:.88rem}#ocApp .oc-mal{color:#B42318}
 #ocApp .oc-est.ok{background:#E3F4EA;color:#1C7A4E}#ocApp .oc-est.pa{background:#FFF1DC;color:#8A5300}#ocApp .oc-est.es{background:#EEEAF8;color:#4B3D8F}#ocApp .oc-est.en{background:#E8F0F6;color:#1F5673}#ocApp .oc-est.dm{background:#E0F2F2;color:#0F6E73}#ocApp .oc-est.ce{background:#E3F4EA;color:#1C7A4E}#ocApp .oc-est.cf{background:#FFF1DC;color:#8A5300}
-#ocApp .oc-nv{display:inline-block;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:999px;background:#E8F0F6;color:#1F5673}
+#ocApp a.oc-b,#ocApp a.oc-lk{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}#ocApp a.oc-lk{min-height:44px;padding:0 4px;font-size:.82rem;font-weight:700;color:var(--navy,#0B3146);text-decoration:underline}#ocApp .oc-rl{margin:-4px 0 8px 6px}#ocApp .oc-nv{display:inline-block;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:999px;background:#E8F0F6;color:#1F5673}
 #ocApp details.oc-cx{border:1px solid var(--line,#DAE1E7);border-left:5px solid var(--c,#9AA7B2);border-radius:14px;background:var(--surface,#fff);margin:7px 0;min-width:0}#ocApp details.oc-cx>summary{list-style:none;cursor:pointer;padding:10px 12px;min-height:44px}#ocApp details.oc-cx>summary::-webkit-details-marker{display:none}
 #ocApp details.oc-cx>summary:focus-visible{outline:3px solid #F0A818;outline-offset:2px;border-radius:10px}#ocApp .oc-cxi,#ocApp .oc-cxd{padding:0 12px 12px;min-width:0}#ocApp .oc-cxd{border-top:1px solid var(--line,#E3E9EE);padding-top:6px}
 #ocApp details.oc-cx.ok,#ocApp details.oc-cx.ce{--c:#1C7A4E}#ocApp details.oc-cx.pa,#ocApp details.oc-cx.cf{--c:#B07810}#ocApp details.oc-cx.at{--c:#B42318}#ocApp details.oc-cx.es{--c:#6B5CA5}#ocApp details.oc-cx.en{--c:#1F5673}#ocApp details.oc-cx.dm{--c:#0F6E73}
@@ -257,7 +260,7 @@ function vLista() {
     const lleg = o.d.estado === "enviada" ? (c.venc ? "la fecha prometida ya pasó hace " + dif(HOY, o.d.prometida) + " día(s)" : "prometida " + (dif(o.d.prometida, HOY) === 0 ? "para hoy" : "en " + dif(o.d.prometida, HOY) + " día(s)")) : "";
     h += `<button type="button" class="oc-card ${clase}" data-oc="ver" data-id="${esc(o.id)}"><div class="oc-r1"><b>${esc(o.d.num || "Sin número aún")} · ${esc(o.d.prov)}</b><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}${envPend(o.id) ? " · correo pendiente" : ""}</span></div>
       <div class="oc-r2">Orden ${dmy(o.d.fecha)} · prometida ${dmy(o.d.prometida)} · ${esc(o.d.destino === "tienda" ? "tienda" : "distribuidora")}${lleg ? " · " + esc(lleg) : ""}</div>
-      <div class="oc-r2">${t.lineas} línea(s) · ${fn(t.unid)} u · neto ${fm(t.neto)}${t.ref ? " (con costo referencial)" : ""} · creada por ${esc(o.creadoPor || "—")}${o.por && o.por !== o.creadoPor ? " · cambió " + esc(o.por) : ""}${recepLinea(o)}</div></button>`; });
+      <div class="oc-r2">${t.lineas} línea(s) · ${fn(t.unid)} u · neto ${fm(t.neto)}${t.ref ? " (con costo referencial)" : ""} · creada por ${esc(o.creadoPor || "—")}${o.por && o.por !== o.creadoPor ? " · cambió " + esc(o.por) : ""}${recepLinea(o)}</div></button>${(x => x ? `<div class="oc-rl">${rspEnlace(x, "oc-lk")}</div>` : "")(o.d.estado === "enviada" ? rspDe(o) : null)}`; });
   return h;
 }
 /* ---------- detalle ---------- */
@@ -293,7 +296,7 @@ function vDetalle() {
     <div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedidas</th><th class="n">Precio neto</th><th class="n">Neto línea</th></tr></thead><tbody>${filas}</tbody></table></div>
     <div class="oc-tot"><span>Neto <b>${fm(t.neto)}</b></span><span>IVA ${Math.round(IVA() * 100)} % <b>${fm(t.iva)}</b></span><span>Total <b>${fm(t.total)}</b></span></div>
     ${faltaPrecio(d) ? `<div class="oc-av">Faltan precios pactados en ${faltaPrecio(d)} línea(s). Puedes guardar el borrador así, pero no se puede marcar como enviada hasta completarlos.</div>` : ""}${t.ref ? `<p class="oc-sub">${t.ref} línea(s) sin precio pactado usan el último costo de compra (costo referencial).</p>` : ""}${t.sin ? `<p class="oc-sub">${t.sin} línea(s) sin precio ni costo conocido no suman al total.</p>` : ""}
-    ${crBloqueDetalle(o)}${recepHtml(o)}
+    ${crBloqueDetalle(o)}${recepHtml(o)}<div id="ocRsp" class="oc-rsp">${rspHtml(o)}</div>
     <div class="oc-acc">${e === "borrador" ? hacer("editar", "Editar") + hacer("enviada", "Marcar como enviada") + hacer("eliminar", "Eliminar borrador", "r") : ""}${e === "enviada" ? hacer("editar", "Editar (con motivo)") + hacer("cerrar", "Cerrar con faltante") + hacer("anular", "Anular", "r") : ""}${e === "cerrada" ? hacer("reabrir", "Reabrir") : ""}${hacer("xls-oc", "⬇ Excel")}${hacer("ct-oc", "Contactos del proveedor")}
       ${e === "borrador" || e === "enviada" ? `<button type="button" class="oc-b ${e === "borrador" ? "p" : ""}" data-oc="correo" data-id="${esc(o.id)}"${ocupado ? " disabled" : ""}>${e === "borrador" ? "Enviar por correo" : "Reenviar por correo"}</button>${waDe(d.prov) ? hacer("wa", "WhatsApp") : ""}` : ""}</div>
     ${envEstHtml(o)}${panHtml(o)}<div class="oc-msg" id="ocMsg" role="status"></div></div>
@@ -624,7 +627,7 @@ function pintar(box) {
   if (PROVMODO) { PROVMODO = false; CT = null; if (PROVPREV) { UI.vista = PROVPREV.vista; UI.id = PROVPREV.id; } PROVPREV = null; }   /* vuelve de «Proveedores» a donde estaba en las órdenes */
   if (UI.vista === "editor" && !ED) UI.vista = "lista";
   if (UI.vista === "contactos" && !CT) CTQ = CTQ || "";
-  render();
+  render(); if (UI.vista === "cruce") ambCargar(false);
   const viejo = !ST.ultimaLectura || Date.now() - ST.ultimaLectura > 60 * 1000;
   if (!DAT || !LEER || viejo) cargar(); else if (COLA.length) enviar();
   if (ENV.length) envProgramar(400);
@@ -657,7 +660,9 @@ function atrasoTxt(x) {
 const pactadoDe = (id, l) => { const o = id && srv(id), ln = o && o.d && (o.d.lineas || []).find(z => String(z.cod) === String(l.cod) && z.precio != null && z.precio !== ""); return ln ? Number(ln.precio) : (l.costoRec != null && l.difPrecioPct != null ? Math.round(l.costoRec / (1 + l.difPrecioPct / 100)) : null); };
 function crDetalleHtml(x, id) {
   const par = crPar();
-  const filas = x.lineas.map(l => { const tq = tolQ(l.q);
+  const dpL = l => l.difPrecioPct == null ? null : Number(l.difPrecioPct);   /* 21-12-2026: con «Ordenar por» alza/baja las líneas del detalle siguen el mismo orden de precio (sin diferencia al final); por estado se conserva el orden de la orden */
+  const lin = (CRO === "alza" || CRO === "baja") ? x.lineas.map((l, i) => ({ l, i })).sort((a, b) => { const p = dpL(a.l), q = dpL(b.l); return p == null ? (q == null ? a.i - b.i : 1) : q == null ? -1 : (CRO === "baja" ? p - q : q - p) || a.i - b.i; }).map(z => z.l) : x.lineas;
+  const filas = lin.map(l => { const tq = tolQ(l.q);
     const pend = l.pend > tq ? `<b class="oc-mal">${fn(l.pend)}</b><small class="oc-mal">fuera de la tolerancia</small>` : l.pend > 0 ? `${fn(l.pend)}<small>dentro de la tolerancia (${fn(tq)} u)</small>` : "0";
     const mas = l.deMas > tq ? `<b class="oc-mal">${fn(l.deMas)}</b><small class="oc-mal">fuera de la tolerancia</small>` : l.deMas > 0 ? `${fn(l.deMas)}<small>dentro de la tolerancia</small>` : "0";
     const pr = l.costoRec == null ? "—" : fm(l.costoRec) + (l.difPrecioPct == null ? "" : `<small${l.avisoPrecio ? ' class="oc-mal"' : ""}>${l.difPrecioPct > 0 ? "+" : ""}${String(l.difPrecioPct).replace(".", ",")} % vs pactado${l.avisoPrecio ? " · sobre el " + par.aviso + " %" : ""}</small>`);
@@ -669,6 +674,10 @@ function crDetalleHtml(x, id) {
     <h4>Partes de entrada</h4>${ent}<h4>Facturas</h4>${fac}
     <p class="oc-sub">Plazo: ${x.plazoDias == null ? "sin primera recepción" : x.plazoDias + " día(s) hábil(es) del envío a la primera recepción"}${x.aTiempo == null ? "" : x.aTiempo ? " · llegó a tiempo" : " · fuera de plazo"}. Tolerancias: línea completa con 98 % o a 1 unidad de lo pedido; aviso de precio sobre ${par.aviso} %; atraso ${par.grac ? "con " + par.grac + " día(s) hábil(es) de gracia" : "sin días de gracia"}, y solo si el Mayor cubre la fecha.</p>`;
 }
+function difMax(x) {   /* línea con la mayor diferencia de precio (valor absoluto) de una orden del cruce, o null (Excel del cruce, 21-12-2026) */
+  const L = (x.lineas || []).filter(l => l.difPrecioPct != null); if (!L.length) return null;
+  return L.reduce((a, l) => Math.abs(l.difPrecioPct) > Math.abs(a.difPrecioPct) ? l : a, L[0]);
+}
 function prLinea(x) {   /* costo recibido contra pactado, a nivel de orden: la línea con la mayor diferencia (en valor absoluto) */
   const L = x.lineas.filter(l => l.difPrecioPct != null); if (!L.length) return "";
   const m = L.reduce((a, l) => Math.abs(l.difPrecioPct) > Math.abs(a.difPrecioPct) ? l : a, L[0]), sg = m.difPrecioPct > 0 ? "+" : "";
@@ -679,7 +688,7 @@ function crCard(f) {
   const fa = x.facturas.map(q => "N° " + q[0]).join(", "), pk = [...new Set(x.entregas.map(z => nParte(z[6])))].filter(v => v !== "—").join(", ");
   return `<details class="oc-cx ${k}" data-cr="${esc(f.id)}"><summary><div class="oc-r1"><b>${esc(x.num || "Sin número")} · ${esc(x.prov)}</b><span class="oc-est ${k}">${esc(et)}</span></div>
     <div class="oc-r2">Enviada ${dmy(x.env)} · prometida ${dmy(x.p0)}${x.vence && x.vence !== x.p0 ? " (con gracia hasta " + dmy(x.vence) + ")" : ""} · ${esc(x.destino)}</div>
-    <div class="oc-r2">Pedidas ${fn(x.pedidas)} u · recibidas ${fn(x.recibidas)} u (${pc(x.pct)})${x.deMas > 0 ? " · de más " + fn(x.deMas) + " u" : ""}${at ? ' · <span class="oc-mal">' + esc(at) + "</span>" : ""}</div>
+    <div class="oc-r2">Pedidas ${fn(x.pedidas)} u · recibidas ${fn(x.recibidas)} u (${pc(x.pct)})${x.deMas > 0 ? " · de más " + fn(x.deMas) + " u" : ""}${at ? ' · <span class="oc-mal">' + esc(at) + "</span>" : ""}${x.origen === "contada" ? ' · <span class="oc-nv" title="Defontana todavía no tenía recepción de esta orden">dato: contado en bodega</span>' : ""}</div>
     ${prLinea(x)}<div class="oc-r2">Calce: ${niv.length ? niv.map(n => `<span class="oc-nv">${esc(n)}</span>`).join(" ") : "sin recepciones calzadas"}${pk ? " · parte N° " + esc(pk) : ""} · ${fa ? "factura " + esc(fa) : "sin factura calzada"}</div></summary><div class="oc-cxi">${crDetalleHtml(x, f.id)}</div></details>`;
 }
 function crSinOc() {
@@ -694,18 +703,21 @@ const medi = a => { const s = a.slice().sort((p, q) => p - q), n = s.length; ret
 function crMes() {   /* mismo criterio del script, sobre las OC cuya fecha prometida cae en el mes de hoy */
   const C = CR(), mes = HOY.slice(0, 7), tope = C.hasta || HOY, G = {};
   Object.keys(C.porOc || {}).forEach(id => { const o = C.porOc[id]; if (!(o.estadoG === "enviada" || o.estadoG === "cerrada") || !o.env || !o.p0 || o.p0.slice(0, 7) !== mes) return;
-    const g = G[o.prov] = G[o.prov] || { prov: o.prov, n: 0, aT: 0, aN: 0, dias: [], fq: 0, fr: 0, comp: 0, compN: 0 }; g.n++;
+    const g = G[o.prov] = G[o.prov] || { prov: o.prov, n: 0, aT: 0, aN: 0, dias: [], fq: 0, fr: 0, comp: 0, compN: 0, nC: 0 }; g.n++; if (o.origen === "contada") g.nC++;   /* origen del dato (21-12-2026): «contada» = Defontana aún sin recepción, avanzó con lo contado en bodega */
     if (o.aTiempo != null) { g.aN++; if (o.aTiempo) g.aT++; } if (o.plazoDias != null) g.dias.push(o.plazoDias);
     if (o.estadoG === "cerrada" || masH(o.p0, 10) <= tope) o.lineas.forEach(l => { g.fq += l.q; g.fr += Math.min(l.rec, l.q); });
     if (o.completaPrimera != null) { g.compN++; if (o.completaPrimera) g.comp++; } });
-  return Object.keys(G).sort((a, b) => a.localeCompare(b)).map(k => { const g = G[k]; return { prov: g.prov, oc: g.n, pctAT: g.aN ? g.aT / g.aN * 100 : null, med: medi(g.dias), fill: g.fq ? g.fr / g.fq * 100 : null, comp: g.compN ? g.comp / g.compN * 100 : null }; });
+  return Object.keys(G).sort((a, b) => a.localeCompare(b)).map(k => { const g = G[k]; return { prov: g.prov, oc: g.n, nC: g.nC, pctAT: g.aN ? g.aT / g.aN * 100 : null, med: medi(g.dias), fill: g.fq ? g.fr / g.fq * 100 : null, comp: g.compN ? g.comp / g.compN * 100 : null }; });
 }
+const origenTxt = (nC, n) => nC > 0 ? `<span class="oc-nv" title="Defontana todavía no tenía recepción de esas órdenes: avanzaron con lo contado en bodega">${nC} de ${n} contada${nC === 1 ? "" : "s"} en bodega</span>` : "Defontana";
+function origenAcum(r) { const a = (r.plazo && r.plazo.casosContados) || 0, b = (r.cumple && r.cumple.casosContados) || 0; if (!a && !b) return "Defontana";
+  return `<span class="oc-nv" title="Casos en que Defontana aún no tenía recepción y se usó lo contado en bodega">${[a ? a + " de " + ((r.plazo && r.plazo.casos) || 0) + " en plazo" : "", b ? b + " de " + ((r.cumple && r.cumple.casos) || 0) + " en fill rate" : ""].filter(Boolean).join(" · ")} con lo contado</span>`; }
 function crIndHtml() {
   const I = IND(), C = CR(); if (!C) return "";
   const M = crMes().filter(r => !CRP || r.prov === CRP), mes = HOY.slice(5, 7) + "-" + HOY.slice(0, 4);
-  const tM = M.length ? `<div class="oc-tw"><table><thead><tr><th>Proveedor</th><th class="n">OC</th><th class="n">A tiempo</th><th class="n">Plazo (días háb.)</th><th class="n">Fill rate</th><th class="n">Completas al 1.er envío</th></tr></thead><tbody>${M.map(r => `<tr><td>${esc(r.prov)}</td><td class="n">${r.oc}</td><td class="n">${pc(r.pctAT)}</td><td class="n">${r.med == null ? "—" : fn(r.med)}</td><td class="n">${pc(r.fill)}</td><td class="n">${pc(r.comp)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="oc-sub">Ninguna orden con fecha prometida en este mes.</p>`;
+  const tM = M.length ? `<div class="oc-tw"><table><thead><tr><th>Proveedor</th><th class="n">OC</th><th class="n">A tiempo</th><th class="n">Plazo (días háb.)</th><th class="n">Fill rate</th><th class="n">Completas al 1.er envío</th><th class="n">Contado en bodega</th><th>Origen del dato</th></tr></thead><tbody>${M.map(r => `<tr><td>${esc(r.prov)}</td><td class="n">${r.oc}</td><td class="n">${pc(r.pctAT)}</td><td class="n">${r.med == null ? "—" : fn(r.med)}</td><td class="n">${pc(r.fill)}</td><td class="n">${pc(r.comp)}</td><td class="n">${(c => c ? pc(c.pct) + `<small>${c.n} orden(es)</small>` : "—")(contadoProv(r.prov))}</td><td>${origenTxt(r.nC, r.oc)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="oc-sub">Ninguna orden con fecha prometida en este mes.</p>`;
   const A = I ? Object.keys(I.porProv || {}).map(k => I.porProv[k]).filter(r => (!CRP || r.prov === CRP) && r.oc > 0).sort((a, b) => a.prov.localeCompare(b.prov)) : [];
-  const tA = A.length ? `<div class="oc-tw"><table><thead><tr><th>Proveedor</th><th class="n">OC</th><th class="n">A tiempo</th><th class="n">Plazo mediana / P90</th><th class="n">Fill rate</th><th class="n">Completas al 1.er envío</th><th class="n">Nota plazo</th><th class="n">Nota fill</th></tr></thead><tbody>${A.map(r => `<tr><td>${esc(r.prov)}${r.califica ? "" : "<small>pocos casos: sin nota</small>"}</td><td class="n">${r.oc}</td><td class="n">${pc(r.plazo.pctATiempo)}</td><td class="n">${r.plazo.mediana == null ? "—" : fn(r.plazo.mediana) + " / " + fn(r.plazo.p90)}</td><td class="n">${pc(r.cumple.fill)}</td><td class="n">${pc(r.cumple.pctCompletas)}</td><td class="n">${r.plazo.nota == null ? "—" : r.plazo.nota}</td><td class="n">${r.cumple.nota == null ? "—" : r.cumple.nota}</td></tr>`).join("")}</tbody></table></div>` : `<p class="oc-sub">Aún no hay órdenes enviadas con datos para medir.</p>`;
+  const tA = A.length ? `<div class="oc-tw"><table><thead><tr><th>Proveedor</th><th class="n">OC</th><th class="n">A tiempo</th><th class="n">Plazo mediana / P90</th><th class="n">Fill rate</th><th class="n">Completas al 1.er envío</th><th class="n">Nota plazo</th><th class="n">Nota fill</th><th>Origen del dato</th></tr></thead><tbody>${A.map(r => `<tr><td>${esc(r.prov)}${r.califica ? "" : "<small>pocos casos: sin nota</small>"}</td><td class="n">${r.oc}</td><td class="n">${pc(r.plazo.pctATiempo)}</td><td class="n">${r.plazo.mediana == null ? "—" : fn(r.plazo.mediana) + " / " + fn(r.plazo.p90)}</td><td class="n">${pc(r.cumple.fill)}</td><td class="n">${pc(r.cumple.pctCompletas)}</td><td class="n">${r.plazo.nota == null ? "—" : r.plazo.nota}</td><td class="n">${r.cumple.nota == null ? "—" : r.cumple.nota}</td><td>${origenAcum(r)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="oc-sub">Aún no hay órdenes enviadas con datos para medir.</p>`;
   return `<div class="oc-c"><h3>Plazo y Fill rate por proveedor</h3><h4>Este mes (${mes})</h4>${tM}<h4>Acumulado${I ? " · últimos " + I.ventana + " días hasta el " + dmy(I.hasta) : ""}</h4>${tA}
     <p class="oc-sub">${esc((I && I.nota) || "Plazo: días hábiles del envío a la primera recepción. Fill rate: unidades recibidas ÷ pedidas, sin bonificadas.")} Las recepciones sin OC no entran.</p></div>`;
 }
@@ -730,7 +742,7 @@ function vCruce() {
     <label><span class="oc-t">Marca</span><select class="oc-in" id="crM"><option value="">Todas</option>${marcas.map(p => `<option value="${esc(p)}"${p === CRM ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
     <label><span class="oc-t">Ordenar por</span><select class="oc-in" id="crO"><option value="est"${CRO === "est" ? " selected" : ""}>Estado del cruce</option><option value="alza"${CRO === "alza" ? " selected" : ""}>Mayor alza de precio (costo recibido vs pactado)</option><option value="baja"${CRO === "baja" ? " selected" : ""}>Mayor baja de precio</option></select></label>
     <label><span class="oc-t">Estado del cruce</span><select class="oc-in" id="crE"><option value="">Todos</option>${est.map(([k, t]) => `<option value="${esc(k)}"${k === CRE ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>`;
-  return h + `<div id="crCuerpo">${crCuerpo()}</div>`;
+  return h + `<div id="crCuerpo">${crCuerpo()}</div><div id="crAmb">${ambHtml()}</div>`;
 }
 function crBloqueDetalle(o) {
   const C = CR(), x = C && C.porOc && C.porOc[o.id]; if (o.d.estado !== "enviada" && o.d.estado !== "cerrada") return "";
@@ -756,7 +768,7 @@ const recepSoporte = r => r && r.ok === false && /desconocid|no reconoc|unknown|
 async function recepTodas() {   /* una lectura de las últimas 60 días: rellena la línea «contado» de la lista */
   if (RECTODAS && Date.now() - RECTODAS < 60 * 1000) return; RECTODAS = Date.now();
   const r = await api({ accion: "recepcionLeer" });
-  if (r && r.ok && Array.isArray(r.recepciones)) { recepAplicar(r.recepciones, false); if (UI.vista === "lista") refrescar(); else pintarRec(); }
+  if (r && r.ok && Array.isArray(r.recepciones)) { recepAplicar(r.recepciones, false); if (UI.vista === "lista") refrescar(); else if (UI.vista === "cruce") { if (typeof pintarCr === "function") pintarCr(); } else pintarRec(); }
 }
 async function recepCargar(id, forzar) {
   const o = OCS()[id]; if (!o || o.pend || o.nuevo || (o.d.estado !== "enviada" && o.d.estado !== "cerrada")) return;
@@ -775,8 +787,10 @@ const recepCola = id => { const c = lsG("barras-cola", []); return Array.isArray
 function recepResumen(R) {   /* suma de varias recepciones de la misma orden (cumplimiento = Σ mín(contado, pedido) ÷ Σ pedido) */
   const m = new Map(); R.forEach(r => r.lineas.forEach(l => { const x = m.get(l.cod) || { cod: l.cod, pedido: l.enOc ? l.pedido : 0, contado: 0, enOc: l.enOc }; x.contado += l.contado; if (l.enOc) { x.pedido = l.pedido; x.enOc = true; } m.set(l.cod, x); }));
   let ped = 0, ok = 0, falt = 0, sob = 0, fuera = 0; m.forEach(x => { if (x.enOc) { ped += x.pedido; ok += Math.min(x.contado, x.pedido); if (x.contado < x.pedido) falt += x.pedido - x.contado; else sob += x.contado - x.pedido; } else fuera += x.contado; });
-  return { cumpl: ped > 0 ? Math.round(ok / ped * 1000) / 10 : null, falt, sob, fuera };
+  return { cumpl: ped > 0 ? Math.round(ok / ped * 1000) / 10 : null, falt, sob, fuera, ped, ok };
 }
+function contadoPct(id) { const C = RECS[id], o = OCS()[id]; if (!C || !C.rec.length || !o || (o.d.estado !== "enviada" && o.d.estado !== "cerrada")) return null; return recepResumen(C.rec).cumpl; }   /* % contado en bodega de una orden (null si nadie la contó) */
+function contadoProv(prov) { const mes = HOY.slice(0, 7); let ped = 0, ok = 0, n = 0; Object.keys(OCS()).forEach(id => { const o = OCS()[id], C = RECS[id]; if (!o || o.d.prov !== prov || !C || !C.rec.length || (o.d.estado !== "enviada" && o.d.estado !== "cerrada") || String(o.d.prometida || "").slice(0, 7) !== mes) return; const x = recepResumen(C.rec); if (x.ped > 0) { ped += x.ped; ok += x.ok; n++; } }); return n ? { pct: Math.round(ok / ped * 1000) / 10, n } : null; }   /* contado en bodega de un proveedor este mes (Σ mín(contado, pedido) ÷ Σ pedido de sus órdenes con fecha prometida del mes y alguna recepción contada) */
 function recepLinea(o) { const C = RECS[o.id]; if (!C || !C.rec.length || (o.d.estado !== "enviada" && o.d.estado !== "cerrada")) return ""; const x = recepResumen(C.rec); return x.cumpl == null ? "" : ` · contado en bodega ${pc(x.cumpl)}`; }
 const recCls = c => c == null ? "" : c >= 98 ? "ok" : "pa";
 function recepTabla(R) {
@@ -814,18 +828,69 @@ function excelRecep(id) {
   try { bajar(window.hwfXlsx(F, "Recepción contada"), "Recepcion_contada_" + sano(d.num || d.prov) + ".xlsx"); msg("Excel generado.", false); } catch (e) { msg("No se pudo generar el Excel.", true); }
 }
 function pintarCr() { const e = $("crCuerpo"); if (e) e.innerHTML = crCuerpo(); }
+/* ---------- Respaldo PDF de las órdenes enviadas y facturas ambiguas del cruce (21-12-2026): SOLO LECTURA (ocRespaldos y ocAmbiguas, script 2026-12-21.1, docs/barras_contrato.md §6).
+   Ninguna escribe nada ni vincula facturas (elegir una combinación necesita un Ok aparte). Sin conexión se muestra el último dato guardado en este equipo y se avisa. ---------- */
+const urlOk = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ""));
+async function respaldosCargar(forzar) {
+  if (RSPST.cargando || (!forzar && RSPST.t && Date.now() - RSPST.t < 60 * 1000)) return; RSPST.cargando = true; RSPST.t = Date.now();
+  const r = await api({ accion: "ocRespaldos", limite: 300 }); RSPST.cargando = false;
+  if (r && r.ok && Array.isArray(r.respaldos)) { RSP = { t: Date.now(), total: Number(r.total) || r.respaldos.length, truncado: !!r.truncado, sinRespaldo: (Array.isArray(r.sinRespaldo) ? r.sinRespaldo : []).map(String).slice(0, 500),
+      respaldos: r.respaldos.slice(0, 300).map(x => ({ url: String(x.url || ""), nombre: String(x.nombre || ""), num: String(x.num || ""), ocId: String(x.ocId || ""), fecha: String(x.fecha || ""), hora: String(x.hora || ""), prueba: !!x.prueba })) }; lsS(LK.rsp, RSP); RSPST.red = false; RSPST.err = ""; }
+  else if (r && (r.clave === false || r.permiso === false)) { RSPST.red = false; RSPST.err = r.error || "Sin permiso para ver los respaldos."; }
+  else if (recepSoporte(r)) { RSPST.red = false; RSPST.err = "El script de Google aún no trae los respaldos PDF (se actualiza solo dentro de la hora)."; }
+  else RSPST.red = true;
+  pintarRsp();
+}
+const rspDe = o => { if (!RSP) return null; const l = RSP.respaldos.filter(x => !x.prueba && urlOk(x.url) && ((x.ocId && x.ocId === o.id) || (x.num && o.d.num && x.num === o.d.num))); return l.length ? l[0] : null; };   /* más nuevos primero */
+const rspEnlace = (x, cl) => `<a class="${cl || "oc-b"}" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" data-rsp="1">Ver respaldo PDF</a>`;
+function rspHtml(o) {
+  if (o.d.estado !== "enviada" && o.d.estado !== "cerrada") return ""; const x = rspDe(o); let h = "";
+  if (x) h = `<p class="oc-sub">${rspEnlace(x)} PDF de lo que se envió al proveedor${x.fecha ? ", guardado el " + esc(dmy(x.fecha)) + (x.hora ? " " + esc(x.hora) : "") : ""}.</p>`;
+  else if (RSP && o.d.num && RSP.sinRespaldo.includes(String(o.d.num))) h = `<p class="oc-sub">Esta orden no tiene respaldo PDF guardado (puede ser de antes de que se guardaran).</p>`;
+  if (RSPST.err && !RSP) h += `<p class="oc-sub">${esc(RSPST.err)}</p>`;
+  if (RSPST.red && (x || RSP)) h += `<p class="oc-sub" id="ocRspRed">Sin conexión: se muestra el último dato guardado en este equipo${RSP ? " (leído el " + esc(dmy(iso(RSP.t)) + " " + new Date(RSP.t).toTimeString().slice(0, 5)) + ")" : ""}.</p>`;
+  return h;
+}
+function pintarRsp() { if (UI.vista === "detalle") { const e = $("ocRsp"), o = OCS()[UI.id]; if (e && o) e.innerHTML = rspHtml(o); } else if (UI.vista === "lista") refrescar(); }
+async function ambCargar(forzar) {
+  if (!ADM || AMBST.cargando || (!forzar && AMBST.t && Date.now() - AMBST.t < 30 * 1000)) return; AMBST.cargando = true; AMBST.t = Date.now(); pintarAmb();
+  const r = await api({ accion: "ocAmbiguas", limite: 100 }); AMBST.cargando = false;
+  if (r && r.ok && Array.isArray(r.ambiguas)) { AMB = { t: Date.now(), r: { total: Number(r.total) || r.ambiguas.length, baseV: String(r.baseV || ""), recepAl: String(r.recepAl || ""), nota: String(r.nota || ""), ambiguas: r.ambiguas.slice(0, 100).map(f => ({ n: String(f.n == null ? "" : f.n), fecha: String(f.fecha || ""), total: Number(f.total) || 0, prov: String(f.prov || ""),
+      opciones: (Array.isArray(f.opciones) ? f.opciones : []).slice(0, 6).map(o => ({ dif: Number(o.dif) || 0, partes: (Array.isArray(o.partes) ? o.partes : []).slice(0, 12).map(q => ({ num: String(q.num == null ? "" : q.num), fecha: String(q.fecha || ""), prov: String(q.prov || ""), neto: Number(q.neto) || 0, ocupadaPor: q.ocupadaPor ? String(q.ocupadaPor) : "" })) })) })) } }; lsS(LK.amb, AMB); AMBST.red = false; AMBST.err = ""; AMBST.sinSoporte = false; }
+  else if (r && (r.clave === false || r.permiso === false)) { AMBST.red = false; AMBST.err = r.error || "Sin permiso para ver las facturas ambiguas."; }
+  else if (recepSoporte(r)) { AMBST.red = false; AMBST.sinSoporte = true; }
+  else if (r && r.ok === false && !r.red && !r.sinConexion) { AMBST.red = false; AMBST.err = r.error || "No se pudo leer la lista."; }
+  else AMBST.red = true;
+  pintarAmb();
+}
+function ambHtml() {
+  if (!ADM) return ""; const R = AMB && AMB.r;
+  let h = `<div class="oc-c" id="crAmbBox"><h3>Facturas ambiguas del cruce</h3><p class="oc-sub">Facturas del Libro Mayor que podrían calzar con más de una combinación de partes de entrada. Solo lectura: aquí no se vincula nada; elegir la combinación correcta necesita un Ok aparte.</p>
+    <div class="oc-acc"><button type="button" class="oc-b" data-oc="amb-act"${AMBST.cargando ? " disabled" : ""}>↻ Actualizar</button></div>`;
+  if (AMBST.cargando) h += `<p class="oc-sub" role="status">Consultando…</p>`;
+  if (AMBST.err) h += `<div class="oc-av e" role="alert">${esc(AMBST.err)}</div>`;
+  if (AMBST.sinSoporte) h += `<div class="oc-av" role="status">El script de Google aún no trae esta lista (se actualiza solo dentro de la hora).${R ? " Se muestra lo último guardado." : ""}</div>`;
+  if (AMBST.red) h += `<div class="oc-av" id="crAmbRed" role="status">Sin conexión: ${R ? "se muestra lo último guardado en este equipo (leído el " + esc(dmy(iso(AMB.t)) + " " + new Date(AMB.t).toTimeString().slice(0, 5)) + ")." : "todavía no hay datos guardados."}</div>`;
+  if (!R) return h + `</div>`;
+  if (!R.ambiguas.length) return h + `<p class="oc-sub">${esc(R.nota || "No hay facturas ambiguas en el cruce.")}</p></div>`;
+  h += `<p class="oc-sub" id="crAmbRes">${R.total} factura(s) ambigua(s)${R.ambiguas.length < R.total ? " · se muestran las primeras " + R.ambiguas.length : ""}${R.recepAl ? " · datos del Mayor hasta el " + esc(dmy(R.recepAl)) : ""}</p>`;
+  h += R.ambiguas.map(f => `<details class="oc-cx bo" data-amb="${esc(f.n)}"><summary><div class="oc-r1"><b>Factura N° ${esc(f.n)} · ${esc(f.prov || "—")}</b><span class="oc-est bo">${f.opciones.length} opción(es)</span></div><div class="oc-r2">${esc(dmy(f.fecha))} · total ${fm(f.total)}</div></summary>
+    <div class="oc-cxi">${f.opciones.map((o, i) => `<p class="oc-sub"><b>Opción ${i + 1}${i === 0 ? " (la de menor diferencia)" : ""}</b> · diferencia ${fm(o.dif)}</p><ul class="oc-hi">${o.partes.map(q => `<li>Parte N° ${esc(q.num)} · ${esc(dmy(q.fecha))} · ${esc(q.prov || "—")} · neto ${fm(q.neto)}${q.ocupadaPor ? " · <span class=\"oc-mal\">ya usada por " + esc(q.ocupadaPor) + "</span>" : ""}</li>`).join("")}</ul>`).join("") || `<p class="oc-sub">Sin combinaciones para mostrar.</p>`}</div></details>`).join("");
+  return h + `</div>`;
+}
+function pintarAmb() { const e = $("crAmb"); if (e && UI.vista === "cruce") e.innerHTML = ambHtml(); }
 function excelCruce() {
   const C = CR(); if (!C) { msg("Todavía no hay cruce para exportar.", true); return; } if (typeof window.hwfXlsx !== "function") { msg("Falta el generador de Excel en esta app.", true); return; }
   const F = [["HWF · Cruce de órdenes de compra con el Mayor · " + dmy(HOY)], ["Datos del Mayor hasta", dmy((LEER && LEER.recepAl) || C.al)], ["Filtro", [CRP || "todos los proveedores", CRM || "todas las marcas", CRE ? (ESTCR[CRE] || [0, CRE])[1] : "todos los estados", CRQ ? "búsqueda «" + CRQ + "»" : ""].filter(Boolean).join(" · ")], [],
-    ["N.º OC", "Proveedor", "Estado del cruce", "Enviada", "Prometida", "Vence (con gracia)", "Días de atraso", "Pedidas", "Recibidas", "% recibido", "De más", "Niveles de calce", "Partes de entrada", "Facturas calzadas", "Plazo (días hábiles)", "A tiempo"]];
+    ["N.º OC", "Proveedor", "Estado del cruce", "Enviada", "Prometida", "Vence (con gracia)", "Días de atraso", "Pedidas", "Recibidas", "% recibido", "De más", "Niveles de calce", "Partes de entrada", "Facturas calzadas", "Plazo (días hábiles)", "A tiempo", "Mayor diferencia de precio (% costo recibido vs pactado)", "Producto de la mayor diferencia", "Contado en bodega (%)", "Origen del dato"]];
   crFilas().forEach(f => { const x = f.x; F.push([x.num, x.prov, (ESTCR[x.estado] || [0, x.estado])[1], dmy(x.env), dmy(x.p0), dmy(x.vence), x.atrasada && x.vence ? dif(HOY, x.vence) : "", x.pedidas, x.recibidas, x.pct, x.deMas,
-    [...new Set(x.entregas.filter(z => !z[5]).map(z => z[4] === "manual" ? "Manual" : z[4]))].join(" "), [...new Set(x.entregas.map(z => nParte(z[6])))].join(" "), x.facturas.map(q => q[0] + " (" + (q[3] || "—") + ")").join(" · "), x.plazoDias == null ? "" : x.plazoDias, x.aTiempo == null ? "" : x.aTiempo ? "Sí" : "No"]); });
+    [...new Set(x.entregas.filter(z => !z[5]).map(z => z[4] === "manual" ? "Manual" : z[4]))].join(" "), [...new Set(x.entregas.map(z => nParte(z[6])))].join(" "), x.facturas.map(q => q[0] + " (" + (q[3] || "—") + ")").join(" · "), x.plazoDias == null ? "" : x.plazoDias, x.aTiempo == null ? "" : x.aTiempo ? "Sí" : "No", (m => m ? m.difPrecioPct : "")(difMax(x)), (m => m ? nomP(m.cod) : "")(difMax(x)), (c => c == null ? "" : c)(contadoPct(f.id)), x.origen === "contada" ? "Contado en bodega (Defontana sin recepción)" : x.origen === "defontana" ? "Defontana" : ""]); });
   F.push([], ["Recepciones sin OC (no castigan al proveedor)"], ["Fecha", "Código", "Producto", "Unidades", "Proveedor", "Parte", "Destino", "Motivo"]);
   const q = normD(CRQ); (C.sinOc || []).filter(r => (!CRP || r[5] === CRP) && (!CRM || marcaDeP(PROD[r[1]]) === CRM) && (!q || normD([r[1], nomP(r[1]), r[5], nParte(r[6])].join(" ")).includes(q))).forEach(r => F.push([dmy(r[2]), r[1], nomP(r[1]), r[3], r[5] || "", nParte(r[6]), r[4] ? "Tienda" : "Distribuidora", r[7] || ""]));
-  F.push([], ["Indicadores · este mes"], ["Proveedor", "OC", "% a tiempo", "Plazo mediana (días hábiles)", "Fill rate %", "% completas al 1.er envío"]);
-  crMes().filter(r => !CRP || r.prov === CRP).forEach(r => F.push([r.prov, r.oc, r.pctAT == null ? "" : Math.round(r.pctAT * 10) / 10, r.med == null ? "" : r.med, r.fill == null ? "" : Math.round(r.fill * 10) / 10, r.comp == null ? "" : Math.round(r.comp * 10) / 10]));
-  const I = IND(); if (I) { F.push([], ["Indicadores · acumulado últimos " + I.ventana + " días hasta " + dmy(I.hasta)], ["Proveedor", "OC", "% a tiempo", "Plazo mediana", "Plazo P90", "Fill rate %", "% completas al 1.er envío", "Nota plazo", "Nota fill rate"]);
-    Object.keys(I.porProv || {}).map(k => I.porProv[k]).filter(r => r.oc > 0 && (!CRP || r.prov === CRP)).sort((a, b) => a.prov.localeCompare(b.prov)).forEach(r => F.push([r.prov, r.oc, r.plazo.pctATiempo == null ? "" : r.plazo.pctATiempo, r.plazo.mediana == null ? "" : r.plazo.mediana, r.plazo.p90 == null ? "" : r.plazo.p90, r.cumple.fill == null ? "" : r.cumple.fill, r.cumple.pctCompletas == null ? "" : r.cumple.pctCompletas, r.plazo.nota == null ? "" : r.plazo.nota, r.cumple.nota == null ? "" : r.cumple.nota])); }
+  F.push([], ["Indicadores · este mes"], ["Proveedor", "OC", "% a tiempo", "Plazo mediana (días hábiles)", "Fill rate %", "% completas al 1.er envío", "Contado en bodega %", "Origen del dato"]);
+  crMes().filter(r => !CRP || r.prov === CRP).forEach(r => F.push([r.prov, r.oc, r.pctAT == null ? "" : Math.round(r.pctAT * 10) / 10, r.med == null ? "" : r.med, r.fill == null ? "" : Math.round(r.fill * 10) / 10, r.comp == null ? "" : Math.round(r.comp * 10) / 10, (c => c ? c.pct : "")(contadoProv(r.prov)), r.nC > 0 ? r.nC + " de " + r.oc + " OC con lo contado en bodega" : "Defontana"]));
+  const I = IND(); if (I) { F.push([], ["Indicadores · acumulado últimos " + I.ventana + " días hasta " + dmy(I.hasta)], ["Proveedor", "OC", "% a tiempo", "Plazo mediana", "Plazo P90", "Fill rate %", "% completas al 1.er envío", "Nota plazo", "Nota fill rate", "Origen del dato"]);
+    Object.keys(I.porProv || {}).map(k => I.porProv[k]).filter(r => r.oc > 0 && (!CRP || r.prov === CRP)).sort((a, b) => a.prov.localeCompare(b.prov)).forEach(r => F.push([r.prov, r.oc, r.plazo.pctATiempo == null ? "" : r.plazo.pctATiempo, r.plazo.mediana == null ? "" : r.plazo.mediana, r.plazo.p90 == null ? "" : r.plazo.p90, r.cumple.fill == null ? "" : r.cumple.fill, r.cumple.pctCompletas == null ? "" : r.cumple.pctCompletas, r.plazo.nota == null ? "" : r.plazo.nota, r.cumple.nota == null ? "" : r.cumple.nota, (a => a ? "Casos con lo contado en bodega: plazo " + a + ", fill rate " + r.cumple.casosContados : "Defontana")((r.plazo.casosContados || 0) + (r.cumple.casosContados || 0))])); }
   try { bajar(window.hwfXlsx(F, "Cruce con el Mayor"), "Cruce_OC_con_el_Mayor_" + HOY + ".xlsx"); msg("Excel generado.", false); } catch (e) { msg("No se pudo generar el Excel.", true); }
 }
 /* ---------- pantalla «Proveedores» (menú propio): la misma ficha de contactos, sin las órdenes ---------- */
@@ -858,8 +923,8 @@ function excelOc(id) {
 function excelLista() {
   if (typeof window.hwfXlsx !== "function") { msg("Falta el generador de Excel en esta app.", true); return; }
   const F = [["HWF · Órdenes de compra · " + dmy(HOY)], ["Filtro: " + (UI.fProv || "todos los proveedores") + " · " + ({ abiertas: "abiertas", todas: "todas" }[UI.fEst] || UI.fEst)], [],
-    ["N.º OC", "Estado", "Proveedor", "Destino", "Fecha OC", "Enviada", "Prometida", "Líneas", "Unidades", "Neto", "IVA", "Total", "Creada por", "Último cambio por"]];
-  filtradas().forEach(o => { const t = totales(o.d); F.push([o.d.num || "", chip(o).t, o.d.prov, o.d.destino === "tienda" ? "Tienda" : "Distribuidora", dmy(o.d.fecha), o.d.enviada ? dmyh(o.d.enviada) : "", dmy(o.d.prometida), t.lineas, t.unid, t.neto, t.iva, t.total, o.creadoPor || "", o.por || ""]); });
+    ["N.º OC", "Estado", "Proveedor", "Destino", "Fecha OC", "Enviada", "Prometida", "Líneas", "Unidades", "Neto", "IVA", "Total", "Creada por", "Último cambio por", "Contado en bodega (%)"]];
+  filtradas().forEach(o => { const t = totales(o.d); F.push([o.d.num || "", chip(o).t, o.d.prov, o.d.destino === "tienda" ? "Tienda" : "Distribuidora", dmy(o.d.fecha), o.d.enviada ? dmyh(o.d.enviada) : "", dmy(o.d.prometida), t.lineas, t.unid, t.neto, t.iva, t.total, o.creadoPor || "", o.por || "", (c => c == null ? "" : c)(contadoPct(o.id))]); });
   try { bajar(window.hwfXlsx(F, "Órdenes de compra"), "Ordenes_de_compra_" + HOY + ".xlsx"); msg("Excel generado.", false); } catch (e) { msg("No se pudo generar el Excel.", true); }
 }
 function msg(t, err) { const m = $("ocMsg"); if (m) { m.textContent = t; m.className = "oc-msg" + (err ? " e" : ""); } else { ST.aviso = t; const e = $("ocEst"); if (e) e.textContent = t; } }
@@ -895,8 +960,9 @@ function elegirProveedor(v) {
 function clic(e) {
   const b = e.target.closest && e.target.closest("[data-oc]"); if (!b || !b.closest("#ocApp")) return; const a = b.dataset.oc, id = b.dataset.id;
   if (a === "ver") ver(id); else if (a === "lista") { UI.vista = "lista"; UI.id = null; ED = null; PAN = null; render(); }
-  else if (a === "act") { cargar(); }
-  else if (a === "cruce") { PAN = null; ED = null; UI.vista = "cruce"; render(); try { window.scrollTo(0, 0); } catch (x) {} }
+  else if (a === "act") { cargar(); respaldosCargar(true); if (UI.vista === "cruce") ambCargar(true); }
+  else if (a === "cruce") { PAN = null; ED = null; UI.vista = "cruce"; render(); try { window.scrollTo(0, 0); } catch (x) {} ambCargar(false); }
+  else if (a === "amb-act") ambCargar(true);
   else if (a === "cr-fin") { UI.vista = "lista"; UI.id = null; render(); }
   else if (a === "xls-cruce") excelCruce();
   else if (a === "ct-lista") { if (UI.vista !== "contactos") CTORIG = UI.vista === "editor" || UI.vista === "detalle" ? { vista: UI.vista, id: UI.id } : { vista: "lista" }; CT = null; PAN = null; UI.vista = "contactos"; render(); try { window.scrollTo(0, 0); } catch (x) {} }
