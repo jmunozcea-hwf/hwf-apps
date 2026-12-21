@@ -516,6 +516,7 @@ const CSS = `#bcApp{min-width:0;color:inherit}#bcApp *{box-sizing:border-box}#bc
 .bc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.bc-acc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.bc-zm{display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:0;font-size:.85rem}.bc-zm input{flex:1;min-width:0;min-height:44px}
 .bc-fl{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:6px 0}.bc-fl label{flex:1 1 150px;min-width:0}
 .bc-in{width:100%;min-height:44px;font:inherit;border:1px solid var(--line,#D5DEE5);border-radius:12px;padding:8px 10px;background:var(--surface,#fff);color:inherit;min-width:0}
+.bc-gx{margin:8px 0;max-width:560px}.bc-gx svg{display:block;width:100%;height:auto;color:inherit}
 .bc-k{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.85rem;margin:6px 0}.bc-k b{font-variant-numeric:tabular-nums}
 .bc-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;border-top:1px solid var(--line,#E3E9EE);padding:8px 0;align-items:center}.bc-l.hit{background:#FFF7E6}
 .bc-l .bc-n{min-width:0;overflow-wrap:anywhere}.bc-l small{display:block;font-size:.72rem;color:var(--muted,#5B6874);overflow-wrap:anywhere}
@@ -759,6 +760,19 @@ async function exaLeer(manual) {
     else { EXS.sinSoporte = false; EXA = { r, f, t: Date.now() }; lsS(LK.exa, EXA); } }
   refrescarSiVisible(); if (EXS.otra) { EXS.otra = false; exaLeer(false); }
 }
+/* Gráfico mensual (mejora 21-12-2026): % de productos exactos por mes (total del mes con las bodegas elegidas), con los mismos datos de la tabla. SVG simple, sin librerías. */
+function exaSerie(R) { return (R.meses || []).map(m => { const t = m.total || ((m.bodegas || []).length === 1 ? m.bodegas[0] : null); return t && t.pctExactos != null && isFinite(Number(t.pctExactos)) ? { mes: m.mes, pct: Math.max(0, Math.min(100, Number(t.pctExactos))), prod: t.productos, val: t.valorAbsoluto } : null; }).filter(Boolean); }
+function exaGrafico(R) {
+  const S = exaSerie(R); if (S.length < 2) return "";
+  const W = 360, H = 170, L = 30, Rr = 8, T = 16, B = 28, n = S.length, paso = (W - L - Rr) / n, ancho = Math.max(6, Math.min(34, paso * 0.62)), y = v => T + (H - T - B) * (1 - v / 100), cada = n > 12 ? 2 : 1;
+  let s = [0, 50, 100].map(v => `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#DAE1E7" stroke-width="1"/><text x="${L - 4}" y="${y(v) + 3}" text-anchor="end" font-size="9" fill="currentColor" opacity=".7">${v}</text>`).join("");
+  S.forEach((d, i) => { const x = L + paso * i + (paso - ancho) / 2, top = y(d.pct), col = d.pct >= 95 ? "#1C7A4E" : d.pct >= 85 ? "#B07810" : "#B42318";
+    s += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${ancho.toFixed(1)}" height="${Math.max(1, y(0) - top).toFixed(1)}" rx="2" fill="${col}"><title>${esc(mesTxt(d.mes) + " · " + pcx(d.pct) + " exactos" + (d.prod != null ? " · " + fn(d.prod) + " productos" : "") + (d.val != null ? " · diferencias " + fm(d.val) : ""))}</title></rect>`;
+    if (n <= 12) s += `<text x="${(x + ancho / 2).toFixed(1)}" y="${(top - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">${esc(String(Math.round(d.pct)))}</text>`;
+    if (i % cada === 0 || i === n - 1) s += `<text x="${(x + ancho / 2).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".8">${esc(d.mes.slice(5) + "/" + d.mes.slice(2, 4))}</text>`; });
+  const lbl = "% de productos exactos por mes: " + S.map(d => mesTxt(d.mes) + " " + pcx(d.pct)).join(", ");
+  return `<div class="bc-gx"><div class="bc-t">% de productos exactos por mes</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(lbl)}" preserveAspectRatio="xMidYMid meet">${s}</svg><p class="bc-sub">Verde desde 95 %, ámbar desde 85 %, rojo bajo 85 %. Mismos datos de la tabla de abajo.</p></div>`;
+}
 function exaFilas(R) {   /* [{ mes, bodega, M, tipo: "b" | "m" | "t" }] */
   const F = []; (R.meses || []).forEach(m => { (m.bodegas || []).forEach(b => F.push({ mes: m.mes, bodega: b.bodega, M: b, tipo: "b" })); if ((m.bodegas || []).length > 1) F.push({ mes: m.mes, bodega: "Total del mes", M: m.total, tipo: "m" }); });
   if (R.total) F.push({ mes: "", bodega: "Total del período", M: R.total, tipo: "t" }); return F;
@@ -781,6 +795,7 @@ function vExa() {
   (R.avisos || []).forEach(t => { h += `<div class="bc-av" role="status">${esc(t)}</div>`; });
   if (R.sinComparar) h += `<p class="bc-sub">${fn(R.sinComparar)} conteo(s) cerrado(s) no se pudieron comparar con el sistema y no entran en el porcentaje.</p>`;
   if (!(R.meses || []).length) return h + `<p class="bc-sub">No hay conteos cerrados en ese período.</p></div>`;
+  h += exaGrafico(R);
   h += `<div class="bc-tw"><table><thead><tr><th>Mes</th><th>Bodega</th><th class="n">Conteos</th><th class="n">Productos</th><th class="n">Exactos</th><th class="n">% exactos</th><th class="n">Con sobrante</th><th class="n">Con faltante</th><th class="n">Valor sobrante</th><th class="n">Valor faltante</th><th class="n">Valor de diferencias</th></tr></thead><tbody>${F.map(x => `<tr${x.tipo === "b" ? "" : ' class="t"'}><td>${esc(mesTxt(x.mes))}</td><td>${esc(x.bodega)}</td><td class="n">${fn(x.M.conteos)}</td><td class="n">${fn(x.M.productos)}</td><td class="n">${fn(x.M.exactos)}</td><td class="n">${esc(pcx(x.M.pctExactos))}</td><td class="n">${fn(x.M.sobrantes)}</td><td class="n">${fn(x.M.faltantes)}</td><td class="n">${esc(fm(x.M.valorSobrante))}</td><td class="n">${esc(fm(x.M.valorFaltante))}</td><td class="n">${esc(fm(x.M.valorAbsoluto))}</td></tr>`).join("")}</tbody></table></div>`;
   if (T.sinCosto) h += `<p class="bc-sub">${fn(T.sinCosto)} línea(s) sin costo conocido: cuentan en el porcentaje pero no suman valor.</p>`;
   return h + `<p class="bc-sub">${esc(R.nota || "")}${(R.archivoIncluido || []).length ? " Incluye lo archivado de " + esc(R.archivoIncluido.join(", ")) + "." : ""}</p></div>`;

@@ -5403,13 +5403,19 @@ function abDatos() {
   const margen = L.reduce((s, o) => s + o.v, 0) ? 1 - L.reduce((s, o) => s + o.c, 0) / L.reduce((s, o) => s + o.v, 0) : 0;
   return { P, L, tot, base, prev, resto, vtaMes, inv0, FC: !!FC, NV, nDesc: DESC.size, diasInv: cvDia > 0 ? inv0 / cvDia : 0, margen, sinStock: L.filter(o => o.sinDato).length, cy, cm };
 }
-let abQ = "";
+let abQ = "", abG = "";   /* patch_abast_grupo: abG = «grupo» o «grupo/subgrupo» */
+const abGok = o => !abG || !window.hwfGr || window.hwfGr.cods(abG).has(String(o.cod));
+function abGSel() { const L = window.hwfGr ? window.hwfGr.lista() : []; if (!L.length) return "";
+  return `<label style="display:block;margin:0 0 6px;font-size:.82rem">Grupo <select id="abG" style="width:100%"><option value="">Todos los grupos</option>${L.map(g => `<option value="${esc(g.id)}"${abG === g.id ? " selected" : ""}>${esc(g.nombre)}</option>` + (g.subgrupos || []).map(s => `<option value="${esc(g.id + "/" + s.id)}"${abG === g.id + "/" + s.id ? " selected" : ""}>${esc(g.nombre)} › ${esc(s.nombre)}</option>`).join("")).join("")}</select></label>`; }
+let abGon = false;   /* hwfGr se define más abajo en la página: el aviso «llegaron grupos» se registra al abrir la pantalla */
 function pintarAbast() {
+  if (!abGon && window.hwfGr) { abGon = true; window.hwfGr.on(() => { try { if (document.getElementById("abQ") && document.getElementById("masBody")) pintarAbast(); } catch (e) {} }); }
+  if (abG && (!window.hwfGr || !window.hwfGr.cods(abG).size)) abG = "";
   const box = $("masBody"), X = abDatos();
   if (!X) { box.innerHTML = `<div class="card"><h2>Plan de abastecimiento</h2><p class="muted">Faltan datos de ventas para calcularlo.</p></div>`; return; }
   const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], pm = n => "$" + (Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MM" : Math.round(n).toLocaleString("es-CL"));
   const nM = Math.min(3, X.tot.length), tres = X.tot.slice(0, nM).reduce((s, t) => s + t.compra, 0);
-  const prov = {}; X.L.forEach(o => { const p = prov[o.prov] = prov[o.prov] || { k: o.prov, l: [], m: Array(nM).fill(0) }; p.l.push(o); for (let i = 0; i < nM; i++) p.m[i] += o.compras[i].monto; });
+  const prov = {}; X.L.filter(abGok).forEach(o => { const p = prov[o.prov] = prov[o.prov] || { k: o.prov, l: [], m: Array(nM).fill(0) }; p.l.push(o); for (let i = 0; i < nM; i++) p.m[i] += o.compras[i].monto; });
   const qn = abQ.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const PV = Object.values(prov).map(p => Object.assign(p, { t: p.m.reduce((a, b) => a + b, 0), l: p.l.filter(o => !qn || (o.nombre + " " + o.cod + " " + p.k).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().includes(qn)).sort((a, b) => b.compras.slice(0, nM).reduce((s, c) => s + c.monto, 0) - a.compras.slice(0, nM).reduce((s, c) => s + c.monto, 0)) }))
     .filter(p => p.l.length && p.t > 0).sort((a, b) => b.t - a.t);
@@ -5434,21 +5440,23 @@ function pintarAbast() {
     ${X.tot.map((t, i) => `<tr class="${i === 0 ? "ab-cur" : ""}"><td>${MES[t.m - 1]} ${t.y}${i === 0 ? " · en curso (falta " + pm(Math.max(0, t.meta - X.vtaMes)) + ")" : ""}</td><td class="r">${pm(t.meta)}</td><td class="r">${pm(t.costoVta)}</td><td class="r"><b>${pm(t.compra)}</b></td><td class="r">${pm(t.invFin)}</td></tr>`).join("")}
     </tbody></table></div></div>
   <div class="card"><h2>Qué comprar <span class="muted">por proveedor · ${X.tot.slice(0, nM).map(mlab).join(", ")}</span></h2>
-    <input id="abQ" type="search" placeholder="Buscar producto, código o proveedor" value="${esc(abQ)}" style="width:100%;margin-bottom:6px">
+    ${abGSel()}<input id="abQ" type="search" placeholder="Buscar producto, código o proveedor" value="${esc(abQ)}" style="width:100%;margin-bottom:6px">
+    ${abG ? `<p class="muted" style="font-size:.8rem;margin:0 0 6px"><b>Total grupo: ${esc(window.hwfGr.etiqueta(abG))}</b> · ${X.L.filter(abGok).filter(o => o.compras.slice(0, nM).some(c => c.q > 0)).length} productos a comprar · ${X.tot.slice(0, nM).map((t, i) => mlab(t) + " " + pm(X.L.filter(abGok).reduce((s, o) => s + o.compras[i].monto, 0))).join(" · ")}</p>` : ""}
     ${PV.map(p => `<details class="ab-prov"${qn ? " open" : ""}><summary>${esc(p.k)} <small>${p.l.filter(o => o.compras.slice(0, nM).some(c => c.q > 0)).length} productos</small><span class="ab-m">${p.m.map(pm).join(" · ")}</span></summary>
       <div class="ab-xp-w"><button type="button" class="btn ab-xp" data-k="${encodeURIComponent(p.k)}">⬇ Exportar a Excel · ${esc(p.k)}</button></div>
       <div class="tbl"><table class="ab-t"><thead><tr><th>Producto</th><th class="r">Stock</th><th class="r">Venta/mes plan</th>${X.tot.slice(0, nM).map(t => `<th class="r">${mlab(t)}</th>`).join("")}</tr></thead><tbody>
       ${p.l.filter(o => o.compras.slice(0, nM).some(c => c.q > 0)).map(o => `<tr><td><b>${esc(o.nombre)}</b><div class="muted" style="font-size:.72rem">${esc(o.cod)}${o.cls ? " · clase " + o.cls + " · seguridad " + nf(Math.round(o.ss || 0)) + " u" : ""}${o.sinDato ? " · sin dato de stock" : ""}</div></td><td class="r ${o.stock <= 0 ? "ab-warn" : ""}">${nf(o.stock)}</td><td class="r">${nf(Math.round(o.qm * X.tot[Math.min(1, X.tot.length - 1)].meta / X.base))}</td>
         ${o.compras.slice(0, nM).map(c => `<td class="r">${c.q ? `<b>${nf(c.q)} u</b><div class="muted" style="font-size:.72rem">${pm(c.monto)}</div>` : "—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`).join("") || `<p class="muted">No hay compras sugeridas${qn ? " con esa búsqueda" : ""}.</p>`}</div>`;
   const guarda = () => { const p = abPar(); p.seg = Math.max(0, Math.min(90, Number($("abSeg").value) || 0)); p.lead = Math.max(0, Math.min(60, Number($("abLead").value) || 0)); p.modo = $("abModo").value; try { localStorage.setItem(AB_K, JSON.stringify(p)); } catch (e) {} pintarAbast(); };
-  $("abSeg").onchange = guarda; $("abLead").onchange = guarda; $("abModo").onchange = guarda;
+  $("abSeg").onchange = guarda; $("abLead").onchange = guarda;
+  if ($("abG")) $("abG").onchange = () => { abG = $("abG").value; pintarAbast(); }; $("abModo").onchange = guarda;
   $("abQ").oninput = () => { abQ = $("abQ").value; clearTimeout(pintarAbast.t); pintarAbast.t = setTimeout(() => { pintarAbast(); const i = $("abQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $("abXls").onclick = () => { try {
     const head = ["Proveedor", "Código", "Producto", "Clase", "Stock de seguridad", "Stock", "Costo unitario"].concat(...X.tot.slice(0, nM).map(t => [mlab(t) + " unidades", mlab(t) + " $ costo"]));
     const filas = [head]; Object.values(prov).sort((a, b) => b.t - a.t).forEach(p => p.l.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es")).forEach(o => { if (!o.compras.slice(0, nM).some(c => c.q > 0)) return;
       filas.push([p.k, o.cod, o.nombre, o.cls || "", Math.round(o.ss || 0), o.stock, Math.round(o.cu)].concat(...o.compras.slice(0, nM).map(c => [c.q, Math.round(c.monto)]))); }));
     const ws = XLSX.utils.aoa_to_sheet(filas), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Orden sugerida");
-    XLSX.writeFile(wb, `Abastecimiento HWF ${D.corte}.xlsx`); } catch (e) { alert("No se pudo generar el Excel: " + e.message); } };
+    XLSX.writeFile(wb, `Abastecimiento HWF ${D.corte}${abG ? " " + window.hwfGr.etiqueta(abG).replace(/[^\wÁÉÍÓÚÑáéíóúñ ›-]+/g, "").replace(/ › /g, " - ") : ""}.xlsx`); } catch (e) { alert("No se pudo generar el Excel: " + e.message); } };
 }
 { const _pmA = pintarMas; pintarMas = function () { if (typeof vistaMas !== "undefined" && vistaMas === "abast") return pintarAbast(); return _pmA.apply(this, arguments); }; }
 </script>
@@ -5718,7 +5726,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261221145132", HWF_APP = "admin";
+const HWF_VER = "20261221180246", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -17671,7 +17679,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     const venta = o => Math.round(o.qm * X.tot[Math.min(1, X.tot.length - 1)].meta / X.base);
     const cab = ["Producto", "Código", "Stock", "Venta/mes plan"].concat(...meses.map(m => [m + " unidades", m + " $ costo"])).concat(["A pedir (ajustable)", "Costo unitario", "Total a pedir"]);
     const nC = cab.length, cA = nC - 3, cCu = nC - 2, cT = nC - 1, r0 = 4;   /* fila 4 (índice 3) = encabezado */
-    const filas = [["Qué comprar · " + p.k + " · " + meses.join(", ")], ["Datos al " + hoy + (q ? " · filtrado por «" + q + "»" : "") + " · cambia «A pedir (ajustable)» y el total se recalcula"], [], cab];
+    const filas = [["Qué comprar · " + p.k + " · " + meses.join(", ")], ["Datos al " + hoy + (q ? " · filtrado por «" + q + "»" : "") + (typeof abG === "string" && abG && window.hwfGr ? " · Grupo: " + window.hwfGr.etiqueta(abG) : "") + " · cambia «A pedir (ajustable)» y el total se recalcula"], [], cab];
     L.forEach(o => { const cs = o.compras.slice(0, nM); filas.push([o.nombre, o.cod, Math.round(o.stock), venta(o)].concat(...cs.map(c => [c.q || 0, Math.round(c.monto || 0)])).concat([cs.reduce((s, c) => s + (c.q || 0), 0), o.cu || 0, 0])); });
     const ws = XLSX.utils.aoa_to_sheet(filas), col = XLSX.utils.encode_col, ult = r0 + L.length;   /* filas de datos: r0+1 … ult (1-based) */
     L.forEach((o, i) => { const f = r0 + 1 + i, a = ws[col(cA) + f], cu = ws[col(cCu) + f]; const v = Math.round((a.v || 0) * (cu.v || 0));
@@ -18491,5 +18499,6 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
 .ml .ml-pc{color:#8A5A00;background:#FFF3D6;border-radius:6px;padding:1px 6px;font-weight:700;white-space:normal;overflow-wrap:anywhere}
 :root[data-theme="dark"] .ml .ml-pc{background:#3A2E10;color:#F2D9A0}
 </style>
+<script id="abGrupoMarca">/* patch_abast_grupo: filtro «Grupo» en «Qué comprar por proveedor» */</script>
 </body>
 </html>
