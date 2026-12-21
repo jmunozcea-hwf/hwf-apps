@@ -496,6 +496,7 @@ const CSS = `#bcApp{min-width:0;color:inherit}#bcApp *{box-sizing:border-box}#bc
 .bc-sub{font-size:.8rem;color:var(--muted,#5B6874);margin:4px 0 8px;overflow-wrap:anywhere}.bc-t{display:block;margin:6px 0 2px;font-size:.78rem;color:var(--muted,#5B6874)}
 .bc-c{background:var(--surface,#fff);border:1px solid var(--line,#DAE1E7);border-radius:14px;padding:12px;margin:8px 0;min-width:0}
 .bc-av{font-size:.85rem;border-radius:10px;padding:10px 12px;margin:8px 0;background:#FFF7E6;color:#8A5300;overflow-wrap:anywhere}.bc-av.e{background:#FDECEA;color:#B42318}.bc-av.o{background:#EAF6EF;color:#1C7A4E}.bc-av .bc-b{margin:6px 6px 0 0;min-height:40px}
+.bc-chk{display:flex;gap:8px;align-items:flex-start;font-size:.85rem;margin:8px 0;min-height:44px;overflow-wrap:anywhere}.bc-chk input{width:22px;height:22px;flex:0 0 auto;margin:0}
 .bc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.bc-tabs .bc-b{flex:1 1 120px}
 .bc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.bc-acc{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.bc-zm{display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:0;font-size:.85rem}.bc-zm input{flex:1;min-width:0;min-height:44px}
 .bc-fl{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:6px 0}.bc-fl label{flex:1 1 150px;min-width:0}
@@ -540,7 +541,7 @@ function hAvisos() {
   return h;
 }
 function hTop() {
-  const T = [["inv", "Inventario físico"], ["rec", "Recepción"], ["con", "Consulta"], ["aso", "Asociar código"]];
+  const T = [["inv", "Inventario físico"], ["rec", "Recepción"], ["con", "Consulta"], ["aso", "Asociar código"], ["eti", "Etiquetas"]];
   return `<div class="bc-top"><h2>Inventario y escáner</h2><div class="bc-acc"><button type="button" class="bc-b" data-bc="act">↻ Actualizar</button><button type="button" class="bc-b" data-bc="son" aria-pressed="${SONIDO()}">Sonido: ${SONIDO() ? "sí" : "no"}</button></div></div>
     <p class="bc-sub" id="bcEst" role="status" aria-live="polite">${esc(textoEstado())}</p><div class="bc-av ${ST.msg && ST.msg.mal ? "e" : "o"}" id="bcMsg" role="status"${ST.msg ? "" : " hidden"}>${ST.msg ? esc(ST.msg.t) : ""}</div><div id="bcCola">${hAvisos()}</div>${hNombre()}
     <div class="bc-tabs" role="tablist" aria-label="Qué quieres hacer">${T.map(([k, t]) => `<button type="button" class="bc-b" role="tab" data-bc="v:${k}" aria-selected="${UI.vista === k}" aria-pressed="${UI.vista === k}">${t}</button>`).join("")}</div>`;
@@ -560,12 +561,12 @@ function vInv() {
     ${ST.pidCierre ? `<div class="bc-av" role="alertdialog" aria-label="Cerrar el conteo"><b>¿Cerrar el conteo de ${esc(INV.bodega)} del ${esc(dmy(INV.fecha))}?</b> ${T.lineas} producto(s), ${fn(T.unidades)} unidad(es), ${T.conDif} con diferencia. Después ya no se puede seguir sumando.<br><button type="button" class="bc-b p" data-bc="i-cerrar-si">Sí, cerrar</button><button type="button" class="bc-b" data-bc="i-cerrar-no">Cancelar</button></div>` : ""}
     ${cerr ? "" : `<label><span class="bc-t">Código de barras (lector o escribir) y Enter</span><input class="bc-in" id="bcScan" data-bcscan="1" data-bcf="scan" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Código de barras"></label>
     <label><span class="bc-t">O agrega por nombre (producto sin código)</span><input class="bc-in" id="bcBus" data-bcf="bus" autocomplete="off" value="${esc(UI.fProd)}" aria-label="Buscar producto por nombre"></label>
-    ${bus.length ? `<div>${bus.map(p => `<button type="button" class="bc-r" data-bc="i-add" data-cod="${esc(p.cod)}"><b>${esc(p.nombre)}</b><small>${esc(p.cod)} · tocar suma 1</small></button>`).join("")}</div>` : ""}`}
+    ${bus.length ? `<div>${bus.map(p => `<button type="button" class="bc-r" data-bc="i-add" data-bcod="${esc(p.cod)}"><b>${esc(p.nombre)}</b><small>${esc(p.cod)} · tocar suma 1</small></button>`).join("")}</div>` : ""}`}
     ${UI.asCodigo && !cerr ? `<div class="bc-av e" role="alert">Código desconocido: <b>${esc(UI.asCodigo)}</b>. <button type="button" class="bc-b" data-bc="ir-aso">Asociarlo a un producto</button><button type="button" class="bc-b" data-bc="as-no">Ignorar</button></div>` : ""}
     <div class="bc-acc"><button type="button" class="bc-b" data-bc="i-sd" aria-pressed="${UI.soloDif}">Solo con diferencias</button>${cerr ? "" : `<button type="button" class="bc-b" data-bc="i-comp" aria-pressed="${!!INV.completo}">Contar como 0 lo que no escaneé</button>`}</div>
     <div class="bc-k"><span>Con diferencia: <b>${T.conDif}</b></span><span>Faltan: <b>${fn(T.faltan)}</b> u.</span><span>Sobran: <b>${fn(T.sobran)}</b> u.</span>${T.sinSistema ? `<span>Sin dato del sistema: <b>${T.sinSistema}</b></span>` : ""}</div>
-    <div>${vis.map(x => `<div class="bc-l${ST.hit === x.cod ? " hit" : ""}" data-cod="${esc(x.cod)}"><div class="bc-n"><b>${esc(x.nombre)}</b><small>${esc(x.cod)} · sistema ${x.sis == null ? "—" : fn(x.sis)}${x.barra ? " · leído " + esc(x.barra) : ""}</small>${chip(x)}</div>
-      <div class="bc-q">${cerr || !x.contado ? `<b>${fn(x.cont)}</b>` : `<button type="button" class="bc-b" data-bc="i-menos" data-cod="${esc(x.cod)}" aria-label="Restar uno a ${esc(x.nombre)}">−</button><input data-bci="${esc(x.cod)}" data-bcf="q-${esc(x.cod)}" inputmode="decimal" value="${esc(String(x.cont).replace(".", ","))}" aria-label="Cantidad contada de ${esc(x.nombre)}"><button type="button" class="bc-b" data-bc="i-mas" data-cod="${esc(x.cod)}" aria-label="Sumar uno a ${esc(x.nombre)}">+</button><button type="button" class="bc-b" data-bc="i-quitar" data-cod="${esc(x.cod)}" aria-label="Quitar ${esc(x.nombre)} del conteo">✕</button>`}</div></div>`).join("") || `<p class="bc-sub">${UI.soloDif ? "No hay diferencias." : "Aún no hay productos contados."}</p>`}</div></div>`;
+    <div>${vis.map(x => `<div class="bc-l${ST.hit === x.cod ? " hit" : ""}" data-bcod="${esc(x.cod)}"><div class="bc-n"><b>${esc(x.nombre)}</b><small>${esc(x.cod)} · sistema ${x.sis == null ? "—" : fn(x.sis)}${x.barra ? " · leído " + esc(x.barra) : ""}</small>${chip(x)}</div>
+      <div class="bc-q">${cerr || !x.contado ? `<b>${fn(x.cont)}</b>` : `<button type="button" class="bc-b" data-bc="i-menos" data-bcod="${esc(x.cod)}" aria-label="Restar uno a ${esc(x.nombre)}">−</button><input data-bci="${esc(x.cod)}" data-bcf="q-${esc(x.cod)}" inputmode="decimal" value="${esc(String(x.cont).replace(".", ","))}" aria-label="Cantidad contada de ${esc(x.nombre)}"><button type="button" class="bc-b" data-bc="i-mas" data-bcod="${esc(x.cod)}" aria-label="Sumar uno a ${esc(x.nombre)}">+</button><button type="button" class="bc-b" data-bc="i-quitar" data-bcod="${esc(x.cod)}" aria-label="Quitar ${esc(x.nombre)} del conteo">✕</button>`}</div></div>`).join("") || `<p class="bc-sub">${UI.soloDif ? "No hay diferencias." : "Aún no hay productos contados."}</p>`}</div></div>`;
 }
 function vRec() {
   const L = ordenes().filter(o => ["enviada", "borrador"].includes(o.d.estado) || o.id === UI.ocSel).sort((a, b) => (a.d.estado === b.d.estado ? 0 : a.d.estado === "enviada" ? -1 : 1) || String(a.d.prometida || "").localeCompare(String(b.d.prometida || "")));
@@ -575,7 +576,7 @@ function vRec() {
   if (!o) return sel;
   const { filas, extra } = recFilas(o), ped = filas.reduce((t, x) => t + x.ped, 0), rec = filas.reduce((t, x) => t + x.cont, 0), cum = filas.reduce((t, x) => t + Math.min(x.cont, x.ped), 0);
   const chip = x => x.dif === 0 ? `<span class="bc-d">completo</span>` : x.dif < 0 ? `<span class="bc-d f">faltan ${fn(-x.dif)}</span>` : `<span class="bc-d s">de más ${fn(x.dif)}</span>`;
-  const fila = x => `<div class="bc-l${ST.hit === x.cod ? " hit" : ""}"><div class="bc-n"><b>${esc(x.nombre)}</b><small>${esc(x.cod)} · pedido ${fn(x.ped)}</small>${chip(x)}</div><div class="bc-q"><button type="button" class="bc-b" data-bc="r-menos" data-cod="${esc(x.cod)}" aria-label="Restar uno a ${esc(x.nombre)}">−</button><input data-bcr="${esc(x.cod)}" data-bcf="q-${esc(x.cod)}" inputmode="decimal" value="${esc(String(x.cont).replace(".", ","))}" aria-label="Cantidad recibida de ${esc(x.nombre)}"><button type="button" class="bc-b" data-bc="r-mas" data-cod="${esc(x.cod)}" aria-label="Sumar uno a ${esc(x.nombre)}">+</button></div></div>`;
+  const fila = x => `<div class="bc-l${ST.hit === x.cod ? " hit" : ""}"><div class="bc-n"><b>${esc(x.nombre)}</b><small>${esc(x.cod)} · pedido ${fn(x.ped)}</small>${chip(x)}</div><div class="bc-q"><button type="button" class="bc-b" data-bc="r-menos" data-bcod="${esc(x.cod)}" aria-label="Restar uno a ${esc(x.nombre)}">−</button><input data-bcr="${esc(x.cod)}" data-bcf="q-${esc(x.cod)}" inputmode="decimal" value="${esc(String(x.cont).replace(".", ","))}" aria-label="Cantidad recibida de ${esc(x.nombre)}"><button type="button" class="bc-b" data-bc="r-mas" data-bcod="${esc(x.cod)}" aria-label="Sumar uno a ${esc(x.nombre)}">+</button></div></div>`;
   return sel + `<div class="bc-c"><h3>Orden ${esc(o.d.num || "")} · ${esc(o.d.prov || "")}</h3>
     ${(R => `<p class="bc-sub" role="status">${R.pend || COLA.some(x => x.k === "recep" && x.d.ocId === o.id) ? "Lo contado está en este equipo y se enviará al servidor." : R.v ? "Guardado en el servidor" + (R.srvMod ? " (" + esc(R.srvMod) + ")" : "") + (R.cump != null ? " · cumplimiento " + fn(R.cump) + " %" : "") + "." : "Aún no hay nada contado."}${(R.otros || []).length ? " También contaron esta orden: " + R.otros.map(y => esc(y.por) + (y.contadas != null ? " (" + fn(y.contadas) + " u.)" : "")).join(" · ") + ". Sus conteos no se mezclan con el tuyo." : ""}</p>`)(recGet(o.id))}
     <div class="bc-acc"><button type="button" class="bc-b p" data-bc="r-scan">📷 Escanear con la cámara</button><button type="button" class="bc-b" data-bc="r-xls">⬇ Excel</button><button type="button" class="bc-b r" data-bc="r-reset">Reiniciar el conteo</button></div>
@@ -599,15 +600,95 @@ function vCon() {
     <div class="bc-acc"><button type="button" class="bc-b p" data-bc="c-scan">📷 Escanear con la cámara</button></div>
     <label><span class="bc-t">Código de barras (lector o escribir) y Enter</span><input class="bc-in" id="bcScan" data-bcscan="1" data-bcf="scan" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Código de barras"></label>
     <label><span class="bc-t">O busca por nombre o código interno</span><input class="bc-in" id="bcBus" data-bcf="cbus" autocomplete="off" value="${esc(UI.conQ)}" aria-label="Buscar producto"></label>
-    ${L.length ? `<div>${L.map(p => `<button type="button" class="bc-r" data-bc="c-pick" data-cod="${esc(p.cod)}"><b>${esc(p.nombre)}</b><small>${esc(p.cod)}</small></button>`).join("")}</div>` : ""}</div>${res}`;
+    ${L.length ? `<div>${L.map(p => `<button type="button" class="bc-r" data-bc="c-pick" data-bcod="${esc(p.cod)}"><b>${esc(p.nombre)}</b><small>${esc(p.cod)}</small></button>`).join("")}</div>` : ""}</div>${res}`;
 }
 function vAso() {
   const sc = BAR && BAR.sinCodigo, n = Array.isArray(sc) ? sc.length : typeof sc === "number" ? sc : null;
   return `<div class="bc-c" id="bcAsoBox"></div><div class="bc-c"><h3>Qué se guardó</h3><p class="bc-sub">${n != null ? "Productos que aún no tienen código de barras: <b>" + fn(n) + "</b>. " : ""}Los códigos nuevos se guardan en el servidor y los ven las demás apps y equipos. Un código ya asociado no se reemplaza ni se borra desde la app.</p>
     <div>${COLA.filter(e => e.k === "asoc").map(e => `<div class="bc-l"><div class="bc-n"><b>${esc(e.d.codigo)}</b><small>${esc(nombreDe(e.d.cod))} · ${e.d.tipo === "caja" ? "caja de " + e.d.und : "unidad"} · por enviar</small></div></div>`).join("")}${ASOC_VISTAS.slice(0, 8).map(x => `<div class="bc-l"><div class="bc-n"><b>${esc(x.codigo)}</b><small>${esc(nombreDe(x.cod))} · ${x.tipo === "caja" ? "caja de " + x.und : "unidad"}</small></div></div>`).join("")}</div></div>`;
 }
+/* ================= etiquetas imprimibles con código INTERNO (mejora media 20-12-2026) =================
+   Para productos sin código de barras: PDF (A4, 3 × 8 etiquetas) con un EAN-13 interno que empieza con «200» (rango de GS1 para uso interno de cada empresa: ningún fabricante lo usa, no choca con códigos reales).
+   El código sale SOLO del código del producto (determinista, mismo producto = misma etiqueta siempre):
+     200 0 + número de 8 dígitos         → códigos numéricos de hasta 8 dígitos sin ceros a la izquierda (el número mismo: nunca se repite)
+     200 1 + base 37 de hasta 5 símbolos → códigos de 1 a 5 letras o dígitos (A–Z, 0–9; no distingue mayúsculas; nunca se repite)
+     200 2 + mezcla (hash) de 8 dígitos  → cualquier otro código; si coincide con otro producto del catálogo o ya pertenece a otro producto, NO se genera y se avisa
+   12 dígitos + dígito de control EAN-13 (se valida igual que el de los códigos reales). Al generar el PDF el código se asocia al producto con barrasGuardar (acción que ya existe; sin acciones nuevas). */
+const EAN_L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"], EAN_G = ["0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111"],
+  EAN_R = ["1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100"], EAN_P = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+const eanDv = d12 => { let t = 0; for (let i = 0; i < 12; i++) t += Number(d12[i]) * (i % 2 ? 3 : 1); return (10 - (t % 10)) % 10; };
+function eanBits(c) { let b = "101"; const par = EAN_P[Number(c[0])]; for (let i = 0; i < 6; i++) b += (par[i] === "L" ? EAN_L : EAN_G)[Number(c[i + 1])]; b += "01010"; for (let i = 0; i < 6; i++) b += EAN_R[Number(c[i + 7])]; return b + "101"; }
+function codigoInterno(cod) {
+  const c = String(cod == null ? "" : cod).trim(); if (!c) return { ok: false, motivo: "El producto no tiene código." };
+  let t, n;
+  if (/^(0|[1-9]\d{0,7})$/.test(c)) { t = 0; n = Number(c); }
+  else if (/^[A-Za-z0-9]{1,5}$/.test(c)) { t = 1; n = 0; for (const ch of c.toUpperCase()) n = n * 37 + (ch <= "9" ? Number(ch) + 1 : ch.charCodeAt(0) - 54); }
+  else { t = 2; let h = 2166136261; for (const ch of c.toUpperCase()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } n = h % 100000000; }
+  const d12 = "200" + t + String(n).padStart(8, "0"); return { ok: true, codigo: d12 + eanDv(d12), nivel: t };
+}
+const esInterno = c => /^200\d{10}$/.test(limpiar(c)) && gtinOk(c) === true;
+/* geometría de la hoja: A4 vertical, 3 columnas × 8 filas de 63,5 × 33,9 mm (hojas de etiquetas A4 de 24) */
+const ETI_G = { cols: 3, filas: 8, w: 180, h: 96, mx: (595.28 - 540) / 2, my: (841.89 - 768) / 2, mod: 1.2, bh: 38, max: 480 };
+const ETI = { sel: {}, asoc: true, borde: true, msg: "", ok: false };
+function etiPlan() {
+  const cat = [...catalogo().values()], idx = indice(), reales = new Set(), porInt = new Map();
+  idx.forEach(v => v.forEach(x => { if (!esInterno(x.codigo)) reales.add(x.cod); }));
+  const filas = cat.map(p => { const x = codigoInterno(p.cod); return { cod: p.cod, nombre: p.nombre || p.cod, int: x.ok ? x.codigo : "", motivo: x.motivo || "", tiene: reales.has(String(p.cod)), estado: x.ok ? "ok" : "sin" }; });
+  filas.forEach(f => { if (f.int) { if (!porInt.has(f.int)) porInt.set(f.int, []); porInt.get(f.int).push(f.cod); } });
+  filas.forEach(f => { if (!f.int) return; const ya = idx.get(clave(f.int)) || [], otros = porInt.get(f.int);
+    if (otros.length > 1) { f.estado = "colision"; f.motivo = "El código interno coincidiría con el de otro producto (" + otros.filter(c => c !== f.cod).map(c => nombreDe(c) + " " + c).join(", ") + "): no se genera."; }
+    else if (ya.length && ya.some(x => x.cod !== String(f.cod))) { f.estado = "otro"; f.motivo = "Ese código ya pertenece a «" + nombreDe(ya.find(x => x.cod !== String(f.cod)).cod) + "»: no se genera."; }
+    else if (ya.length) f.estado = "ya"; });
+  return filas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+function etiFiltradas() { const q = nz(UI.etiQ || ""), T = q.split(" ").filter(Boolean); return etiPlan().filter(f => (UI.etiTodos || !f.tiene) && T.every(t => nz(f.nombre + " " + f.cod).includes(t))); }
+const etiItems = () => { const P = new Map(etiPlan().map(f => [String(f.cod), f])); return Object.keys(ETI.sel).map(c => ({ f: P.get(c), copias: Math.max(0, Math.floor(Number(ETI.sel[c]) || 0)) })).filter(x => x.f && x.copias > 0 && (x.f.estado === "ok" || x.f.estado === "ya")).map(x => ({ cod: x.f.cod, nombre: x.f.nombre, codigo: x.f.int, copias: x.copias })); };
+const etiTotal = L => L.reduce((t, x) => t + x.copias, 0);
+function vEti() {
+  const F = etiFiltradas(), ver = F.slice(0, 60), L = etiItems(), tot = etiTotal(L), pag = Math.ceil(tot / (ETI_G.cols * ETI_G.filas));
+  const fila = f => { const c = Number(ETI.sel[f.cod]) || 0, bloq = f.estado === "colision" || f.estado === "otro" || f.estado === "sin";
+    return `<div class="bc-l"><div class="bc-n"><b>${esc(f.nombre)}</b><small>${esc(f.cod)}${f.int ? " · " + esc(f.int) : ""}${f.estado === "ya" ? " · ya asociado, se puede reimprimir" : ""}${f.tiene ? " · ya tiene código de barras" : ""}</small>${bloq ? `<small style="color:#B42318">${esc(f.motivo)}</small>` : ""}</div>
+      <div class="bc-q">${bloq ? "" : `<button type="button" class="bc-b" data-bc="e-menos" data-bcod="${esc(f.cod)}" aria-label="Quitar una etiqueta de ${esc(f.nombre)}">−</button><input data-bce="${esc(f.cod)}" data-bcf="e-${esc(f.cod)}" inputmode="numeric" value="${c}" aria-label="Etiquetas de ${esc(f.nombre)}"><button type="button" class="bc-b" data-bc="e-mas" data-bcod="${esc(f.cod)}" aria-label="Sumar una etiqueta de ${esc(f.nombre)}">+</button>`}</div></div>`; };
+  return `<div class="bc-c" id="bcEti"><h3>Etiquetas con código interno</h3>
+    <p class="bc-sub">Para los productos que no traen código de barras: imprime etiquetas (PDF) con un código EAN-13 propio que empieza con 200. El mismo producto siempre da el mismo código y no choca con los códigos de fábrica. Al generar el PDF el código queda asociado al producto, así el lector lo reconoce en inventario, recepción y piqueo.</p>
+    <label class="bc-chk"><input type="checkbox" data-bce-opt="todos"${UI.etiTodos ? " checked" : ""}> Mostrar también los productos que ya tienen código de barras</label>
+    <label><span class="bc-t">Buscar producto (nombre o código)</span><input class="bc-in" id="bcEq" data-bcf="eq" autocomplete="off" value="${esc(UI.etiQ || "")}" aria-label="Buscar producto para etiquetar"></label>
+    <div class="bc-acc"><button type="button" class="bc-b" data-bc="e-todos">Marcar los ${fn(F.filter(f => f.estado === "ok" || f.estado === "ya").length)} de la lista (1 etiqueta c/u)</button><button type="button" class="bc-b" data-bc="e-nada">Quitar todo</button></div>
+    <div id="bcEtiLista">${ver.map(fila).join("") || `<p class="bc-sub">${UI.etiQ ? "Sin resultados." : UI.etiTodos ? "No hay productos cargados." : "Todos los productos cargados ya tienen código de barras."}</p>`}${F.length > ver.length ? `<p class="bc-sub">Se muestran ${ver.length} de ${fn(F.length)}: busca por nombre para ver otros.</p>` : ""}</div>
+    <p class="bc-sub" role="status" id="bcEtiRes"><b>${fn(L.length)}</b> producto(s) · <b>${fn(tot)}</b> etiqueta(s) · ${pag} página(s) de 24${tot > ETI_G.max ? ` · <span class="bc-d f">máximo ${ETI_G.max} por archivo</span>` : ""}</p>
+    <label class="bc-chk"><input type="checkbox" data-bce-opt="asoc"${ETI.asoc ? " checked" : ""}> Asociar el código al producto en el servidor al generar</label>
+    <label class="bc-chk"><input type="checkbox" data-bce-opt="borde"${ETI.borde ? " checked" : ""}> Dibujar el borde de cada etiqueta (para papel común)</label>
+    ${ETI.msg ? `<div class="bc-av ${ETI.ok ? "o" : "e"}" role="alert">${esc(ETI.msg)}</div>` : ""}
+    <div class="bc-acc"><button type="button" class="bc-b p" data-bc="e-pdf"${tot && tot <= ETI_G.max ? "" : " disabled"}>⬇ Generar PDF</button><button type="button" class="bc-b" data-bc="e-imp"${tot && tot <= ETI_G.max ? "" : " disabled"}>Imprimir</button></div></div>`;
+}
+function etiDibujar(d, x0, y0, it, borde) {
+  const G = ETI_G, bits = eanBits(it.codigo), m = G.mod, bx = x0 + (G.w - 95 * m) / 2, by = y0 + 30, N = [0, 0, 0];
+  if (borde) { const c = [190, 198, 205]; d.linea(x0, y0, x0 + G.w, y0, c, 0.4); d.linea(x0, y0 + G.h, x0 + G.w, y0 + G.h, c, 0.4); d.linea(x0, y0, x0, y0 + G.h, c, 0.4); d.linea(x0 + G.w, y0, x0 + G.w, y0 + G.h, c, 0.4); }
+  const ls = d.partir(it.nombre, G.w - 14, 7.5, 1).slice(0, 2); ls.forEach((l, j) => d.texto(x0 + G.w / 2, y0 + 12 + j * 9, j === 1 || ls.length === 1 ? d.corta(l, G.w - 14, 7.5, 1) : l, { sz: 7.5, b: 1, al: "c" }));
+  for (let i = 0; i < 95;) { if (bits[i] !== "1") { i++; continue; } let j = i; while (j < 95 && bits[j] === "1") j++; const guarda = i <= 2 || (i >= 45 && i <= 49) || i >= 92;
+    d.rect(bx + i * m, by, (j - i) * m, G.bh + (guarda ? 4 : 0), N); i = j; }
+  const ty = by + G.bh + 12; d.texto(bx - 5, ty, it.codigo[0], { sz: 8, al: "c" });
+  for (let i = 0; i < 6; i++) d.texto(bx + (3 + i * 7 + 3.5) * m, ty, it.codigo[i + 1], { sz: 8, al: "c" }); for (let i = 0; i < 6; i++) d.texto(bx + (50 + i * 7 + 3.5) * m, ty, it.codigo[i + 7], { sz: 8, al: "c" });
+  d.texto(x0 + G.w / 2, y0 + G.h - 5, "Cód. " + d.corta(String(it.cod), 90, 6.5) + " · uso interno HWF", { sz: 6.5, c: [91, 104, 116], al: "c" });
+}
+function etiPdf(L, borde) {
+  const K = window.hwfPdfKit; if (!K || !K.Pdf) return null; const G = ETI_G, d = K.Pdf(); let n = 0;
+  L.forEach(it => { for (let k = 0; k < it.copias; k++) { const pos = n % (G.cols * G.filas); if (n && !pos) d.pagina(); etiDibujar(d, G.mx + (pos % G.cols) * G.w, G.my + Math.floor(pos / G.cols) * G.h, it, borde !== false); n++; } });
+  return { bytes: d.bytes(), paginas: d.paginas(), nombre: "Etiquetas_codigo_interno_" + hoyChile() + ".pdf", msg: n + " etiqueta(s) con código interno" };
+}
+function etiGenerar(modo) {
+  const L = etiItems(), tot = etiTotal(L); ETI.ok = false;
+  if (!tot) { ETI.msg = "Marca al menos un producto."; return render(); } if (tot > ETI_G.max) { ETI.msg = "Son " + tot + " etiquetas: el máximo es " + ETI_G.max + " por archivo."; return render(); }
+  if (typeof window.hwfPdfKit !== "object" && typeof window.hwfPdfKit !== "function") { ETI.msg = "Falta el generador de PDF en esta app."; return render(); }
+  if (ETI.asoc && !POR() && !lsG(LK.por, "")) { ETI.msg = "Escribe tu nombre arriba (¿Quién usa este equipo?) para asociar los códigos, o desmarca «Asociar el código al producto»."; return render(); }
+  let P; try { P = etiPdf(L, ETI.borde); } catch (e) { P = null; } if (!P) { ETI.msg = "No se pudo generar el PDF."; return render(); }
+  let a = { n: 0, ya: 0 }; if (ETI.asoc) { L.forEach(it => { const ix = indice().get(clave(it.codigo)) || []; if (ix.some(x => x.cod === String(it.cod))) a.ya++; else if (!ix.length) { encolar("asoc", { codigo: it.codigo, cod: String(it.cod), tipo: "u", und: 1 }); a.n++; } }); }
+  try { if (modo === "imp" && window.hwfPdfKit.imprimir) window.hwfPdfKit.imprimir(P); else window.hwfPdfKit.bajar(P); } catch (e) { ETI.msg = "No se pudo entregar el PDF."; return render(); }
+  ETI.ok = true; ETI.msg = "PDF listo: " + tot + " etiqueta(s) en " + P.paginas + " página(s)." + (ETI.asoc ? " Códigos asociados al producto: " + a.n + (a.ya ? " (" + a.ya + " ya lo estaban)" : "") + (a.n ? "; se envían al servidor." : ".") : " Los códigos NO se asociaron: al escanear una etiqueta el lector pedirá asociarla.");
+  render();
+}
 const ASOC_VISTAS = [];
-function cuerpoVista() { return UI.vista === "rec" ? vRec() : UI.vista === "con" ? vCon() : UI.vista === "aso" ? vAso() : vInv(); }
+function cuerpoVista() { return UI.vista === "rec" ? vRec() : UI.vista === "con" ? vCon() : UI.vista === "aso" ? vAso() : UI.vista === "eti" ? vEti() : vInv(); }
 /* se vuelve a pintar manteniendo el foco y el texto del campo donde estaba la persona */
 function render() {
   if (!BOX || !BOX.isConnected) return; css(); const a = document.activeElement, dentro = a && BOX.contains(a) && a.dataset && a.dataset.bcf ? { k: a.dataset.bcf, s: a.selectionStart, e: a.selectionEnd } : null;
@@ -626,7 +707,7 @@ function manejaCodigo(c) {
   const r = UI.vista === "rec" ? recScan(c) : invScan(c); aviso(r.tono || (r.ok ? "ok" : "err")); const x = resolver(c); if (x.cod && r.ok) ST.hit = x.cod; msgGlobal(r.msg, !r.ok); render();
 }
 function accion(b) {
-  const a = b.dataset.bc, cod = b.dataset.cod;
+  const a = b.dataset.bc, cod = b.dataset.bcod;
   if (a.startsWith("v:")) { UI.vista = a.slice(2); lsS(LK.ui, { vista: UI.vista, bodega: UI.bodega }); if (UI.vista === "rec") { leerOrdenes(); const oo = ordenes().find(x => x.id === UI.ocSel); if (oo) recLeerServidor(oo); } return render(); }
   if (a === "act") { leerBarras(); if (UI.vista === "rec") leerOrdenes(); if (UI.vista === "inv" && INV) invLeerServidor(INV); programar(100); return; }
   if (a === "son") { lsS(LK.son, !SONIDO()); return render(); }
@@ -653,6 +734,10 @@ function accion(b) {
     if (nuevo && !COLA.some(x => x.k === "recep" && x.clv === recClv(o.id, R.fecha || hoyChile()) && !x.env)) recCambio(o.id);
     encolar("llegada", { oc: o.id, ocId: o.id, fecha: hoyChile(), nota: "" }); programar(0);
     msgGlobal(hay ? "Llegada registrada y recepción guardada (" + hay + " producto" + (hay === 1 ? "" : "s") + " contado" + (hay === 1 ? "" : "s") + "); se envía al servidor." : "Llegada registrada; se envía al servidor.", false); return render(); }
+  if (a === "e-mas" || a === "e-menos") { const c = Number(ETI.sel[cod]) || 0; ETI.sel[cod] = Math.max(0, Math.min(ETI_G.max, c + (a === "e-mas" ? 1 : -1))); ETI.msg = ""; if (!ETI.sel[cod]) delete ETI.sel[cod]; return render(); }
+  if (a === "e-todos") { etiFiltradas().filter(f => f.estado === "ok" || f.estado === "ya").forEach(f => { if (!ETI.sel[f.cod]) ETI.sel[f.cod] = 1; }); ETI.msg = ""; return render(); }
+  if (a === "e-nada") { ETI.sel = {}; ETI.msg = ""; return render(); }
+  if (a === "e-pdf") return etiGenerar("pdf"); if (a === "e-imp") return etiGenerar("imp");
   if (a === "r-xls") { const o = ordenes().find(x => x.id === UI.ocSel); if (o) recExcel(o); return; }
   if (a === "r-reset") { ST.pidReset = true; return render(); } if (a === "r-reset-no") { ST.pidReset = false; return render(); }
   if (a === "r-reset-si") { ST.pidReset = false; const R0 = RECEP[UI.ocSel]; if (R0) { R0.cont = {}; R0.extra = {}; R0.orden = []; R0.leido = {}; R0.mod = new Date().toISOString(); R0.por = POR(); if (R0.v || R0.pend) recCambio(UI.ocSel); else delete RECEP[UI.ocSel]; } recGuardar(); return render(); }
@@ -664,9 +749,11 @@ function montar() {
     if (t.id === "bcBod") { UI.bodega = t.value; lsS(LK.ui, { vista: UI.vista, bodega: UI.bodega }); INV = null; return render(); }
     if (t.id === "bcFec") { if (/^\d{4}-\d{2}-\d{2}$/.test(t.value)) { UI.fecha = t.value; INV = null; } return render(); }
     if (t.id === "bcOc") { UI.ocSel = t.value; ST.pidReset = false; const oo = ordenes().find(x => x.id === UI.ocSel); if (oo) recLeerServidor(oo); return render(); }
+    if (t.dataset.bceOpt) { const k = t.dataset.bceOpt; if (k === "todos") UI.etiTodos = t.checked; else if (k === "asoc") ETI.asoc = t.checked; else if (k === "borde") ETI.borde = t.checked; return render(); }
+    if (t.dataset.bce != null) { const v = Math.floor(Number(String(t.value).replace(",", "."))); if (!isFinite(v) || v < 0) { msgGlobal("Escribe un número (0 o más).", true); return render(); } if (v) ETI.sel[t.dataset.bce] = Math.min(v, ETI_G.max); else delete ETI.sel[t.dataset.bce]; ETI.msg = ""; return render(); }
     if (t.dataset.bci != null) { const v = num(t.value); if (Number.isNaN(v) || v == null) { msgGlobal("Escribe un número (0 o más).", true); return render(); } invFijar(t.dataset.bci, v); return render(); }
     if (t.dataset.bcr != null) { const v = num(t.value), o = ordenes().find(x => x.id === UI.ocSel); if (!o || Number.isNaN(v) || v == null) { msgGlobal("Escribe un número (0 o más).", true); return render(); } const R = recGet(o.id); R.cont[t.dataset.bcr] = v; R.mod = new Date().toISOString(); R.por = POR(); recCambio(o.id); return render(); } });
-  BOX.addEventListener("input", e => { const t = e.target; if (t.id === "bcBus") { if (UI.vista === "inv") UI.fProd = t.value; else UI.conQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); } });
+  BOX.addEventListener("input", e => { const t = e.target; if (t.id === "bcEq") { UI.etiQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); return; } if (t.id === "bcBus") { if (UI.vista === "inv") UI.fProd = t.value; else UI.conQ = t.value; clearTimeout(montar.t); montar.t = setTimeout(render, 200); } });
   BOX.addEventListener("keydown", e => { const t = e.target; if (e.key === "Enter" && t.id === "bcScan") { e.preventDefault(); const c = limpiar(t.value); t.value = ""; if (c) manejaCodigo(c); else t.focus(); setTimeout(() => { const n = $("bcScan"); if (n) n.focus(); }, 0); } });
 }
 function pintar(box) {
@@ -707,5 +794,6 @@ function piqueoVer() {
 }
 /* ================= API pública ================= */
 window.hwfBarras = { pintar, piqueoVer, escanear, cerrarEscaner, resolver, clave, gtinOk, limpiar, teclado, catalogo, leer: leerBarras, asociarForm, versionZxing: "0.21.3",
-  estado: () => ({ cola: COLA.length, conflictos: CONFL.length, codigos: BAR ? Object.keys(BAR.codigos || {}).length : 0, camara: !!(SC && SC.vivaCam), modo: SC ? SC.modo : "" }), _t: { enviar, invScan, recScan, piqScan, invFilas, invTotales, ordenes } };
+  estado: () => ({ cola: COLA.length, conflictos: CONFL.length, codigos: BAR ? Object.keys(BAR.codigos || {}).length : 0, camara: !!(SC && SC.vivaCam), modo: SC ? SC.modo : "" }), etiquetas: { interno: codigoInterno, dv: eanDv, bits: eanBits, plan: etiPlan, items: etiItems, pdf: etiPdf, geom: ETI_G, esInterno },
+  _t: { enviar, invScan, recScan, piqScan, invFilas, invTotales, ordenes, decodificar: cv => { const Z = zxing(), rd = new Z.MultiFormatReader(), h = new Map(); h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13]); h.set(Z.DecodeHintType.TRY_HARDER, true); rd.setHints(h); try { return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText(); } catch (e) { return ""; } } } };
 })();

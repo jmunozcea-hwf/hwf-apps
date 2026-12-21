@@ -43,7 +43,7 @@ const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "
 const hoyChile = () => { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return iso(Date.now()); } };
 const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-const LK = { datos: "oc-datos", leer: "oc-leer", cola: "oc-cola", confl: "oc-confl", por: "oc-por", ui: "oc-ui", env: "oc-env" };
+const LK = { datos: "oc-datos", leer: "oc-leer", cola: "oc-cola", confl: "oc-confl", por: "oc-por", ui: "oc-ui", env: "oc-env", rec: "oc-recep" };
 const ESTADOS = { borrador: "Borrador", enviada: "Enviada", cerrada: "Cerrada", anulada: "Anulada" };
 const MEDIOS = { correo: "Correo", whatsapp: "WhatsApp", otro: "Otro medio" };
 /* ================= conexión (la misma de la app: código HWF1) ================= */
@@ -58,6 +58,7 @@ async function api(d) {
 /* ================= estado ================= */
 let DAT = (d => d && d.ok && Array.isArray(d.productos) ? d : null)(lsG(LK.datos, null)), LEER = lsG(LK.leer, null), COLA = lsG(LK.cola, []), CONFL = lsG(LK.confl, []);
 let ENV = lsG(LK.env, []), ENVR = {}, TMRE = null;   /* envíos por correo pendientes (con su opId) y último resultado por orden */
+let RECS = (r => r && typeof r === "object" && !Array.isArray(r) ? r : {})(lsG(LK.rec, {})), RECST = {}, RECTODAS = 0;   /* recepciones contadas (solo lectura, recepcionLeer): último dato guardado por orden, estado de lectura por orden */
 let BOX = null, HOY = "", PROD = {}, ED = null, PAN = null, TMR = null, CT = null, CTQ = "", CTSIN = false;   /* CT = ficha de contactos en edición */
 if (!Array.isArray(COLA)) COLA = []; if (!Array.isArray(CONFL)) CONFL = []; if (!Array.isArray(ENV)) ENV = [];
 const ST = { pidiendo: false, envBusy: false, cargando: false, err: "", red: false, enviando: false, errGuardar: [], ultimaLectura: 0, bloqueo: "", aviso: "", sinNombre: false };
@@ -149,7 +150,7 @@ async function cargar() {
   ST.bloqueo = "";
   if (a && a.ok && Array.isArray(a.productos)) { DAT = a; lsS(LK.datos, DAT); indexar(); } else ST.err = (a && /desconocid/i.test(String(a.error || ""))) ? "El script de Google aún no tiene las órdenes de compra (se actualiza solo dentro de la hora)." : (a && a.error) || "No se pudieron leer los datos de productos.";
   if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo, cruce: b.cruce || null, indicadores: b.indicadores || null, recepAl: b.recepAl || "", baseV: b.baseV || "", cruceEstado: b.cruceEstado || "" }; lsS(LK.leer, LEER); }
-  ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar();
+  ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar(); recepTodas();
 }
 /* ================= vista ================= */
 const CSS = `#ocApp{min-width:0;color:inherit}#ocApp *{box-sizing:border-box}
@@ -256,7 +257,7 @@ function vLista() {
     const lleg = o.d.estado === "enviada" ? (c.venc ? "la fecha prometida ya pasó hace " + dif(HOY, o.d.prometida) + " día(s)" : "prometida " + (dif(o.d.prometida, HOY) === 0 ? "para hoy" : "en " + dif(o.d.prometida, HOY) + " día(s)")) : "";
     h += `<button type="button" class="oc-card ${clase}" data-oc="ver" data-id="${esc(o.id)}"><div class="oc-r1"><b>${esc(o.d.num || "Sin número aún")} · ${esc(o.d.prov)}</b><span class="oc-est ${c.venc ? "at" : c.c}">${esc(c.t)}${o.pend ? " · sin enviar" : ""}${envPend(o.id) ? " · correo pendiente" : ""}</span></div>
       <div class="oc-r2">Orden ${dmy(o.d.fecha)} · prometida ${dmy(o.d.prometida)} · ${esc(o.d.destino === "tienda" ? "tienda" : "distribuidora")}${lleg ? " · " + esc(lleg) : ""}</div>
-      <div class="oc-r2">${t.lineas} línea(s) · ${fn(t.unid)} u · neto ${fm(t.neto)}${t.ref ? " (con costo referencial)" : ""} · creada por ${esc(o.creadoPor || "—")}${o.por && o.por !== o.creadoPor ? " · cambió " + esc(o.por) : ""}</div></button>`; });
+      <div class="oc-r2">${t.lineas} línea(s) · ${fn(t.unid)} u · neto ${fm(t.neto)}${t.ref ? " (con costo referencial)" : ""} · creada por ${esc(o.creadoPor || "—")}${o.por && o.por !== o.creadoPor ? " · cambió " + esc(o.por) : ""}${recepLinea(o)}</div></button>`; });
   return h;
 }
 /* ---------- detalle ---------- */
@@ -292,7 +293,7 @@ function vDetalle() {
     <div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedidas</th><th class="n">Precio neto</th><th class="n">Neto línea</th></tr></thead><tbody>${filas}</tbody></table></div>
     <div class="oc-tot"><span>Neto <b>${fm(t.neto)}</b></span><span>IVA ${Math.round(IVA() * 100)} % <b>${fm(t.iva)}</b></span><span>Total <b>${fm(t.total)}</b></span></div>
     ${faltaPrecio(d) ? `<div class="oc-av">Faltan precios pactados en ${faltaPrecio(d)} línea(s). Puedes guardar el borrador así, pero no se puede marcar como enviada hasta completarlos.</div>` : ""}${t.ref ? `<p class="oc-sub">${t.ref} línea(s) sin precio pactado usan el último costo de compra (costo referencial).</p>` : ""}${t.sin ? `<p class="oc-sub">${t.sin} línea(s) sin precio ni costo conocido no suman al total.</p>` : ""}
-    ${crBloqueDetalle(o)}
+    ${crBloqueDetalle(o)}${recepHtml(o)}
     <div class="oc-acc">${e === "borrador" ? hacer("editar", "Editar") + hacer("enviada", "Marcar como enviada") + hacer("eliminar", "Eliminar borrador", "r") : ""}${e === "enviada" ? hacer("editar", "Editar (con motivo)") + hacer("cerrar", "Cerrar con faltante") + hacer("anular", "Anular", "r") : ""}${e === "cerrada" ? hacer("reabrir", "Reabrir") : ""}${hacer("xls-oc", "⬇ Excel")}${hacer("ct-oc", "Contactos del proveedor")}
       ${e === "borrador" || e === "enviada" ? `<button type="button" class="oc-b ${e === "borrador" ? "p" : ""}" data-oc="correo" data-id="${esc(o.id)}"${ocupado ? " disabled" : ""}>${e === "borrador" ? "Enviar por correo" : "Reenviar por correo"}</button>${waDe(d.prov) ? hacer("wa", "WhatsApp") : ""}` : ""}</div>
     ${envEstHtml(o)}${panHtml(o)}<div class="oc-msg" id="ocMsg" role="status"></div></div>
@@ -737,6 +738,81 @@ function crBloqueDetalle(o) {
   const k = (ESTCR[x.estado] || ["bo"])[0], at = atrasoTxt(x);
   return `<div class="oc-cxd"><h4>Cruce con el Mayor</h4><p class="oc-sub"><span class="oc-est ${k}">${esc((ESTCR[x.estado] || [0, x.estado])[1])}</span> Recibidas ${fn(x.recibidas)} de ${fn(x.pedidas)} u (${pc(x.pct)})${at ? " · " + esc(at) : ""}. Datos del Mayor hasta el ${dmy((LEER && LEER.recepAl) || C.al)}.</p>${crDetalleHtml(x, o.id)}<button type="button" class="oc-b" data-oc="cruce">Ver todo el cruce</button></div>`;
 }
+/* ---------- Recepción contada contra lo pedido (mejora media 20-12-2026): SOLO LECTURA de recepcionLeer (script 2026-12-20.2, contrato docs/barras_contrato.md §5).
+   Lo que cuenta la bodega con el lector (menú «Inventario y escáner» → Recepción) se ve aquí contra la orden: cumplimiento, diferencias, «fuera de la orden», quién contó y cuándo.
+   No escribe nada al servidor ni toca la OC. Sin conexión: se muestra el último dato guardado en este equipo y se avisa. ---------- */
+const RECMAX = 40;
+const canonRec = r => ({ id: r.id, oc: r.oc, ocNum: r.ocNum || "", prov: r.prov || "", fecha: r.fecha || "", por: r.por || "", app: r.app || "", v: r.v || 0, mod: r.mod || "", nota: r.nota || "", lineas: Array.isArray(r.lineas) ? r.lineas.map(l => ({ cod: l.cod, nom: l.nom || "", pedido: Number(l.pedido) || 0, contado: Number(l.contado) || 0, diferencia: Number(l.diferencia) || 0, enOc: l.enOc !== false })) : [], resumen: r.resumen || null });
+function recepGuardarCache() { const K = Object.keys(RECS).sort((a, b) => (RECS[b].t || 0) - (RECS[a].t || 0)); K.slice(RECMAX).forEach(k => { delete RECS[k]; }); lsS(LK.rec, RECS); }
+function recepAplicar(rs, completo, id) {   /* completo = lectura de UNA orden (reemplaza); si no, mezcla por id de recepción (nunca pierde lo ya guardado) */
+  const por = {}; rs.forEach(r => { if (r && r.oc) (por[r.oc] = por[r.oc] || []).push(canonRec(r)); });
+  const ids = completo ? [id] : Object.keys(por);
+  ids.forEach(k => { const nuevas = por[k] || [], viejo = RECS[k] ? RECS[k].rec : [];
+    const m = new Map(); if (!completo) viejo.forEach(r => m.set(r.id, r)); nuevas.forEach(r => m.set(r.id, r));
+    RECS[k] = { t: Date.now(), rec: [...m.values()], par: completo ? 0 : 1 }; });
+  recepGuardarCache();
+}
+const recepSoporte = r => r && r.ok === false && /desconocid|no reconoc|unknown|no existe la acci/i.test(String(r.error || ""));
+async function recepTodas() {   /* una lectura de las últimas 60 días: rellena la línea «contado» de la lista */
+  if (RECTODAS && Date.now() - RECTODAS < 60 * 1000) return; RECTODAS = Date.now();
+  const r = await api({ accion: "recepcionLeer" });
+  if (r && r.ok && Array.isArray(r.recepciones)) { recepAplicar(r.recepciones, false); if (UI.vista === "lista") refrescar(); else pintarRec(); }
+}
+async function recepCargar(id, forzar) {
+  const o = OCS()[id]; if (!o || o.pend || o.nuevo || (o.d.estado !== "enviada" && o.d.estado !== "cerrada")) return;
+  const S = RECST[id] || (RECST[id] = {}); if (S.cargando) return; if (!forzar && S.hecho && Date.now() - S.hecho < 15 * 1000) return;
+  S.cargando = true; pintarRec();
+  const r = await api({ accion: "recepcionLeer", oc: id });
+  S.cargando = false; S.hecho = Date.now();
+  if (r && r.ok && Array.isArray(r.recepciones)) { recepAplicar(r.recepciones, true, id); S.red = false; S.err = ""; }
+  else if (r && (r.clave === false || r.permiso === false)) { S.red = false; S.err = r.error || "Sin permiso para ver las recepciones contadas."; }
+  else if (recepSoporte(r)) { S.red = false; S.err = "El script de Google aún no guarda recepciones contadas (se actualiza solo dentro de la hora)."; }
+  else { S.red = true; S.err = (r && r.error) || "Sin conexión."; }
+  pintarRec();
+}
+function pintarRec() { if (UI.vista !== "detalle") return; const e = $("ocRecep"), o = OCS()[UI.id]; if (e && o) e.innerHTML = recepInner(o); }
+const recepCola = id => { const c = lsG("barras-cola", []); return Array.isArray(c) ? c.filter(e => e && e.k === "recep" && e.d && e.d.ocId === id).length : 0; };
+function recepResumen(R) {   /* suma de varias recepciones de la misma orden (cumplimiento = Σ mín(contado, pedido) ÷ Σ pedido) */
+  const m = new Map(); R.forEach(r => r.lineas.forEach(l => { const x = m.get(l.cod) || { cod: l.cod, pedido: l.enOc ? l.pedido : 0, contado: 0, enOc: l.enOc }; x.contado += l.contado; if (l.enOc) { x.pedido = l.pedido; x.enOc = true; } m.set(l.cod, x); }));
+  let ped = 0, ok = 0, falt = 0, sob = 0, fuera = 0; m.forEach(x => { if (x.enOc) { ped += x.pedido; ok += Math.min(x.contado, x.pedido); if (x.contado < x.pedido) falt += x.pedido - x.contado; else sob += x.contado - x.pedido; } else fuera += x.contado; });
+  return { cumpl: ped > 0 ? Math.round(ok / ped * 1000) / 10 : null, falt, sob, fuera };
+}
+function recepLinea(o) { const C = RECS[o.id]; if (!C || !C.rec.length || (o.d.estado !== "enviada" && o.d.estado !== "cerrada")) return ""; const x = recepResumen(C.rec); return x.cumpl == null ? "" : ` · contado en bodega ${pc(x.cumpl)}`; }
+const recCls = c => c == null ? "" : c >= 98 ? "ok" : "pa";
+function recepTabla(R) {
+  const L = R.lineas, mal = L.filter(l => l.diferencia !== 0 || !l.enOc), bien = L.filter(l => l.diferencia === 0 && l.enOc);
+  const fila = l => `<tr><td>${esc(l.nom || nomP(l.cod))}<small>${esc(l.cod)}${l.enOc ? "" : " · fuera de la orden"}</small></td><td class="n">${fn(l.pedido)}</td><td class="n">${fn(l.contado)}</td><td class="n${l.diferencia < 0 ? " oc-mal" : ""}">${l.diferencia > 0 ? "+" : ""}${fn(l.diferencia)}</td></tr>`;
+  const tb = F => `<div class="oc-tw"><table><thead><tr><th>Producto</th><th class="n">Pedido</th><th class="n">Contado</th><th class="n">Diferencia</th></tr></thead><tbody>${F.map(fila).join("")}</tbody></table></div>`;
+  return (mal.length ? tb(mal) : `<p class="oc-sub">Todo lo pedido llegó completo y no hay productos fuera de la orden.</p>`) + (bien.length ? `<details><summary class="oc-sub" style="cursor:pointer">Ver las ${bien.length} línea(s) completas</summary>${tb(bien)}</details>` : "");
+}
+function recepInner(o) {
+  const S = RECST[o.id] || {}, C = RECS[o.id], R = C ? C.rec.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.mod).localeCompare(String(a.mod))) : [];
+  let h = `<h4>Recepción contada en bodega</h4>`;
+  const cola = recepCola(o.id);
+  if (cola) h += `<div class="oc-av" id="ocRecCola" role="status">Este equipo tiene lo contado de esta orden sin enviar al servidor (${cola} envío(s) pendiente(s)). Aparecerá aquí cuando se envíe.</div>`;
+  if (S.err && /permiso|clave|solo gerencia/i.test(S.err)) return h + `<div class="oc-av e" role="alert">${esc(S.err)}</div>`;
+  if (S.err && !S.red) h += `<div class="oc-av e" role="alert">${esc(S.err)}</div>`;
+  if (S.red) h += `<div class="oc-av" id="ocRecRed" role="status">Sin conexión: se muestra el último dato guardado en este equipo${C ? " (leído el " + esc(dmy(iso(C.t)) + " " + new Date(C.t).toTimeString().slice(0, 5)) + ")" : ", pero todavía no hay datos de esta orden"}. Puede haber conteos más nuevos.</div>`;
+  if (S.cargando && !C) return h + `<p class="oc-sub">Leyendo lo contado…</p>`;
+  if (!R.length) { h += S.err && !S.red ? "" : `<p class="oc-sub" id="ocRecVacia">${S.red && !C ? "" : "Todavía nadie ha contado esta orden con el lector (Inventario y escáner → Recepción)."}</p>`; return h + `<div class="oc-acc"><button type="button" class="oc-b" data-oc="rec-act" data-id="${esc(o.id)}"${S.cargando ? " disabled" : ""}>Actualizar</button></div>`; }
+  const T = recepResumen(R);
+  if (R.length > 1) h += `<p class="oc-sub"><span class="oc-est ${recCls(T.cumpl)}">${pc(T.cumpl)}</span> En total (suma de las ${R.length} recepciones): faltan ${fn(T.falt)} u · sobran ${fn(T.sob)} u · fuera de la orden ${fn(T.fuera)} u. Si dos personas contaron lo mismo, las cantidades se suman: revisar.</p>`;
+  R.forEach(r => { const s = r.resumen || {};
+    h += `<details class="oc-cx ${recCls(s.cumplimiento)}" open><summary><div class="oc-r1"><b>${esc(r.por || "—")} · contó el ${esc(dmy(r.fecha))}</b><span class="oc-est ${recCls(s.cumplimiento)}">${pc(s.cumplimiento)} cumplido</span></div>
+      <div class="oc-r2">Actualizado ${esc(dmyh(r.mod))} · ${s.completos != null && s.productos != null ? s.completos + " de " + (s.productos - (s.fuera || 0)) + " línea(s) completas · " : ""}faltan ${fn(s.unidadesFaltantes)} u · sobran ${fn(s.unidadesSobrantes)} u · fuera de la orden ${fn(s.unidadesFuera)} u</div></summary>
+      <div class="oc-cxi">${recepTabla(r)}${r.nota ? `<p class="oc-sub">Nota: ${esc(r.nota)}</p>` : ""}</div></details>`; });
+  h += `<p class="oc-sub">Leído ${C && C.t ? esc(dmy(iso(C.t)) + " " + new Date(C.t).toTimeString().slice(0, 5)) : "—"}${C && C.par ? " (de las últimas 8 semanas; abre la orden para ver todo)" : ""}.</p>`;
+  return h + `<div class="oc-acc"><button type="button" class="oc-b" data-oc="rec-act" data-id="${esc(o.id)}"${S.cargando ? " disabled" : ""}>Actualizar</button><button type="button" class="oc-b" data-oc="xls-rec" data-id="${esc(o.id)}">⬇ Excel de lo contado</button></div>`;
+}
+const recepHtml = o => (o.d.estado === "enviada" || o.d.estado === "cerrada") ? `<div class="oc-cxd" id="ocRecep">${recepInner(o)}</div>` : "";
+function excelRecep(id) {
+  const o = OCS()[id], C = RECS[id]; if (!o || !C || !C.rec.length) { msg("Todavía no hay recepciones contadas para exportar.", true); return; } if (typeof window.hwfXlsx !== "function") { msg("Falta el generador de Excel en esta app.", true); return; }
+  const d = o.d, F = [["HWF · Recepción contada · Orden de compra " + (d.num || "")], ["Proveedor", d.prov], ["Estado de la orden", chip(o).t], []];
+  C.rec.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach(r => { const s = r.resumen || {};
+    F.push(["Contó", r.por, "Fecha", dmy(r.fecha), "Cumplimiento %", s.cumplimiento == null ? "" : s.cumplimiento]); F.push(["Producto", "Código", "Pedido", "Contado", "Diferencia", "En la orden"]);
+    r.lineas.forEach(l => F.push([l.nom || nomP(l.cod), l.cod, l.pedido, l.contado, l.diferencia, l.enOc ? "sí" : "fuera de la orden"])); F.push([]); });
+  try { bajar(window.hwfXlsx(F, "Recepción contada"), "Recepcion_contada_" + sano(d.num || d.prov) + ".xlsx"); msg("Excel generado.", false); } catch (e) { msg("No se pudo generar el Excel.", true); }
+}
 function pintarCr() { const e = $("crCuerpo"); if (e) e.innerHTML = crCuerpo(); }
 function excelCruce() {
   const C = CR(); if (!C) { msg("Todavía no hay cruce para exportar.", true); return; } if (typeof window.hwfXlsx !== "function") { msg("Falta el generador de Excel en esta app.", true); return; }
@@ -788,7 +864,7 @@ function excelLista() {
 }
 function msg(t, err) { const m = $("ocMsg"); if (m) { m.textContent = t; m.className = "oc-msg" + (err ? " e" : ""); } else { ST.aviso = t; const e = $("ocEst"); if (e) e.textContent = t; } }
 /* ================= acciones ================= */
-function ver(id) { UI.vista = "detalle"; UI.id = id; PAN = null; ED = null; render(); try { window.scrollTo(0, 0); } catch (e) {} }
+function ver(id) { UI.vista = "detalle"; UI.id = id; PAN = null; ED = null; render(); try { window.scrollTo(0, 0); } catch (e) {} recepCargar(id); }
 function panOk() {
   const o = OCS()[UI.id]; if (!o || !PAN) return;
   if (!POR()) { msg("Primero escribe tu nombre (arriba).", true); ST.sinNombre = true; render(); return; }
@@ -841,6 +917,7 @@ function clic(e) {
   else if (a === "correo") pedirCorreo(id || UI.id); else if (a === "env-ok") confirmarCorreo(); else if (a === "wa") abrirWa(id || UI.id);
   else if (a === "pan-ok") panOk(); else if (a === "pan-no") { PAN = null; render(); }
   else if (a === "xls-oc") excelOc(id || UI.id); else if (a === "xls-lista") excelLista();
+  else if (a === "rec-act") recepCargar(id || UI.id, true); else if (a === "xls-rec") excelRecep(id || UI.id);
   else if (a === "por") { const v = ($("ocPor") || {}).value ? $("ocPor").value.trim() : ""; if (!v) return; lsS(LK.por, v.slice(0, 60)); ST.sinNombre = false; render(); if (COLA.length) enviar(); }
   else if (a === "oke") { ST.errGuardar = []; render(); }
   else if (a === "env-oke") { delete ENVR[id]; render(); }
@@ -881,4 +958,5 @@ function montar() { if (MONTADO) return; MONTADO = true; document.addEventListen
   window.addEventListener("online", () => { if (COLA.length) programar(500); if (ENV.length) envProgramar(500); });
   document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "ocPor") { e.preventDefault(); const b = document.querySelector('#ocApp [data-oc="por"]'); if (b) b.click(); } }); }
 window.hwfOc = { pintar, pintarProv, cargar, abrirCt, validarCt, FICHAS, leer, enviar, despachar, textoWa, excelOc, excelLista, totales, estado: { get ENV() { return ENV; }, get ENVR() { return ENVR; }, get COLA() { return COLA; }, get CONFL() { return CONFL; }, get LEER() { return LEER; }, get DAT() { return DAT; }, ST, UI, get ED() { return ED; } } };
+window.hwfOc.recepCargar = recepCargar; window.hwfOc.recepTodas = recepTodas; window.hwfOc.recepResumen = recepResumen;   /* mejora 20-12-2026 (lectura de recepciones contadas) */
 })();
