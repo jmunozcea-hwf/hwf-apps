@@ -350,25 +350,45 @@ function invFilas(b) { const D = DATA(), dm = demanda(D), P = PI(), L = [];
   bods.forEach(bo => (D.bodegas[bo] || []).forEach(([cod, nom, s]) => { const q = qMes(dm, cod, bo), cu = cuDe(D, dm, cod), st = Math.max(0, Number(s) || 0);
     L.push({ bo, cod, nombre: (P[cod] && P[cod].nombre) || nom, prov: (P[cod] && P[cod].prov) || "", stock: st, q, dias: q > 0 ? st / (q / 30) : Infinity, cu, valor: st * cu }); }));
   return L; }
-let invB = null, invF = "todos", invQ = "";
+let invB = null, invF = "todos", invQ = "", invG = "";
+/* patch_grupos (21-12-2026): filtro «Grupo» y total del grupo (stock, venta/mes, venta 4 meses, valor) */
+function grFilt(L) { if (!invG) return L; const s = window.hwfGr.cods(invG); return L.filter(x => s.has(String(x.cod))); }
+function ven4(dm, cod, b) { const x = dm[cod]; if (!x) return 0; const s = a => (a || []).reduce((t, v) => t + (Number(v) || 0), 0); return esTiendaB(b) ? s(x.t) : esDistB(b) ? s(x.d) : s(x.d) + s(x.t); }
+function grInvSel() { const L = window.hwfGr.lista(); if (!L.length) return "";
+  return `<label style="display:block;margin:6px 0">Grupo <select id="invG"><option value="">Todos los grupos</option>${L.map(g => `<option value="${esc(g.id)}"${invG === g.id ? " selected" : ""}>${esc(g.nombre)}</option>` + (g.subgrupos || []).map(s => `<option value="${esc(g.id + "/" + s.id)}"${invG === g.id + "/" + s.id ? " selected" : ""}>${esc(g.nombre)} › ${esc(s.nombre)}</option>`).join("")).join("")}</select></label>`; }
+function grInvCard(b) { const GL = window.hwfGr.lista(); if (!GL.length) return "";
+  const D = DATA(), dm = demanda(D), all = invFilas(b), P = PI(), sel = invG ? invG.split("/")[0] : "";
+  const A = c => { const rs = all.filter(x => String(x.cod) === c); return { st: rs.reduce((t, x) => t + x.stock, 0), q: qMes(dm, c, b), q4: ven4(dm, c, b), v: rs.reduce((t, x) => t + x.valor, 0), n: (rs[0] && rs[0].nombre) || (P[c] && P[c].nombre) || "Código " + c }; };
+  const suma = cs => cs.reduce((t, c) => { const a = A(c); return { st: t.st + a.st, q: t.q + a.q, q4: t.q4 + a.q4, v: t.v + a.v }; }, { st: 0, q: 0, q4: 0, v: 0 });
+  const fila = (cl, n, sm, a, pre) => `<tr class="${cl}"><td>${pre || ""}${esc(n)}${sm ? `<small>${esc(sm)}</small>` : ""}</td><td><b>${nf(a.st)}</b></td><td>${a.q ? nf(a.q, a.q < 10 ? 1 : 0) : "—"}</td><td>${nf(a.q4)}</td><td>${mm(a.v)}</td></tr>`;
+  return GL.filter(g => !sel || g.id === sel).map(g => { const uq = a => [...new Set((a || []).map(String))], cg = uq(g.codigos), subs = g.subgrupos || [], enSub = new Set(), R = [];
+    const ord = cs => cs.slice().sort((a, b) => A(b).q4 - A(a).q4), prod = c => { const a = A(c); R.push(fila("lg-p", a.n, c, a, "· ")); };
+    R.push(fila("lg-t", "Total grupo: " + g.nombre, cg.length + " productos", suma(cg)));
+    subs.forEach(s => { const cs = uq(s.codigos); cs.forEach(c => enSub.add(c)); R.push(fila("lg-s", s.nombre, cs.length + " productos", suma(cs))); ord(cs).forEach(prod); });
+    const resto = cg.filter(c => !enSub.has(c)); if (resto.length) { if (subs.length) R.push(fila("lg-s", "Otros del grupo", resto.length + " productos", suma(resto))); ord(resto).forEach(prod); }
+    return `<div class="card"><h2>Total grupo: ${esc(g.nombre)} <small>${b === "__todas" ? "todas las bodegas" : esc(b)}</small></h2><div class="tw"><table class="t"><thead><tr><th>Producto</th><th>Stock</th><th>Venta/mes</th><th>Venta 4 meses (u)</th><th>Valor</th></tr></thead><tbody>${R.join("")}</tbody></table></div>
+      <p class="nota">Stock y venta de la bodega elegida; «Venta 4 meses» suma los 4 meses cerrados del paquete. El total cuenta cada producto una vez.</p></div>`; }).join(""); }
 function pintarInv() { const D = DATA(), bods = Object.keys(D.bodegas || {}); if (!invB || (invB !== "__todas" && !bods.includes(invB))) invB = bods.find(esDistB) || bods[0] || "__todas";
-  let L = invFilas(invB); const val = L.reduce((t, x) => t + x.valor, 0), sin = L.filter(x => x.stock <= 0 && x.q > 0), baj = L.filter(x => x.stock > 0 && x.q > 0 && x.dias < 7), quieto = L.filter(x => x.stock > 0 && !(x.q > 0));
+  let L = grFilt(invFilas(invB)); const val = L.reduce((t, x) => t + x.valor, 0), sin = L.filter(x => x.stock <= 0 && x.q > 0), baj = L.filter(x => x.stock > 0 && x.q > 0 && x.dias < 7), quieto = L.filter(x => x.stock > 0 && !(x.q > 0));
   const qn = norm(invQ); if (invF === "sin") L = sin; else if (invF === "bajo") L = baj; else if (invF === "quieto") L = quieto;
   if (qn) L = L.filter(x => norm(x.nombre + " " + x.cod + " " + x.prov).includes(qn));
   L.sort((a, b) => (a.dias - b.dias) || b.q - a.q);
   const pill = x => !(x.q > 0) ? '<span class="pill p-n">sin venta</span>' : x.stock <= 0 ? '<span class="pill p-bad">sin stock</span>' : `<span class="pill ${x.dias < 7 ? "p-bad" : x.dias < 15 ? "p-wa" : "p-ok"}">${nf(x.dias)} días</span>`;
   $("s-inv").innerHTML = `<div class="card"><h2>Inventario por bodega <small>stock ${esc(D.stockFecha || "")}</small></h2>
     <div class="chips" id="invB">${bods.map(b => `<button type="button" data-b="${esc(b)}" aria-pressed="${invB === b}">${esc(b)}</button>`).join("")}${bods.length > 1 ? `<button type="button" data-b="__todas" aria-pressed="${invB === "__todas"}">Todas</button>` : ""}</div>
-    <div class="kp"><div class="k"><span>Inventario a costo</span><b>${mm(val)}</b><small>${invFilas(invB).filter(x => x.stock > 0).length} productos con stock</small></div>
+    <div class="kp"><div class="k"><span>Inventario a costo</span><b>${mm(val)}</b><small>${grFilt(invFilas(invB)).filter(x => x.stock > 0).length} productos con stock</small></div>
       <div class="k"><span>Sin stock y con venta</span><b class="bad">${sin.length}</b><small>quiebres</small></div><div class="k"><span>Bajo 7 días</span><b class="wa">${baj.length}</b><small>por agotarse</small></div>
       <div class="k"><span>Stock sin venta</span><b>${quieto.length}</b><small>${mm(quieto.reduce((t, x) => t + x.valor, 0))} inmovilizado</small></div></div>
     <div class="chips" id="invF">${[["todos","Todos"],["sin","Sin stock"],["bajo","Bajo 7 días"],["quieto","Sin venta"]].map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${invF === k}">${t}</button>`).join("")}</div>
+    ${grInvSel()}
     <input id="invQ" type="search" placeholder="Buscar producto, código o proveedor" value="${esc(invQ)}" style="width:100%">
     <p class="nota">Días de stock = stock ÷ venta diaria de esa bodega (promedio de ${D.meses ? D.meses.slice(0, 3).map(m => MC[m % 100 - 1]).join(", ") : "3 meses"}; distribuidora y tienda por separado). Valor a costo unitario de la venta.</p></div>
+  ${grInvCard(invB)}
   <div class="card"><div class="tw"><table class="t"><thead><tr><th>Producto</th>${invB === "__todas" ? "<th>Bodega</th>" : ""}<th>Stock</th><th>Venta/mes</th><th>Días</th><th>Valor</th></tr></thead><tbody>
     ${L.slice(0, 400).map(x => `<tr><td><div class="st-f">${hwfFotoHtml(x.cod, true, "", "st-th")}<div style="min-width:0">${esc(x.nombre)}<small>${esc(x.cod)} · ${esc(x.prov)}</small></div></div></td>${invB === "__todas" ? `<td>${esc(x.bo)}</td>` : ""}<td class="${x.stock <= 0 ? "bad" : ""}"><b>${nf(x.stock)}</b></td><td>${x.q ? nf(x.q, x.q < 10 ? 1 : 0) : "—"}</td><td>${pill(x)}</td><td>${mm(x.valor)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Sin productos con ese filtro.</td></tr>'}</tbody></table></div></div>`;
   $("invB").onclick = e => { const b = e.target.closest("[data-b]"); if (b) { invB = b.dataset.b; pintarInv(); } };
   $("invF").onclick = e => { const b = e.target.closest("[data-f]"); if (b) { invF = b.dataset.f; pintarInv(); } };
+  if ($("invG")) $("invG").onchange = () => { invG = $("invG").value; pintarInv(); };
   $("invQ").oninput = () => { invQ = $("invQ").value; clearTimeout(pintarInv.t); pintarInv.t = setTimeout(() => { pintarInv(); const i = $("invQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }; }
 
 /* ===== abastecimiento ===== */
@@ -694,7 +714,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261220101524", HWF_APP = "logistica";
+const HWF_VER = "20261221145132", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -903,6 +923,42 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
   window.hwfNoticias = calcular;
 })();
 </script>
+<script id="gruposJs">/* patch_grupos: lista de grupos de productos (script 2026-12-21.2) */
+(function () {
+  if (window.hwfGr) return;
+  var KEY = "hwf-grupos", G = null, memo = {}, fn = [];
+  function limpia(g) { if (!Array.isArray(g)) return [];
+    return g.filter(function (x) { return x && typeof x === "object" && x.id && Array.isArray(x.codigos); }).map(function (x) {
+      return { id: String(x.id), nombre: String(x.nombre || x.id), codigos: x.codigos.map(String),
+        subgrupos: (Array.isArray(x.subgrupos) ? x.subgrupos : []).filter(function (s) { return s && s.id && Array.isArray(s.codigos); }).map(function (s) { return { id: String(s.id), nombre: String(s.nombre || s.id), codigos: s.codigos.map(String) }; }) }; }); }
+  function leer() { var g = [];
+    try { g = limpia(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) {}
+    if (!g.length) { try { for (var i = 0; i < localStorage.length && !g.length; i++) { var k = localStorage.key(i);   /* respaldo: paquete guardado con `grupos` */
+        if (!/^hwf-dv-|^hwf-log:datos$/.test(k)) continue; var o = JSON.parse(localStorage.getItem(k) || "null"); g = limpia((o && o.d && o.d.grupos) || (o && o.grupos)); } } catch (e) {} }
+    return g; }
+  function set(g) { g = limpia(g); var s = JSON.stringify(g); if (G && s === JSON.stringify(G)) return; G = g; memo = {};
+    try { localStorage.setItem(KEY, s); } catch (e) {} fn.forEach(function (f) { try { f(); } catch (e) {} }); }
+  function hallar(sel) { var p = String(sel || "").split("/"), L = window.hwfGr.lista(), g = L.filter(function (x) { return x.id === p[0]; })[0]; if (!g) return null;
+    if (p.length < 2) return { g: g, s: null, nombre: g.nombre, codigos: g.codigos }; var s = g.subgrupos.filter(function (x) { return x.id === p[1]; })[0]; return s ? { g: g, s: s, nombre: g.nombre + " › " + s.nombre, codigos: s.codigos } : null; }
+  window.hwfGr = {
+    lista: function () { if (G == null) G = leer(); return G; },
+    on: function (f) { fn.push(f); },
+    set: set,
+    /* «grupo» o «grupo/subgrupo» → Set de códigos (vacío si no existe) */
+    cods: function (sel) { if (!sel) return new Set(); if (!memo[sel]) { var h = hallar(sel); memo[sel] = new Set(h ? h.codigos : []); } return memo[sel]; },
+    etiqueta: function (sel) { var h = hallar(sel); return h ? h.nombre : ""; }
+  };
+  /* toda respuesta de «datos» trae `grupos` (también «igual»): se guarda para usarla sin conexión */
+  try { var F0 = window.fetch; if (F0 && !F0.__hwfGr) { var W = function (u, o) { var p = F0.apply(this, arguments);
+      try { if (o && typeof o.body === "string" && /"accion"\s*:\s*"datos"/.test(o.body)) p.then(function (r) { return r.clone().text(); }).then(function (t) { var j = JSON.parse(t); if (j && j.ok) { var g = j.grupos || (j.paquete && j.paquete.grupos); if (Array.isArray(g)) set(g); } }).catch(function () {}); } catch (e) {}
+      return p; }; W.__hwfGr = 1; window.fetch = W; } } catch (e) {}
+})();
+</script>
+<style>/* patch_grupos */
+.bi-gs td{font-weight:700;background:var(--sunk,#EEF2F5)}.bi-gc td{color:var(--muted,#5B6874);font-size:.92em}.bi-gp td:first-child{padding-left:16px}
+@media(max-width:699px){#biBox .bi-t .bi-gp td:first-child{padding-left:4px}}
+</style>
+<style>/* patch_grupos (logística) */.lg-t td{font-weight:800}.lg-s td{font-weight:700;background:var(--sunk,#EEF2F5)}</style>
 <style>/* patch_bi */
 .bi-seg{display:flex;gap:6px;margin:0 0 12px;background:var(--sunk,#EEF2F5);padding:4px;border-radius:12px}
 .bi-seg button{flex:1;border:0;background:transparent;padding:9px 8px;border-radius:9px;font:inherit;font-weight:700;color:var(--muted,#5B6874);cursor:pointer}
@@ -1024,7 +1080,7 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
   /* formato (tamaño del envase) desde el nombre: «Agility Adulto 20 Kg» → «20 Kg» */
   const fmtDe = n => { const m = /(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|grs?|gramos|g|ml|cc|lts?|litros?|l|caps?|unid(?:ades)?|un|u)\b/i.exec(String(n || "")); if (!m) return "Sin formato";
     const u = m[2].toLowerCase(), U = /^k/.test(u) ? "Kg" : /^g/.test(u) ? "g" : /^(ml|cc)/.test(u) ? "ml" : /^l/.test(u) ? "L" : /^c/.test(u) ? "caps" : "un"; return m[1].replace(".", ",") + " " + U; };
-  const nivel = () => (E.marca || E.prod) ? "producto" : "marca";
+  const nivel = () => (E.marca || E.prod || E.grupo) ? "producto" : "marca";   /* patch_grupos: con un grupo se listan sus productos */
   /* canal: "" total · "d" distribuidora · "t" tienda. Ventas por vendedor (Tienda Hellywoof); compras por bodega de ingreso,
      y en distribuidora/tienda se suman los traspasos netos entre bodegas (así las dos partes suman el total comprado) */
   const CAN = { "": "total (distribuidora + tienda)", d: "distribuidora", t: "tienda" };
@@ -1033,7 +1089,7 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
   const dmy = s => String(s).slice(8, 10) + "-" + String(s).slice(5, 7), rgTxt = () => { const n = doy(E.d2) - doy(E.d1) + 1; return dmy(E.d1) + " a " + dmy(E.d2) + " · " + n + (n === 1 ? " día" : " días") + (n > 62 ? " (gráfico por mes)" : " (gráfico por día)"); };
   const vVend = (r, B) => !(E.canal === "d" && E.vend) || (B.vend || [])[r[7]] === E.vend;   /* BI por vendedor en distribuidora (16-11-2026) */
   const compra = r => !E.canal ? [r[2] || 0, r[3] || 0] : r.length < 5 ? null : (E.canal === "t") === !!r[4] ? [(r[2] || 0) + (r[5] || 0), (r[3] || 0) + (r[6] || 0)] : [0, 0];
-  const pasa = i => (!E.prov || i.pv === E.prov) && (!E.marca || i.ma === E.marca) && (!E.fmt || i.ft === E.fmt) && (!E.prod || i.cod === E.prod);
+  const pasa = i => (!E.prov || i.pv === E.prov) && (!E.marca || i.ma === E.marca) && (!E.fmt || i.ft === E.fmt) && (!E.prod || i.cod === E.prod) && (!E.grupo || window.hwfGr.cods(E.grupo).has(String(i.cod)));   /* patch_grupos */
   const fmtOrd = (a, b) => { const k = x => { const m = /^([\d,]+) (\S+)/.exec(x); return m ? [["Kg", "g", "L", "ml", "caps", "un"].indexOf(m[2]), parseFloat(m[1].replace(",", "."))] : [9, 0]; }, A = k(a), B_ = k(b); return A[0] - B_[0] || A[1] - B_[1]; };
   const fm = n => { const a = Math.abs(n); return (n < 0 ? "−" : "") + "$" + (a >= 1e6 ? (a / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : a >= 1e4 ? Math.round(a / 1e3).toLocaleString("es-CL") + " mil" : Math.round(a).toLocaleString("es-CL")); };
   const fu = n => (n < 0 ? "−" : "") + Math.round(Math.abs(n)).toLocaleString("es-CL");
@@ -1052,13 +1108,14 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
       for (let d = new Date(a); d <= b && DIA.length < 400; d.setDate(d.getDate() + 1)) { DIX[(d.getMonth() + 1) * 100 + d.getDate()] = DIA.length; DIA.push([d.getMonth() + 1, d.getDate()]); } }
     const diario = DD && DIA.length <= 62, ix = (m, d) => diario ? (DIX[m * 100 + (d || 1)] != null ? DIX[m * 100 + (d || 1)] : 0) : m - 1, vend = {};
     const z = () => ({ vq: 0, vv: 0, vc: 0, cq: 0, cv: 0 }), mes = (diario ? DIA : MES).map(z), prov = {}, prod = {}, provs = new Set(), marcas = new Set(), fmts = new Set(), prods = {}, nv = nivel();
-    const suma = (i, m, f) => { provs.add(i.pv); if (!E.prov || i.pv === E.prov) { marcas.add(i.ma); if (!E.marca || i.ma === E.marca) { fmts.add(i.ft); if (!E.fmt || i.ft === E.fmt) prods[i.cod] = i.n; } }
+    const suma = (i, m, f) => { if (E.grupo && !window.hwfGr.cods(E.grupo).has(String(i.cod))) return; provs.add(i.pv); if (!E.prov || i.pv === E.prov) { marcas.add(i.ma); if (!E.marca || i.ma === E.marca) { fmts.add(i.ft); if (!E.fmt || i.ft === E.fmt) prods[i.cod] = i.n; } }
       if (!pasa(i)) return; f(mes[m]); const gk = nv === "proveedor" ? i.pv : nv === "marca" ? i.ma : i.cod;
       f(prov[gk] = prov[gk] || Object.assign(z(), nv === "producto" ? { n: i.n, cod: i.cod, x: i.ma + " · " + i.ft } : { n: gk })); f(prod[i.cod] = prod[i.cod] || Object.assign(z(), { n: i.n, cod: i.cod, x: i.ma, ft: i.ft, pv: i.pv })); };
-    const tv = (B.vend || []).indexOf("Tienda Hellywoof"); let sinBod = false;
+    const tv = (B.vend || []).indexOf("Tienda Hellywoof"); let sinBod = false; const GR = grInit();
     (B.rows || []).forEach(r => { if ((r[8] || B.anio) !== E.anio || r[2] < M1() || r[2] > M2() || !vCanal(r, tv)) return; if (DD && (r[2] * 100 + (r[3] || 1) < DK(E.d1) || r[2] * 100 + (r[3] || 1) > DK(E.d2))) return; const i = X.info[r[1]]; if (!i) return;
       if (E.canal === "d" && pasa(i)) { const vn = (B.vend || [])[r[7]] || "?", o = vend[vn] = vend[vn] || z(); o.vq += r[4] || 0; o.vv += r[5] || 0; o.vc += (r[4] || 0) * (r[6] || 0); }
       if (!vVend(r, B)) return;
+      if (GR.todos.has(i.cod)) { const p = GR.P[i.cod] = GR.P[i.cod] || { d: grZ(), t: grZ() }, o = r[7] === tv ? p.t : p.d; o.vq += r[4] || 0; o.vv += r[5] || 0; o.vc += (r[4] || 0) * (r[6] || 0); }   /* patch_grupos */
       suma(i, ix(r[2], r[3]), o => { o.vq += r[4] || 0; o.vv += r[5] || 0; o.vc += (r[4] || 0) * (r[6] || 0); }); });
     let hayC = false;
     if (X.C) X.C.rows.forEach(r => { if (Math.floor(r[1] / 100) !== E.anio || r[1] % 100 < M1() || r[1] % 100 > M2()) return; const cc = compra(r); if (!cc) { sinBod = true; return; } hayC = true; const k = X.porCod[String(r[0])], i = k != null ? X.info[k] : (X.extra[r[0]] = X.extra[r[0]] || { n: (X.C.nom || {})[r[0]] || "Código " + r[0], cod: String(r[0]), pv: "Sin proveedor", ma: "Sin marca", ft: fmtDe((X.C.nom || {})[r[0]]) });
@@ -1072,7 +1129,7 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
     const tot = mes.reduce((t, o) => { Object.keys(t).forEach(k => t[k] += o[k]); return t; }, z());
     let ult = diario ? mes.length - 1 : M2() - 1; if (!diario) while (ult > M1() - 1 && !(mes[ult].vv || mes[ult].cv || mes[ult].vq || mes[ult].cq)) ult--; const ini = diario ? 0 : M1() - 1;
     const lab = diario ? DIA.map(x => x[1] + " " + MES[x[0] - 1]) : MES.slice(ini);
-    return { X, B, AN, hayC, sinBod, diario, vend: Object.entries(vend).map(([n, o]) => Object.assign({ n }, o)), mes: mes.slice(ini, ult + 1), lab, tot, ult: ult - ini, prov: Object.values(prov), prod: Object.values(prod), provs: [...provs].sort((a, b) => a.localeCompare(b, "es")), marcas: [...marcas].sort((a, b) => a.localeCompare(b, "es")), fmts: [...fmts].sort(fmtOrd), prods: Object.keys(prods).map(c => [c, prods[c]]).sort((a, b) => a[1].localeCompare(b[1], "es")), nv }; }
+    return { X, B, AN, hayC, sinBod, diario, vend: Object.entries(vend).map(([n, o]) => Object.assign({ n }, o)), mes: mes.slice(ini, ult + 1), lab, tot, ult: ult - ini, prov: Object.values(prov), prod: Object.values(prod), provs: [...provs].sort((a, b) => a.localeCompare(b, "es")), marcas: [...marcas].sort((a, b) => a.localeCompare(b, "es")), fmts: [...fmts].sort(fmtOrd), prods: Object.keys(prods).map(c => [c, prods[c]]).sort((a, b) => a[1].localeCompare(b[1], "es")), nv, GR }; }
   function grafico(R) { const W = 640, H = 250, L = 44, Rr = 8, T = 12, Bm = 26, n = R.ult + 1, v = o => E.u === "$" ? o.vv : o.vq, c = o => E.u === "$" ? (RC ? 0 : o.cv) : o.cq, verC = R.hayC && !(RC && E.u === "$") && E.un !== "v", verK = E.u === "$" && !RC && E.un !== "l";
     const mx = Math.max(1, ...R.mes.slice(0, n).map(o => Math.max(v(o), c(o), verK ? o.vc : 0))), esc_ = E.u === "$" ? 1e6 : 1, paso = (() => { const p = Math.pow(10, Math.floor(Math.log10(mx / esc_ || 1))), q = mx / esc_ / p; return (q > 5 ? 2 : q > 2 ? 1 : 0.5) * p * esc_; })();
     const top = Math.ceil(mx / paso) * paso, y = x => T + (H - T - Bm) * (1 - x / top), g = (W - L - Rr) / n; let s = "";
@@ -1092,13 +1149,14 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
     const ord = l => l.slice().sort((a, b) => (P ? b.vv - a.vv || b.cv - a.cv : b.vq - a.vq || b.cq - a.cq));
     const filaG = (o, clic) => { const vv = P ? o.vv : o.vq, cc = PC ? o.cv : o.cq, rr = PC ? o.vc : o.vq, st = o.cod != null ? HOST.stock(o.cod) : null;
       return `<tr${clic ? ` data-bp="${esc(o.cod != null ? o.cod : o.n)}"` : ""}><td>${esc(o.n)}${o.cod != null ? `<small>${esc(o.cod)}${o.x ? " · " + esc(o.x) : ""}${st != null ? " · stock " + fu(st) : ""}</small>` : ""}</td><td>${F(vv)}</td><td class="bi-l">${hay ? Fc(cc) : "—"}</td><td class="bi-l ${dcl(cc - rr)}">${hay ? Fc(cc - rr) : "—"}</td><td class="bi-v">${v ? Math.round(vv / v * 100) + "%" : "—"}</td></tr>`; };
-    const G = ord(R.prov).filter(o => o.vq || o.cq || o.vv || o.cv), NV = R.nv, hayF = !!(E.prov || E.marca || E.fmt || E.prod), filt = [E.prov, E.marca, E.fmt, E.prod ? (R.prods.find(x => x[0] === E.prod) || [])[1] : ""].filter(Boolean).join(" · ");
+    const G = ord(R.prov).filter(o => o.vq || o.cq || o.vv || o.cv), NV = R.nv, hayF = !!(E.prov || E.marca || E.fmt || E.prod || E.grupo), filt = [E.grupo ? window.hwfGr.etiqueta(E.grupo) : "", E.prov, E.marca, E.fmt, E.prod ? (R.prods.find(x => x[0] === E.prod) || [])[1] : ""].filter(Boolean).join(" · ");
     return `<div class="card"><h2>BI ${E.un === "v" ? "Ventas" : "Logística"} <span class="muted">${({ "": "Total", d: "Distribuidora", t: "Tienda" })[E.canal]} · ${perTxt()}</span></h2>
       <div class="bi-fil">${HOST.t === "ventas" || HOST.t === "log" ? "" : `<label class="bi-full">Negocio<span class="bi-u" id="biCanal">${[["", "Total"], ["d", "Distribuidora"], ["t", "Tienda"]].map(([k, t]) => `<button type="button" data-c="${k}" aria-pressed="${E.canal === k}">${t}</button>`).join("")}</span></label>`}
         <label>Ver en<span class="bi-u" id="biU"><button type="button" data-u="$" aria-pressed="${P}">Pesos $</button><button type="button" data-u="u" aria-pressed="${!P}">Unidades</button></span></label>
         <label>Marca<select id="biMarca"><option value="">Todas las marcas</option>${R.marcas.map(p => `<option${p === E.marca ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
         <label>Formato<select id="biFmt"><option value="">Todos los formatos</option>${R.fmts.map(p => `<option${p === E.fmt ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
         <label class="bi-full">Producto<select id="biProd"><option value="">Todos los productos (${R.prods.length})</option>${R.prods.map(([c, n]) => `<option value="${esc(c)}"${c === E.prod ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+        ${grSel()}
         ${hayF ? '<button type="button" class="btn" id="biLimpia">Quitar filtros</button>' : ""}
         ${E.canal === "d" && E.un === "v" ? `<label class="bi-full">Vendedor<select id="biVend"><option value="">Todos los vendedores</option>${[...new Set((R.B.vend || []).filter(v => v && !/tienda|hellywoof/i.test(v)))].sort((a, b) => a.localeCompare(b, "es")).map(v => `<option${v === E.vend ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : ""}
         <label class="bi-full">Período<span class="bi-u" id="biPer">${[["a", "Año"], ["t", "Trimestre"], ["m", "Mes"], ["p", "Elegir meses"], ["d", "Días"]].map(([k, t]) => `<button type="button" data-p="${k}" aria-pressed="${perModo() === k}">${t}</button>`).join("")}</span></label>
@@ -1126,6 +1184,7 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
     ${E.un === "v" && E.canal === "d" && !E.vend && R.vend.length > 1 ? (() => { const L = R.vend.filter(o => o.vv || o.vq).sort((a, b) => P ? b.vv - a.vv : b.vq - a.vq), tv = L.reduce((s, o) => s + (P ? o.vv : o.vq), 0);
       return `<div class="card"><h2>Por vendedor <span class="muted">distribuidora · toca un vendedor para filtrar</span></h2><div class="tbl" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>Vendedor</th><th>Ventas</th><th>% venta</th><th>Unidades</th>${PC ? "<th>Margen</th>" : ""}</tr></thead><tbody>
         ${L.map(o => `<tr data-bv="${esc(o.n)}" style="cursor:pointer"><td>${esc(o.n)}</td><td>${F(P ? o.vv : o.vq)}</td><td>${tv ? Math.round((P ? o.vv : o.vq) / tv * 100) + "%" : "—"}</td><td>${fu(o.vq)}</td>${PC ? `<td>${o.vv ? Math.round((1 - o.vc / o.vv) * 100) + "%" : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></div>`; })() : ""}
+    ${grCards(R, PC)}
     <div class="card"><h2>Por ${NV} <span class="muted">${hayF ? esc(filt) + " · " : ""}${NV === "producto" ? G.length + " productos" : "toca una fila para entrar"}</span></h2>
       <div class="tbl bi-tmw" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>${NV[0].toUpperCase() + NV.slice(1)}</th><th>Ventas</th><th class="bi-l">Compras${RC && P ? " (u)" : ""}</th><th class="bi-l">Compras − ${PC ? "costo" : "ventas"}${RC && P ? " (u)" : ""}</th><th class="bi-v">% venta</th></tr></thead><tbody>
         ${G.slice(0, 200).map(o => filaG(o, !E.prod)).join("") || '<tr><td colspan="5" class="muted">Sin movimientos.</td></tr>'}</tbody></table></div>
@@ -1135,6 +1194,41 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
             <span class="bi-mb"><i style="width:${Math.max(vv > 0 ? 3 : 0, Math.round(vv / mx * 100))}%"></i></span><em>${v ? Math.round(vv / v * 100) + "% de la venta" : ""}${hay ? `<span class="bi-l"> · compras ${Fc(cc)}</span>` : ""}</em>${clic ? '<span class="bi-go" aria-hidden="true">›</span>' : ""}</div>`; }).join("") || '<p class="muted">Sin movimientos.</p>'}</div>`; })()}
       ${hayF ? '<button type="button" class="btn" id="biTodos" style="margin-top:10px">‹ Volver un nivel</button>' : ""}
       <p class="bi-nota">Ventas: facturas − notas de crédito, neto sin IVA (${CAN[E.canal]}).${E.canal ? " En «" + CAN[E.canal] + "» las compras son las ingresadas a su bodega más los traspasos netos recibidos de la otra bodega (la distribuidora los entrega, la tienda los recibe): distribuidora + tienda = total comprado." : ""} Compras: ingresos de mercadería («Parte de entrada») del Mayor Auxiliar de inventario${R.X.C ? ", informe del " + esc(String(R.X.C.fecha || "")) : ""}, ${RC ? "aquí en unidades" : "a costo sin IVA"}; no incluye devoluciones de clientes ni traspasos entre bodegas.${R.X.C ? (hay ? "" : " <b>No hay compras de " + E.anio + " en el informe</b>: para verlas, sube a META un Mayor Auxiliar que incluya ese año.") : " <b>Las compras aparecerán con la próxima actualización de datos</b> (necesita el informe Mayor Auxiliar en la carpeta META)."} Marca = categoría Defontana del producto; formato = tamaño del envase tomado del nombre. Rojo = se compró más de lo que salió; verde = menos.</p></div>`; }
+  /* patch_grupos (21-12-2026): grupos de productos. Lista: window.hwfGr (script 2026-12-21.2). Suma de BASE.rows con los mismos filtros del BI. */
+  function grInit() { const L = window.hwfGr.lista(); if (E.grupo && !window.hwfGr.cods(E.grupo).size) E.grupo = ""; const todos = new Set(); L.forEach(g => g.codigos.forEach(c => todos.add(String(c)))); return { L, todos, P: {} }; }
+  const grZ = () => ({ vq: 0, vv: 0, vc: 0 });
+  function grSuma(R, cods) { const d = grZ(), t = grZ(); cods.forEach(c => { const p = R.GR.P[c]; if (p) ["vq", "vv", "vc"].forEach(k => { d[k] += p.d[k]; t[k] += p.t[k]; }); }); return { d, t, a: { vq: d.vq + t.vq, vv: d.vv + t.vv, vc: d.vc + t.vc } }; }
+  function grStock(cods) { let s = 0, h = false; cods.forEach(c => { const x = HOST.stock(c); if (x != null && x !== "" && isFinite(Number(x))) { s += Number(x); h = true; } }); return h ? s : null; }
+  function grDatos(R, g) { const uq = a => [...new Set((a || []).map(String))], cg = uq(g.codigos), F = [], S = c => grSuma(R, c);
+    const nom = c => { const k = R.X.porCod[c]; return k != null ? R.X.info[k].n : "Código " + c; };
+    const prod = (c, sub) => F.push({ k: "prod", n: nom(c), cod: c, sub: sub || "", S: S([c]).a, st: grStock([c]) });
+    const ordena = cs => cs.slice().sort((a, b) => S([b]).a.vv - S([a]).a.vv || S([b]).a.vq - S([a]).a.vq);
+    const tot = S(cg); F.push({ k: "tot", n: "Total grupo: " + g.nombre, n2: cg.length + " productos", S: tot.a, st: grStock(cg) });
+    if (!E.canal) { F.push({ k: "can", n: "Distribuidora", S: tot.d }); F.push({ k: "can", n: "Tienda", S: tot.t }); }
+    const subs = g.subgrupos || [], enSub = new Set();
+    subs.forEach(s => { const cs = uq(s.codigos); cs.forEach(c => enSub.add(c)); F.push({ k: "sub", n: s.nombre, n2: cs.length + " productos", S: S(cs).a, st: grStock(cs) }); ordena(cs).forEach(c => prod(c, s.nombre)); });
+    const resto = cg.filter(c => !enSub.has(c));
+    if (resto.length) { if (subs.length) F.push({ k: "sub", n: "Otros del grupo", n2: resto.length + " productos", S: S(resto).a, st: grStock(resto) }); ordena(resto).forEach(c => prod(c, subs.length ? "Otros del grupo" : "")); }
+    return F; }
+  function grCard() { return ""; }
+  function grVer(R) { const sel = E.grupo ? E.grupo.split("/")[0] : ""; return R.GR ? R.GR.L.filter(g => !sel || g.id === sel) : []; }
+  function grCards(R, PC) { const solo = HOST.t === "ventas", pc = v => v.vv ? Math.round((1 - v.vc / v.vv) * 100) + "%" : "—", cn = ({ "": "Total (distribuidora + tienda)", d: "Distribuidora", t: "Tienda" })[E.canal];
+    return grVer(R).map(g => { const F = grDatos(R, g);
+      const th = solo ? "<th>Producto</th><th>Stock (u)</th>" : "<th>Producto</th><th>Ventas netas</th><th>Unidades</th>" + (PC ? '<th class="bi-v">Margen $</th><th class="bi-v">Margen %</th>' : "") + '<th class="bi-l">Stock (u)</th>';
+      const fila = f => { const cl = f.k === "tot" ? "tot" : f.k === "sub" ? "bi-gs" : f.k === "can" ? "bi-gc" : "bi-gp", pre = f.k === "prod" ? "· " : f.k === "can" ? "– " : "", S = f.S || grZ(), st = f.st != null ? '<td>' + fu(f.st) + "</td>" : "<td>—</td>";
+        const c0 = `<td>${pre}${esc(f.n)}${f.cod ? `<small>${esc(f.cod)}</small>` : f.n2 ? `<small>${esc(f.n2)}</small>` : ""}</td>`;
+        if (solo) return `<tr class="${cl}">${c0}${f.k === "can" ? "<td></td>" : st}</tr>`;
+        return `<tr class="${cl}">${c0}<td>${fm(S.vv)}</td><td>${fu(S.vq)}</td>${PC ? `<td class="bi-v">${fm(S.vv - S.vc)}</td><td class="bi-v">${pc(S)}</td>` : ""}${f.k === "can" ? '<td class="bi-l"></td>' : st.replace("<td>", '<td class="bi-l">')}</tr>`; };
+      return `<div class="card" data-grupo="${esc(g.id)}"><h2>Total grupo: ${esc(g.nombre)} <span class="muted">${solo ? "stock" : cn + " · " + perTxt()}</span></h2>
+        <div class="tbl" style="overflow-x:auto"><table class="bi-t"><thead><tr>${th}</tr></thead><tbody>${F.map(fila).join("")}</tbody></table></div>
+        <p class="bi-nota">${solo ? "Stock actual por producto; el total del grupo cuenta cada producto una vez." : "Ventas netas: facturas − notas de crédito, sin IVA" + (PC ? "; margen = venta − costo (con bonificados y notas de crédito como en el resto del BI)" : "") + ". El total del grupo cuenta cada producto una vez aunque esté en dos subgrupos; los productos sin movimiento en el período salen en cero."} Los grupos se definen en «Ajustes» del script.</p></div>`; }).join(""); }
+  function grSel() { const L = window.hwfGr.lista(); if (!L.length) return "";
+    return `<label class="bi-full">Grupo<select id="biGrupo"><option value="">Todos los grupos</option>${L.map(g => `<option value="${esc(g.id)}"${E.grupo === g.id ? " selected" : ""}>${esc(g.nombre)}</option>` + (g.subgrupos || []).map(s => `<option value="${esc(g.id + "/" + s.id)}"${E.grupo === g.id + "/" + s.id ? " selected" : ""}>${esc(g.nombre)} › ${esc(s.nombre)}</option>`).join("")).join("")}</select></label>`; }
+  function grHoja(R) { if (!R.GR || !R.GR.L.length) return null; const solo = HOST.t === "ventas", r0 = x => Math.round(x || 0), r1 = x => Math.round(x * 1000) / 10, niv = { tot: "Total grupo", can: "Canal", sub: "Subgrupo", prod: "Producto" };
+    const cab = ["Grupo", "Nivel", "Subgrupo", "Código", "Nombre"].concat(solo ? ["Stock unidades"] : ["Ventas $ neto", "Ventas unidades"].concat(RC ? [] : ["Costo vendido $", "Margen $", "Margen %"]).concat(["Stock unidades"])), fl = [cab];
+    grVer(R).forEach(g => grDatos(R, g).forEach(f => { const S = f.S || grZ(), st = f.st == null ? "" : f.st;
+      fl.push([g.nombre, niv[f.k], f.k === "sub" ? f.n : f.k === "prod" ? f.sub : "", f.cod || "", f.k === "sub" ? "" : f.n].concat(solo ? [st] : [r0(S.vv), r0(S.vq)].concat(RC ? [] : [r0(S.vc), r0(S.vv - S.vc), S.vv ? r1(1 - S.vc / S.vv) : ""]).concat([st]))); }));
+    return ["Grupos", fl]; }
   function csvRC(R) { const f = [["Año", E.anio, "Proveedor", E.prov || "Todos", "Marca", E.marca || "Todas", "Formato", E.fmt || "Todos", "Producto", E.prod || "Todos", "Negocio", CAN[E.canal]], [], ["Mes", "Ventas unidades", "Ventas $ neto", "Compras unidades"]];
     R.mes.slice(0, R.ult + 1).forEach((o, i) => f.push([R.lab[i], Math.round(o.vq), Math.round(o.vv), Math.round(o.cq)]));
     f.push([], ["Producto", "Código", "Marca", "Formato", "Ventas unidades", "Ventas $ neto", "Compras unidades"]);
@@ -1236,6 +1330,7 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
     const Z = R.avz; if (Z) { const ci = [R.nv[0].toUpperCase() + R.nv.slice(1), "Venta $"].concat(V ? (RC ? [] : ["Margen %", "Margen $"]).concat(["vs año anterior %"]) : (RC ? [] : ["Stock a costo $"]).concat(["Días inventario", "Rotación"]).concat(RC ? [] : ["Rentabilidad inventario", "Compras ÷ costo %", "Alza costo %"]));
       H.push(["Indicadores", [ci].concat(Z.A.GL.map(a => { const i = ind(a); return [a.n, r0(a.v)].concat(V ? (RC ? [] : [r1(i.mg), r0(i.mgP)]).concat([r1(i.yoy)]) : (RC ? [] : [r0(a.sv)]).concat([i.dias == null ? "" : Math.round(i.dias), i.rot == null ? "" : Math.round(i.rot * 10) / 10]).concat(RC ? [] : [i.gm == null ? "" : Math.round(i.gm * 100) / 100, r1(i.cc), r1(i.alza)])); }))]);
       if (!V) { const al = [["Alerta", "Producto", "Código", "Grupo", "Valor"]]; [["Sin stock y con venta ($ venta/mes)", Z.qb, o => r0(o.v3 / 3)], ["Sobrestock +120 días (días)", Z.sob, o => Math.round(o.dias)], ["Stock sin venta 3 meses (unidades)", Z.muerto, o => o.st]].concat(RC ? [] : [["Alza de costo (%)", Z.alz, o => r1(o.alza)]]).forEach(([t, l, g]) => l.forEach(o => al.push([t, o.n, o.cod, o.grp, g(o)]))); if (al.length > 1) H.push(["Alertas", al]); } }
+    { const hg = grHoja(R); if (hg) H.push(hg); }   /* patch_grupos */
     return H; }
   function excel(R) { const H = hojas(R), nombre = `BI ${unidadTxt()} ${perTxt().replace("–", "-")}${E.prov ? " " + E.prov : ""}${E.marca ? " " + E.marca : ""}`.replace(/[\\/:*?"<>|]/g, "");
     try { if (window.XLSX && XLSX.utils && XLSX.writeFile) { const wb = XLSX.utils.book_new(); H.forEach(([n, f]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(f), n)); XLSX.writeFile(wb, nombre + ".xlsx"); return; } } catch (e) {}
@@ -1290,7 +1385,8 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
     q("biMarca").onchange = () => { E.marca = q("biMarca").value; E.prod = ""; guarda(); poner(); };
     q("biFmt").onchange = () => { E.fmt = q("biFmt").value; E.prod = ""; guarda(); poner(); };
     q("biProd").onchange = () => { E.prod = q("biProd").value; guarda(); poner(); };
-    if (q("biLimpia")) q("biLimpia").onclick = () => { E.prov = E.marca = E.fmt = E.prod = ""; guarda(); poner(); };
+    if (q("biLimpia")) q("biLimpia").onclick = () => { E.prov = E.marca = E.fmt = E.prod = E.grupo = ""; guarda(); poner(); };
+    if (q("biGrupo")) q("biGrupo").onchange = () => { E.grupo = q("biGrupo").value; E.prod = ""; guarda(); poner(); };
     if (q("biAnio")) q("biAnio").onchange = () => { E.anio = Number(q("biAnio").value); if (E.perD) { E.d1 = E.anio + String(E.d1).slice(4); E.d2 = E.anio + String(E.d2).slice(4); } guarda(); poner(); };
     if (q("biVend")) q("biVend").onchange = () => { E.vend = q("biVend").value; guarda(); poner(); };
     s.querySelectorAll("tr[data-bv]").forEach(tr => tr.onclick = () => { E.vend = tr.dataset.bv; guarda(); poner(); window.scrollTo({ top: 0 }); });
@@ -1324,6 +1420,7 @@ const HWF_VER = "20261220101524", HWF_APP = "logistica";
   if (HOST.t === "ventas") new MutationObserver(() => { const it = document.querySelector('#snPanel [data-sm="bi"] .sn-e'); if (it && !it.dataset.bi) { it.dataset.bi = "1";
     it.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" class="hic"><defs><linearGradient id="hic-bi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FBF7F"/><stop offset="1" stop-color="#1C7A4E"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#hic-bi)"/><g transform="translate(5.5 5.5) scale(.875)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></g></svg>'; } }).observe(document.body, { childList: true, subtree: true });
   HOST.engancha(poner); try { const c0 = HOST.cont(); if (c0 && c0.children.length && (E.un || HOST.t !== "ventas")) poner(); } catch (e) {}
+  window.hwfGr.on(() => { RCACHE = null; try { const c = HOST.cont(); if (c && c.querySelector("#biBox")) poner(); } catch (e) {} });   /* patch_grupos: llegó la lista de grupos */
   window.biEstado = () => E; window.biCalc = calc;
   window.hwfBi = { tipo: HOST.t, base: () => HOST.base(), stock: c => HOST.stock(c), meta: (y, m) => HOST.meta(y, m), prov: provDe, info: () => datos().info };   /* lo usa patch_noticias */
 })();
