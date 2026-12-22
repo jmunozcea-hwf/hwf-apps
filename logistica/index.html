@@ -409,14 +409,19 @@ function abastDatos(b) { const D = DATA(), dm = demanda(D), P = PI(), A = parA()
       s = st[cod] || 0, necesita = q * f0 + q * f1 * A.lead / 30 + ss, compra = Math.max(0, Math.ceil(necesita - s)), cu = cuDe(D, dm, cod), dia = q * f1 / 30;
     L.push({ cod, nombre: (P[cod] && P[cod].nombre) || cod, prov: (P[cod] && P[cod].prov) || "Sin proveedor", q: q * f1, s, cls, ss, dias: dia ? s / dia : Infinity, compra, monto: compra * cu, cu, urg: dia ? s < q * f1 * A.lead / 30 + ss : false }); });
   return { L, f: f1, meta, vMes, base, A, esT, aplica, conFc, N, nDesc: DESC.size }; }
-let abB = null;
-function pintarAbast() { const D = DATA(), bods = Object.keys(D.bodegas || {}).filter(b => esDistB(b) || esTiendaB(b)); const opts = bods.length ? bods : Object.keys(D.bodegas || {});
+let abB = null, abG = "", abGon = false;   /* patch_abast_grupo: abG = «grupo» o «grupo/subgrupo» */
+function abGSel() { const L = window.hwfGr ? window.hwfGr.lista() : []; if (!L.length) return "";
+  return `<label style="display:block;margin:8px 0 0">Grupo<select id="abG" style="width:100%"><option value="">Todos los grupos</option>${L.map(g => `<option value="${esc(g.id)}"${abG === g.id ? " selected" : ""}>${esc(g.nombre)}</option>` + (g.subgrupos || []).map(s => `<option value="${esc(g.id + "/" + s.id)}"${abG === g.id + "/" + s.id ? " selected" : ""}>${esc(g.nombre)} › ${esc(s.nombre)}</option>`).join("")).join("")}</select></label>`; }
+function pintarAbast() { if (!abGon && window.hwfGr) { abGon = true; window.hwfGr.on(() => { try { if (document.getElementById("abB")) pintarAbast(); } catch (e) {} }); }
+  if (abG && (!window.hwfGr || !window.hwfGr.cods(abG).size)) abG = "";
+  const D = DATA(), bods = Object.keys(D.bodegas || {}).filter(b => esDistB(b) || esTiendaB(b)); const opts = bods.length ? bods : Object.keys(D.bodegas || {});
   if (!abB || !opts.includes(abB)) abB = opts.find(esDistB) || opts[0];
   if (!abB) { $("s-abast").innerHTML = '<div class="card"><p class="muted">No hay stock por bodega todavía.</p></div>'; return; }
-  const X = abastDatos(abB), C = X.L.filter(x => x.compra > 0), tot = C.reduce((t, x) => t + x.monto, 0), urg = C.filter(x => x.urg);
+  const X = abastDatos(abB); if (abG) X.L = X.L.filter(x => window.hwfGr.cods(abG).has(String(x.cod))); const C = X.L.filter(x => x.compra > 0), tot = C.reduce((t, x) => t + x.monto, 0), urg = C.filter(x => x.urg);
   const G = {}; C.forEach(x => (G[x.prov] = G[x.prov] || []).push(x)); const GP = Object.entries(G).map(([k, l]) => ({ k, l: l.sort((a, b) => a.dias - b.dias), t: l.reduce((s, x) => s + x.monto, 0) })).sort((a, b) => b.t - a.t);
   $("s-abast").innerHTML = `<div class="card"><h2>Abastecimiento <small>compras sugeridas por bodega</small></h2>
     <div class="chips" id="abB">${opts.map(b => `<button type="button" data-b="${esc(b)}" aria-pressed="${abB === b}">${esc(b)}</button>`).join("")}</div>
+    ${abGSel()}${abG ? `<p class="nota" id="abGtot"><b>Total grupo: ${esc(window.hwfGr.etiqueta(abG))}</b> · ${C.length} productos a comprar · ${mm(tot)} a costo · stock ${nf(X.L.reduce((t, x) => t + x.s, 0))} u (el recuadro «Este mes falta vender» es de toda la bodega)</p>` : ""}
     <div class="kp"><div class="k"><span>Comprar ahora</span><b>${mm(tot)}</b><small>${C.length} productos a costo</small></div><div class="k"><span>Urgente</span><b class="bad">${urg.length}</b><small>no alcanza para plazo + seguridad</small></div>
       <div class="k"><span>Este mes falta vender</span><b>${X.aplica ? mm(Math.max(0, X.meta - X.vMes)) : "—"}</b><small>${X.aplica ? "meta " + mm(X.meta) + " − " + mm(X.vMes) + " vendido · base " + mm(X.base) + "/mes" : "venta histórica"}</small></div></div>
     <div class="row" style="margin-top:10px"><label>Stock de seguridad<select id="aModo">${Object.entries(NIVELES).map(([k, n]) => `<option value="${k}"${X.A.modo === k ? " selected" : ""}>según error · servicio ${n.t}</option>`).join("")}<option value="dias"${X.N ? "" : " selected"}>días fijos</option></select></label>
@@ -425,12 +430,13 @@ function pintarAbast() { const D = DATA(), bods = Object.keys(D.bodegas || {}).f
     <p class="nota">Compra = lo que falta vender este mes + venta durante el plazo del proveedor (con la meta del mes siguiente) + stock de seguridad − stock. ${X.conFc ? "Venta de cada producto = pronóstico (distribuidora: promedio de 6 meses cerrados; tienda: suavizamiento exponencial), elegido por prueba sobre 2026," : "Venta de cada producto = promedio de los 3 meses cerrados de esa bodega,"} escalado a la meta del plan (distribuidora, con estacionalidad, 60,4 → 73,9 → 79,9 MM; tienda 11,2 → 14,4 → 18,6 MM; total $1.000 MM en 2027). ${X.N ? "Stock de seguridad según el error real del pronóstico de cada producto y su clase (A = 80 % de la venta, B = 15 %, C = 5 %), servicio " + X.N.t + ", revisión semanal." : "Stock de seguridad: " + X.A.seg + " días de venta."} ${X.nDesc ? " Sin compra: " + X.nDesc + " productos descontinuados (hoja «Descontinuados» de la planilla)." : ""} Mismo método que Admin → Abastecimiento.</p></div>
   ${GP.map(g => `<div class="card"><h2>${esc(g.k)} <small>${g.l.length} productos · ${mm(g.t)}</small></h2><div class="ab-xp-w"><button type="button" class="btn ab-xp" data-k="${encodeURIComponent(g.k)}">⬇ Exportar a Excel · ${esc(g.k)}</button></div><div class="tw"><table class="t"><thead><tr><th>Producto</th><th>Stock</th><th>Venta/mes</th><th>Seguridad</th><th>Días</th><th>Comprar</th><th>Monto</th></tr></thead><tbody>
     ${g.l.map(x => `<tr><td><div class="st-f">${hwfFotoHtml(x.cod, true, "", "st-th")}<div style="min-width:0">${esc(x.nombre)}<small>${esc(x.cod)}${x.cls ? " · clase " + x.cls : ""}</small></div></div></td><td class="${x.s <= 0 ? "bad" : ""}">${nf(x.s)}</td><td>${nf(x.q, x.q < 10 ? 1 : 0)}</td><td>${nf(x.ss, x.ss < 10 ? 1 : 0)}</td><td><span class="pill ${x.urg ? "p-bad" : "p-wa"}">${isFinite(x.dias) ? nf(x.dias) : "—"}</span></td><td><b>${nf(x.compra)} u</b></td><td>${mm(x.monto)}</td></tr>`).join("")}</tbody></table></div></div>`).join("") || '<div class="card"><p class="muted">No hay compras sugeridas con estos parámetros.</p></div>'}`;
-  window.abLog = { X, GP, b: abB };
+  window.abLog = { X, GP, b: abB, g: abG ? window.hwfGr.etiqueta(abG) : "" };
+  if ($("abG")) $("abG").onchange = () => { abG = $("abG").value; pintarAbast(); };
   $("abB").onclick = e => { const b = e.target.closest("[data-b]"); if (b) { abB = b.dataset.b; pintarAbast(); } };
   const g = () => { lsSet("abast", Object.assign(parA(), { seg: +$("aSeg").value || 0, lead: +$("aLead").value || 0, modo: $("aModo").value })); pintarAbast(); }; ["aSeg", "aLead", "aModo"].forEach(i => $(i).onchange = g);
   $("aCsv").onclick = () => { const f = [["Bodega", "Proveedor", "Código", "Producto", "Clase", "Stock", "Venta/mes", "Stock de seguridad", "Días", "Comprar (u)", "Costo unitario", "Monto"]];
     GP.forEach(gp => gp.l.forEach(x => f.push([abB, gp.k, x.cod, x.nombre, x.cls, x.s, Math.round(x.q), Math.round(x.ss), isFinite(x.dias) ? Math.round(x.dias) : "", x.compra, Math.round(x.cu), Math.round(x.monto)])));
-    descargar(`Orden sugerida ${abB} ${(DATA().corte || "")}.csv`, f); }; }
+    descargar(`Orden sugerida ${abB}${abG ? " " + window.hwfGr.etiqueta(abG).replace(/[^\wÁÉÍÓÚÑáéíóúñ ›-]+/g, "").replace(/ › /g, " - ") : ""} ${(DATA().corte || "")}.csv`, f); }; }
 function descargar(nombre, filas) { const csv = "﻿" + filas.map(r => r.map(v => { const s = String(v == null ? "" : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Archivo descargado."); }
 
@@ -714,7 +720,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261221145132", HWF_APP = "logistica";
+const HWF_VER = "20261222020123", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -5802,6 +5808,14 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   function provDe(cat, S) { const c = String(cat || "").trim().toUpperCase(); if (!c || /^SIN CATEGOR/.test(c)) return "Sin proveedor";
     for (const s of (S.suf || [])) if (c === s || c.endsWith(" " + s)) return (S.inact || []).indexOf(s) >= 0 ? OTRO : tc((S.alias || {})[s] || s); return tc(c); }
   const nk = s => norm(s).replace(/\b(LTDA|LIMITADA|SPA|S A|SA|EIRL|CIA|COMERCIAL|COMERCIALIZADORA|DISTRIBUIDORA|IMPORTADORA|DE|Y)\b/g, " ").replace(/\s+/g, " ").trim();
+  /* patch_oc_servicio: indicadores Plazo / Fill rate de las órdenes de compra (S.oc), con marca de origen */
+  function ocOrigen(x) { return !x || !x.casos ? "" : !x.casosContados ? "Defontana" : x.casosContados >= x.casos ? "contada en bodega" : "Defontana + contada (" + x.casosContados + " de " + x.casos + ")"; }
+  function ocDe(oc, p) { const P = oc && oc.porProv; if (!P) return null; const n = nk(p); if (!n) return null; const k = Object.keys(P).find(k => nk(P[k].prov) === n) || Object.keys(P).find(k => { const a = nk(P[k].prov); return a.length >= 4 && n.length >= 4 && (a.indexOf(n) >= 0 || n.indexOf(a) >= 0); });
+    const o = k && P[k]; if (!o) return null; const f = o.cumple && o.cumple.fill != null ? { v: o.cumple.fill, casos: o.cumple.casos, origen: ocOrigen(o.cumple) } : null, t = o.plazo && o.plazo.pctATiempo != null ? { v: o.plazo.pctATiempo, mediana: o.plazo.mediana, casos: o.plazo.casos, origen: ocOrigen(o.plazo) } : null;
+    return f || t ? { fill: f, plazo: t, pocos: !o.califica, n: o.oc } : null; }
+  const ocFillTxt = o => o && o.fill ? String(o.fill.v).replace(".", ",") + " %" : "", ocPlazoTxt = o => o && o.plazo ? String(o.plazo.v).replace(".", ",") + " % a tiempo" + (o.plazo.mediana != null ? " · mediana " + String(o.plazo.mediana).replace(".", ",") + " d.h." : "") : "";
+  const ocNota = x => x ? x.origen + (x.casos ? " · " + x.casos + " OC" : "") : "";
+  const ocHay = E => !!(E && E.LP && E.LP.some(p => ocDe(E.oc, p)));
   /* X = { prods: {cod: [nombre, categoría]}, rows: [{cod, k, neto}] (distribuidora), desc: Set }; S = respuesta de proveedoresServicioVer */
   function motor(X, S) { const pc = {}, nomP = {}; Object.keys(X.prods).forEach(c => { pc[c] = provDe(X.prods[c][1], S); nomP[c] = X.prods[c][0] || c; });
     const pv = c => pc[c] || "Sin proveedor", R = (S.recep || []).map(r => ({ cod: String(r[0]), f: String(r[1]), u: +r[2] || 0, v: +r[3] || 0, t: +r[4] || 0 })).filter(r => r.u > 0 && /^\d{4}-\d\d-\d\d$/.test(r.f)).sort((a, b) => a.f < b.f ? -1 : 1);
@@ -5867,7 +5881,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       const vis = new Set(); A.splice(0, A.length, ...A.filter(a => { const q = a.p + "|" + a.t; if (vis.has(q)) return false; vis.add(q); return true; }));
       const por = {}; A.forEach(a => { (por[a.p] = por[a.p] || { p: a.p, w: 0, L: [] }).w += a.w; por[a.p].L.push(a); });
       return { A, revisar: Object.values(por).sort((a, b) => b.w - a.w || a.p.localeCompare(b.p, "es")).slice(0, 5) }; }
-    return { LP, otros, pctSel, c12, PR: { pct: CFG.pct, max: CFG.max, min: CFG.min }, eva, alertas, mayor, share, hhi, totC, fuenteC, F, MY, R, recepAl: S.recepAl || "" }; }
+    return { LP, otros, pctSel, c12, PR: { pct: CFG.pct, max: CFG.max, min: CFG.min }, eva, alertas, mayor, share, hhi, totC, fuenteC, F, MY, R, recepAl: S.recepAl || "", oc: S.oc || null }; }
   /* pantalla (misma en Gerencia y Logística): solo los principales; sin filas vacías (los indicadores sin datos van una vez, al final) */
   function html(E, k, kH, st) { const ev = E.LP.map(p => E.eva(p, k)), AL = E.alertas(k), meses = [-5, -4, -3, -2, -1, 0].map(n => ymMas(k, n)), MKn = Object.keys(PESOS).filter(i => PESOS[i] > 0).length;
     const LT = E.LP.filter(p => meses.some(j => E.eva(p, j).nota != null)), k2 = (t, v) => `<span>${t}</span><em>${v}</em>`;
@@ -5875,19 +5889,21 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     const tarj = e => { const my = e.my, A = alP[e.p] || [], con = e.nota != null, disp = [];
       if (e.pr.s != null) disp.push(["Costo estable", `${e.pr.s} · alza ${sg(e.pr.alza)} %`]); else if (e.pr.alza != null) disp.push(["Costo (pocos datos)", `alza ${sg(e.pr.alza)} %`]);
       if (e.di.pond != null) disp.push(["Disponibilidad", `${e.di.s != null ? e.di.s + " · " : ""}${num(e.di.pond)} %`]);
-      const cif = [];
+      const cif = []; const oc = ocDe(E.oc, e.p);
+      if (oc && oc.fill) cif.push(k2("Fill rate (" + oc.fill.origen + ")", ocFillTxt(oc)));
+      if (oc && oc.plazo) cif.push(k2("Plazo (" + oc.plazo.origen + ")", ocPlazoTxt(oc)));
       if (e.pr.dias) cif.push(k2("Recepciones del mes", `${e.pr.dias} d · ${mm(e.pr.monto)}`));
       if (my && my.compras) cif.push(k2("Compras facturadas (IVA)", `${mm(my.compras)}${my.var != null ? " · " + sg(my.var) + " %" : ""}`));
       if (my && my.diasPago != null) cif.push(k2("Pago real · pactado", `${num(my.diasPago)} d${my.pacto != null ? " · " + num(my.pacto) + " d" : ""}`));
       if (my && my.vencida) cif.push(k2("Deuda vencida", mm(my.vencida)));
-      const filas = (con ? disp.map(d => k2(d[0], d[1])) : []).concat(cif).slice(0, 4).join("");
+      const filas = (con ? disp.map(d => k2(d[0], d[1])) : []).concat(cif).slice(0, oc ? 6 : 4).join("");
       return `<div class="sp-c ${semC(e.cal)}"><div class="sp-h">${con ? `<span class="sp-l" aria-label="Calificación ${e.cal}">${e.cal}<small>${e.nota}</small></span>` : ""}<b>${esc(e.p)}</b>${e.share != null ? `<span class="sp-sh">${num(e.share)} % de las compras</span>` : ""}</div>
-      ${con ? "" : `<p class="sp-1"><b>Sin calificación aún (${e.n} de ${e.m} indicadores)</b>${disp.length ? " · " + disp.map(d => esc(d[0]) + " " + d[1]).join(" · ") : ""}<br><span class="sp-oc">Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño).</span></p>`}
-      ${filas ? `<div class="sp-k">${filas}</div>` : ""}${con && e.n < e.m ? `<p class="sp-p">Evaluación parcial: ${e.n} de ${e.m} indicadores · Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño).</p>` : ""}
+      ${con ? "" : `<p class="sp-1"><b>Sin calificación aún (${e.n} de ${e.m} indicadores)</b>${disp.length ? " · " + disp.map(d => esc(d[0]) + " " + d[1]).join(" · ") : ""}<br><span class="sp-oc">${oc ? "Plazo de entrega y Fill rate salen de las órdenes de compra (aún no entran en la nota)" : "Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño)"}.</span></p>`}
+      ${filas ? `<div class="sp-k">${filas}</div>` : ""}${con && e.n < e.m ? `<p class="sp-p">Evaluación parcial: ${e.n} de ${e.m} indicadores · ${oc ? "Plazo de entrega y Fill rate salen de las órdenes de compra (aún no entran en la nota)" : "Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño)"}.</p>` : ""}
       ${A.length ? `<p class="sp-al">⚠ ${esc(A[0].t)}${A.length > 1 ? ` · y ${A.length - 1} más` : ""}</p>` : ""}</div>`; };
     const rev = AL.revisar.length ? `<h3 class="ns-sub">Proveedores a revisar esta semana</h3><ul class="sp-r">${AL.revisar.map(o => `<li><b>${esc(o.p)}</b> · ${o.L.slice(0, 3).map(a => esc(a.t)).join(" · ")}${o.L.length > 3 ? ` · y ${o.L.length - 3} más` : ""}<small>${esc(o.L[0].d)}</small></li>`).join("")}</ul>` : "";
     const tend = LT.length ? `<h3 class="ns-sub">Tendencia (nota de cada mes)</h3><div class="ns-tw"><table class="ns-t"><thead><tr><th>Proveedor</th>${meses.map(j => `<th>${ymC(j)}</th>`).join("")}</tr></thead><tbody>${LT.map(p => `<tr><td>${esc(p)}</td>${meses.map(j => { const e = E.eva(p, j); return `<td class="sp-g${e.cal}">${e.cal ? e.cal + " " + e.nota : "—"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>` : "";
-    const sinD = IND.filter(i => PESOS[i[0]] > 0 && ["precio", "quiebre"].indexOf(i[0]) < 0).map(i => `<div class="sp-s"><b>${i[1]}</b> (peso propuesto ${PESOS[i[0]]})<br>${esc(i[2])}</div>`).join("")
+    const sinD = IND.filter(i => PESOS[i[0]] > 0 && ["precio", "quiebre"].indexOf(i[0]) < 0 && !(ocHay(E) && (i[0] === "plazo" || i[0] === "cumple"))).map(i => `<div class="sp-s"><b>${i[1]}</b> (peso propuesto ${PESOS[i[0]]})<br>${esc(i[2])}</div>`).join("")
       + (E.MY ? "" : '<div class="sp-s"><b>Pagos a proveedores</b><br>El script todavía no deja la cuenta de proveedores del Libro Mayor (se arma sola en la próxima actualización de datos de Drive).</div>');
     const filasP = E.MY ? E.LP.map(p => { const m = E.mayor(p, k); return m && (m.nPag || m.deuda) ? `<tr><td>${esc(p)}</td><td>${m.pacto != null ? num(m.pacto) + " d" : "—"}</td><td>${m.diasPago != null ? num(m.diasPago) + " d" : "—"}</td><td>${m.vencida ? mm(m.vencida) : "—"}</td></tr>` : ""; }).join("") : "";
     const pagos = filasP ? `<h3 class="ns-sub">Condiciones de pago reales</h3><div class="ns-tw"><table class="ns-t"><thead><tr><th>Proveedor</th><th>Pactado</th><th>Pago real</th><th>Vencido</th></tr></thead><tbody>${filasP}</tbody></table></div>
@@ -5902,7 +5918,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       ${tend}${pagos}
       ${E.totC ? `<h3 class="ns-sub">Concentración de compras</h3><p class="ns-nota">Índice HHI ${E.hhi} (más de 2.500 = muy concentrado), sobre todos los proveedores · los principales suman ${num(E.pctSel)} % · ${E.LP.slice(0, 3).map(p => esc(p) + " " + num(E.share(p)) + " %").join(" · ")} · fuente: ${E.fuenteC}, 12 meses.</p>` : ""}
       <h3 class="ns-sub">Lo que aún no se puede medir</h3>${sinD}
-      <details class="sp-cm"><summary>Cómo se calcula (PROPUESTA)</summary><div class="ns-tw"><table class="ns-t"><thead><tr><th>Indicador</th><th>Peso</th><th>Estado</th></tr></thead><tbody>${IND.map(i => `<tr><td>${i[1]}</td><td>${PESOS[i[0]]}</td><td>${["precio", "quiebre"].indexOf(i[0]) >= 0 ? "con datos" : i[0] === "depend" ? "informativo" : "sin datos"}</td></tr>`).join("")}</tbody></table></div>
+      <details class="sp-cm"><summary>Cómo se calcula (PROPUESTA)</summary><div class="ns-tw"><table class="ns-t"><thead><tr><th>Indicador</th><th>Peso</th><th>Estado</th></tr></thead><tbody>${IND.map(i => `<tr><td>${i[1]}</td><td>${PESOS[i[0]]}</td><td>${["precio", "quiebre"].indexOf(i[0]) >= 0 ? "con datos" : i[0] === "depend" ? "informativo" : ocHay(E) && (i[0] === "plazo" || i[0] === "cumple") ? "con datos de OC (aún no entra en la nota)" : "sin datos"}</td></tr>`).join("")}</tbody></table></div>
       <p class="ns-nota">Principales: los que suman ${CFG.pct} % de las compras de 12 meses (máx. ${CFG.max}, mín. ${CFG.min}). Nota 0–100 = promedio ponderado de los indicadores con datos (≥ ${MIN_N} casos), y solo se muestra con ${CFG.minInd} o más indicadores. A ≥ ${CALIF[0][1]} · B ≥ ${CALIF[1][1]} · C ≥ ${CALIF[2][1]} · D menos. Pesos y umbrales son una PROPUESTA: los fija la gerencia. Alertas: alza > ${ALZA} %, quiebre en 3 fotos seguidas, intervalo ≥ ${num(ESPACIO)} × el habitual, deuda vencida > ${VENC} días.</p></details>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" class="ns-b" data-spx="1">⬇ Excel</button><button type="button" class="ns-b" data-spr="1">↻ Actualizar</button></div>
       <p class="ns-nota">Recepciones (parte de entrada del Mayor Auxiliar de inventario) al ${esc(E.recepAl || "—")} · ${E.F.length} fotos de stock.</p></div>`; }
@@ -5911,7 +5927,8 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     E.LP.forEach(p => { const e = E.eva(p, k), m = e.my || {}; f.push([p, e.cal || "Sin calificación", e.nota, e.n + " de " + e.m, e.pr.s, e.pr.alza, e.pr.n, e.di.s, e.di.pond, e.di.activos, e.di.fotos, e.pr.dias, Math.round(e.pr.monto), e.pr.bon, m.compras != null ? Math.round(m.compras) : "", m.var, m.pacto, m.diasPago, m.aTiempo, m.vencida != null ? Math.round(m.vencida) : "", m.ncPct, e.share].map(x => x == null ? "" : x)); });
     const LT = E.LP.filter(p => meses.some(j => E.eva(p, j).nota != null)); if (LT.length) { f.push([], ["Tendencia (nota)"], ["Proveedor"].concat(meses.map(ymTxt))); LT.forEach(p => f.push([p].concat(meses.map(j => { const e = E.eva(p, j); return e.cal ? e.cal + " " + e.nota : ""; })))); }
     const AL = E.alertas(k); if (AL.A.length) { f.push([], ["Alertas"], ["Proveedor", "Alerta", "Detalle"]); AL.A.forEach(a => f.push([a.p, a.t, a.d])); }
-    f.push([], ["Indicadores", "Peso propuesto", "Estado", "Definición"]); IND.forEach(i => f.push([i[1], PESOS[i[0]], ["precio", "quiebre"].indexOf(i[0]) >= 0 ? "con datos" : i[0] === "depend" ? "informativo" : "aún sin datos", i[2]]));
+    f.push([], ["Indicadores", "Peso propuesto", "Estado", "Definición"]); IND.forEach(i => f.push([i[1], PESOS[i[0]], ["precio", "quiebre"].indexOf(i[0]) >= 0 ? "con datos" : i[0] === "depend" ? "informativo" : ocHay(E) && (i[0] === "plazo" || i[0] === "cumple") ? "con datos de OC (aún no entra en la nota)" : "aún sin datos", i[2]]));
+    if (ocHay(E)) { f.push([], ["Órdenes de compra (Plazo y Fill rate)"], ["Proveedor", "Fill rate %", "Origen", "OC", "A tiempo %", "Mediana (d.h.)", "Origen", "OC"]); E.LP.forEach(p => { const o = ocDe(E.oc, p); if (o) f.push([p, o.fill ? o.fill.v : "", o.fill ? o.fill.origen : "", o.fill ? o.fill.casos : "", o.plazo ? o.plazo.v : "", o.plazo && o.plazo.mediana != null ? o.plazo.mediana : "", o.plazo ? o.plazo.origen : "", o.plazo ? o.plazo.casos : ""]); }); }
     return f; }
   const $c = id => document.getElementById(id); const activa = () => { try { return SEC === "nprov"; } catch (e) { return false; } }, caja = () => $c("s-nprov"), K = "hwf-sp-log", APP = "logistica";
   const conn = () => { for (const f of ["SYC", "syCfg", "cfg"]) { try { const fn = (0, eval)(f); if (typeof fn === "function") { const c = fn(); if (c && c.url) return c; } } catch (e) {} } return null; };
@@ -5923,7 +5940,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     Object.keys(P).forEach(c => { prods[c] = [(P[c] || [])[0], (P[c] || [])[1]]; });
     return { prods, rows: L.bi.rows.filter(r => !r[2]).map(r => ({ cod: String(r[0]), k: +r[1], neto: +r[4] || 0 })), desc: new Set((L.desc || []).map(String)) }; }
   async function cargar() { if (ST.cargando) return; ST.cargando = true; ST.err = ""; pintar(); const r = await llamar({ accion: "proveedoresServicioVer" });
-    if (r && r.ok) { D = { s: { recep: r.recep || [], recepAl: r.recepAl || "", fotos: r.fotos || {}, mayor: r.mayor || null, suf: r.suf || [], inact: r.inact || [], alias: r.alias || {} }, t: Date.now() }; try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} }
+    if (r && r.ok) { D = { s: { recep: r.recep || [], recepAl: r.recepAl || "", fotos: r.fotos || {}, mayor: r.mayor || null, suf: r.suf || [], inact: r.inact || [], alias: r.alias || {}, oc: r.oc || null }, t: Date.now() }; try { localStorage.setItem(K, JSON.stringify(D)); } catch (e) {} }
     else ST.err = r && /desconocid/i.test(String(r.error || "")) ? "El script de Google aún no tiene esta lectura (se actualiza solo dentro de la hora)." : (r && r.error) || "No se pudo leer el servicio de proveedores.";
     ST.cargando = false; pintar(); }
   const kHoy = () => { const h = hoy(); return ym(h); }, mesIni = () => { const h = hoy(); return +h.slice(8, 10) <= 7 ? ymMas(ym(h), -1) : ym(h); };
@@ -6117,6 +6134,11 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
   /* =============== PROVEEDORES =============== */
   function provDe(cat, S) { const c = String(cat || "").trim().toUpperCase(); if (!c || /^SIN CATEGOR/.test(c)) return "Sin proveedor";
     for (const s of (S.suf || [])) if (c === s || c.endsWith(" " + s)) return (S.inact || []).indexOf(s) >= 0 ? OTRO : tc((S.alias || {})[s] || s); return tc(c); }
+  function ocDeT(oc, p) { const P = oc && oc.porProv; if (!P) return null; const nk = s => norm(s).toUpperCase().replace(/\b(LTDA|LIMITADA|SPA|S A|SA|EIRL|CIA|COMERCIAL|COMERCIALIZADORA|DISTRIBUIDORA|IMPORTADORA|DE|Y)\b/g, " ").replace(/\s+/g, " ").trim(), n = nk(p); if (!n) return null;
+    const k = Object.keys(P).find(k => nk(P[k].prov) === n) || Object.keys(P).find(k => { const a = nk(P[k].prov); return a.length >= 4 && n.length >= 4 && (a.indexOf(n) >= 0 || n.indexOf(a) >= 0); }), o = k && P[k]; if (!o) return null;
+    const org = x => !x || !x.casos ? "" : !x.casosContados ? "Defontana" : x.casosContados >= x.casos ? "contada en bodega" : "Defontana + contada (" + x.casosContados + " de " + x.casos + ")";
+    const f = o.cumple && o.cumple.fill != null ? { v: o.cumple.fill, casos: o.cumple.casos, origen: org(o.cumple) } : null, t = o.plazo && o.plazo.pctATiempo != null ? { v: o.plazo.pctATiempo, mediana: o.plazo.mediana, casos: o.plazo.casos, origen: org(o.plazo) } : null;
+    return f || t ? { fill: f, plazo: t, pocos: !o.califica, n: o.oc } : null; }
   function proveedores(IN, k) { const S = IN.sp, E = IN.mot; if (!S || !E) return null; const pv = c => provDe((IN.cat || {})[c], S);
     const LP = (E.otros ? E.LP : E.LP.slice(0, 6)).filter(p => p !== "Sin proveedor" && p !== OTRO), h = IN.hoy;
     const Q = quiebres(IN, S.fotos || {}, FOTOS_DESDE, h, pv), W = ventas(IN);
@@ -6127,7 +6149,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       const alza12 = r1(x - 100), q = Q.prov[p] || { dias: 0, vp: 0, mp: 0, prods: {} }, nInd = ev.n || 0, nota = nInd >= NOTA_MIN_IND ? (ev.nota != null ? ev.nota : ev.nota0) : null;
       const inv = Object.keys(IN.stock || {}).filter(c => pv(c) === p && (+IN.stock[c] || 0) > 0).reduce((s, c) => s + (+IN.stock[c]) * (ult[c] ? ult[c].pu : 0), 0);
       const comp12 = my && my.compras12 != null && my.compras12 > 0 ? my.compras12 : (E.c12 && E.c12[p]) || (E.share(p) != null && E.totC ? E.share(p) / 100 * E.totC : 0);
-      return { p, ev, my, idx, ms, alza12, q, nota, cal: calif(nota), nInd, share: E.share(p), comp12, venta12: vend[p] || 0, inv, prods: Object.values(q.prods).sort((a, b) => b.vp - a.vp).slice(0, 6), conMayor: !!(E.MY && my) }; });
+      return { p, ev, my, oc: ocDeT(E.oc, p), idx, ms, alza12, q, nota, cal: calif(nota), nInd, share: E.share(p), comp12, venta12: vend[p] || 0, inv, prods: Object.values(q.prods).sort((a, b) => b.vp - a.vp).slice(0, 6), conMayor: !!(E.MY && my) }; });
     return { R, Q, E, hhi: E.hhi, totC: E.totC, fuenteC: E.fuenteC, pv, dias: Q.fotos, todos: E.otros ? E.otros.length : Math.max(0, E.LP.length - LP.length) }; }
   /* comparador: agrupación automática por nombre (especie, etapa y tamaño) de productos activos con costo de compra; a revisar por Gerencia */
   function grupos(IN, PR) { if (!PR) return []; const W = ventas(IN), E = PR.E, ult = {}; (E.R || []).forEach(r => { if (r.u > 0 && r.v > 0 && !r.bon) ult[r.cod] = r; });
@@ -6263,12 +6285,12 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     if (!PR.R.length) return '<p class="tb-nota">Sin proveedores con compras o productos activos.</p>';
     const sup = Object.assign({}, SUPUESTOS, ST.sup || {}), R = PR.R, top = R.slice().sort((a, b) => b.q.vp - a.q.vp)[0], r = R.find(x => x.p === ST.prov) || R[0];
     const find = `<b>${esc(top.p)}</b>${top.share != null ? ` es el ${pc(top.share)} de las compras de 12 meses` : ""}: desde el ${ddmm(FOTOS_DESDE)} sus quiebres costaron <b>${mm(top.q.vp)}</b> de venta (${mm(top.q.mp)} de margen)${top.alza12 ? ` y su costo ${top.alza12 > 0 ? "subió" : "bajó"} ${nf(Math.abs(top.alza12))} % en 12 meses` : ""}.`;
-    const fv = '<span class="tb-m">sistema de OC (en diseño)</span>';
-    const tab = `<table class="tb-t tb-st tb-st1"><thead><tr><th style="width:26%">Proveedor</th><th>Nota</th><th class="n">Compras 12 m</th><th class="n">Fill rate</th><th class="n">Plazo</th><th class="n">Alza costo 12 m</th><th class="n">Venta perdida</th></tr></thead><tbody>${R.map(x => `<tr class="clk${x.p === r.p ? " sel" : ""}" data-tbpv="${esc(x.p)}" tabindex="0"><td data-l="Proveedor"><span class="tb-vv"><b>${esc(x.p)}</b></span></td><td data-l="Nota"><span class="tb-vv">${x.nota == null ? `<span class="tb-grade tb-gN">sin calificación aún</span>` : `<span class="tb-grade tb-g${x.cal}">${x.cal}</span> <b>${x.nota}</b>`}<br><span class="tb-m" style="font-size:.66rem">${x.nInd} de 5 indicadores</span></span></td><td class="n" data-l="Compras 12 m"><span class="tb-vv">${x.comp12 ? mm(x.comp12) : "—"}${x.share != null ? `<br><span class="tb-m" style="font-size:.66rem">${pc(x.share)}</span>` : ""}</span></td><td class="n" data-l="Fill rate"><span class="tb-vv">${fv}</span></td><td class="n" data-l="Plazo"><span class="tb-vv">${fv}</span></td><td class="n" data-l="Alza costo 12 m"><span class="tb-vv"><span class="tb-c${sem(x.alza12, sup.ipc, true)}">${sg(x.alza12)} %</span></span></td><td class="n" data-l="Venta perdida (desde 10-11)"><span class="tb-vv"><b>${mm(x.q.vp)}</b></span></td></tr>`).join("")}</tbody></table>`;
-    const nota = `Principales: ${R.length} proveedores${PR.todos ? ` (${PR.todos} proveedores menores no se califican)` : ""}. Nota 0–100 con pesos PROPUESTOS (plazo ${PESOS_NOTA.plazo}, fill rate ${PESOS_NOTA.fill}, costo ${PESOS_NOTA.costo}, disponibilidad ${PESOS_NOTA.disp}, calidad ${PESOS_NOTA.calidad}); se califica solo con ${NOTA_MIN_IND} o más indicadores. Hoy hay 2 medibles (costo y disponibilidad): Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño); la calidad necesita registrar recepciones. Sin calificación mientras haya menos de ${NOTA_MIN_IND} indicadores.`;
+    const fv = '<span class="tb-m">sin datos de OC</span>', fvO = (o, v) => o && v ? `${v}<br><span class="tb-m" style="font-size:.66rem">${o.origen}</span>` : fv;
+    const tab = `<table class="tb-t tb-st tb-st1"><thead><tr><th style="width:26%">Proveedor</th><th>Nota</th><th class="n">Compras 12 m</th><th class="n">Fill rate</th><th class="n">Plazo</th><th class="n">Alza costo 12 m</th><th class="n">Venta perdida</th></tr></thead><tbody>${R.map(x => `<tr class="clk${x.p === r.p ? " sel" : ""}" data-tbpv="${esc(x.p)}" tabindex="0"><td data-l="Proveedor"><span class="tb-vv"><b>${esc(x.p)}</b></span></td><td data-l="Nota"><span class="tb-vv">${x.nota == null ? `<span class="tb-grade tb-gN">sin calificación aún</span>` : `<span class="tb-grade tb-g${x.cal}">${x.cal}</span> <b>${x.nota}</b>`}<br><span class="tb-m" style="font-size:.66rem">${x.nInd} de 5 indicadores</span></span></td><td class="n" data-l="Compras 12 m"><span class="tb-vv">${x.comp12 ? mm(x.comp12) : "—"}${x.share != null ? `<br><span class="tb-m" style="font-size:.66rem">${pc(x.share)}</span>` : ""}</span></td><td class="n" data-l="Fill rate"><span class="tb-vv">${fvO(x.oc && x.oc.fill, x.oc && x.oc.fill ? String(x.oc.fill.v).replace(".", ",") + " %" : "")}</span></td><td class="n" data-l="Plazo"><span class="tb-vv">${fvO(x.oc && x.oc.plazo, x.oc && x.oc.plazo ? String(x.oc.plazo.v).replace(".", ",") + " % a tiempo" : "")}</span></td><td class="n" data-l="Alza costo 12 m"><span class="tb-vv"><span class="tb-c${sem(x.alza12, sup.ipc, true)}">${sg(x.alza12)} %</span></span></td><td class="n" data-l="Venta perdida (desde 10-11)"><span class="tb-vv"><b>${mm(x.q.vp)}</b></span></td></tr>`).join("")}</tbody></table>`;
+    const nota = `Principales: ${R.length} proveedores${PR.todos ? ` (${PR.todos} proveedores menores no se califican)` : ""}. Nota 0–100 con pesos PROPUESTOS (plazo ${PESOS_NOTA.plazo}, fill rate ${PESOS_NOTA.fill}, costo ${PESOS_NOTA.costo}, disponibilidad ${PESOS_NOTA.disp}, calidad ${PESOS_NOTA.calidad}); se califica solo con ${NOTA_MIN_IND} o más indicadores. Hoy hay 2 medibles (costo y disponibilidad): ${R.some(x => x.oc) ? "Plazo de entrega y Fill rate salen de las órdenes de compra (aún no entran en la nota)" : "Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño)"}; la calidad necesita registrar recepciones. Sin calificación mientras haya menos de ${NOTA_MIN_IND} indicadores.`;
     const my = r.my, dp = my && my.diasPago != null && my.pacto != null ? my.diasPago - my.pacto : null;
-    const K = [kpi("Fill rate de compra", null, "g", "Vendrá del sistema de órdenes de compra (en diseño)", "falta"),
-      kpi("Plazo real vs prometido", null, "g", "Vendrá del sistema de órdenes de compra (en diseño)", "falta"),
+    const K = [r.oc && r.oc.fill ? kpi("Fill rate de compra", String(r.oc.fill.v).replace(".", ",") + " %", "g", "Origen: " + r.oc.fill.origen + " · " + r.oc.fill.casos + " OC" + (r.oc.pocos ? " (pocos casos)" : ""), "parc") : kpi("Fill rate de compra", null, "g", "Vendrá del sistema de órdenes de compra (en diseño)", "falta"),
+      r.oc && r.oc.plazo ? kpi("Plazo real vs prometido", String(r.oc.plazo.v).replace(".", ",") + " % a tiempo", "g", (r.oc.plazo.mediana != null ? "mediana " + String(r.oc.plazo.mediana).replace(".", ",") + " d.h. · " : "") + "origen: " + r.oc.plazo.origen + " · " + r.oc.plazo.casos + " OC" + (r.oc.pocos ? " (pocos casos)" : ""), "parc") : kpi("Plazo real vs prometido", null, "g", "Vendrá del sistema de órdenes de compra (en diseño)", "falta"),
       kpi("Alza de costo 12 m", sg(r.alza12) + " %", sem(r.alza12, sup.ipc, true), `IPC de referencia ${nf(sup.ipc)} % (SUPUESTO) · recepciones del Mayor Auxiliar`, "hoy"),
       kpi("Venta y margen perdidos", mm(r.q.vp), r.q.vp > 1.5e6 ? "r" : r.q.vp > 0.5e6 ? "a" : "v", `margen ${mm(r.q.mp)} · ${Object.keys(r.q.prods).length} productos, ${r.q.dias} días-producto (desde el ${ddmm(FOTOS_DESDE)}-2026, inicio de las fotos de stock)`, "hoy"),
       kpi("Disponibilidad de sus productos", r.ev.di && r.ev.di.pond != null ? pc(r.ev.di.pond) : null, r.ev.di && r.ev.di.pond != null ? sem(r.ev.di.pond, 97, false) : "g", r.ev.di && r.ev.di.pond != null ? `${ymTxt(k)} · ponderada por venta · ${r.ev.di.activos} activos, ${r.ev.di.fotos} fotos` : "sin fotos de stock este mes", "hoy")];
@@ -6279,7 +6301,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     let dos = "", comp = "", simu = "";
     if (full) { const S = solicitudes(r, sup), sel = (ST.sol && ST.sol[r.p]) || S.filter(s => s.ok).sort((a, b) => (b.v || 0) - (a.v || 0)).slice(0, 4).map(s => s.id), C = costoHwf(r, sup), CT = C.reduce((s, c) => s + c[1], 0);
       const H = hechos(r, PR, sup), A = argumentos(r);
-      dos = `<h3 class="tb-h">Dossier de negociación · ${esc(r.p)}<small>Hechos medidos con datos reales, costo para HWF y solicitudes (marca hasta 4). Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño).</small></h3>
+      dos = `<h3 class="tb-h">Dossier de negociación · ${esc(r.p)}<small>Hechos medidos con datos reales, costo para HWF y solicitudes (marca hasta 4). ${r.oc ? "Plazo de entrega y Fill rate salen de las órdenes de compra (aún no entran en la nota)" : "Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño)"}.</small></h3>
         <div class="tb-c"><b style="font-size:.8rem">SUPUESTOS EDITABLES</b> <span class="tb-m" style="font-size:.7rem">(quedan en este equipo)</span><div class="tb-sup">
           <label>IPC de referencia % anual<input type="number" step="0.1" inputmode="decimal" data-tbsup="ipc" value="${sup.ipc}"></label><label>Costo financiero % mensual<input type="number" step="0.1" inputmode="decimal" data-tbsup="fin" value="${sup.fin}"></label>
           <label>Penalización % por día<input type="number" step="0.1" inputmode="decimal" data-tbsup="pen" value="${sup.pen}"></label><label>Tope de penalización %<input type="number" step="0.5" inputmode="decimal" data-tbsup="penTope" value="${sup.penTope}"></label></div></div>
@@ -6298,7 +6320,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
       simu = simulador(IN, PR, GG, ST); }
     return `<p class="tb-find">${find}</p>
       <h3 class="tb-h">Ranking de proveedores principales<small>Toca uno para ver su detalle${full ? " y su dossier" : ""}</small></h3><div class="tb-c"><div class="ns-tw">${tab}</div><p class="tb-nota">${nota}</p></div>
-      <h3 class="tb-h">${esc(r.p)}<small>${r.nota == null ? `Sin calificación aún (${r.nInd} de 5 indicadores) · Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño)` : `Nota ${r.nota} (${r.cal}) con ${r.nInd} de 5 indicadores`}${r.share != null ? " · " + pc(r.share) + " de las compras" : ""}</small></h3>
+      <h3 class="tb-h">${esc(r.p)}<small>${r.nota == null ? `Sin calificación aún (${r.nInd} de 5 indicadores) · ${r.oc ? "Plazo de entrega y Fill rate salen de las órdenes de compra (aún no entran en la nota)" : "Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño)"}` : `Nota ${r.nota} (${r.cal}) con ${r.nInd} de 5 indicadores`}${r.share != null ? " · " + pc(r.share) + " de las compras" : ""}</small></h3>
       <div class="tb-g">${K.join("")}</div>
       <div class="tb-g2"><div class="tb-c" data-src="hoy">${cab("Costo de compra por mes", "Índice (hace 12 meses = 100), alza ponderada de cada recepción contra la compra anterior del mismo producto", "hoy")}${ci}</div>
         ${falta("Fill rate de compra por mes", "Unidades recibidas ÷ pedidas en cada orden de compra. Pedido concreto a Logística (bodega): exportar desde Defontana el informe de <b>órdenes de compra</b> con N°, proveedor, fecha, fecha prometida, producto y cantidad pedida, y dejarlo en la carpeta de informes de Drive cada semana.", "Bodega (Logística) y Administración")}
@@ -6314,7 +6336,9 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     if (r.ev.di && r.ev.di.pond != null) H.push(`Disponibilidad de sus productos este mes: <b>${pc(r.ev.di.pond)}</b> (ponderada por venta).`);
     if (my && my.diasPago != null) H.push(`Pago pactado ${my.pacto != null ? nf(my.pacto, 0) + " días" : "sin plazo"}; HWF paga en promedio a <b>${nf(my.diasPago, 0)} días</b>${my.pacto != null && my.diasPago <= my.pacto ? " (cumplimos)" : ""}${my.vencida ? `; deuda vencida ${mm(my.vencida)}` : ""}.`);
     if (my && my.ncPct) H.push(`Notas de crédito del proveedor: <b>${pc(my.ncPct)}</b> de lo facturado en 12 meses.`);
-    H.push("Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño).");
+    if (r.oc && r.oc.fill) H.push(`Fill rate: <b>${String(r.oc.fill.v).replace(".", ",")} %</b> (${r.oc.fill.origen}, ${r.oc.fill.casos} OC).`);
+    if (r.oc && r.oc.plazo) H.push(`Entregas a tiempo: <b>${String(r.oc.plazo.v).replace(".", ",")} %</b> (${r.oc.plazo.origen}, ${r.oc.plazo.casos} OC).`);
+    if (!r.oc) H.push("Plazo de entrega y Fill rate vendrán del sistema de órdenes de compra (en diseño).");
     return H; }
   function argumentos(r) { const my = r.my, A = [];
     A.push(`Somos un cliente estable: ${r.comp12 ? mm(r.comp12) + " en 12 meses" : "compras todo el año"}${my && my.diasPago != null && my.pacto != null ? (my.diasPago <= my.pacto ? ", pagados dentro del plazo" : `, pagados a ${nf(my.diasPago, 0)} días`) : ""}.`);
@@ -6368,7 +6392,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     C.CL.forEach(c => f.push([c.nom, tc(c.comuna), c.vend, c.c.atr, c.c.fal, c.c.rec, c.c.nc, c.c.inc, c.c.qui, c.tot, IN.cliRows ? Math.round(c.venta) : "", c.riesgo ? "sí" : ""]));
     const PR = proveedores(IN, k); if (PR) { const sup = Object.assign({}, SUPUESTOS, ST.sup || {});
       f.push([], ["Proveedores principales"], ["Proveedor", "Calificación", "Nota", "Indicadores con datos", "Compras 12 m $", "Participación %", "Alza costo 12 m %", "Venta perdida desde 10-11 $", "Margen perdido $", "Días-producto en quiebre", "Disponibilidad mes %", "Plazo pactado (d)", "Días reales de pago", "Deuda vencida $", "NC proveedor % 12 m", "Fill rate", "Plazo real"]);
-      PR.R.forEach(r => f.push([r.p, r.cal || "Sin calificación aún", r.nota, r.nInd + " de 5", Math.round(r.comp12), r.share, r.alza12, Math.round(r.q.vp), Math.round(r.q.mp), r.q.dias, r.ev.di && r.ev.di.pond, r.my && r.my.pacto, r.my && r.my.diasPago, r.my && Math.round(r.my.vencida || 0), r.my && r.my.ncPct, "Sistema de OC (en diseño)", "Sistema de OC (en diseño)"].map(x => x == null ? "" : x)));
+      PR.R.forEach(r => f.push([r.p, r.cal || "Sin calificación aún", r.nota, r.nInd + " de 5", Math.round(r.comp12), r.share, r.alza12, Math.round(r.q.vp), Math.round(r.q.mp), r.q.dias, r.ev.di && r.ev.di.pond, r.my && r.my.pacto, r.my && r.my.diasPago, r.my && Math.round(r.my.vencida || 0), r.my && r.my.ncPct, r.oc && r.oc.fill ? r.oc.fill.v + " % (" + r.oc.fill.origen + ")" : "Sin datos de OC", r.oc && r.oc.plazo ? r.oc.plazo.v + " % a tiempo (" + r.oc.plazo.origen + ")" : "Sin datos de OC"].map(x => x == null ? "" : x)));
       f.push([], ["Supuestos editables", "IPC " + sup.ipc + " %", "Costo financiero " + sup.fin + " % mensual", "Penalización " + sup.pen + " % por día, tope " + sup.penTope + " %"]); }
     f.push([], ["Qué se mide hoy"], ["Área", "Indicador", "Estado", "Fuente / qué falta", "Quién lo registra"]); MED.forEach(m => f.push([m[0] === "cli" ? "Clientes" : "Proveedores", m[1], m[2] === "hoy" ? "Disponible hoy" : m[2] === "parc" ? "Parcial" : "Falta registrar", m[3], m[4]]));
     return f; }
@@ -6429,7 +6453,7 @@ function cdMesHtml(m, get, sel) { const M = m.getMonth(), hoy = cdISO(new Date()
     CARG = true; ERR = ""; SPERR = ""; pintar();
     const tareas = []; if (viejoS) tareas.push(Promise.resolve(SV.cargar && SV.cargar()).catch(() => {}));
     if (viejoP) tareas.push((async () => { const W = window.hwfServProvLog; if (W && W.cargar) { await W.cargar(); const c2 = spCache(); if (c2 && c2.t > SPt - 1) { SP = c2.s; SPt = c2.t; return; } }
-      const r = await llamar({ accion: "proveedoresServicioVer" }); if (r && r.ok) { SP = { recep: r.recep || [], recepAl: r.recepAl || "", fotos: r.fotos || {}, mayor: r.mayor || null, suf: r.suf || [], inact: r.inact || [], alias: r.alias || {} }; SPt = Date.now(); }
+      const r = await llamar({ accion: "proveedoresServicioVer" }); if (r && r.ok) { SP = { recep: r.recep || [], recepAl: r.recepAl || "", fotos: r.fotos || {}, mayor: r.mayor || null, suf: r.suf || [], inact: r.inact || [], alias: r.alias || {}, oc: r.oc || null }; SPt = Date.now(); }
       else SPERR = r && /desconocid/i.test(String(r.error || "")) ? "El script de Google aún no tiene la lectura de proveedores (se actualiza solo dentro de la hora)." : (r && r.error) || "No se pudo leer el servicio de proveedores."; })());
     await Promise.all(tareas); const d2 = SV.datos ? SV.datos() : {}; if (!d2.ped) ERR = "No se pudo leer la trazabilidad de pedidos; se muestra lo que hay.";
     CARG = false; pintar(); }
@@ -7179,7 +7203,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     const corte = String((DATA() || {}).corte || ""), hoy = /^\d{4}-\d{2}-\d{2}$/.test(corte) ? corte : new Date().toISOString().slice(0, 10);
     const r1 = n => Math.round(n * (n < 10 ? 10 : 1)) / (n < 10 ? 10 : 1);   /* como la pantalla: 1 decimal bajo 10 */
     const cab = ["Producto", "Código", "Clase", "Stock", "Venta/mes", "Seguridad", "Días", "Comprar", "Monto", "A pedir (ajustable)", "Costo unitario", "Total a pedir"];
-    const F = [["Qué comprar · " + g.k + " · bodega " + U.b], ["Datos al " + hoy + " · cambia «A pedir (ajustable)» y el total se recalcula"], [], cab], r0 = 5, n = g.l.length;
+    const F = [["Qué comprar · " + g.k + " · bodega " + U.b + (U.g ? " · Grupo: " + U.g : "")], ["Datos al " + hoy + " · cambia «A pedir (ajustable)» y el total se recalcula"], [], cab], r0 = 5, n = g.l.length;
     g.l.forEach((x, i) => { const f = r0 + i;
       F.push([x.nombre, x.cod, x.cls || "", Math.round(x.s), r1(x.q), r1(x.ss), isFinite(x.dias) ? Math.round(x.dias) : "", x.compra, Math.round(x.monto), x.compra, x.cu || 0, { f: "J" + f + "*K" + f, v: Math.round(x.compra * (x.cu || 0)) }]); });
     F.push([]);   /* fila en blanco: el total queda aparte y la app no agrega columnas al Excel */
@@ -7596,4 +7620,5 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
       .concat(hojas.map(([, f], i) => ["xl/worksheets/sheet" + (i + 1) + ".xml", hojaXml(f)]))); };
 })();
 </script>
+<script id="abGrupoLogMarca">/* patch_abast_grupo (logística): filtro «Grupo» */</script>
 </body></html>
