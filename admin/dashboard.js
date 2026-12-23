@@ -254,7 +254,7 @@ const CSS = `
 .nos{fill:none;stroke:var(--dim);cursor:pointer}.nos.hl{stroke:var(--warn);animation:hd-blink 1s infinite}
 .lb{font-weight:700;fill:var(--tx);paint-order:stroke;stroke:var(--ocean);stroke-linejoin:round;pointer-events:none}
 .base{fill:#fff;stroke:var(--t);pointer-events:none}
-.hd-axl{stroke:var(--line)}.hd-tx{fill:var(--mut);font-weight:600}.hd-gx{fill:var(--dim)}
+.hd-axl{stroke:var(--line)}.hd-tx{fill:var(--mut);font-weight:600}.hd-gx{fill:var(--dim)}.hd-lnec,.hd-lpro{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 .hd-tk{display:flex;align-items:center;height:1.9rem;background:var(--tk);border:1px solid var(--bd);border-radius:.6rem;overflow:hidden;backdrop-filter:blur(10px);font-size:.74rem}
 .hd-tag{flex:none;padding:0 .8rem;font-weight:800;font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:#03202c;background:linear-gradient(90deg,var(--t),var(--t2));height:100%;display:flex;align-items:center;gap:.4rem}
 .hd-belt{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent)}
@@ -685,7 +685,7 @@ function dailyChart(A) {
    ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="var(--bg)" stroke="var(--t)" stroke-width="1.6"/>`).join("")}
    ${hasMeta ? `<line x1="${L}" x2="${w - Rr}" y1="${Y(need)}" y2="${Y(need)}" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="5 4" style="filter:drop-shadow(0 0 3px var(--warn))"/><text class="hd-lnec" x="${w - Rr}" y="${yN}" text-anchor="end" font-size="${fs}" fill="var(--warn)" font-weight="700">${rem > 0 && A.act ? "necesario" : "ritmo de meta"} ${N(need / 1e6, 2)} MM/día</text>` : ""}
    <line x1="${L}" x2="${w - Rr}" y1="${Y(A.ritmo)}" y2="${Y(A.ritmo)}" stroke="var(--tx)" stroke-opacity=".5" stroke-dasharray="1 4"/>
-   <text class="hd-lpro" x="${w - Rr}" y="${yP}" text-anchor="end" font-size="${fs - 1}" fill="var(--mut)">promedio ${N(A.ritmo / 1e6, 2)} MM/día</text></svg>`;
+   <text class="hd-lpro" x="${w - Rr}" y="${yP}" text-anchor="end" font-size="${fs - 1}" fill="var(--tx)" font-weight="600">promedio ${N(A.ritmo / 1e6, 2)} MM/día</text></svg>`;
 }
 function heat(A) {
   const bd = $("hd-bHeat"), [w, h] = inner(bd); if (w < 10) return; const first = new Date(A.y, A.m - 1, 1).getDay(), off = (first + 6) % 7, nd = dim(A.y, A.m), weeks = Math.ceil((off + nd) / 7);
