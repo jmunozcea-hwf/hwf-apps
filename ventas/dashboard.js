@@ -357,7 +357,7 @@ const CSS_M = `
 #hwfd .hd-extra>h2{margin:6px 2px 0;font-size:.74rem}
 #hwfd .hd-xr{grid-template-columns:6.6rem minmax(0,1fr) 3.4rem 2.8rem;min-height:34px;height:auto;font-size:.82rem}
 #hwfd .hd-xk b{font-size:1.1rem}
-#hwfd .hd-xlink{min-height:44px;padding:0 14px}
+#hwfd .hd-xlink{min-height:40px;height:40px;align-self:flex-start;align-items:center;white-space:nowrap;padding:0 14px}
 #hwfd .hd-sm button{padding:.25rem .6rem;font-size:.7rem;min-height:26px}
 #hwfd .hd-tk{height:38px}#hwfd .hd-clk{display:none}
 #hwfd .hd-modal>div{width:94vw;max-height:84vh;padding:14px}
@@ -672,12 +672,20 @@ function dailyChart(A) {
   const iC = H.indexOf(A.cut);
   H.forEach((d, i) => { if (d === A.cut || ((n <= 12 || i % 2 === 0) && (iC < 0 || Math.abs(X(i) - X(iC)) >= fs * 1.7))) g += `<text class="hd-gx" x="${X(i)}" y="${h - 4}" text-anchor="middle" font-size="${fs - 1}">${d}</text>`; });
   const id = "ha" + (++UID);
+  /* rótulos «necesario» y «promedio»: si quedan encimados, el de la línea de arriba va sobre ella y el de la de abajo bajo la suya (22-12-2026) */
+  let yN = Math.max(T + fs, Y(need) - 4), yP = Y(A.ritmo) + fs + 2;
+  if (hasMeta && Math.abs(yN - yP) < fs + 2) {
+    const nArriba = Y(need) <= Y(A.ritmo);
+    let sup = Math.max(T + fs, Math.min(Y(need), Y(A.ritmo)) - 4), inf = Math.max(Math.max(Y(need), Y(A.ritmo)) + fs + 2, sup + fs + 2);
+    inf = Math.min(inf, T + ih - 2); sup = Math.min(sup, inf - fs - 2);
+    yN = nArriba ? sup : inf; yP = nArriba ? inf : sup;
+  }
   bd.innerHTML = `<svg width="${w}" height="${h}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--t)" stop-opacity=".55"/><stop offset="1" stop-color="var(--t)" stop-opacity="0"/></linearGradient></defs>${g}
    ${pts.length > 1 ? `<path d="${sm(pts)} L${pts[pts.length - 1][0]} ${T + ih} L${pts[0][0]} ${T + ih}Z" fill="url(#${id})"/><path d="${sm(pts)}" fill="none" stroke="var(--t)" stroke-width="2.2" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px var(--t))"/>` : ""}
    ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="var(--bg)" stroke="var(--t)" stroke-width="1.6"/>`).join("")}
-   ${hasMeta ? `<line x1="${L}" x2="${w - Rr}" y1="${Y(need)}" y2="${Y(need)}" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="5 4" style="filter:drop-shadow(0 0 3px var(--warn))"/><text x="${w - Rr}" y="${Math.max(T + fs, Y(need) - 4)}" text-anchor="end" font-size="${fs}" fill="var(--warn)" font-weight="700">${rem > 0 && A.act ? "necesario" : "ritmo de meta"} ${N(need / 1e6, 2)} MM/día</text>` : ""}
+   ${hasMeta ? `<line x1="${L}" x2="${w - Rr}" y1="${Y(need)}" y2="${Y(need)}" stroke="var(--warn)" stroke-width="1.6" stroke-dasharray="5 4" style="filter:drop-shadow(0 0 3px var(--warn))"/><text class="hd-lnec" x="${w - Rr}" y="${yN}" text-anchor="end" font-size="${fs}" fill="var(--warn)" font-weight="700">${rem > 0 && A.act ? "necesario" : "ritmo de meta"} ${N(need / 1e6, 2)} MM/día</text>` : ""}
    <line x1="${L}" x2="${w - Rr}" y1="${Y(A.ritmo)}" y2="${Y(A.ritmo)}" stroke="var(--tx)" stroke-opacity=".5" stroke-dasharray="1 4"/>
-   <text x="${w - Rr}" y="${Y(A.ritmo) + fs + 2}" text-anchor="end" font-size="${fs - 1}" fill="var(--mut)">promedio ${N(A.ritmo / 1e6, 2)} MM/día</text></svg>`;
+   <text class="hd-lpro" x="${w - Rr}" y="${yP}" text-anchor="end" font-size="${fs - 1}" fill="var(--mut)">promedio ${N(A.ritmo / 1e6, 2)} MM/día</text></svg>`;
 }
 function heat(A) {
   const bd = $("hd-bHeat"), [w, h] = inner(bd); if (w < 10) return; const first = new Date(A.y, A.m - 1, 1).getDay(), off = (first + 6) % 7, nd = dim(A.y, A.m), weeks = Math.ceil((off + nd) / 7);

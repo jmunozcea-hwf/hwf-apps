@@ -720,7 +720,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261222020123", HWF_APP = "logistica";
+const HWF_VER = "20261222172536", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -4265,20 +4265,30 @@ const DEMN = (function () {
     ["tend", "Cambios de tendencia (4 semanas vs 8 anteriores)", ["Producto", "Proveedor", "4 sem. u", "Antes u", "Variación"], z => [z.nombre, z.prov, n0(z.u4), d1(z.uAntes), (z.variacion >= 0 ? "+" : "−") + Math.abs(Math.round(z.variacion * 100)) + " %"]],
     ["nuevos", "Nuevos o reactivados con demanda", ["Producto", "Proveedor", "4 sem. u", "Neto 4 sem.", "Estado"], z => [z.nombre, z.prov, n0(z.u4), pm(z.neto4), z.estado]],
     ["quiebres", "Quiebres de la semana pasada", ["Producto", "Proveedor", "Días sin stock", "Venta perdida"], z => [z.nombre, z.prov, d1(z.diasSinStock), pm(z.perdida)]]];
-  function cardHtml(I) {
+  const dmG = I => {   /* patch_abast_grupo: informe filtrado por el grupo elegido en Abastecimiento */
+    if (!I || !LOG || typeof abG === "undefined" || !abG || !window.hwfGr) return I;
+    const S = window.hwfGr.cods(abG); if (!S.size) return I;
+    const K0 = I.kpi || {}, o = Object.assign({}, I, { grupo: window.hwfGr.etiqueta(abG), orden: [], resumen: "" });
+    ["riesgo", "sobre", "tend", "nuevos", "quiebres"].forEach(k => { o[k] = (I[k] || []).filter(z => S.has(String(z.cod))); });
+    const sum = (l, k) => l.reduce((t, z) => t + (Number(z[k]) || 0), 0), cortada = k => Number(K0[k]) > (I[k] || []).length;
+    o.kpi = Object.assign({}, K0, { riesgo: o.riesgo.length, inmovilizado: sum(o.sobre, "inmovilizado"), perdida: sum(o.quiebres, "perdida"), mas: { riesgo: cortada("riesgo"), sobre: cortada("sobre"), quiebres: cortada("quiebres") } });
+    return o; };
+  const dmMas = (K, k) => K.mas && K.mas[k] ? "≥ " : "";
+  function cardHtml(I) { I = dmG(I);
     const bot = `<div class="dm-bs"><button type="button" class="dm-b" data-dm="gen">Generar ahora</button>${I ? '<button type="button" class="dm-b" data-dm="xls">Excel</button>' : ""}</div>`;
     if (!I) return `<section class="dm-card" id="dmCard" aria-live="polite"><h3>📈 Informe de demanda de la semana</h3><p class="dm-n">Aún no hay informe. El script lo arma solo los lunes desde las 8:20 (riesgo de quiebre, sobrestock, tendencias, nuevos, quiebres de la semana pasada y orden por proveedor), o tócalo ahora.</p>${bot}</section>`;
     const K = I.kpi || {};
     return `<section class="dm-card" id="dmCard" aria-live="polite"><h3>📈 Informe de demanda de la semana <small>${es(I.semana)} · ${es(I.generado || "")} · ${I.fuente === "ia" ? "redactado con IA" : "por reglas"}</small></h3>
-      <div class="dm-k"><div><span>Riesgo de quiebre</span><b class="${K.riesgo ? "bad" : ""}">${n0(K.riesgo)}</b></div><div><span>Orden sugerida</span><b>${pm(K.orden)}</b></div><div><span>Inmovilizado</span><b>${pm(K.inmovilizado)}</b></div><div><span>Venta perdida sem. pasada</span><b>${I.param && I.param.fotosSemana ? pm(K.perdida) : "sin fotos"}</b></div></div>
-      <div class="dm-res">${mdc(I.resumen)}</div>
+      <div class="dm-k"><div><span>Riesgo de quiebre</span><b class="${K.riesgo ? "bad" : ""}">${dmMas(K, "riesgo")}${n0(K.riesgo)}</b></div><div><span>Orden sugerida</span><b>${I.grupo ? "—" : pm(K.orden)}</b></div><div><span>Inmovilizado</span><b>${dmMas(K, "sobre")}${pm(K.inmovilizado)}</b></div><div><span>Venta perdida sem. pasada</span><b>${I.param && I.param.fotosSemana ? dmMas(K, "quiebres") + pm(K.perdida) : "sin fotos"}</b></div></div>
+      ${I.grupo ? `<p class="dm-n" id="dmGrupo"><b>Solo el grupo: ${es(I.grupo)}.</b> Listas y recuadros con sus productos (cada lista del informe trae hasta 40; «≥» = puede haber más). El resumen y la orden por proveedor son de toda la distribuidora: elige «Todos los grupos» para verlos.${SEC.some(([k]) => (I[k] || []).length) ? "" : " Ningún producto del grupo aparece en las listas de este informe."}</p>` : `<div class="dm-res">${mdc(I.resumen)}</div>`}
       ${SEC.map(([k, t, cab, f]) => { const l = I[k] || []; if (!l.length) return ""; return `<details data-dmsec="${k}"><summary>${t} <small>${l.length}</small></summary><div class="dm-tw"><table class="dm-t"><thead><tr>${cab.map((c, i) => `<th${i > 1 ? ' class="r"' : ""}>${c}</th>`).join("")}</tr></thead><tbody>
         ${l.slice(0, 15).map(z => `<tr>${f(z).map((v, i) => `<td${i > 1 ? ' class="r"' : ""}>${es(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${l.length > 15 ? `<p class="dm-n">Mostrando 15 de ${l.length}; el resto en Excel.</p>` : ""}</details>`; }).join("")}
       <p class="dm-n">${es(I.alcance || "Distribuidora")} · ventas al ${es(String(I.corte || "").split("-").reverse().join("-"))} · plazo ${I.param ? I.param.plazo : 7} + revisión ${I.param ? I.param.revision : 7} días · historial por semana en la hoja «Demanda» de «HWF Reportes».</p>${bot}</section>`; }
-  function excel(I) { const F = [["Informe de demanda " + I.semana + " · generado " + (I.generado || "") + " · " + (I.alcance || "")], [], ["Resumen"]];
+  function excel(I) { I = dmG(I); const F = [["Informe de demanda " + I.semana + " · generado " + (I.generado || "") + " · " + (I.alcance || "") + (I.grupo ? " · Grupo: " + I.grupo : "")], [], ["Resumen"]];
+    if (I.grupo) F.push(["Solo los productos del grupo (cada lista del informe trae hasta 40)."]);
     String(I.resumen || "").replace(/\*\*/g, "").split("\n").forEach(l => F.push([l]));
     SEC.forEach(([k, t, cab, f]) => { const l = I[k] || []; if (!l.length) return; F.push([], [t], cab); l.forEach(z => F.push(f(z).map(v => typeof v === "string" && /^[\d.]+$/.test(v) ? Number(v.replace(/\./g, "")) : v))); });
-    const nom = "Informe demanda " + I.semana + ".xlsx";
+    const nom = "Informe demanda " + I.semana + (I.grupo ? " " + I.grupo.replace(/[^\wÁÉÍÓÚÑáéíóúñ ›-]+/g, "").replace(/ › /g, " - ") : "") + ".xlsx";
     try { if (typeof window.hwfXlsx === "function") { const bl = window.hwfXlsx(F, "Demanda"), u = URL.createObjectURL(bl), a = document.createElement("a"); a.href = u; a.download = nom; document.body.appendChild(a); HTMLAnchorElement.prototype.click.call(a); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; } } catch (e) {}
     try { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(F), "Demanda"); XLSX.writeFile(wb, nom); return true; } catch (e) { alert("No se pudo generar el Excel: " + e.message); return false; } }
   let cargando = false;
@@ -7621,4 +7631,5 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="abGrupoLogMarca">/* patch_abast_grupo (logística): filtro «Grupo» */</script>
+<script id="abGrupoDemMarca">/* patch_abast_grupo (demanda): filtro «Grupo» */</script>
 </body></html>

@@ -11133,6 +11133,26 @@ body.m-b2b #crmMeta{display:none!important}
     else ST.ajErr = (r && r.error) || "No se pudieron leer los ajustes.";
     if (vivo()) pintar();
   }
+  /* patch_b2b_bajominimo: pedidos del portal que no llegaron al mínimo (solo lectura) */
+  const BM = { r: null, t: 0, ocup: false };
+  async function bmPedir() {
+    if (BM.ocup || !cfg() || Date.now() - BM.t < 120000) return; BM.ocup = true;
+    let r = null; try { r = await llamar({ accion: "b2bBajoMinimo", app: /\/administracion\//.test(location.pathname) ? "administracion" : "admin", dias: 7 }); } catch (e) { }
+    BM.ocup = false; BM.t = Date.now();
+    const antes = BM.r, ok = !!(r && r.ok && Array.isArray(r.filas));
+    if (ok) BM.r = r; else if (!(r && r.red)) BM.r = null;   /* sin conexión se conserva lo último; un script antiguo (error) no muestra nada */
+    if (BM.r !== antes && vivo()) pintar();
+  }
+  function bmHtml() {
+    const r = BM.r; if (!r) return "";
+    const l = r.filas.filter(f => f && typeof f === "object"), dias = Number(r.dias) || 7, tot = Number(r.total) || l.length;
+    const tel = rut => { const k = RK(rut), c = k && ST.cuentas.find(c => RK(c.rut) === k && c.telefono); return c ? String(c.telefono) : ""; };
+    const fila = f => { const t = tel(f.rut); return `<div class="b2-c b2-bmf"><div class="b2-t"><b>${E(f.cliente || f.rut || "(sin nombre)")}</b><span class="b2-pill pendiente">Faltan ${E(M(f.falta))}</span></div>
+      <small>${E(F(f.fecha))} · pedido ${E(M(f.neto))} + IVA${f.rut ? " · RUT " + E(f.rut) : ""}</small>
+      <small>Vendedor: <b>${E(f.vendedor || "sin vendedor")}</b>${f.via ? " · " + E(f.via) : ""} · ${f.avisado ? "avisado" : "sin aviso"}${t ? ` · <a href="tel:${E(t.replace(/[^0-9+]/g, ""))}">📞 ${E(t)}</a>` : ""}</small></div>`; };
+    return `<div class="b2-card" id="b2Bm"><h3>Pedidos bajo el mínimo <small>${l.length ? tot + " · " : ""}últimos ${dias} días</small></h3>
+      ${l.length ? `<p class="b2-p" style="margin:0 0 8px">No se guardaron porque no llegaron a ${E(M(r.minimo))} + IVA: conviene llamar al cliente.</p>${l.map(fila).join("")}${tot > l.length ? `<p class="b2-p">Se muestran ${l.length} de ${tot}.</p>` : ""}` : `<div class="b2-vac">Sin pedidos bajo el mínimo en los últimos ${dias} días.</div>`}</div>`;
+  }
   /* ---------- cuentas ---------- */
   function vCuentas() {
     const q = N(ST.q), vs = vendedores();
@@ -11200,7 +11220,7 @@ body.m-b2b #crmMeta{display:none!important}
     const sc = window.scrollY, fo = document.activeElement && document.activeElement.id;
     const T = [["cuentas", "Solicitudes y cuentas"], ["pedidos", "Pedidos y canjes"], ["modulos", "Módulos"], ["contenido", "Promociones y novedades"], ["reglas", "Fidelización"]];
     let cuerpo;
-    if (ST.tab === "cuentas") cuerpo = vCuentas(); else if (ST.tab === "pedidos") cuerpo = vPedidos();
+    if (ST.tab === "cuentas") { bmPedir(); cuerpo = bmHtml() + vCuentas(); } else if (ST.tab === "pedidos") cuerpo = vPedidos();
     else if (ST.cargandoAj) cuerpo = `<div class="b2-card b2-vac">Cargando…</div>`; else if (!ST.aj) cuerpo = `<div class="b2-err">${E(ST.ajErr || "Sin datos.")}</div><div class="b2-bt"><button type="button" class="b2-b ok" id="b2Aj">Reintentar</button></div>`;
     else cuerpo = ST.tab === "contenido" ? vContenido() : ST.tab === "modulos" ? vModulos() : vReglas();
     cont.innerHTML = `<div class="b2"><div class="b2-top"><h2>Portal B2B</h2><button type="button" class="b2-b" id="b2Ref" ${ST.cargando ? "disabled" : ""}>${ST.cargando ? "Cargando…" : "↻ Actualizar"}</button></div>
@@ -11252,7 +11272,7 @@ body.m-b2b #crmMeta{display:none!important}
   }
   function clic(e) {
     const t = e.target; let b;
-    if (t.closest("#b2Ref")) return cargar(false); if (t.closest("#b2Aj")) return cargarAj(true);
+    if (t.closest("#b2Ref")) { BM.t = 0; return cargar(false); } if (t.closest("#b2Aj")) return cargarAj(true);
     if ((b = t.closest("[data-tb]"))) { ST.tab = b.dataset.tb; if (ST.tab === "contenido" || ST.tab === "reglas" || ST.tab === "modulos") cargarAj(false); window.scrollTo({ top: 0 }); return pintar(); }
     if ((b = t.closest("[data-fe]"))) { ST.fEst = b.dataset.fe; return pintar(); }
     if ((b = t.closest("[data-pdfped]"))) return pdfPedido(b.dataset.pdfped, b);
@@ -17418,7 +17438,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261222155127", HWF_APP = "administracion";
+const HWF_VER = "20261222172536", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
