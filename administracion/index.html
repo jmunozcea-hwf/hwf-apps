@@ -8569,6 +8569,11 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     const p = c.querySelector('[data-x="prueba"]'); if (p) ST.prueba = p.value.trim(); const w = c.querySelector('[data-x="cuando"]'); if (w) ST.cuando = w.value; }
   async function act(a, id) {
     if (ST.vista === "editor") leerEd();
+    /* mailing_repetida */
+    if (["aprobar", "editar", "dup"].includes(a)) { const v = ST.cams.find(c => c.id === id); const huella = c => c ? JSON.stringify([c.asunto, c.contenido, c.filtros, c.estado, c.programada]) : "";
+      const l = await ocupado(llamar({ accion: "mailCampanas" })); if (!l.ok) return aviso(l.error); ST.cams = l.campanas || []; pintar();
+      const n = ST.cams.find(c => c.id === id); if (!n) return aviso("Esa campaña ya no existe.");
+      if (a === "aprobar" && huella(n) !== huella(v)) return aviso("La campaña cambió desde que la viste. Revísala con «Ver correo» y vuelve a aprobar."); }
     if (a === "reporte") { const x = ST.cams.find(c => c.id === id) || null; ST.vista = "reporte"; ST.rep = { id, cam: x, r: null, err: "" }; pintar();
       const r = await ocupado(llamar({ accion: "mailReporte", campana: id, app: (location.pathname.indexOf("/administracion/") >= 0 ? "administracion" : "admin") })); if (r && r.ok) ST.rep.r = r; else ST.rep.err = (r && r.error) || "No se pudo leer el reporte."; return pintar(); }
     if (a === "repPdf") return repPdf();
@@ -8580,7 +8585,8 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     if (a === "ver") { if (ST.verId === id) { ST.verId = ""; return pintar(); } const r = await ocupado(llamar({ accion: "mailVista", campana: { id } })); if (!r.ok) return aviso(r.error); ST.verId = id; ST.verHtml = r.html; return pintar(); }
     if (a === "aprobar" || a === "rechazar") { const x = ST.cams.find(c => c.id === id); if (!x) return;
       if (!confirm(a === "aprobar" ? `¿Aprobar el envío de «${x.asunto}» a ${nf(x.total)} destinatarios?` : `¿Rechazar «${x.asunto}»? No se enviará.`)) return;
-      const r = await ocupado(llamar({ accion: "mailAprobar", id, aprobar: a === "aprobar", por: POR() })); if (!r.ok) return aviso(r.error);
+      let r = await ocupado(llamar({ accion: "mailAprobar", id, aprobar: a === "aprobar", por: POR() }));
+      if (r.repetida) { if (!confirm(r.error + "\n\n¿Aprobar igual?")) return; r = await ocupado(llamar({ accion: "mailAprobar", id, aprobar: true, repetir: true, por: POR() })); } if (!r.ok) return aviso(r.error);
       aviso(a === "aprobar" ? `Aprobada: ${nf(r.total)} correos en cola.` : "Campaña rechazada."); return cargar(); }
     if (a === "cancelar") { if (!confirm("¿Cancelar el envío de esta campaña? Los correos que ya salieron no se pueden recuperar.")) return; const r = await ocupado(llamar({ accion: "mailCancelar", id })); if (r.ok) { aviso("Envío cancelado."); return cargar(); } return aviso(r.error); }
     if (a === "ajustes") { ST.vista = "ajustes"; if (!ST.aj) { const r = await ocupado(llamar({ accion: "mailAjustes", leer: true })); if (r.ok) ST.aj = r.ajustes; } return pintar(); }
@@ -8603,7 +8609,8 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
       const au = await ocupado(llamar({ accion: "mailAudiencia", filtros: e.filtros })); if (!au.ok) return aviso(au.error); ST.aud = au; pintar();
       const cuando = ST.cuando ? new Date(ST.cuando) : null; if (cuando && isNaN(cuando)) return aviso("Fecha de envío inválida.");
       if (!confirm(ES_VEND ? `¿Enviar «${e.asunto}» (${nf(au.total)} destinatarios${cuando ? ", para el " + cuando.toLocaleString("es-CL") : ""}) a HWF Admin para su aprobación?` : `¿${cuando ? "Programar para el " + cuando.toLocaleString("es-CL") : "Enviar ahora"} «${e.asunto}» a ${nf(au.total)} destinatarios?`)) return;
-      const r = await ocupado(llamar({ accion: "mailEnviar", id: e.id, cuando: cuando ? cuando.toISOString() : "" }));
+      let r = await ocupado(llamar({ accion: "mailEnviar", id: e.id, cuando: cuando ? cuando.toISOString() : "" }));
+      if (r.repetida) { if (!confirm(r.error + "\n\n¿Enviar igual?")) return; r = await ocupado(llamar({ accion: "mailEnviar", id: e.id, cuando: cuando ? cuando.toISOString() : "", repetir: true })); }
       if (!r.ok) return aviso(r.error); aviso(r.porAprobar ? "Enviada a HWF Admin para aprobación. Te llegará cuando la aprueben." : `Listo: ${nf(r.total)} correos en cola${r.horas > 1 ? " (≈ " + r.horas + " h en salir)" : ""}.`); ST.vista = "lista"; return cargar(); }
   }
   async function ocupado(p) { ST.ocup = true; pintar(); try { return (await p) || { ok: false, error: "Sin respuesta del script." }; } finally { ST.ocup = false; pintar(); } }
@@ -17439,7 +17446,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261224103428", HWF_APP = "administracion";
+const HWF_VER = "20261224124205", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
