@@ -3731,7 +3731,7 @@ async function drvActualizar(auto) {
     if (auto && !drvEnDatos()) { drvMsg = ""; drvPintar(); dvRevisar(); return true; }
     let g = true; try { localStorage.setItem(DV_KEY, JSON.stringify({ v: p.version, d: p.paquete })); } catch (e) { g = false; }
     drvMsg = `<span class="act-msg">✅ Listo. Datos de Drive del ${(p.paquete.ACT_INFO || {}).drive || "día"}. ${g ? "Recargando…" : "Cierra y abre la app para verlos."}</span>`; drvPintar();
-    if (g) { drvOcup = true; setTimeout(() => location.reload(), 900); } return true;
+    if (g) { drvOcup = true; setTimeout(() => { try { if (drvEnDatos()) sessionStorage.setItem("hwf-volver-datos", String(Date.now())); } catch (e) {} location.reload(); }, 900); } return true;   /* patch_datos_volver */
   }
   if (fin && fin.ok) { drvMsg = `<span class="act-msg">✅ Datos actualizados en Drive. Cierra y abre la app para verlos.</span>`; drvPintar(); return true; }
   const e = red || otra || !fin ? "Google está tardando más de lo normal. Los datos aparecerán solos cuando termine." : fin.error || "No se pudo actualizar.";
@@ -5740,7 +5740,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261225160000", HWF_APP = "admin";
+const HWF_VER = "20261225210012", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -18688,6 +18688,23 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
       fi.__bmi = 1; window.urIr = fi; } }
   enlazar(); setInterval(enlazar, 700);
   setTimeout(function () { pedir(); setInterval(pedir, 5000); }, 3000);
+})();
+</script>
+<script id="datosVolver">/* patch_datos_volver: tras la recarga automática de «Datos», vuelve a «Datos» */
+(function () {
+  try {
+    const K = "hwf-volver-datos", t = Number(sessionStorage.getItem(K)) || 0; sessionStorage.removeItem(K);
+    if (!t || Date.now() - t > 120000) return;
+    let actuo = false, n = 0; ["pointerdown", "keydown", "wheel", "touchstart"].forEach(ev => addEventListener(ev, () => { actuo = true; }, { capture: true, passive: true, once: true }));
+    const iv = setInterval(() => {
+      if (actuo || ++n > 100 || /pedido=|HWF1/.test(location.hash)) { clearInterval(iv); return; }
+      if (document.getElementById("hwfGate") || document.getElementById("gate")) return;
+      const tab = document.querySelector('nav.bottom [data-t="mas"]'), seg = document.querySelector('#masSeg [data-m="datos"]');
+      let B = null; try { B = window.hwfBi && window.hwfBi.base && window.hwfBi.base(); } catch (e) {}
+      if (!tab || !seg || !B || !B.rows) return;
+      clearInterval(iv); tab.click(); seg.click();
+    }, 100);
+  } catch (e) {}
 })();
 </script>
 </body>
