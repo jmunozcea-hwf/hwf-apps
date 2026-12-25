@@ -5740,7 +5740,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261225140425", HWF_APP = "admin";
+const HWF_VER = "20261225160000", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -8736,6 +8736,16 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
 .ml-li{display:grid;gap:4px;max-height:220px;overflow:auto;font-size:.82rem}.ml-li div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #EEF2F5;padding:3px 0}.ml-li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ml-err{background:#FDE8E8;color:#B42318;border-radius:10px;padding:10px}.ml-av{background:#FFF3D6;color:#8A5A00;border-radius:10px;padding:10px;font-size:.86rem}
 </style>
+<style>/* mailing_galeria */
+.ml .ml-gal{margin-top:8px;padding:10px;border:1px solid var(--line,#DDE3E8);border-radius:12px;min-width:0}
+.ml .ml-gal-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:8px;max-height:330px;overflow:auto;overscroll-behavior:contain}
+.ml .ml-gi{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:44px;padding:6px;font:inherit;text-align:left;color:var(--ink,#0F1E29);background:var(--card,#fff);border:1px solid var(--line,#DDE3E8);border-radius:10px;cursor:pointer}
+.ml .ml-gi:focus-visible{outline:3px solid #80C6C9;outline-offset:-2px}
+.ml .ml-gi:disabled{cursor:default}.ml .ml-gi.ya{opacity:.6}
+.ml .ml-gi .im{display:flex;align-items:center;justify-content:center;height:84px;border-radius:7px;overflow:hidden;background:#EEF2F5;color:#5B6874;font-size:.75rem;text-align:center}
+.ml .ml-gi img{width:100%;height:100%;object-fit:contain;display:block}
+.ml .ml-gi b{font-size:.78rem;line-height:1.25;overflow-wrap:anywhere}.ml .ml-gi small{font-size:.75rem;line-height:1.25}
+</style>
 <script>/* patch_mailing (Admin): Mailing */
 (function () {
   if (typeof pintarMas !== "function" || typeof syCall !== "function" || typeof SYC !== "function" || !document.getElementById("masSeg") || document.querySelector('#masSeg [data-m="mail"]')) return;
@@ -8930,6 +8940,8 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     if (a === "contar") { if (!e.filtros.tipos.length) return aviso("Elige al menos un tipo de destinatario."); const r = await ocupado(llamar({ accion: "mailAudiencia", filtros: e.filtros })); if (r.ok) ST.aud = r; else aviso(r.error); return pintar(); }
     if (a === "imagen") return imgAgregar();
     if (a === "imgquitar") return imgQuitar(Number(id));
+    if (a === "galeria") return galAbrir();
+    if (a === "galusar") return galUsar(id);
     if (a === "vista") { const r = await ocupado(llamar({ accion: "mailVista", campana: e })); if (r.ok) { ST.vistaHtml = r.html; if (r.aviso) aviso(r.aviso); } else aviso(r.error); return pintar(); }
     if (a === "probar") { if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(ST.prueba)) return aviso("Escribe un correo válido para la prueba."); const r = await ocupado(llamar({ accion: "mailProbar", campana: e, a: ST.prueba }));
       return aviso(r.ok ? (r.aviso || "Prueba enviada a " + ST.prueba + ".") : r.error); }
@@ -8947,7 +8959,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   async function ocupado(p) { ST.ocup = true; pintar(); try { return (await p) || { ok: false, error: "Sin respuesta del script." }; } finally { ST.ocup = false; pintar(); } }
   function enganchar(c) { c.addEventListener("click", ev => { const b = ev.target.closest(".ml [data-a]"); if (!b || b.disabled) return; ev.preventDefault(); act(b.dataset.a, b.dataset.id); }); }
 
-  function pintar() { if (typeof vistaMas !== "undefined" && vistaMas === "mail") { const mb = CONT(); if (mb) mb.innerHTML = html(); } }
+  function pintar() { if (typeof vistaMas !== "undefined" && vistaMas === "mail") { const mb = CONT(); if (mb) { mb.innerHTML = html(); galVer(); } } }
   const seg = document.getElementById("masSeg"), b = document.createElement("button"); b.type = "button"; b.dataset.m = "mail"; b.setAttribute("aria-pressed", "false");
   b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Mailing</span>`;
   const ref = seg.querySelector('[data-m="b2b"]') || seg.querySelector('[data-m="embudo"]') || seg.lastElementChild; ref.after(b);
@@ -8959,8 +8971,9 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   function imgLista(t) { return String(t || "").split("\n").map((l, i) => { const m = l.match(IMG_RE); return m && { i, ref: m[1], alt: m[2] || "" }; }).filter(Boolean); }
   function imgHtml(t) { const L = imgLista(t);
     return `<div class="ml-img" style="margin:8px 0 4px"><div class="ml-bt"><button type="button" class="ml-b" data-a="imagen" style="flex:0 1 auto"${ST.ocup || L.length >= IMG_MAX ? " disabled" : ""}>Agregar imagen</button>
+      <button type="button" class="ml-b" data-a="galeria" style="flex:0 1 auto" aria-expanded="${galAbierta()}"${ST.ocup || L.length >= IMG_MAX && !galAbierta() ? " disabled" : ""}>Usar una anterior</button>
       <small style="flex:1 1 200px">JPG o PNG, hasta ${IMG_MAX} por correo. Va dentro del correo, donde estaba el cursor.</small></div>
-      ${L.map((x, k) => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><span style="flex:1 1 140px;min-width:0;overflow-wrap:anywhere">Imagen ${k + 1}${x.alt ? " · " + esc(x.alt) : ""}</span><button type="button" class="ml-b" data-a="imgquitar" data-id="${x.i}" style="flex:0 0 auto"${ST.ocup ? " disabled" : ""}>Quitar</button></div>`).join("")}</div>`; }
+      ${L.map((x, k) => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><span style="flex:1 1 140px;min-width:0;overflow-wrap:anywhere">Imagen ${k + 1}${x.alt ? " · " + esc(x.alt) : ""}</span><button type="button" class="ml-b" data-a="imgquitar" data-id="${x.i}" style="flex:0 0 auto"${ST.ocup ? " disabled" : ""}>Quitar</button></div>`).join("")}${galHtml(t)}</div>`; }
   function imgElegir() { return new Promise(si => { const f = document.createElement("input"); f.type = "file"; f.accept = "image/jpeg,image/png"; f.className = "ml-imgfile"; f.style.display = "none"; document.body.appendChild(f);
     const fin = x => { f.remove(); si(x); }; f.addEventListener("change", () => fin(f.files && f.files[0] || null)); f.addEventListener("cancel", () => fin(null)); f.click(); }); }
   async function imgPreparar(f) {   /* tipo real por los primeros bytes; se redibuja más chica como JPG con fondo blanco */
@@ -8979,10 +8992,42 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
     leerEd(); if (imgLista(e.contenido.texto).length >= IMG_MAX) return aviso("Máximo " + IMG_MAX + " imágenes por correo.");
     let r; try { const b64 = await imgPreparar(f); r = await ocupado(llamar({ accion: "mailImagenSubir", app: location.pathname.indexOf("/administracion/") >= 0 ? "administracion" : "admin", b64 })); } catch (x) { return aviso(x.message || "No se pudo leer la imagen."); }
     if (!r.ok) return aviso(/desconocida/i.test(r.error || "") ? "El script de Google todavía no acepta imágenes. Se actualiza solo dentro de la hora." : r.error || "No se pudo subir la imagen.");
-    if (ST.ed !== e) return; leerEd();
-    const alt = String(f.name || "").replace(/\.[a-z0-9]+$/i, "").replace(/[\[\]|\s_]+/g, " ").trim().slice(0, 60), t = e.contenido.texto || "", li = "[Imagen: " + r.ref + (alt && !/^(img|dsc|image|pxl|whatsapp)\b|\d{5}/i.test(alt) ? " | " + alt : "") + "]";
+    if (ST.ed !== e) return; leerEd(); GAL.peso[r.ref] = Number(r.bytes) || 0; GAL.ed = null;   /* la galería abierta quedó sin la nueva: se cierra */
+    const alt = String(f.name || "").replace(/\.[a-z0-9]+$/i, "").replace(/[\[\]|\s_]+/g, " ").trim().slice(0, 60); return imgInsertar(e, r.ref, /^(img|dsc|image|pxl|whatsapp)\b|\d{5}/i.test(alt) ? "" : alt); }
+  async function imgInsertar(e, ref, alt) { const t = e.contenido.texto || "", li = "[Imagen: " + ref + (alt ? " | " + alt : "") + "]";
     let p = imgCur == null || imgCur > t.length ? t.length : imgCur; const nl = t.indexOf("\n", p); if (p > 0 && t[p - 1] !== "\n") p = nl < 0 ? t.length : nl + 1;   /* nunca corta una línea por la mitad */
     const a = t.slice(0, p), z = t.slice(p); e.contenido.texto = a + (a && !a.endsWith("\n") ? "\n" : "") + li + (z ? (z[0] === "\n" ? "" : "\n") + z : ""); imgCur = null; pintar(); await act("vista"); }
+  /* mailing_galeria */
+  const GAL = { ed: null, L: null, total: 0, err: "", n: 0, pide: 0, peso: {}, mini: {} }, GAL_TOTAL = 1200;   /* mini: ref → data: | "…" (pidiendo) | "" (no se pudo) */
+  const galApp = () => location.pathname.indexOf("/administracion/") >= 0 ? "administracion" : "admin", galKb = b => Math.max(1, Math.round(b / 1024));
+  function galAbierta() { return !!GAL.ed && GAL.ed === ST.ed; }
+  function galAlt(ref) { for (const c of ST.cams) { const x = imgLista(c.contenido && c.contenido.texto).find(y => y.ref === ref && y.alt); if (x) return x.alt.replace(/[\[\]|\s]+/g, " ").trim().slice(0, 60); } return ""; }
+  function galIm(ref) { const m = GAL.mini[ref]; return m && m !== "…" ? `<img alt="" src="${esc(m)}">` : m === "" ? "Sin vista previa" : "Cargando…"; }
+  function galHtml(t) { if (!galAbierta()) return ""; const en = imgLista(t).map(x => x.ref), lleno = en.length >= IMG_MAX, L = GAL.L;
+    return `<div class="ml-gal" id="mlGal"><div class="ml-bt"><b style="flex:1 1 120px;font-size:.9rem">Imágenes ya subidas</b><button type="button" class="ml-b" data-a="galeria" style="flex:0 0 auto">Cerrar</button></div>
+      ${GAL.err ? `<div class="ml-av" role="status" style="margin-top:8px">${esc(GAL.err)}</div>` : !L ? '<small role="status">Buscando…</small>' : !L.length ? '<small role="status">Todavía no hay imágenes subidas. Usa «Agregar imagen».</small>'
+      : `<small>${lleno ? "Ya hay " + IMG_MAX + " imágenes en el correo. Quita una para usar otra." : "Toca una para agregarla al correo."}${GAL.total > L.length ? " Se muestran las " + L.length + " más recientes." : ""}</small>
+      <div class="ml-gal-g">${L.map(x => { const ya = en.includes(x.ref), alt = galAlt(x.ref), d = new Date(x.fecha), fe = isNaN(d) ? "" : d.toLocaleDateString("es-CL", { day: "2-digit", month: "2-digit", year: "numeric" });
+        return `<button type="button" class="ml-gi${ya ? " ya" : ""}" data-a="galusar" data-id="${esc(x.ref)}"${ya || lleno || ST.ocup ? " disabled" : ""}><span class="im">${galIm(x.ref)}</span>${alt ? `<b>${esc(alt)}</b>` : ""}<small>${ya ? "Ya está en el correo" : fe + " · " + galKb(x.bytes) + " KB"}</small></button>`; }).join("")}</div>`}</div>`; }
+  /* solo cambia el panel: no toca lo que se esté escribiendo en el mensaje */
+  function galPoner() { const g = document.getElementById("mlGal"), x = CONT() && CONT().querySelector('[data-c="texto"]'); if (g && galAbierta()) { g.outerHTML = galHtml(x ? x.value : ST.ed.contenido.texto); galVer(); } }
+  async function galAbrir() { if (galAbierta()) { GAL.ed = null; return pintar(); }
+    const e = ST.ed, n = ++GAL.n; Object.assign(GAL, { ed: e, L: null, err: "" }); Object.keys(GAL.mini).forEach(k => { if (!GAL.mini[k]) delete GAL.mini[k]; }); pintar();
+    let r = null; try { r = await llamar({ accion: "mailImagenGaleria", app: galApp() }); } catch (x) { } if (GAL.n !== n || GAL.ed !== e) return;
+    if (r && r.ok && Array.isArray(r.imagenes)) { GAL.L = r.imagenes.filter(x => x && /^hwf:img-[0-9a-f]{24}\.(jpg|png)$/.test(x.ref)); GAL.total = Number(r.total) || 0; GAL.L.forEach(x => { GAL.peso[x.ref] = Number(x.bytes) || 0; }); }
+    else GAL.err = r && /desconocida/i.test(r.error || "") ? "El script de Google todavía no tiene esta galería. Se actualiza solo dentro de la hora. «Agregar imagen» sí funciona." : ((r && r.error) || "No se pudo conectar con el script.") + " Cierra y vuelve a intentar.";
+    galPoner(); }
+  /* miniaturas: de a 3 y solo las visibles del panel */
+  function galVer() { const g = document.querySelector("#mlGal .ml-gal-g"); if (!g) return; if (!g.dataset.oye) { g.dataset.oye = 1; g.addEventListener("scroll", galVer, { passive: true }); }
+    const R = g.getBoundingClientRect(); if (!R.height) return;
+    for (const b of g.children) { if (GAL.pide >= 3) return; const ref = b.dataset.id, q = b.getBoundingClientRect(); if (ref in GAL.mini || q.top > R.bottom + 60 || q.bottom < R.top - 60) continue; galPedir(ref); } }
+  async function galPedir(ref) { GAL.pide++; GAL.mini[ref] = "…"; let r = null; try { r = await llamar({ accion: "mailImagenGaleria", app: galApp(), ref }); } catch (x) { } GAL.pide--;
+    GAL.mini[ref] = r && r.ok && /^image\/(jpeg|png)$/.test(r.tipo) && /^[A-Za-z0-9+\/]+={0,2}$/.test(r.b64 || "") ? "data:" + r.tipo + ";base64," + r.b64 : "";
+    document.querySelectorAll("#mlGal .ml-gi").forEach(b => { if (b.dataset.id === ref) b.querySelector(".im").innerHTML = galIm(ref); }); galVer(); }
+  async function galUsar(ref) { const e = ST.ed, en = imgLista(e.contenido.texto).map(x => x.ref); if (!galAbierta() || !(GAL.L || []).some(x => x.ref === ref) || en.includes(ref)) return;
+    if (en.length >= IMG_MAX) return aviso("Máximo " + IMG_MAX + " imágenes por correo.");
+    if ([...new Set(en), ref].reduce((a, x) => a + (GAL.peso[x] || 0), 0) > GAL_TOTAL * 1024) return aviso("Con esta imagen el correo pasaría de " + GAL_TOTAL + " KB en imágenes. Quita una o elige otra más liviana.");
+    GAL.ed = null; await imgInsertar(e, ref, galAlt(ref)); }
   async function imgQuitar(i) { const e = ST.ed, L = String(e.contenido.texto || "").split("\n"); if (!IMG_RE.test(L[i] || "")) return pintar(); L.splice(i, 1); e.contenido.texto = L.join("\n"); imgCur = null; const habia = !!ST.vistaHtml; ST.vistaHtml = ""; pintar(); if (habia) await act("vista"); }
   CONT().addEventListener("focusout", ev => { const x = ev.target; if (x && x.matches && x.matches('.ml textarea[data-c="texto"]')) imgCur = x.selectionStart; });
   CONT().addEventListener("change", async ev => { const s = ev.target.closest && ev.target.closest('.ml select[data-c="plantilla"]'); if (!s || ST.vista !== "editor") return;
@@ -17311,7 +17356,8 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     if (L.ok === false || L.error) return ["Limpieza B2B: la última corrida falló", "ba"];
     var f = chile(L.al); if (!f) return ["Limpieza B2B: la última corrida falló", "ba"];
     var c = +L.cuentas || 0, i = +L.idem || 0;
-    return ["Limpieza B2B: última corrida " + f + " · " + c + (c === 1 ? " cuenta" : " cuentas") + " · " + i + (i === 1 ? " clave de pedido" : " claves de pedido"), "ok"]; }
+    return ["Limpieza B2B: última corrida " + f + " · " + c + (c === 1 ? " cuenta" : " cuentas") + " · " + i + (i === 1 ? " clave de pedido" : " claves de pedido")
+      + (+L.bajoMin > 0 ? " · " + +L.bajoMin + (+L.bajoMin === 1 ? " intento bajo el mínimo borrado" : " intentos bajo el mínimo borrados") : ""), "ok"]; }   /* patch_limpiezab2b_bajomin: */
   function enDatos() { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } }
   function pintar() { var e = document.getElementById("dfB2b"), t = enDatos() ? texto() : null, d = /* patch_datos_sin_saltos */ document.getElementById("corCli") || document.getElementById("defAct");
     if (!t || !d || !d.parentNode) { if (e) e.remove(); return; }
@@ -18600,5 +18646,49 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
 .ml-pv{max-width:100%;box-sizing:border-box}
 }
 </style>
+<script>/* patch_inicio_bajominimo: «Para hoy» · clientes bajo el mínimo por llamar (7 días, solo lectura) */
+(function () {
+  var K = "hwf-bajomin-ini", CADA = 300000, VIEJO = 864e5, C = { t: 0, n: 0 }, ocup = false, mio = 0;
+  try { var g = JSON.parse(localStorage.getItem(K)); if (g && g.t > 0 && g.t <= Date.now()) C = { t: g.t, n: Math.max(0, Math.floor(+g.n) || 0) }; } catch (e) {}
+  function cfg() { try { var c = SYC(); return c && c.url ? c : null; } catch (e) { return null; } }
+  function poner(j) {   /* cualquier respuesta que no traiga «pendientes» (error, sin permiso, script antiguo) = no mostrar */
+    C = { t: Date.now(), n: j && j.ok === true && Array.isArray(j.filas) ? Math.max(0, Math.floor(+j.pendientes) || 0) : 0 };
+    try { localStorage.setItem(K, JSON.stringify(C)); } catch (e) {} }
+  function pedir() {
+    var c = cfg(), en = false; try { en = TAB === "res"; } catch (e) {}
+    if (ocup || !c || !en || navigator.onLine === false || document.visibilityState === "hidden" || Date.now() - C.t < CADA) return;
+    ocup = true; mio++;
+    var f = window.hwfFetchT || window.fetch, p;
+    try { p = f(c.url, { method: "POST", body: JSON.stringify({ clave: c.clave, accion: "b2bBajoMinimo", app: "admin", dias: 7 }) }); } catch (e) { p = Promise.reject(e); }
+    p.then(function (r) { return r.json(); }).then(poner, function () { poner(null); }).then(function () { ocup = false; mio--; }); }
+  /* la tarjeta de Portal B2B pide lo mismo: su respuesta actualiza el número (sin llamadas nuevas) */
+  var F = window.fetch;
+  if (F) window.fetch = function (u, op) { var p = F.apply(this, arguments);
+    if (!mio && /"accion":"b2bBajoMinimo"/.test(String(op && op.body || ""))) p.then(function (r) { try { r.clone().json().then(poner, function () {}); } catch (e) {} }, function () {});
+    return p; };
+  function cuantos() { return cfg() && navigator.onLine !== false && Date.now() - C.t < VIEJO ? C.n : 0; }
+  function abrir() {
+    try { if (TAB !== "mas") navIrTab("mas"); navIrMas("b2b"); } catch (e) { return; }
+    var n = 0, fin = false, parar = function () { fin = true; };
+    ["wheel", "touchstart", "keydown"].forEach(function (ev) { addEventListener(ev, parar, { once: true, passive: true }); });
+    (function ver() { if (fin || ++n > 40) return;
+      var t = document.querySelector('#masBody [data-tb="cuentas"]'); if (t && t.getAttribute("aria-pressed") !== "true") t.click();
+      var k = document.getElementById("b2Bm");
+      if (!k) return void setTimeout(ver, 250);
+      k.style.scrollMarginTop = "calc(var(--topH, 64px) + 8px)"; k.scrollIntoView({ block: "start" }); })(); }
+  function enlazar() {
+    if (!window.urExtra || !window.urExtra.__bmi) { var pe = window.urExtra;
+      var fe = function () { var L = []; try { L = typeof pe === "function" ? pe() || [] : []; } catch (e) {}
+        var n = cuantos();
+        if (n > 0 && !L.some(function (x) { return x && x[0] === "x:bajomin"; })) L = L.concat([["x:bajomin", n, n === 1 ? "Cliente bajo el mínimo por llamar" : "Clientes bajo el mínimo por llamar", "pedidos de los últimos 7 días"]]);
+        return L; };
+      fe.__bmi = 1; window.urExtra = fe; }
+    if (!window.urIr || !window.urIr.__bmi) { var pi = window.urIr;
+      var fi = function (k) { if (k === "x:bajomin") return abrir(); if (typeof pi === "function") return pi.apply(this, arguments); };
+      fi.__bmi = 1; window.urIr = fi; } }
+  enlazar(); setInterval(enlazar, 700);
+  setTimeout(function () { pedir(); setInterval(pedir, 5000); }, 3000);
+})();
+</script>
 </body>
 </html>
