@@ -8533,6 +8533,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
       <label>Título dentro del correo<input type="text" data-c="titulo" value="${esc(C.titulo)}" maxlength="140" placeholder="(igual al asunto si lo dejas vacío)"></label></div>
       ${vPlantilla(C)}
       <label style="margin-top:10px">Mensaje ({nombre} y {vendedor} se reemplazan; **negrita**; líneas que empiezan con «- » son viñetas)<textarea data-c="texto">${esc(C.texto)}</textarea></label>
+      ${imgHtml(C.texto)}
       <div class="ml-ck" style="margin-top:10px"><label><input type="checkbox" data-k="promos" ${C.promos ? "checked" : ""}> Promociones, ofertas y novedades vigentes (portal B2B)</label>
         <label><input type="checkbox" data-k="precios" ${C.precios !== false ? "checked" : ""}> Mostrar precios</label><label><input type="checkbox" data-k="preciosProspectos" ${C.preciosProspectos !== false ? "checked" : ""}> Precios también a prospectos</label></div>
       <label style="margin-top:10px">Productos destacados (códigos HWF separados por coma, máx. 12)<input type="text" data-c="productos" value="${esc((C.productos || []).join(", "))}" placeholder="324, 764" list="mlProds"></label>${PRODS_DL()}
@@ -8599,7 +8600,9 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
       const r = await ocupado(llamar({ accion: "mailAjustes", guardar: g })); if (r.ok) { ST.aj = r.ajustes; aviso("Ajustes guardados."); } else aviso(r.error); return pintar(); }
     const e = ST.ed; if (!e) return;
     if (a === "contar") { if (!e.filtros.tipos.length) return aviso("Elige al menos un tipo de destinatario."); const r = await ocupado(llamar({ accion: "mailAudiencia", filtros: e.filtros })); if (r.ok) ST.aud = r; else aviso(r.error); return pintar(); }
-    if (a === "vista") { const r = await ocupado(llamar({ accion: "mailVista", campana: e })); if (r.ok) ST.vistaHtml = r.html; else aviso(r.error); return pintar(); }
+    if (a === "imagen") return imgAgregar();
+    if (a === "imgquitar") return imgQuitar(Number(id));
+    if (a === "vista") { const r = await ocupado(llamar({ accion: "mailVista", campana: e })); if (r.ok) { ST.vistaHtml = r.html; if (r.aviso) aviso(r.aviso); } else aviso(r.error); return pintar(); }
     if (a === "probar") { if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(ST.prueba)) return aviso("Escribe un correo válido para la prueba."); const r = await ocupado(llamar({ accion: "mailProbar", campana: e, a: ST.prueba }));
       return aviso(r.ok ? (r.aviso || "Prueba enviada a " + ST.prueba + ".") : r.error); }
     if (a === "guardar" || a === "enviar") {
@@ -8623,6 +8626,37 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   try { if (typeof NAV_MAS !== "undefined" && !NAV_MAS.includes("mail")) { const i = NAV_MAS.indexOf("b2b"); NAV_MAS.splice(i >= 0 ? i + 1 : NAV_MAS.length, 0, "mail"); } if (typeof NAV_MNOM !== "undefined") NAV_MNOM.mail = "Mailing"; } catch (e) { }
   const _pm = pintarMas; pintarMas = function () { if (vistaMas === "mail") { pintar(); if (!ST.t) cargar(); return; } return _pm.apply(this, arguments); };
   enganchar(CONT());
+  /* mailing_imagen */
+  const IMG_RE = /^[ \t]*\[Imagen:\s*(hwf:img-[0-9a-f]{24}\.(?:jpg|png))\s*(?:\|\s*([^\]\n]*?))?\s*\][ \t]*$/, IMG_MAX = 3, IMG_KB = 500; let imgCur = null;
+  function imgLista(t) { return String(t || "").split("\n").map((l, i) => { const m = l.match(IMG_RE); return m && { i, ref: m[1], alt: m[2] || "" }; }).filter(Boolean); }
+  function imgHtml(t) { const L = imgLista(t);
+    return `<div class="ml-img" style="margin:8px 0 4px"><div class="ml-bt"><button type="button" class="ml-b" data-a="imagen" style="flex:0 1 auto"${ST.ocup || L.length >= IMG_MAX ? " disabled" : ""}>Agregar imagen</button>
+      <small style="flex:1 1 200px">JPG o PNG, hasta ${IMG_MAX} por correo. Va dentro del correo, donde estaba el cursor.</small></div>
+      ${L.map((x, k) => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap"><span style="flex:1 1 140px;min-width:0;overflow-wrap:anywhere">Imagen ${k + 1}${x.alt ? " · " + esc(x.alt) : ""}</span><button type="button" class="ml-b" data-a="imgquitar" data-id="${x.i}" style="flex:0 0 auto"${ST.ocup ? " disabled" : ""}>Quitar</button></div>`).join("")}</div>`; }
+  function imgElegir() { return new Promise(si => { const f = document.createElement("input"); f.type = "file"; f.accept = "image/jpeg,image/png"; f.className = "ml-imgfile"; f.style.display = "none"; document.body.appendChild(f);
+    const fin = x => { f.remove(); si(x); }; f.addEventListener("change", () => fin(f.files && f.files[0] || null)); f.addEventListener("cancel", () => fin(null)); f.click(); }); }
+  async function imgPreparar(f) {   /* tipo real por los primeros bytes; se redibuja más chica como JPG con fondo blanco */
+    if (f.size > 25 * 1048576) throw new Error("La imagen pesa más de 25 MB.");
+    const u = new Uint8Array(await f.slice(0, 8).arrayBuffer()), es = L => L.every((x, i) => u[i] === x);
+    if (!es([255, 216, 255]) && !es([137, 80, 78, 71, 13, 10, 26, 10])) throw new Error("Solo se aceptan imágenes JPG o PNG.");
+    const url = URL.createObjectURL(f); let im;
+    try { im = await new Promise((si, no) => { const x = new Image(); x.onload = () => si(x); x.onerror = () => no(new Error("No se pudo abrir la imagen.")); x.src = url; });
+      const w0 = im.naturalWidth, h0 = im.naturalHeight; if (!w0 || !h0) throw new Error("No se pudo abrir la imagen.");
+      let k = Math.min(1, 1200 / w0, 2400 / h0);
+      for (let n = 0; n < 4; n++, k *= .75) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        for (const q of [.86, .75, .62]) { const b = c.toDataURL("image/jpeg", q).split(",")[1] || ""; if (b && b.length * .75 <= IMG_KB * 1024) return b; } }
+      throw new Error("No se pudo achicar la imagen. Prueba con otra."); } finally { URL.revokeObjectURL(url); } }
+  async function imgAgregar() { const e = ST.ed, f = await imgElegir(); if (!f || ST.ed !== e) return;
+    leerEd(); if (imgLista(e.contenido.texto).length >= IMG_MAX) return aviso("Máximo " + IMG_MAX + " imágenes por correo.");
+    let r; try { const b64 = await imgPreparar(f); r = await ocupado(llamar({ accion: "mailImagenSubir", app: location.pathname.indexOf("/administracion/") >= 0 ? "administracion" : "admin", b64 })); } catch (x) { return aviso(x.message || "No se pudo leer la imagen."); }
+    if (!r.ok) return aviso(/desconocida/i.test(r.error || "") ? "El script de Google todavía no acepta imágenes. Se actualiza solo dentro de la hora." : r.error || "No se pudo subir la imagen.");
+    if (ST.ed !== e) return; leerEd();
+    const alt = String(f.name || "").replace(/\.[a-z0-9]+$/i, "").replace(/[\[\]|\s_]+/g, " ").trim().slice(0, 60), t = e.contenido.texto || "", li = "[Imagen: " + r.ref + (alt && !/^(img|dsc|image|pxl|whatsapp)\b|\d{5}/i.test(alt) ? " | " + alt : "") + "]";
+    let p = imgCur == null || imgCur > t.length ? t.length : imgCur; const nl = t.indexOf("\n", p); if (p > 0 && t[p - 1] !== "\n") p = nl < 0 ? t.length : nl + 1;   /* nunca corta una línea por la mitad */
+    const a = t.slice(0, p), z = t.slice(p); e.contenido.texto = a + (a && !a.endsWith("\n") ? "\n" : "") + li + (z ? (z[0] === "\n" ? "" : "\n") + z : ""); imgCur = null; pintar(); await act("vista"); }
+  async function imgQuitar(i) { const e = ST.ed, L = String(e.contenido.texto || "").split("\n"); if (!IMG_RE.test(L[i] || "")) return pintar(); L.splice(i, 1); e.contenido.texto = L.join("\n"); imgCur = null; const habia = !!ST.vistaHtml; ST.vistaHtml = ""; pintar(); if (habia) await act("vista"); }
+  CONT().addEventListener("focusout", ev => { const x = ev.target; if (x && x.matches && x.matches('.ml textarea[data-c="texto"]')) imgCur = x.selectionStart; });
   CONT().addEventListener("change", async ev => { const s = ev.target.closest && ev.target.closest('.ml select[data-c="plantilla"]'); if (!s || ST.vista !== "editor") return;
     leerEd(); const habia = !!ST.vistaHtml; ST.vistaHtml = ""; pintar(); if (habia) await act("vista"); });
   const iv = setInterval(() => { const p = document.getElementById("snPanel"); if (!p) return; clearInterval(iv);
@@ -11158,8 +11192,12 @@ body.m-b2b #crmMeta{display:none!important}
     const fila = f => { const t = tel(f.rut); return `<div class="b2-c b2-bmf"><div class="b2-t"><b>${E(f.cliente || f.rut || "(sin nombre)")}</b><span class="b2-pill pendiente">Faltan ${E(M(f.falta))}</span></div>
       <small>${E(F(f.fecha))} · pedido ${E(M(f.neto))} + IVA${f.rut ? " · RUT " + E(f.rut) : ""}</small>
       <small>Vendedor: <b>${E(f.vendedor || "sin vendedor")}</b>${f.via ? " · " + E(f.via) : ""} · ${f.avisado ? "avisado" : "sin aviso"}${t ? ` · <a href="tel:${E(t.replace(/[^0-9+]/g, ""))}">📞 ${E(t)}</a>` : ""}</small></div>`; };
+    /* patch_b2b_bajominimo_pedido: pendientes de llamar arriba; los que después sí pidieron, plegados */
+    const sabe = l.some(f => "pedido" in f), hechos = l.filter(f => f.pedido), pend = l.filter(f => !f.pedido), nPend = Number(r.pendientes) || 0;
+    const listaBm = !sabe ? l.map(fila).join("") : `<p class="b2-p" id="b2BmRes" style="margin:0 0 8px"><b>${nPend === 1 ? "1 cliente por llamar" : nPend + " clientes por llamar"}</b>${hechos.length ? " · los demás ya hicieron un pedido después" : ""}.</p>${pend.map(fila).join("")}
+      ${hechos.length ? `<details id="b2BmOk"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><b>Ya hicieron un pedido después (${hechos.length})</b></summary>${hechos.map(f => fila(f).replace(/<span class="b2-pill pendiente">.*?<\/span>/, '<span class="b2-pill activo">Ya pidió</span>').replace(/<\/div>$/, () => `<small>Pedido <b>${E(f.pedido.num || "sin número")}</b> · ${E(F(f.pedido.fecha))} · ${E(M(f.pedido.neto))} + IVA · ${f.pedido.via === "portal" ? "por el portal" : "con su vendedor"}</small></div>`)).join("")}</details>` : ""}`;
     return `<div class="b2-card" id="b2Bm"><h3>Pedidos bajo el mínimo <small>${l.length ? tot + " · " : ""}últimos ${dias} días</small></h3>
-      ${l.length ? `<p class="b2-p" style="margin:0 0 8px">No se guardaron porque no llegaron a ${E(M(r.minimo))} + IVA: conviene llamar al cliente.</p>${l.map(fila).join("")}${tot > l.length ? `<p class="b2-p">Se muestran ${l.length} de ${tot}.</p>` : ""}` : `<div class="b2-vac">Sin pedidos bajo el mínimo en los últimos ${dias} días.</div>`}</div>`;
+      ${l.length ? `<p class="b2-p" style="margin:0 0 8px">No se guardaron porque no llegaron a ${E(M(r.minimo))} + IVA: conviene llamar ${sabe ? "a los pendientes" : "al cliente"}.</p>${listaBm}${tot > l.length ? `<p class="b2-p">Se muestran ${l.length} de ${tot}.</p>` : ""}` : `<div class="b2-vac">Sin pedidos bajo el mínimo en los últimos ${dias} días.</div>`}</div>`;
   }
   /* ---------- cuentas ---------- */
   function vCuentas() {
@@ -17446,7 +17484,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261225024037", HWF_APP = "administracion";
+const HWF_VER = "20261225041448", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};

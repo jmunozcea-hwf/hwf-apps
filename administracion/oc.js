@@ -138,9 +138,11 @@ async function enviar() {
   if (COLA.length) programar(200); else leer(true);
 }
 /* ================= lectura ================= */
+/* 25-12-2026: una sola forma de guardar lo leído; antes, al guardar una orden se perdía el cruce hasta volver a abrir */
+const deLeer = b => ({ rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo, cruce: b.cruce || null, indicadores: b.indicadores || null, recepAl: b.recepAl || "", baseV: b.baseV || "", cruceEstado: b.cruceEstado || "" });
 async function leer(silencioso) {
   const r = await api({ accion: "ocLeer", rev: LEER && LEER.rev != null ? LEER.rev : undefined });
-  if (r && r.ok && !r.igual) { LEER = { rev: r.rev, mod: r.mod, objetos: r.objetos || {}, parametros: r.parametros, limites: r.limites, iva: r.iva, copiaConfigurada: r.copiaConfigurada, envioModo: r.envioModo }; lsS(LK.leer, LEER); ST.ultimaLectura = Date.now(); if (!silencioso || !COLA.length) refrescar(); }
+  if (r && r.ok && !r.igual) { LEER = deLeer(r); lsS(LK.leer, LEER); ST.ultimaLectura = Date.now(); if (!silencioso || !COLA.length) refrescar(); }
   else if (r && r.ok) ST.ultimaLectura = Date.now();
   return r;
 }
@@ -152,7 +154,7 @@ async function cargar() {
   if (neg) { ST.bloqueo = neg.error || "Sin permiso."; DAT = null; LEER = null; indexar(); try { localStorage.removeItem(LK.datos); localStorage.removeItem(LK.leer); } catch (e) {} refrescar(); return; }
   ST.bloqueo = "";
   if (a && a.ok && Array.isArray(a.productos)) { DAT = a; lsS(LK.datos, DAT); indexar(); } else ST.err = (a && /desconocid/i.test(String(a.error || ""))) ? "El script de Google aún no tiene las órdenes de compra (se actualiza solo dentro de la hora)." : (a && a.error) || "No se pudieron leer los datos de productos.";
-  if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = { rev: b.rev, mod: b.mod, objetos: b.objetos || {}, parametros: b.parametros, limites: b.limites, iva: b.iva, copiaConfigurada: b.copiaConfigurada, envioModo: b.envioModo, cruce: b.cruce || null, indicadores: b.indicadores || null, recepAl: b.recepAl || "", baseV: b.baseV || "", cruceEstado: b.cruceEstado || "" }; lsS(LK.leer, LEER); }
+  if (b && b.ok && b.objetos && typeof b.objetos === "object") { LEER = deLeer(b); lsS(LK.leer, LEER); }
   ST.red = !!((a && a.red) || (b && b.red)); ST.ultimaLectura = Date.now(); refrescar(); enviar(); recepTodas(); respaldosCargar(false);
 }
 /* ================= vista ================= */
@@ -829,7 +831,8 @@ function excelRecep(id) {
 }
 function pintarCr() { const e = $("crCuerpo"); if (e) e.innerHTML = crCuerpo(); }
 /* ---------- Respaldo PDF de las órdenes enviadas y facturas ambiguas del cruce (21-12-2026): SOLO LECTURA (ocRespaldos y ocAmbiguas, script 2026-12-21.1, docs/barras_contrato.md §6).
-   Ninguna escribe nada ni vincula facturas (elegir una combinación necesita un Ok aparte). Sin conexión se muestra el último dato guardado en este equipo y se avisa. ---------- */
+   Ninguna de las dos escribe nada. 25-12-2026: «Elegir esta» vincula la factura con una de sus combinaciones y «Deshacer» la devuelve a la lista
+   (ocVincularFactura, script 2026-12-25.1; solo Gerencia y Administración, con conexión; con un script anterior los botones no aparecen). Sin conexión se muestra el último dato guardado en este equipo y se avisa. ---------- */
 const urlOk = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ""));
 async function respaldosCargar(forzar) {
   if (RSPST.cargando || (!forzar && RSPST.t && Date.now() - RSPST.t < 60 * 1000)) return; RSPST.cargando = true; RSPST.t = Date.now();
@@ -855,8 +858,9 @@ function pintarRsp() { if (UI.vista === "detalle") { const e = $("ocRsp"), o = O
 async function ambCargar(forzar) {
   if (!ADM || AMBST.cargando || (!forzar && AMBST.t && Date.now() - AMBST.t < 30 * 1000)) return; AMBST.cargando = true; AMBST.t = Date.now(); pintarAmb();
   const r = await api({ accion: "ocAmbiguas", limite: 100 }); AMBST.cargando = false;
-  if (r && r.ok && Array.isArray(r.ambiguas)) { AMB = { t: Date.now(), r: { total: Number(r.total) || r.ambiguas.length, baseV: String(r.baseV || ""), recepAl: String(r.recepAl || ""), nota: String(r.nota || ""), ambiguas: r.ambiguas.slice(0, 100).map(f => ({ n: String(f.n == null ? "" : f.n), fecha: String(f.fecha || ""), total: Number(f.total) || 0, prov: String(f.prov || ""),
-      opciones: (Array.isArray(f.opciones) ? f.opciones : []).slice(0, 6).map(o => ({ dif: Number(o.dif) || 0, partes: (Array.isArray(o.partes) ? o.partes : []).slice(0, 12).map(q => ({ num: String(q.num == null ? "" : q.num), fecha: String(q.fecha || ""), prov: String(q.prov || ""), neto: Number(q.neto) || 0, ocupadaPor: q.ocupadaPor ? String(q.ocupadaPor) : "" })) })) })) } }; lsS(LK.amb, AMB); AMBST.red = false; AMBST.err = ""; AMBST.sinSoporte = false; }
+  if (r && r.ok && Array.isArray(r.ambiguas)) { AMB = { t: Date.now(), r: { total: Number(r.total) || r.ambiguas.length, baseV: String(r.baseV || ""), recepAl: String(r.recepAl || ""), nota: String(r.nota || ""), vincular: r.vincular === true, vinculadas: (Array.isArray(r.vinculadas) ? r.vinculadas : []).slice(0, 200).map(f => ({ factura: String(f.factura || ""), n: String(f.n == null ? "" : f.n), fecha: String(f.fecha || ""), total: Number(f.total) || 0, prov: String(f.prov || ""), v: Number(f.v) || 0, por: String(f.por || ""), mod: String(f.mod || ""), vigente: f.vigente !== false,
+      partes: (Array.isArray(f.partes) ? f.partes : []).slice(0, 12).map(q => ({ num: String(q.num || ""), fecha: String(q.fecha || ""), neto: Number(q.neto) || 0 })) })), ambiguas: r.ambiguas.slice(0, 100).map(f => ({ factura: String(f.factura || ""), v: Number(f.v) || 0, n: String(f.n == null ? "" : f.n), fecha: String(f.fecha || ""), total: Number(f.total) || 0, prov: String(f.prov || ""),
+      opciones: (Array.isArray(f.opciones) ? f.opciones : []).slice(0, 6).map(o => ({ dif: Number(o.dif) || 0, partes: (Array.isArray(o.partes) ? o.partes : []).slice(0, 12).map(q => ({ k: String(q.k || ""), num: String(q.num == null ? "" : q.num), fecha: String(q.fecha || ""), prov: String(q.prov || ""), neto: Number(q.neto) || 0, ocupadaPor: q.ocupadaPor ? String(q.ocupadaPor) : "" })) })) })) } }; lsS(LK.amb, AMB); AMBST.red = false; AMBST.err = ""; AMBST.sinSoporte = false; }
   else if (r && (r.clave === false || r.permiso === false)) { AMBST.red = false; AMBST.err = r.error || "Sin permiso para ver las facturas ambiguas."; }
   else if (recepSoporte(r)) { AMBST.red = false; AMBST.sinSoporte = true; }
   else if (r && r.ok === false && !r.red && !r.sinConexion) { AMBST.red = false; AMBST.err = r.error || "No se pudo leer la lista."; }
@@ -865,20 +869,46 @@ async function ambCargar(forzar) {
 }
 function ambHtml() {
   if (!ADM) return ""; const R = AMB && AMB.r;
-  let h = `<div class="oc-c" id="crAmbBox"><h3>Facturas ambiguas del cruce</h3><p class="oc-sub">Facturas del Libro Mayor que podrían calzar con más de una combinación de partes de entrada. Solo lectura: aquí no se vincula nada; elegir la combinación correcta necesita un Ok aparte.</p>
+  let h = `<div class="oc-c" id="crAmbBox"><h3>Facturas ambiguas del cruce</h3><p class="oc-sub">Facturas del Libro Mayor que podrían calzar con más de una combinación de partes de entrada. ${R && R.vincular ? "Elige la correcta con «Elegir esta»; siempre se puede deshacer." : "Solo lectura."}</p>
     <div class="oc-acc"><button type="button" class="oc-b" data-oc="amb-act"${AMBST.cargando ? " disabled" : ""}>↻ Actualizar</button></div>`;
   if (AMBST.cargando) h += `<p class="oc-sub" role="status">Consultando…</p>`;
   if (AMBST.err) h += `<div class="oc-av e" role="alert">${esc(AMBST.err)}</div>`;
   if (AMBST.sinSoporte) h += `<div class="oc-av" role="status">El script de Google aún no trae esta lista (se actualiza solo dentro de la hora).${R ? " Se muestra lo último guardado." : ""}</div>`;
   if (AMBST.red) h += `<div class="oc-av" id="crAmbRed" role="status">Sin conexión: ${R ? "se muestra lo último guardado en este equipo (leído el " + esc(dmy(iso(AMB.t)) + " " + new Date(AMB.t).toTimeString().slice(0, 5)) + ")." : "todavía no hay datos guardados."}</div>`;
   if (!R) return h + `</div>`;
-  if (!R.ambiguas.length) return h + `<p class="oc-sub">${esc(R.nota || "No hay facturas ambiguas en el cruce.")}</p></div>`;
+  if (AMBST.ok) h += `<div class="oc-av" id="crAmbOk" role="status">${esc(AMBST.ok)}</div>`;
+  if (!R.ambiguas.length) return h + `<p class="oc-sub">${esc((!R.baseV && R.nota) || "No hay facturas ambiguas en el cruce.")}</p>${ambVincHtml(R)}</div>`;
   h += `<p class="oc-sub" id="crAmbRes">${R.total} factura(s) ambigua(s)${R.ambiguas.length < R.total ? " · se muestran las primeras " + R.ambiguas.length : ""}${R.recepAl ? " · datos del Mayor hasta el " + esc(dmy(R.recepAl)) : ""}</p>`;
   h += R.ambiguas.map(f => `<details class="oc-cx bo" data-amb="${esc(f.n)}"><summary><div class="oc-r1"><b>Factura N° ${esc(f.n)} · ${esc(f.prov || "—")}</b><span class="oc-est bo">${f.opciones.length} opción(es)</span></div><div class="oc-r2">${esc(dmy(f.fecha))} · total ${fm(f.total)}</div></summary>
-    <div class="oc-cxi">${f.opciones.map((o, i) => `<p class="oc-sub"><b>Opción ${i + 1}${i === 0 ? " (la de menor diferencia)" : ""}</b> · diferencia ${fm(o.dif)}</p><ul class="oc-hi">${o.partes.map(q => `<li>Parte N° ${esc(q.num)} · ${esc(dmy(q.fecha))} · ${esc(q.prov || "—")} · neto ${fm(q.neto)}${q.ocupadaPor ? " · <span class=\"oc-mal\">ya usada por " + esc(q.ocupadaPor) + "</span>" : ""}</li>`).join("")}</ul>`).join("") || `<p class="oc-sub">Sin combinaciones para mostrar.</p>`}</div></details>`).join("");
-  return h + `</div>`;
+    <div class="oc-cxi">${f.opciones.map((o, i) => `<p class="oc-sub"><b>Opción ${i + 1}${i === 0 ? " (la de menor diferencia)" : ""}</b> · diferencia ${fm(o.dif)}</p><ul class="oc-hi">${o.partes.map(q => `<li>Parte N° ${esc(q.num)} · ${esc(dmy(q.fecha))} · ${esc(q.prov || "—")} · neto ${fm(q.neto)}${q.ocupadaPor ? " · <span class=\"oc-mal\">ya usada por la factura " + esc(q.ocupadaPor.split("|").pop()) + "</span>" : ""}</li>`).join("")}</ul>${ambElegir(R, f, o, i)}`).join("") || `<p class="oc-sub">Sin combinaciones para mostrar.</p>`}</div></details>`).join("");
+  return h + ambVincHtml(R) + `</div>`;
 }
-function pintarAmb() { const e = $("crAmb"); if (e && UI.vista === "cruce") e.innerHTML = ambHtml(); }
+function pintarAmb() { const e = $("crAmb"); if (!e || UI.vista !== "cruce") return; const ab = [...e.querySelectorAll("details[open][data-amb]")].map(d => d.dataset.amb); e.innerHTML = ambHtml(); e.querySelectorAll("details[data-amb]").forEach(d => { if (ab.includes(d.dataset.amb)) d.open = true; }); }
+/* botón de cada combinación, con confirmación en la misma pantalla */
+function ambElegir(R, f, o, i) {
+  if (!R.vincular || !f.factura || !o.partes.length || !o.partes.every(q => q.k)) return ""; const q = AMBST.conf, dis = AMBST.guardando || AMBST.cargando ? " disabled" : "";
+  if (o.partes.some(x => x.ocupadaPor)) return `<p class="oc-sub">No se puede elegir: una de sus partes ya está usada.</p>`;
+  if (q && q.f === f.factura && q.i === i) return `<div class="oc-av" role="alert">¿Vincular la factura ${esc(f.n)} con ${o.partes.length === 1 ? "la parte" : "las partes"} N° ${esc(o.partes.map(x => x.num).join(", "))}?<div class="oc-acc"><button type="button" class="oc-b p" data-oc="amb-si" data-id="${esc(f.factura)}"${dis}>${AMBST.guardando ? "Guardando…" : "Sí, vincular"}</button><button type="button" class="oc-b" data-oc="amb-no"${dis}>No</button></div></div>`;
+  return `<div class="oc-acc"><button type="button" class="oc-b" data-oc="amb-elegir" data-id="${esc(f.factura)}" data-i="${i}"${dis}>Elegir esta</button></div>`;
+}
+function ambVincHtml(R) { const L = R.vinculadas || []; if (!L.length) return ""; const dis = AMBST.guardando || AMBST.cargando ? " disabled" : "";
+  return `<h3 id="crVinc" style="margin-top:14px">Vinculadas a mano (${L.length})</h3>` + L.map(f => { const c = AMBST.conf && AMBST.conf.f === f.factura && AMBST.conf.i === -1;
+    return `<div class="oc-cx" data-vinc="${esc(f.n)}" style="padding:10px 12px"><div class="oc-r1"><b>Factura N° ${esc(f.n)} · ${esc(f.prov || "—")}</b></div><div class="oc-r2">${f.fecha ? esc(dmy(f.fecha)) + " · total " + fm(f.total) + " · " : ""}Parte N° ${esc(f.partes.map(q => q.num).join(", "))}</div>
+      <p class="oc-sub">Elegida por ${esc(f.por || "—")}${f.mod ? " el " + esc(dmyh(f.mod)) : ""}.${f.vigente ? "" : ` <span class="oc-mal">No rige: la factura o una de sus partes ya no está en los datos.</span>`}</p>
+      ${!R.vincular ? "" : c ? `<div class="oc-av" role="alert">¿Deshacer el vínculo? La factura vuelve a la lista de ambiguas.<div class="oc-acc"><button type="button" class="oc-b p" data-oc="amb-si" data-id="${esc(f.factura)}"${dis}>${AMBST.guardando ? "Guardando…" : "Sí, deshacer"}</button><button type="button" class="oc-b" data-oc="amb-no"${dis}>No</button></div></div>`
+        : `<div class="oc-acc"><button type="button" class="oc-b" data-oc="amb-elegir" data-id="${esc(f.factura)}" data-i="-1"${dis}>Deshacer</button></div>`}</div>`; }).join(""); }
+/* guarda el vínculo (o lo deshace). No usa la cola: sin conexión avisa y no guarda. El opId se repite al reintentar lo mismo, así no se aplica dos veces */
+async function ambGuardar(fk) {
+  const R = AMB && AMB.r, q = AMBST.conf; if (!R || !q || q.f !== fk || AMBST.guardando) return;
+  if (!POR()) { AMBST.conf = null; msg("Primero escribe tu nombre (arriba).", true); ST.sinNombre = true; render(); const i = $("ocPor"); if (i) i.focus(); return; }
+  const des = q.i === -1, f = (des ? R.vinculadas : R.ambiguas).find(x => x.factura === fk), o = f && !des ? f.opciones[q.i] : null; if (!f || (!des && !o)) { AMBST.conf = null; return pintarAmb(); }
+  const partes = des ? null : o.partes.map(x => x.k), clave = JSON.stringify([fk, partes, f.v]); if (!AMBST.op || AMBST.op.clave !== clave) AMBST.op = { clave, opId: uid("v") };
+  AMBST.guardando = true; AMBST.err = ""; AMBST.ok = ""; pintarAmb(); const r = await api({ accion: "ocVincularFactura", factura: fk, partes, v: f.v, opId: AMBST.op.opId, por: POR() }); AMBST.guardando = false;
+  if (!r || r.red || r.sinConexion) { AMBST.err = "Sin conexión: no se guardó. Intenta de nuevo."; return pintarAmb(); }
+  AMBST.conf = null; AMBST.op = null;
+  if (r.ok) { AMBST.ok = des ? "Vínculo deshecho: la factura " + f.n + " volvió a la lista." : "Factura " + f.n + " vinculada."; await ambCargar(true); leer(true); }
+  else { const e = r.error || "No se pudo guardar el vínculo."; if (r.conflicto || /Actualiza la lista|ya está/.test(e)) await ambCargar(true); AMBST.err = e; pintarAmb(); }
+}
 function excelCruce() {
   const C = CR(); if (!C) { msg("Todavía no hay cruce para exportar.", true); return; } if (typeof window.hwfXlsx !== "function") { msg("Falta el generador de Excel en esta app.", true); return; }
   const F = [["HWF · Cruce de órdenes de compra con el Mayor · " + dmy(HOY)], ["Datos del Mayor hasta", dmy((LEER && LEER.recepAl) || C.al)], ["Filtro", [CRP || "todos los proveedores", CRM || "todas las marcas", CRE ? (ESTCR[CRE] || [0, CRE])[1] : "todos los estados", CRQ ? "búsqueda «" + CRQ + "»" : ""].filter(Boolean).join(" · ")], [],
@@ -962,7 +992,10 @@ function clic(e) {
   if (a === "ver") ver(id); else if (a === "lista") { UI.vista = "lista"; UI.id = null; ED = null; PAN = null; render(); }
   else if (a === "act") { cargar(); respaldosCargar(true); if (UI.vista === "cruce") ambCargar(true); }
   else if (a === "cruce") { PAN = null; ED = null; UI.vista = "cruce"; render(); try { window.scrollTo(0, 0); } catch (x) {} ambCargar(false); }
-  else if (a === "amb-act") ambCargar(true);
+  else if (a === "amb-act") { AMBST.ok = ""; AMBST.conf = null; ambCargar(true); }
+  else if (a === "amb-elegir") { AMBST.conf = { f: id, i: Number(b.dataset.i) }; AMBST.ok = ""; AMBST.err = ""; pintarAmb(); }
+  else if (a === "amb-no") { AMBST.conf = null; pintarAmb(); }
+  else if (a === "amb-si") ambGuardar(id);
   else if (a === "cr-fin") { UI.vista = "lista"; UI.id = null; render(); }
   else if (a === "xls-cruce") excelCruce();
   else if (a === "ct-lista") { if (UI.vista !== "contactos") CTORIG = UI.vista === "editor" || UI.vista === "detalle" ? { vista: UI.vista, id: UI.id } : { vista: "lista" }; CT = null; PAN = null; UI.vista = "contactos"; render(); try { window.scrollTo(0, 0); } catch (x) {} }
