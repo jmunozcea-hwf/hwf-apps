@@ -3752,24 +3752,38 @@ async function drvPost(cfg, datos, seg) {
   catch (e) { return { ok: false, error: e && e.name === "AbortError" ? "Google tardó demasiado en responder. Revisa en unos minutos: la actualización puede haber terminado igual." : "Sin conexión a internet o el script de Google no respondió." }; }
   finally { clearTimeout(tm); }
 }
-async function drvActualizar() {
+/* patch_calculo_rapido */
+const drvEsp = ms => new Promise(r => setTimeout(r, ms));
+const drvEnDatos = () => { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } };
+async function drvActualizar(auto) {
   if (drvOcup) return; const cfg = SYC();
-  if (!cfg || !cfg.url) { toast("Primero configura la conexión automática en Menú ☰ → Datos."); return; }
-  if (!navigator.onLine) { toast("Sin conexión a internet."); return; }
-  drvOcup = true; drvMsg = `<span class="act-msg">Leyendo los informes de Drive y armando los datos de todas las apps. Tarda 2 a 4 minutos; no cierres la app.</span>`; drvPintar();
-  const r = await drvPost(cfg, { accion: "datosActualizar" }, 330);
-  if (r && r.ok) {
-    const p = await drvPost(cfg, { accion: "datos", app: "admin", version: "" }, 60);
-    if (p && p.ok && p.paquete) {
-      try { localStorage.setItem(DV_KEY, JSON.stringify({ v: p.version, d: p.paquete })); } catch (e) {}
-      drvMsg = `<span class="act-msg">✅ Listo. Datos de Drive del ${(p.paquete.ACT_INFO || {}).drive || "día"}. Recargando…</span>`; drvPintar();
-      setTimeout(() => location.reload(), 900); return;
-    }
-    drvOcup = false; drvMsg = `<span class="act-msg">✅ Datos actualizados en Drive. Cierra y abre la app para verlos.</span>`; drvPintar(); return;
-  }
+  if (!cfg || !cfg.url) { if (!auto) toast("Primero configura la conexión automática en Menú ☰ → Datos."); return; }
+  if (!navigator.onLine) { if (!auto) toast("Sin conexión a internet."); return; }
+  drvOcup = true; drvMsg = `<span class="act-msg">Calculando los datos nuevos. Tarda 1 a 2 minutos; aparecen solos al terminar.</span>`; drvPintar();
+  let fin = null, otra = false; const tope = Date.now() + 330000;
+  drvPost(cfg, { accion: "datosActualizar" }, 330).then(r => { fin = r || { ok: false, error: "No se pudo actualizar." }; });
+  const b = await drvPost(cfg, { accion: "datos", app: DV_APP, version: dvVersion() }, 60);   /* versión publicada antes de este proceso */
+  let base = b && b.ok && b.version || dvVersion(), p = null, red = false;
+  while (Date.now() < tope) {
+    if (fin && !fin.ok) {
+      if (/en curso/i.test(fin.error || "")) { if (!otra) { otra = true; base = dvVersion(); } }   /* ya la está haciendo otro equipo: sirve su resultado */
+      else if (/conexi[oó]n|tard[oó] demasiado/i.test(fin.error || "")) red = true;   /* se cortó la respuesta, no el proceso: se sigue consultando */
+      else break; }
+    const listo = fin && fin.ok, r = await drvPost(cfg, { accion: "datos", app: DV_APP, version: base }, 60);
+    if (r && r.ok && r.paquete && r.version > base) { p = r; break; }
+    if (listo && r && r.ok) break;
+    await drvEsp(5000); }
+  if (!p && b && b.paquete && b.version > dvVersion()) p = b;   /* no hubo versión nueva, pero este equipo estaba atrasado */
   drvOcup = false;
-  const e = (r && r.error) || "No se pudo actualizar.";
-  drvMsg = `<span class="act-msg err">${r && r.faltaHistorial ? "⚠️ " : "No se pudo actualizar: "}${String(e).replace(/[<>&]/g, "")}</span>`; drvPintar();
+  if (p) {
+    if (auto && !drvEnDatos()) { drvMsg = ""; drvPintar(); dvRevisar(); return true; }
+    let g = true; try { localStorage.setItem(DV_KEY, JSON.stringify({ v: p.version, d: p.paquete })); } catch (e) { g = false; }
+    drvMsg = `<span class="act-msg">✅ Listo. Datos de Drive del ${(p.paquete.ACT_INFO || {}).drive || "día"}. ${g ? "Recargando…" : "Cierra y abre la app para verlos."}</span>`; drvPintar();
+    if (g) { drvOcup = true; setTimeout(() => location.reload(), 900); } return true;
+  }
+  if (fin && fin.ok) { drvMsg = `<span class="act-msg">✅ Datos actualizados en Drive. Cierra y abre la app para verlos.</span>`; drvPintar(); return true; }
+  const e = red || otra || !fin ? "Google está tardando más de lo normal. Los datos aparecerán solos cuando termine." : fin.error || "No se pudo actualizar.";
+  drvMsg = `<span class="act-msg err">${fin && fin.faltaHistorial ? "⚠️ " : "No se pudo actualizar: "}${String(e).replace(/[<>&]/g, "")}</span>`; drvPintar(); return false;
 }
 document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("#btnDrv")) drvActualizar(); });
 
@@ -5104,7 +5118,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
           <p class="muted" style="margin:6px 0 0;font-size:.8rem">Si hay varios del mismo tipo, se usa el más reciente. Los antiguos se pueden borrar.</p></details></div>`;
       const lc = $("lcCard"); if (lc) lc.insertAdjacentHTML("afterend", html); else b.insertAdjacentHTML("afterbegin", html);
       $("daBtn").onclick = async () => {
-        const bt = $("daBtn"); bt.disabled = true; bt.textContent = "Actualizando… (2 a 4 min, no cierres la app)";
+        const bt = $("daBtn"); bt.disabled = true; bt.textContent = "Actualizando… (1 a 2 min)";
         daMsg = ""; try { await drvActualizar(); } catch (e) {}
         daMsg = (typeof drvMsg === "string" ? drvMsg : "").replace(/<[^>]+>/g, "");
         const m = $("daMsg"); if (m) m.textContent = daMsg; const b2 = $("daBtn"); if (b2 && !drvOcup) { b2.disabled = false; b2.textContent = "⟳ Actualizar ahora desde Drive"; } };
@@ -10446,7 +10460,7 @@ html,body{max-width:100%;overflow-x:clip}
       case "en_curso": { const P = E.progreso, m = P && P.actualizado_en ? Math.max(0, Math.round((Date.now() - new Date(P.actualizado_en)) / 60000)) : null;   /* 27-11-2026: avance que informa el PC */
         if (P && P.total) return [(P.hechos || 0) + " de " + P.total + (P.actual ? (P.actual === "Moviendo a META" ? " · Moviendo los archivos a META" : " · Descargando: " + P.actual) : "") + (m != null ? " · última señal " + (m < 1 ? "recién" : "hace " + m + " min") : "") + (E.aviso ? ". " + E.aviso : ""), E.aviso ? "ba" : "wa"];
         return [E.aviso || "Descargando informes en el PC desde las " + hh(E.tomado_en) + "…", E.aviso ? "ba" : "wa"]; }
-      case "listo": return ["Informes descargados a las " + hh(E.terminado_en) + (n ? " (" + n + " archivos)" : "") + ". " + (E.procesado_en ? "Los datos se recalculan en unos minutos: cierra y abre la app para verlos." : "Procesando…"), "ok"];
+      case "listo": return ["Informes descargados a las " + hh(E.terminado_en) + (n ? " (" + n + " archivos)" : "") + ". " + (drvOcup ? "Calculando los datos nuevos: aparecen solos en 1 a 2 minutos." : E.porProcesar || !E.procesado_en ? "Por calcular…" : "La app muestra los datos nuevos apenas quedan calculados."), "ok"];
       case "error": return ["No se pudo descargar: " + (E.error || "error en el PC") + ". Revisa que Defontana esté abierto en Chrome y vuelve a pedirlo.", "ba"];
       default: return ["Estado: " + E.estado, ""]; } }
   const enDatos = () => { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } };
@@ -10489,9 +10503,10 @@ html,body{max-width:100%;overflow-x:clip}
     const mH = metaHtml(), mBox = document.getElementById("dfMeta");
     const html2 = mBox ? html.replace(mH, "") : html; if (b.innerHTML !== html2) b.innerHTML = html2;
     if (mBox && mBox.innerHTML !== mH) mBox.innerHTML = mH; }
-  async function estado() { E = await llamar({ accion: "defEstado" }); pintar(); programar(); }
+  async function estado() { E = await llamar({ accion: "defEstado" }); if (E && E.ok && E.porProcesar && !drvOcup) { const id = E.id; if (yaProc !== id) { yaProc = id; drvActualizar(true).then(() => { const m = document.getElementById("daMsg"); if (m) m.textContent = String(drvMsg || "").replace(/<[^>]+>/g, ""); estado(); }); } } pintar(); programar(); }
+  let yaProc = "";   /* un solo intento por descarga; si falla queda el activador del script */
   function programar() { clearTimeout(tPoll); const act = E && E.ok && (E.estado === "pendiente" || E.estado === "en_curso" || (E.estado === "listo" && !E.procesado_en));
-    tPoll = setTimeout(() => { if (!document.hidden) estado(); else programar(); }, act ? 60000 : enDatos() ? 3 * 60000 : 10 * 60000); }
+    tPoll = setTimeout(() => { if (!document.hidden) estado(); else programar(); }, act ? (enDatos() ? 8000 : 60000) : enDatos() ? 3 * 60000 : 10 * 60000); }
   async function pedir() { if (ocupado) return; const sel = selLeer(); if (!sel.length) return; if (!confirm("¿Pedir al PC de la oficina que descargue ahora " + (sel.length === TIPOS.length ? "los informes de Defontana?" : "solo estos informes de Defontana: " + sel.join(", ") + "?") + "\n\nEl PC debe estar encendido, con Claude abierto y la sesión de Defontana iniciada en Chrome.")) return;
     ocupado = true; pintar(); const r = await llamar(Object.assign({ accion: "defSolicitar", por: "HWF Admin" }, sel.length < TIPOS.length ? { seleccion: sel } : {})); ocupado = false; E = r; pintar(); programar(); }
   let visto = false; setInterval(() => { pintar(); if (enDatos() && !visto) { visto = true; estado(); } if (!enDatos()) visto = false; }, 600);
@@ -16960,7 +16975,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     var c = +L.cuentas || 0, i = +L.idem || 0;
     return ["Limpieza B2B: última corrida " + f + " · " + c + (c === 1 ? " cuenta" : " cuentas") + " · " + i + (i === 1 ? " clave de pedido" : " claves de pedido"), "ok"]; }
   function enDatos() { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } }
-  function pintar() { var e = document.getElementById("dfB2b"), t = enDatos() ? texto() : null, d = document.getElementById("defAct");
+  function pintar() { var e = document.getElementById("dfB2b"), t = enDatos() ? texto() : null, d = /* patch_datos_sin_saltos */ document.getElementById("corCli") || document.getElementById("defAct");
     if (!t || !d || !d.parentNode) { if (e) e.remove(); return; }
     if (!e) { e = document.createElement("div"); e.id = "dfB2b"; e.setAttribute("role", "status"); }
     if (e.previousSibling !== d) d.after(e);
@@ -17049,7 +17064,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
   var R, hay = false, firma = "";
   function enDatos() { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } }
   function datos() { if (!hay || !R || typeof R !== "object") return null; var n = +R.total; return { n: n > 0 ? Math.floor(n) : 0, top: Array.isArray(R.top) ? R.top.slice(0, 5) : [] }; }
-  function pintar() { var e = document.getElementById("dfErr"), d = enDatos() ? datos() : null, a = document.getElementById("dfB2b") || document.getElementById("defAct");
+  function pintar() { var e = document.getElementById("dfErr"), d = enDatos() ? datos() : null, a = document.getElementById("dfB2b") || document.getElementById("corCli") || document.getElementById("defAct");
     if (!d || !a || !a.parentNode) { if (e) e.remove(); firma = ""; return; }
     if (!e) { e = document.createElement("div"); e.id = "dfErr"; e.setAttribute("role", "status"); firma = ""; }
     if (e.previousSibling !== a) { a.after(e); firma = ""; }
@@ -17484,7 +17499,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261225115412", HWF_APP = "administracion";
+const HWF_VER = "20261225140425", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
