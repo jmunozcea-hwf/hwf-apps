@@ -7469,7 +7469,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261225115412", HWF_APP = "ventas";
+const HWF_VER = "20261225195131", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -13910,5 +13910,72 @@ body.m-pgraf #crmMeta{display:none!important}
 .ml-pv{max-width:100%;box-sizing:border-box}
 }
 </style>
+<style>/* patch_ventas_grupo */
+#vgCard{background:var(--surface,#fff);border:1px solid var(--line,#DAE1E7);border-radius:16px;padding:14px;display:grid;gap:10px;min-width:0}
+body.ini-u #vgCard{order:3}body.ini-u.it-dia #vgCard{display:none!important}
+#crmInicio>#vgCard{grid-column:1/-1}
+#vgCard .vg-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+#vgCard h3{margin:0;font-size:1.05rem}#vgCard small{color:var(--muted,#5B6874);font-size:.8rem;font-weight:400}
+#vgCard select{font:inherit;font-weight:700;width:100%;min-height:44px;border:1px solid var(--line,#C9D3DB);border-radius:10px;padding:8px 10px;background:var(--surface,#fff);color:inherit}
+#vgCard .vg-g{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+#vgCard .vg-f{border:1px solid var(--line,#DAE1E7);border-radius:12px;padding:10px 12px;display:grid;gap:3px;min-width:0}
+#vgCard .vg-f.yo{border-left:4px solid var(--accent,#0B3146)}
+#vgCard .vg-n{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+#vgCard .vg-n b{font-size:1.25rem}#vgCard .up{color:var(--ok,#1C7A4E);font-weight:700}#vgCard .dn{color:var(--bad,#B42318);font-weight:700}
+#vgCard .vg-l{border:0;background:none;font:inherit;font-size:.85rem;color:var(--accent,#0B3146);text-decoration:underline;text-align:left;padding:12px 0;min-height:44px;cursor:pointer}
+</style>
+<script>/* patch_ventas_grupo: venta por grupo de productos (script 2026-12-25.4) */
+(function () {
+  if (window.hwfVtaGrupo || typeof pintarInicio !== "function" || typeof __dvGet !== "function") return;
+  const KS = "hwf-vta-grupo-sel", KM = "hwf-vta-grupo:", KC = "hwf-vdt-cod:", $ = id => document.getElementById(id);
+  const e = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const lg = k => { try { return localStorage.getItem(k); } catch (x) { return null; } }, ls = (k, v) => { try { localStorage.setItem(k, v); } catch (x) {} }, ld = k => { try { localStorage.removeItem(k); } catch (x) {} };
+  const vale = V => !!(V && V.v === 1 && V.g && typeof V.g === "object" && /^\d{4}-\d{2}$/.test(V.mes || ""));
+  const T = () => { const V = __dvGet("GRUPOS_VTA"); return vale(V) ? V : null; };
+  const grupos = V => (__dvGet("grupos") || []).filter(g => g && g.id && V.g[g.id]);
+  /* mismo usuario y mismo código personal que «Panel gráfico» */
+  const usr = () => { try { return String(SES.vendedor.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim() || "sin-sesion"; } catch (x) { return "sin-sesion"; } };
+  const adm = () => { try { return !!SES.vendedor.admin; } catch (x) { return false; } };
+  const cod = () => (lg(KC + usr()) || "").trim();
+  const mio = V => { if (!cod() || adm()) return null; try { const o = JSON.parse(lg(KM + usr()) || "null"); return o && vale(o.d) && o.d.mes === V.mes ? o : null; } catch (x) { return null; } };
+  const NM = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], nm = ym => NM[Number(String(ym).slice(5, 7)) - 1] || "";
+  const un = q => q.toLocaleString("es-CL", { maximumFractionDigits: 1 }) + (Math.abs(q) === 1 ? " unidad" : " unidades");
+  const pesos = v => (v < 0 ? "-" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("es-CL");
+  function fila(V, id, tit, yo) {
+    const o = V.g[id] || { m: {} }, x = (o.m && o.m[V.mes]) || [0, 0], a = V.ant && Array.isArray(o.a) ? o.a : null; let cmp = "";
+    if (a) { const fin = new Date(+V.mes.slice(0, 4), +V.mes.slice(5, 7), 0).getDate(), per = V.dia >= fin ? nm(V.ant) : (V.dia > 1 ? "1 al " + V.dia : "1") + " de " + nm(V.ant), p = a[0] > 0 ? Math.round((x[0] - a[0]) / a[0] * 100) : null;
+      cmp = "<small>" + (p == null ? "" : '<span class="' + (p > 0 ? "up" : p < 0 ? "dn" : "") + '">' + (p > 0 ? "▲ " : p < 0 ? "▼ " : "= ") + Math.abs(p) + "%</span> ") + "vs " + e(per) + ": " + pesos(a[0]) + " · " + un(a[1]) + "</small>"; }
+    return '<div class="vg-f' + (yo ? " yo" : "") + '" data-vg="' + (yo ? "yo" : "emp") + '"><span>' + e(tit) + '</span><div class="vg-n"><b>' + pesos(x[0]) + "</b><span>" + un(x[1]) + "</span></div>" + cmp + "</div>"; }
+  let ocup = false, ult = 0, aviso = "";
+  function pintar() {
+    const ini = $("crmInicio"), V = T(); let c = $("vgCard"); if (!ini || !V || typeof SES === "undefined" || !SES) { if (c) c.remove(); return; }
+    const L = grupos(V); if (!L.length) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement("section"); c.id = "vgCard"; const k = $("kpCard"); if (k && k.parentNode === ini) k.after(c); else ini.appendChild(c); }
+    const s = lg(KS), g = L.find(x => x.id === s) || L[0], P = mio(V);
+    c.innerHTML = '<div class="vg-h"><h3>' + (L.length > 1 ? "Venta por grupo" : "Venta de " + e(g.nombre)) + "</h3><small>" + (V.dia ? "venta neta de " + nm(V.mes) + ", al " + V.dia : "aún sin ventas informadas de " + nm(V.mes)) + "</small></div>" +
+      (L.length > 1 ? '<select id="vgSel" aria-label="Grupo de productos">' + L.map(x => '<option value="' + e(x.id) + '"' + (x === g ? " selected" : "") + ">" + e(x.nombre) + "</option>").join("") + "</select>" : "") +
+      '<div class="vg-g">' + (P ? fila(P.d, g.id, "Tu venta" + (P.d.dia !== V.dia ? " (al " + P.d.dia + ")" : ""), true) : "") + fila(V, g.id, "La empresa (distribuidora)", false) + "</div>" +
+      (adm() ? "" : !cod() ? '<button type="button" class="vg-l" id="vgCod">Para ver también tu venta, ingresa tu código personal en Panel gráfico</button>' : aviso ? "<small>" + e(aviso) + "</small>" : "");
+    if ($("vgSel")) $("vgSel").onchange = ev => { ls(KS, ev.target.value); pintar(); const n = $("vgSel"); if (n) n.focus(); };
+    if ($("vgCod")) $("vgCod").onclick = () => { try { setModo("pgraf"); } catch (x) {} };
+  }
+  /* la venta propia: solo con la pestaña «Avance» a la vista y una vez por versión de los datos (si falla, reintenta a los 5 min) */
+  async function traer() {
+    const V = T(); if (!V || ocup || !cod() || adm() || !document.body.classList.contains("it-av") || !document.body.classList.contains("ini-u") || typeof syLlamar !== "function") return;
+    const ver = (window.__DV && window.__DV.v) || "", P = mio(V), u = usr(), k = cod(); if (P && P.v >= ver && P.c === k) return; if (Date.now() - ult < 300000 && ult) return;
+    const cfg = typeof syCfg === "function" ? syCfg() : null; if (!cfg || !cfg.url) return;
+    ocup = true; ult = Date.now(); let r = null; try { r = await syLlamar(cfg, { accion: "datosVendedor", app: "ventas", codigo: k, solo: "grupos" }); } catch (x) {} ocup = false;
+    if (usr() !== u || cod() !== k) { ult = 0; return traer(); }   /* cambió el usuario o el código mientras llegaba */
+    if (r && r.ok && vale(r.GRUPOS_VTA)) { ls(KM + u, JSON.stringify({ v: (r.datos && r.datos.version) || ver, c: k, d: r.GRUPOS_VTA })); aviso = ""; if (((r.datos && r.datos.version) || ver) >= ver) ult = 0; }
+    else if (r && r.permiso === false) { ld(KM + u); aviso = "Tu código personal no es válido: revísalo en Panel gráfico."; }
+    else aviso = P ? "Tu venta es la última copia guardada (no se pudo actualizar)." : "No se pudo cargar tu venta. Vuelve a abrir Avance en unos minutos.";
+    pintar(); }
+  const todo = () => { try { pintar(); traer(); } catch (x) { console.error(x); } };
+  const _pi = pintarInicio; pintarInicio = function () { const r = _pi.apply(this, arguments); todo(); return r; };
+  document.addEventListener("click", ev => { if (ev.target.closest && ev.target.closest("#iuTabs [data-it]")) setTimeout(todo, 0); });
+  window.hwfVtaGrupo = { pintar: todo };
+  if (typeof MODO !== "undefined" && MODO === "inicio") todo();
+})();
+</script>
 </body>
 </html>
