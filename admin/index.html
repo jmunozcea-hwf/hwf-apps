@@ -5764,7 +5764,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261229194806", HWF_APP = "admin";
+const HWF_VER = "20261230000704", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -7466,6 +7466,7 @@ function npVer(n) {
 .mg-li:last-child{border-bottom:0}.mg-li b{display:block;font-weight:700;white-space:normal}.mg-li small{color:var(--muted)}
 .mg-li .v{text-align:right;white-space:nowrap;font-weight:700}
 .mg-nota{font-size:.78rem;color:var(--muted);margin:0;line-height:1.45}
+.mg-aj{display:grid;gap:4px}.mg-aj-h{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}.mg-aj-h h2{margin:0}.mg-aj-h>b{font-size:1.15rem;white-space:nowrap}
 .mg-vac{padding:18px 4px;text-align:center;color:var(--muted)}
 </style>
 <script>/* patch_margenes: pestaña Márgenes en HWF Admin */
@@ -7645,6 +7646,19 @@ function npVer(n) {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
   }
 
+  /* patch_facturas_ajustes: ajustes de inventario del período y negocio elegidos (D.ajustesInv, script 2026-12-29.3). Solo informa: no entra en venta, costo ni margen */
+  function ajusteInv(X) {
+    const I = D.ajustesInv; if (!I || !Array.isArray(I.rows) || !Array.isArray(I.meses) || F.ven || F.mar || F.fmt || F.cli || F.pro) return null;
+    const t = ym => Math.floor(ym / 100) * 12 + ym % 100, en = ym => t(ym) >= X.R.a && t(ym) <= X.R.b, o = { neto: 0, sube: 0, baja: 0, n: 0, d: 0, t: 0, con: I.meses.filter(en).length, de: X.R.b - X.R.a + 1, par: (I.parcial || []).some(en) };
+    I.rows.forEach(r => { const ti = r[1] === 1; if (!en(r[0]) || (F.neg === "dist" ? ti : F.neg === "tienda" ? !ti : false)) return; o.neto += r[2]; o.sube += r[3]; o.baja += r[4]; o.n += r[5]; if (ti) o.t += r[2]; else o.d += r[2]; });
+    return o.n ? o : null;
+  }
+  function ajusteHtml(X) {
+    const A = ajusteInv(X); if (!A) return ""; const T = X.T, sg = n => (n > 0 ? "+" : "") + comp(n), m = mgf(T.v, T.c), mp = A.neto < 0 ? mgf(T.v, T.c - A.neto) : null;
+    return `<div class="card mg-aj" id="mgAj"><div class="mg-aj-h"><h2>Ajustes de inventario <span class="muted">no incluidos en el margen</span></h2><b>${sg(A.neto)}</b></div>
+      <p class="mg-nota">Correcciones de unidades en bodega, a su costo: aumentos ${comp(A.sube)}, disminuciones ${comp(A.baja)}.${F.neg === "total" ? ` Distribuidora ${sg(A.d)} y tienda ${sg(A.t)}.` : ""} Puede ser pérdida de mercadería o solo una corrección de registro.${mp != null && m != null ? ` <b>Si todo fuera pérdida, el margen sería ${pctS(mp)} en vez de ${pctS(m)}.</b>` : A.neto >= 0 ? " El saldo es a favor: tampoco se suma al margen." : ""}${A.con < A.de ? ` Hay datos de ${A.con} de ${A.de} meses del período.` : ""}${A.par ? " Hay meses con datos parciales." : ""}</p></div>`;
+  }
+
   let XC = null, tmr = 0;
   function pintar() {
     const X = XC = calc(), T = X.T, m = mgf(T.v, T.c), P = X.P, pm = P ? mgf(P.v, P.c) : null, ut = T.v - T.c;
@@ -7657,7 +7671,7 @@ function npVer(n) {
     const sc = T.z ? `${T.z.toLocaleString("es-CL")} líneas con venta (${comp(T.zv)}) no traen costo en Defontana: su margen puede estar sobreestimado. ` : "";
     $m("mgOut").innerHTML = `
       <div class="mg-acc"><span class="mg-sub">${F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total · distribuidora + tienda"} · ${e2(X.R.nom)}</span>${chips()}</div>
-      ${T.n ? `<div class="mg-kp">${kp("Venta neta", comp(T.v), vs)}${kp("Margen", pctS(m), ms, cls(niv(m)))}${kp("Utilidad bruta", comp(ut), us, ut < 0 ? "ba" : "")}${kp("Costo", comp(T.c), "cantidad × costo unitario")}${kp("Entregado sin cobro", T.gq ? comp(T.gc) : "$0", T.gq ? T.gq.toLocaleString("es-CL") + " unidades · " + T.gn + " líneas" : "sin bonificaciones")}${kp("Productos con pérdida", neg.toLocaleString("es-CL"), neg ? "venta menor que el costo" : "ninguno", neg ? "ba" : "ok")}</div>
+      ${T.n ? `<div class="mg-kp">${kp("Venta neta", comp(T.v), vs)}${kp("Margen", pctS(m), ms, cls(niv(m)))}${kp("Utilidad bruta", comp(ut), us, ut < 0 ? "ba" : "")}${kp("Costo", comp(T.c), "cantidad × costo unitario")}${kp("Entregado sin cobro", T.gq ? comp(T.gc) : "$0", T.gq ? T.gq.toLocaleString("es-CL") + " unidades · " + T.gn + " líneas" : "sin bonificaciones")}${kp("Productos con pérdida", neg.toLocaleString("es-CL"), neg ? "venta menor que el costo" : "ninguno", neg ? "ba" : "ok")}</div>${ajusteHtml(X)}
       <div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>
       <div class="card"><h2>Detalle</h2><div class="mg-dim" id="mgDim" role="group" aria-label="Ver por">${DIMS.map(([k, t]) => `<button type="button" data-d="${k}" aria-pressed="${k === F.dim}">${t}</button>`).join("")}</div>
         <p class="mg-nota" style="margin:8px 0">Toca una fila para filtrar. Toca el título de una columna para ordenar.</p>${tablaDim(X, L)}
@@ -17680,6 +17694,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     "distribuidora|bajo_costo": ["Venta bajo costo", "Costo", "Precio", "Diferencia"], "distribuidora|descuento_alto": ["Descuento alto", "Precio de lista", "Precio cobrado", "Descuento"],
     "distribuidora|sobre_lista": ["Precio sobre la lista", "Precio de lista", "Precio cobrado", "Diferencia"], "distribuidora|lista_distinta": ["Precio distinto a la lista", "Precio de lista", "Precio que se paga", "Diferencia"],
     "distribuidora|descuento_nuevo": ["Descuento nuevo", "Precio de lista", "Precio cobrado", "Descuento"], "distribuidora|np_precio": ["Pedido con precio distinto", "Precio de lista", "Precio del pedido", "Diferencia"],
+    "distribuidora|factura_repetida": ["Posible factura repetida", "Neto de cada una", "Neto sumado", "Productos iguales"], /* patch_facturas_ajustes */
     "distribuidora|np_precio_nota": ["Nota con precio distinto al pedido (NP)", "Precio esperado", "Precio real", "Diferencia"],
     "tienda|bajo_costo": ["Venta bajo costo", "Costo", "Precio", "Diferencia"], "tienda|precio_tienda_bajo": ["Precio de tienda bajo lo habitual", "Precio habitual", "Precio cobrado", "Diferencia"],
     "tienda|precio_tienda_alto": ["Precio de tienda sobre lo habitual", "Precio habitual", "Precio cobrado", "Diferencia"] };
@@ -17724,6 +17739,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     if (p.impAlta != null) L.push("Gravedad alta desde " + clp(p.impAlta) + " de impacto; media desde " + clp(p.impMedia) + ". Margen negativo siempre es alta.");
     if (p.costoVar != null) L.push("Costo de compra: aviso si cambia más de " + pc(p.costoVar) + " frente al habitual; variable en el mes desde " + pc(p.costoDisp) + "; margen de lista mínimo " + pc(p.margenMin) + ".");
     if (p.descMax != null) L.push("Descuento alto desde " + pc(p.descMax) + " bajo la lista; sobre la lista desde " + pc(p.sobreLista) + "; descuento nuevo desde " + pc(p.descNuevo) + " (últimos " + (p.nuevoDias || 30) + " días); pedidos con diferencia mayor a " + pc(p.npTol) + ".");
+    L.push("Posible factura repetida: mismo cliente, mismo día y mismo neto en documentos distintos de la distribuidora, sin una nota de crédito por ese monto. Puede ser correcto: hay que revisarla.");
     if (p.tiendaVar != null) L.push("Tienda: aviso si el precio se aleja más de " + pc(p.tiendaVar) + " de lo habitual (no hay lista propia de la tienda).");
     return L; }
   function cabecera() { const r = ST.r; if (!r || ST.modo !== "ok") return "";
@@ -17736,7 +17752,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     else if (ST.cargando && ST.r) h = "Actualizando…";
     else if (ST.err && ST.r) { e.className = "au-st e"; h = es(ST.err) + ` <button type="button" class="au-b s" data-au="act">Reintentar</button>`; }
     e.innerHTML = h; }
-  function tarjeta(h) { const T = tinfo(h), rev = h.estado === "revisado", mp = h.tipo === "margen_lista", d = Number(h.difPct) || 0, enV = !!ST.mk[h.id], fal = ST.fallo[h.id];
+  function tarjeta(h) { const T = tinfo(h), rev = h.estado === "revisado", fr = h.tipo === "factura_repetida", mp = h.tipo === "margen_lista" || fr, d = Number(h.difPct) || 0, enV = !!ST.mk[h.id], fal = ST.fallo[h.id];
     const dif = mp ? dec(d) + " %" : (d > 0 ? "+" : "") + dec(d) + " %", cl = mp ? (d < 0 ? "up" : "") : (h.tipo === "descuento_alto" || h.tipo === "descuento_nuevo" || h.tipo === "costo_baja" ? "dn" : (d > 0 ? "up" : "dn"));
     const ul = h.tipo === "np_precio_nota" ? "líneas" : "unidades";
     return `<article class="au-i ${es(h.grav)}${rev ? " rev" : ""}" data-id="${es(h.id)}"><div class="au-h"><span class="au-g ${es(h.grav)}">${es(GRAV[h.grav] || h.grav || "")}</span>${rev ? '<span class="au-g ok">Revisado</span>' : ""}<span class="au-ty">${es(T[0])}</span><span class="au-am">${es(AMB[h.ambito] || h.ambito || "")}</span></div>

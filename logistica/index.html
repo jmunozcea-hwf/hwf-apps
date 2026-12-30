@@ -721,7 +721,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261229152602", HWF_APP = "logistica";
+const HWF_VER = "20261230000704", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -7043,6 +7043,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     "distribuidora|bajo_costo": ["Venta bajo costo", "Costo", "Precio", "Diferencia"], "distribuidora|descuento_alto": ["Descuento alto", "Precio de lista", "Precio cobrado", "Descuento"],
     "distribuidora|sobre_lista": ["Precio sobre la lista", "Precio de lista", "Precio cobrado", "Diferencia"], "distribuidora|lista_distinta": ["Precio distinto a la lista", "Precio de lista", "Precio que se paga", "Diferencia"],
     "distribuidora|descuento_nuevo": ["Descuento nuevo", "Precio de lista", "Precio cobrado", "Descuento"], "distribuidora|np_precio": ["Pedido con precio distinto", "Precio de lista", "Precio del pedido", "Diferencia"],
+    "distribuidora|factura_repetida": ["Posible factura repetida", "Neto de cada una", "Neto sumado", "Productos iguales"], /* patch_facturas_ajustes */
     "distribuidora|np_precio_nota": ["Nota con precio distinto al pedido (NP)", "Precio esperado", "Precio real", "Diferencia"],
     "tienda|bajo_costo": ["Venta bajo costo", "Costo", "Precio", "Diferencia"], "tienda|precio_tienda_bajo": ["Precio de tienda bajo lo habitual", "Precio habitual", "Precio cobrado", "Diferencia"],
     "tienda|precio_tienda_alto": ["Precio de tienda sobre lo habitual", "Precio habitual", "Precio cobrado", "Diferencia"] };
@@ -7087,6 +7088,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     if (p.impAlta != null) L.push("Gravedad alta desde " + clp(p.impAlta) + " de impacto; media desde " + clp(p.impMedia) + ". Margen negativo siempre es alta.");
     if (p.costoVar != null) L.push("Costo de compra: aviso si cambia más de " + pc(p.costoVar) + " frente al habitual; variable en el mes desde " + pc(p.costoDisp) + "; margen de lista mínimo " + pc(p.margenMin) + ".");
     if (p.descMax != null) L.push("Descuento alto desde " + pc(p.descMax) + " bajo la lista; sobre la lista desde " + pc(p.sobreLista) + "; descuento nuevo desde " + pc(p.descNuevo) + " (últimos " + (p.nuevoDias || 30) + " días); pedidos con diferencia mayor a " + pc(p.npTol) + ".");
+    L.push("Posible factura repetida: mismo cliente, mismo día y mismo neto en documentos distintos de la distribuidora, sin una nota de crédito por ese monto. Puede ser correcto: hay que revisarla.");
     if (p.tiendaVar != null) L.push("Tienda: aviso si el precio se aleja más de " + pc(p.tiendaVar) + " de lo habitual (no hay lista propia de la tienda).");
     return L; }
   function cabecera() { const r = ST.r; if (!r || ST.modo !== "ok") return "";
@@ -7099,7 +7101,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     else if (ST.cargando && ST.r) h = "Actualizando…";
     else if (ST.err && ST.r) { e.className = "au-st e"; h = es(ST.err) + ` <button type="button" class="au-b s" data-au="act">Reintentar</button>`; }
     e.innerHTML = h; }
-  function tarjeta(h) { const T = tinfo(h), rev = h.estado === "revisado", mp = h.tipo === "margen_lista", d = Number(h.difPct) || 0, enV = !!ST.mk[h.id], fal = ST.fallo[h.id];
+  function tarjeta(h) { const T = tinfo(h), rev = h.estado === "revisado", fr = h.tipo === "factura_repetida", mp = h.tipo === "margen_lista" || fr, d = Number(h.difPct) || 0, enV = !!ST.mk[h.id], fal = ST.fallo[h.id];
     const dif = mp ? dec(d) + " %" : (d > 0 ? "+" : "") + dec(d) + " %", cl = mp ? (d < 0 ? "up" : "") : (h.tipo === "descuento_alto" || h.tipo === "descuento_nuevo" || h.tipo === "costo_baja" ? "dn" : (d > 0 ? "up" : "dn"));
     const ul = h.tipo === "np_precio_nota" ? "líneas" : "unidades";
     return `<article class="au-i ${es(h.grav)}${rev ? " rev" : ""}" data-id="${es(h.id)}"><div class="au-h"><span class="au-g ${es(h.grav)}">${es(GRAV[h.grav] || h.grav || "")}</span>${rev ? '<span class="au-g ok">Revisado</span>' : ""}<span class="au-ty">${es(T[0])}</span><span class="au-am">${es(AMB[h.ambito] || h.ambito || "")}</span></div>
