@@ -5764,7 +5764,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261230000704", HWF_APP = "admin";
+const HWF_VER = "20261230162854", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -7466,7 +7466,7 @@ function npVer(n) {
 .mg-li:last-child{border-bottom:0}.mg-li b{display:block;font-weight:700;white-space:normal}.mg-li small{color:var(--muted)}
 .mg-li .v{text-align:right;white-space:nowrap;font-weight:700}
 .mg-nota{font-size:.78rem;color:var(--muted);margin:0;line-height:1.45}
-.mg-aj{display:grid;gap:4px}.mg-aj-h{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}.mg-aj-h h2{margin:0}.mg-aj-h>b{font-size:1.15rem;white-space:nowrap}
+.mg-aj{display:grid;gap:4px}.mg-aj-h{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}.mg-aj-h h2{margin:0}@media (max-width:600px){#mgAjT td.n{max-width:42vw}#mgAjT td,#mgAjT th{padding-left:4px;padding-right:4px}}.mg-aj-h>b{font-size:1.15rem;white-space:nowrap}
 .mg-vac{padding:18px 4px;text-align:center;color:var(--muted)}
 </style>
 <script>/* patch_margenes: pestaña Márgenes en HWF Admin */
@@ -7638,25 +7638,67 @@ function npVer(n) {
     const l = [["ven", "Vendedor"], ["mar", "Marca"], ["fmt", "Formato"], ["cli", "Cliente"], ["pro", "Producto"]].filter(([k]) => F[k]);
     return l.length ? l.map(([k, t]) => `<span class="mg-chip">${t}: ${e2(F[k])}<button type="button" data-q="${k}" aria-label="Quitar filtro ${t}">✕</button></span>`).join("") : "";
   }
-  function exportar(X) {
-    const L = filasDim(X), d = DIMS.find(x => x[0] === F.dim)[1], q = s => '"' + String(s).replace(/"/g, '""') + '"';
-    const f = [[d, "Venta neta", "Costo", "Utilidad", "Margen %", "Unidades sin cobro", "Costo sin cobro"]].concat(L.map(x => [x.n, Math.round(x.v), Math.round(x.c), Math.round(x.v - x.c), mgf(x.v, x.c) == null ? "" : (Math.round(mgf(x.v, x.c) * 1000) / 10).toString().replace(".", ","), x.g, Math.round(x.gc)]));
-    const t = "﻿" + [["Márgenes", X.R.nom, F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total · distribuidora + tienda"]].concat([[]], f).map(r => r.map(q).join(";")).join("\n");
-    const a = document.createElement("a"); a.download = `Margenes por ${d.toLowerCase()} ${X.R.nom}.csv`; a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" }));
+  function exportar(X) {   /* patch_ajustes_producto: fila Total, ajustes de inventario y sus hojas */
+    const L = filasDim(X), d = DIMS.find(x => x[0] === F.dim)[1], r1 = m => m == null ? "" : Math.round(m * 1000) / 10, T = X.T, A = ajusteInv(X), R = Math.round;
+    const neg = F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total · distribuidora + tienda", fil = [["Marca", F.mar], ["Formato", F.fmt], ["Producto", F.pro], ["Vendedor", F.ven], ["Cliente", F.cli]].filter(x => x[1]).map(x => x.join(": ")).join(" · ");
+    const enc = t => [[t, X.R.nom, neg].concat(fil ? [fil] : []), []], fila = (n, v, c, g, gc) => [n, R(v), R(c), R(v - c), r1(mgf(v, c)), g, gc];
+    const f = enc("Márgenes").concat([[d, "Venta neta", "Costo", "Utilidad", "Margen %", "Unidades sin cobro", "Costo sin cobro"]], L.map(x => fila(x.n, x.v, x.c, x.g, R(x.gc))), [fila("Total", T.v, T.c, T.gq, R(T.gc))]), H = [["Márgenes", f]];
+    if (A) {
+      f.push([], ["Ajustes de inventario (no incluidos en el margen)", "", "", R(A.neto), "", "", ""]);
+      if (A.neto < 0) f.push(fila("Si todo fuera pérdida", T.v, T.c - A.neto, "", ""));
+      f.push(["Correcciones de unidades en bodega, a su costo: puede ser pérdida o solo una corrección de registro." + (A.con < A.de ? " Hay datos de " + A.con + " de " + A.de + " meses del período." : "") + (A.par ? " Hay meses con datos parciales." : "")]);
+      const dos = F.neg === "total";
+      if (A.prod.length) { const P = A.prod.slice().sort((a, b) => a.ne - b.ne); H.push(["Ajustes por producto", enc("Ajustes de inventario por producto").concat([["Código", "Producto", "Marca", "Formato", "Unidades", "Aumentos", "Disminuciones", "Neto"].concat(dos ? ["Neto distribuidora", "Neto tienda"] : [], ["N.º de ajustes"])],
+        P.map(x => [x.cod, x.nom, x.ma, x.ft, R(x.u * 100) / 100, R(x.su), -R(x.ba), R(x.ne)].concat(dos ? [R(x.d), R(x.t)] : [], [x.k])), Math.abs(A.resto) >= 1 ? [["", "Sin detalle por producto", "", "", "", "", "", R(A.resto)]] : [], [["", "Total", "", "", "", R(A.sube), -R(A.baja), R(A.neto)].concat(dos ? [R(A.d), R(A.t)] : [], [A.n])])]); }
+      H.push(["Ajustes por mes", enc("Ajustes de inventario por mes").concat([["Mes", "Aumentos", "Disminuciones", "Neto"].concat(dos ? ["Neto distribuidora", "Neto tienda"] : [])], Object.keys(A.mes).sort().map(k => { const m = A.mes[k]; return [MN[k % 100] + " " + Math.floor(k / 100), R(m.su), -R(m.ba), R(m.d + m.t)].concat(dos ? [R(m.d), R(m.t)] : []); }), [["Total", R(A.sube), -R(A.baja), R(A.neto)].concat(dos ? [R(A.d), R(A.t)] : [])])]);
+    }
+    const nom = `Margenes por ${d.toLowerCase()} ${X.R.nom.replace("–", "-")}`;
+    try { if (typeof XLSX !== "undefined" && XLSX.utils) { const wb = XLSX.utils.book_new();
+      H.forEach(([n, l]) => { const ws = XLSX.utils.aoa_to_sheet(l), an = []; l.slice(2).forEach(r => { if (r.length > 1) r.forEach((v, i) => { an[i] = Math.max(an[i] || 9, Math.min(60, String(v == null ? "" : v).length + 3)); }); }); ws["!cols"] = an.map(w => ({ wch: w }));
+        Object.keys(ws).forEach(k => { const c = ws[k]; if (c && c.t === "n" && Math.abs(c.v) >= 1000) c.z = "#,##0"; }); XLSX.utils.book_append_sheet(wb, ws, n); });
+      const u = URL.createObjectURL(new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = document.createElement("a");
+      a.href = u; a.download = nom + ".xlsx"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return; } } catch (e) { console.error(e); }
+    /* respaldo: CSV de una hoja, que patch_soloexcelpdf convierte a Excel al bajar */
+    const q = s => '"' + (typeof s === "number" ? String(s).replace(".", ",") : String(s)).replace(/"/g, '""') + '"', t = "\ufeff" + [].concat(...H.map(([n, l], i) => (i ? [[]] : []).concat(l))).map(r => r.map(q).join(";")).join("\n");
+    const a = document.createElement("a"); a.download = nom + ".csv"; a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" }));
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
   }
 
   /* patch_facturas_ajustes: ajustes de inventario del período y negocio elegidos (D.ajustesInv, script 2026-12-29.3). Solo informa: no entra en venta, costo ni margen */
-  function ajusteInv(X) {
-    const I = D.ajustesInv; if (!I || !Array.isArray(I.rows) || !Array.isArray(I.meses) || F.ven || F.mar || F.fmt || F.cli || F.pro) return null;
-    const t = ym => Math.floor(ym / 100) * 12 + ym % 100, en = ym => t(ym) >= X.R.a && t(ym) <= X.R.b, o = { neto: 0, sube: 0, baja: 0, n: 0, d: 0, t: 0, con: I.meses.filter(en).length, de: X.R.b - X.R.a + 1, par: (I.parcial || []).some(en) };
-    I.rows.forEach(r => { const ti = r[1] === 1; if (!en(r[0]) || (F.neg === "dist" ? ti : F.neg === "tienda" ? !ti : false)) return; o.neto += r[2]; o.sube += r[3]; o.baja += r[4]; o.n += r[5]; if (ti) o.t += r[2]; else o.d += r[2]; });
+  function ajusteInv(X) {   /* patch_ajustes_producto (30-12-2026): detalle por producto (I.prod) y filtros de marca, formato y producto */
+    const I = D.ajustesInv, fil = !!(F.mar || F.fmt || F.pro), hay = !!(I && Array.isArray(I.prod)); if (!I || !Array.isArray(I.rows) || !Array.isArray(I.meses) || F.ven || F.cli || (fil && !hay)) return null;
+    const t = ym => Math.floor(ym / 100) * 12 + ym % 100, en = ym => t(ym) >= X.R.a && t(ym) <= X.R.b, can = ti => F.neg === "dist" ? !ti : F.neg === "tienda" ? ti : true;
+    const o = { neto: 0, sube: 0, baja: 0, n: 0, d: 0, t: 0, con: I.meses.filter(en).length, de: X.R.b - X.R.a + 1, par: (I.parcial || []).some(en), prod: [], mes: {}, resto: 0, hay, fil };
+    const suma = (ym, ti, ne, su, ba, n) => { o.neto += ne; o.sube += su; o.baja += ba; o.n += n; if (ti) o.t += ne; else o.d += ne; const m = o.mes[ym] || (o.mes[ym] = { d: 0, t: 0, su: 0, ba: 0 }); m[ti ? "t" : "d"] += ne; m.su += su; m.ba += ba; };
+    if (hay) { const POR = {}, IX = {}, fp = nrm(F.pro); INFO.forEach(i => { IX[i.cod] = i; });
+      I.prod.forEach(r => { const ti = r[2] === 1; if (!en(r[1]) || !can(ti)) return; const nm = (I.nom && I.nom[r[0]]) || r[0], i = IX[r[0]] || { n: nm, ma: "Sin marca", ft: fmtDe(nm) };
+        if ((F.mar && i.ma !== F.mar) || (F.fmt && i.ft !== F.fmt) || (fp && nrm(i.n).indexOf(fp) < 0)) return;
+        const x = POR[r[0]] || (POR[r[0]] = { cod: r[0], nom: i.n, ma: i.ma, ft: i.ft, u: 0, ne: 0, su: 0, ba: 0, k: 0, d: 0, t: 0 }); x.u += r[3]; x.ne += r[4]; x.su += r[5]; x.ba += r[6]; x.k += r[7]; if (ti) x.t += r[4]; else x.d += r[4];
+        if (fil) suma(r[1], ti, r[4], r[5], r[6], r[7]); });
+      o.prod = Object.values(POR); }
+    if (!fil) { I.rows.forEach(r => { const ti = r[1] === 1; if (en(r[0]) && can(ti)) suma(r[0], ti, r[2], r[3], r[4], r[5]); }); if (hay) o.resto = o.neto - o.prod.reduce((s, x) => s + x.ne, 0); }
     return o.n ? o : null;
+  }
+  let AJO = "abs", AJD = -1, AJT = false;
+  const ajOrd = L => { const v = x => AJO === "abs" ? Math.abs(x.ne) : AJO === "nom" ? nrm(x.nom) : x[AJO]; return L.slice().sort((a, b) => { const p = v(a), q = v(b); return p < q ? -AJD : p > q ? AJD : nrm(a.nom) < nrm(b.nom) ? -1 : 1; }); };
+  const uds = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toLocaleString("es-CL", { maximumFractionDigits: 2 });
+  function ajusteTabla(A) {
+    if (!A.prod.length) return ""; const L = ajOrd(A.prod), n = AJT ? L.length : 8, sb = A.prod.filter(x => !x.su && x.ne < 0), $$ = v => v ? (v < 0 ? "−" : "") + money(Math.abs(v)) : "—";
+    const h = (o, t, r) => { const ac = AJO === o || (o === "ne" && AJO === "abs"); return `<th${r ? ' class="r"' : ""} data-aj="${o}"${ac ? ` aria-sort="${AJD < 0 ? "descending" : "ascending"}" data-f="${AJD < 0 ? "▼" : "▲"}"` : ""}>${t}</th>`; };
+    return `${sb.length ? `<p class="mg-nota">${sb.length === 1 ? "1 producto solo tiene" : sb.length.toLocaleString("es-CL") + " productos solo tienen"} disminuciones: <b>${comp(sb.reduce((s, x) => s + x.ne, 0))}</b>. En los demás, los aumentos compensan una parte o todo.</p>` : ""}
+      <div class="tbl"><table class="mg-t" id="mgAjT"><thead><tr>${h("nom", "Producto")}${h("ne", "Neto", 1)}${h("u", "Unidades", 1)}${h("su", "Aumentos", 1)}${h("ba", "Disminuciones", 1)}${h("k", "Ajustes", 1)}</tr></thead><tbody>${L.slice(0, n).map(x => `<tr data-ajp="${e2(x.nom)}"><td class="n" title="${e2(x.nom)}">${e2(tc2(x.nom))}</td><td class="r ${x.ne < 0 ? "mg-ba" : ""}"><b>${$$(x.ne)}</b></td><td class="r">${uds(x.u)}</td><td class="r">${$$(x.su)}</td><td class="r">${$$(-x.ba)}</td><td class="r">${x.k.toLocaleString("es-CL")}</td></tr>`).join("")}</tbody>
+      <tfoot>${Math.abs(A.resto) >= 1 ? `<tr><td>Sin detalle por producto</td><td class="r">${$$(A.resto)}</td><td></td><td></td><td></td><td></td></tr>` : ""}<tr><td><b>Total</b></td><td class="r"><b>${$$(A.neto)}</b></td><td></td><td class="r"><b>${$$(A.sube)}</b></td><td class="r"><b>${$$(-A.baja)}</b></td><td class="r"><b>${A.n.toLocaleString("es-CL")}</b></td></tr></tfoot></table></div>
+      ${L.length > 8 ? `<div class="mg-acc"><button type="button" id="mgAjTodos">${AJT ? "Ver menos" : "Ver todos (" + L.length.toLocaleString("es-CL") + ")"}</button></div>` : ""}`;
+  }
+  function ajusteEnlaza(out) {
+    out.querySelectorAll("th[data-aj]").forEach(h => h.onclick = () => { const o = h.dataset.aj; if (AJO === o || (o === "ne" && AJO === "abs")) { AJD = AJO === "abs" ? 1 : -AJD; AJO = o; } else { AJO = o; AJD = o === "nom" ? 1 : -1; } pintar(); });
+    const b = $m("mgAjTodos"); if (b) b.onclick = () => { AJT = !AJT; pintar(); };
+    out.querySelectorAll("tr[data-ajp]").forEach(tr => tr.onclick = () => { F.pro = tr.dataset.ajp; $m("mgPro").value = F.pro; guarda(); opciones(); pintar(); });
   }
   function ajusteHtml(X) {
     const A = ajusteInv(X); if (!A) return ""; const T = X.T, sg = n => (n > 0 ? "+" : "") + comp(n), m = mgf(T.v, T.c), mp = A.neto < 0 ? mgf(T.v, T.c - A.neto) : null;
     return `<div class="card mg-aj" id="mgAj"><div class="mg-aj-h"><h2>Ajustes de inventario <span class="muted">no incluidos en el margen</span></h2><b>${sg(A.neto)}</b></div>
-      <p class="mg-nota">Correcciones de unidades en bodega, a su costo: aumentos ${comp(A.sube)}, disminuciones ${comp(A.baja)}.${F.neg === "total" ? ` Distribuidora ${sg(A.d)} y tienda ${sg(A.t)}.` : ""} Puede ser pérdida de mercadería o solo una corrección de registro.${mp != null && m != null ? ` <b>Si todo fuera pérdida, el margen sería ${pctS(mp)} en vez de ${pctS(m)}.</b>` : A.neto >= 0 ? " El saldo es a favor: tampoco se suma al margen." : ""}${A.con < A.de ? ` Hay datos de ${A.con} de ${A.de} meses del período.` : ""}${A.par ? " Hay meses con datos parciales." : ""}</p></div>`;
+      <p class="mg-nota">Correcciones de unidades en bodega, a su costo: aumentos ${comp(A.sube)}, disminuciones ${comp(A.baja)}.${F.neg === "total" ? ` Distribuidora ${sg(A.d)} y tienda ${sg(A.t)}.` : ""} Puede ser pérdida de mercadería o solo una corrección de registro.${mp != null && m != null ? ` <b>Si todo fuera pérdida, el margen sería ${pctS(mp)} en vez de ${pctS(m)}.</b>` : A.neto >= 0 ? " El saldo es a favor: tampoco se suma al margen." : ""}${A.con < A.de ? ` Hay datos de ${A.con} de ${A.de} meses del período.` : ""}${A.par ? " Hay meses con datos parciales." : ""}</p>${ajusteTabla(A)}</div>`;
   }
 
   let XC = null, tmr = 0;
@@ -7691,6 +7733,7 @@ function npVer(n) {
     out.querySelectorAll(".mg-t tbody tr").forEach(tr => tr.onclick = () => { const k = tr.dataset.k, x = XC.dim[F.dim][k]; if (!x) return;
       if (F.dim === "ven") F.ven = x.k; else if (F.dim === "mar") { F.mar = x.k; F.fmt = ""; } else if (F.dim === "fmt") F.fmt = x.k; else if (F.dim === "cli") { F.cli = x.n; $m("mgCli").value = x.n; } else { F.pro = x.n; $m("mgPro").value = x.n; }
       guarda(); opciones(); pintar(); window.scrollTo({ top: $m("s-mar").offsetTop - 70, behavior: "smooth" }); });
+    ajusteEnlaza(out);
     out.querySelectorAll(".mg-li").forEach(li => li.onclick = () => { F.pro = li.dataset.pro; $m("mgPro").value = F.pro; guarda(); opciones(); pintar(); });
   }
   function armar() {
