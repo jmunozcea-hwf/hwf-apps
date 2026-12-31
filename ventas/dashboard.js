@@ -9,9 +9,9 @@
    clientes con compra = venta neta > 0 en el mes; cobranza = vence hasta hoy + 31 días más todo lo vencido. Comparación = mismo período (mismos días) del mes anterior.
    MAPA: contorno SVG propio (sin internet ni teselas). Cada comuna del cliente se normaliza (sin tildes ni mayúsculas, alias) contra datos/comunas.json; las que no calzan o están fuera de la zona
    NO se pierden: van al panel «Comunas sin ubicar» y la prueba de cuadratura exige círculos + sin ubicar = venta del mes.
-   MODO «ventas» (etapa 2, 15-12-2026; muestra aprobada: docs/muestras_dashboard/muestra_ventas.html): el MISMO panel en la app Ventas, para UN vendedor. Se activa solo si la página define
-   window.hwfDashVentas (web/patch_dashboard_ventas.py): base(), info(), cobranza(), metas(y, m), vendedor(), aviso(). Datos = acción `datosVendedor` del script (docs/vendedor_datos_contrato.md): solo SU venta,
-   sus clientes, comunas y cobranza; sin costo (r[6] = null), sin tienda, sin otros vendedores. Vendedor bloqueado, alcance fijo «Distribuidora»; sin margen en KPI, proveedores, PDF ni tooltips. */
+   MODO «ventas» (31-12-2026, decisión de gerencia; reemplaza la del 15-12-2026): el MISMO panel en la app Ventas, «todo igual que Gerencia, menos proveedores y tienda», sin código personal.
+   Se activa solo si la página define window.hwfDashVentas (web/patch_dashboard_ventas.py): base(), info(), cobranza(), metas(y, m), aviso(). Datos = acción `datosPanelVentas` del script (sin tienda).
+   Alcance fijo «Distribuidora» sin selector; «Top marcas» sin la opción «Proveedor»; ni la tienda ni los proveedores se nombran en el DOM. */
 (function () {
 "use strict";
 if (window.hwfDash) return;
@@ -49,7 +49,7 @@ const ymTxt = ym => MESL[ym % 100 - 1] + " " + Math.floor(ym / 100);
 const nom1 = t => nk(t).split(" ")[0];
 const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
 const lsS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-const HV = () => window.hwfDashVentas || null, MV = () => !!HV();   /* modo «ventas»: un vendedor, solo lo suyo, sin costo ni margen */
+const HV = () => window.hwfDashVentas || null, MV = () => !!HV();   /* modo «ventas» (31-12-2026): todo igual que Gerencia menos proveedores y tienda */
   /* «Por facturar mañana» (15-12-2026): los pedidos pendientes (NP) se rotulan así en Ventas, Gerencia y Administración (mismo dashboard.js) */
   const PEND_T = () => "por facturar mañana";
 const MOB = () => innerWidth < 1200;   /* teléfono / tablet angosta: una columna con desplazamiento */
@@ -74,41 +74,51 @@ function preparar() {
   PR = { B, n: B.rows.length, nc: B.clientes.length, V, tv, ci, por, porT, porA: {}, meses, mesesT, mesesA, hayT: mesesT.length > 0, corte, info, anioB, cl };
   return PR;
 }
-const ST = { ym: 0, v: -1, c: null, mb: "pv", mo: "v", view: "full", sc: "total" };   /* mo = orden de «Top proveedores/marcas»: v = venta, m = margen (18-12-2026) */   /* sc = alcance: total (distribuidora + tienda; por defecto: son canales complementarios que se suman), dist (solo distribuidora, sin tienda), tienda (solo tienda) */
+/* FILTROS MÚLTIPLES (31-12-2026): vs = vendedores elegidos (vacío = todos) e yms = meses elegidos (orden ascendente, nunca cero). v e ym son accesores compatibles: v = primero o -1; ym = el mes más reciente. */
+const ST = { yms: [], vs: [], c: null,
+  get v() { return this.vs.length ? this.vs[0] : -1; }, set v(x) { this.vs = x >= 0 ? [x] : []; },
+  get ym() { return this.yms.length ? this.yms[this.yms.length - 1] : 0; }, set ym(x) { this.yms = x ? [x] : []; }, mb: "pv", mo: "v", view: "full", sc: "total" };   /* mo = orden de «Top proveedores/marcas»: v = venta, m = margen (18-12-2026) */   /* sc = alcance: total (distribuidora + tienda; por defecto: son canales complementarios que se suman), dist (solo distribuidora, sin tienda), tienda (solo tienda) */
 /* días de apertura de la tienda = todos los días salvo los irrenunciables: MISMA lista que av2DiasTienda (patch_avance, cuadro «Avance del mes») */
 const IRR_T = ["01-01", "05-01", "09-18", "09-19", "12-25"];
 const abre = (m, d) => !IRR_T.includes(String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"));
 const SCN = { dist: "Distribuidora", total: "Total", tienda: "Tienda" };
 let LAST = null;
 /* ================= cálculo ================= */
-function agg() {
-  const P = PR, B = P.B, S = ST, ym = S.ym, y = Math.floor(ym / 100), m = ym % 100, act = ym === P.corte.ym, cut = act ? P.corte.d : dim(y, m);
-  const pm = addM(ym, -1), prior = [addM(ym, -1), addM(ym, -2), addM(ym, -3)], nPrior = Math.max(1, prior.filter(k => P.por[k]).length);
+const enV = i => ST.vs.indexOf(i) >= 0;
+function filasMes(P, sc, mk) { return sc === "dist" ? P.por[mk] : sc === "tienda" ? P.porT[mk] : (P.porA[mk] || (P.porA[mk] = (P.por[mk] || []).concat(P.porT[mk] || []))); }
+/* esperado a la fecha (fracción de la meta): tiempo transcurrido de cada canal ponderado por su meta */
+function espDe(A) { const tot = A.scope === "total" && !ST.vs.length && ST.c == null, tD = A.totD ? A.trD / A.totD : 0, tT = A.totT ? A.trT / A.totT : 0, meta = tot ? A.metaD + A.metaT : A.meta;
+  return !(meta > 0) ? 0 : tot ? (A.metaD * tD + A.metaT * tT) / meta : A.scope === "tienda" ? tT : tD; }
+function agg() { return ST.yms.length > 1 ? aggVarios() : aggMes(ST.ym, false); }   /* con UN mes es el camino de siempre */
+/* un mes; yoy = comparar contra el mismo mes del año anterior (varios meses) en vez del mes anterior */
+function aggMes(ym, yoy) {
+  const P = PR, B = P.B, S = ST, y = Math.floor(ym / 100), m = ym % 100, act = ym === P.corte.ym, cut = act ? P.corte.d : dim(y, m), cutP = yoy && !act ? 31 : cut;
+  const pm = yoy ? ym - 100 : addM(ym, -1), prior = [addM(ym, -1), addM(ym, -2), addM(ym, -3)], nPrior = Math.max(1, prior.filter(k => P.por[k]).length);
   const G = {}, grp = (c) => G[c.gk] || (G[c.gk] = { gk: c.gk, lb: c.lb, fuera: c.fuera, v: 0, pv: 0, hab: 0, sum: {}, sv: {}, cli: new Set() });
   const sc = { v: 0, pv: 0, cost: 0, pcost: 0, day: {}, dcost: {}, cli: {}, pcli: {}, br: {}, nuevoV: 0, vD: 0, vT: 0, costD: 0, costT: 0, pvD: 0, pvT: 0, pcostD: 0, pcostT: 0 };
   const tien = { v: 0, pv: 0, day: {} };   /* venta de la tienda del mes (punto aparte del mapa; no depende del filtro de comuna) */
-  const rowsOf = mk => S.sc === "dist" ? P.por[mk] : S.sc === "tienda" ? P.porT[mk] : (P.porA[mk] || (P.porA[mk] = (P.por[mk] || []).concat(P.porT[mk] || [])));
+  const rowsOf = mk => filasMes(P, S.sc, mk);
   const vend = {}, act4 = {}, last = {}; let totV = 0, totAll = 0;
   const brK = r => { const x = P.info[r[1]]; return x ? (S.mb === "ma" ? x.ma : x.pv) || "Sin dato" : "Sin dato"; };
-  const meses = [ym].concat(prior);
+  const meses = [ym].concat(prior); if (!meses.includes(pm)) meses.push(pm);
   for (const mk of meses) {
-    const rows = rowsOf(mk); if (!rows) continue; const isCur = mk === ym, isPrev = mk === pm;
+    const rows = rowsOf(mk); if (!rows) continue; const isCur = mk === ym, isPrev = mk === pm, isPrior = prior.includes(mk);
     for (const r of rows) {
       const c = P.ci[r[0]], v = +r[5] || 0, d = r[3] || 1, vi = r[7], esT = c.tienda || vi === P.tv, cu = (+r[4] || 0) * (+r[6] || 0);
-      const vOk = esT ? S.v < 0 : (S.v < 0 || vi === S.v), cOk = esT ? S.c == null : (S.c == null || c.gk === S.c);   /* la tienda no tiene vendedor ni comuna: con filtro de vendedor o de comuna queda fuera */
+      const vOk = esT ? S.v < 0 : (S.v < 0 || enV(vi)), cOk = esT ? S.c == null : (S.c == null || c.gk === S.c);   /* la tienda no tiene vendedor ni comuna: con filtro de vendedor o de comuna queda fuera */
       if (isCur) { if (d > cut) continue;
         if (!esT) { const g = grp(c); g.sv[vi] = (g.sv[vi] || 0) + v; totAll += v;
           if (cOk) vend[vi] = (vend[vi] || 0) + v;
           if (vOk) { totV += v; g.v += v; g.sum[r[0]] = (g.sum[r[0]] || 0) + v; }
-          if (v > 0) { const f = ym * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; } }
+          if (v > 0 && vOk) { const f = ym * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; } }
         else if (S.v < 0) { tien.v += v; tien.day[d] = (tien.day[d] || 0) + v; }
         if (vOk && cOk) { sc.v += v; sc.cost += cu; sc.day[d] = (sc.day[d] || 0) + v; sc.dcost[d] = (sc.dcost[d] || 0) + cu; if (esT) { sc.vT += v; sc.costT += cu; } else { sc.vD += v; sc.costD += cu; sc.cli[r[0]] = (sc.cli[r[0]] || 0) + v; }
           const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.v += v; o.c += cu; } }
-      else if (esT) { if (isPrev && d <= cut) { if (S.v < 0) tien.pv += v; if (vOk && cOk) { sc.pv += v; sc.pcost += cu; sc.pvT += v; sc.pcostT += cu; const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.pv += v; } } }
+      else if (esT) { if (isPrev && d <= cutP) { if (S.v < 0) tien.pv += v; if (vOk && cOk) { sc.pv += v; sc.pcost += cu; sc.pvT += v; sc.pcostT += cu; const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.pv += v; } } }
       else { const g = grp(c);
-        if (vOk) { g.hab += v; if (cOk) act4[r[0]] = (act4[r[0]] || 0) + v; }
-        if (v > 0) { const f = mk * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; }
-        if (isPrev && d <= cut && vOk) { g.pv += v; if (cOk) { sc.pv += v; sc.pcost += cu; sc.pvD += v; sc.pcostD += cu; sc.pcli[r[0]] = (sc.pcli[r[0]] || 0) + v; const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.pv += v; } } }
+        if (isPrior) { if (vOk) { g.hab += v; if (cOk) act4[r[0]] = (act4[r[0]] || 0) + v; }
+          if (v > 0 && vOk) { const f = mk * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; } }
+        if (isPrev && d <= cutP && vOk) { g.pv += v; if (cOk) { sc.pv += v; sc.pcost += cu; sc.pvD += v; sc.pcostD += cu; sc.pcli[r[0]] = (sc.pcli[r[0]] || 0) + v; const bk = brK(r), o = sc.br[bk] = sc.br[bk] || { v: 0, c: 0, pv: 0 }; o.pv += v; } } }
     }
   }
   Object.values(G).forEach(g => { g.hab = g.hab / nPrior; });
@@ -120,11 +130,11 @@ function agg() {
   if (S.sc !== "tienda") {
     if (Array.isArray(B.docsCD) && B.docsCD.length && S.v < 0) { porComuna = hayDocs = true;
       B.docsCD.forEach(x => { const c = P.ci[x[0]]; if (!c || c.tienda || (S.c != null && c.gk !== S.c)) return; for (let k = 1; k < x.length; k++) { const f = +x[k], fm = Math.floor(f / 100), fd = f % 100;
-        if (fm === ym && fd <= cut) { docsD++; docDiaD[fd] = (docDiaD[fd] || 0) + 1; } else if (fm === pm && fd <= cut) pdocsD++; } }); }
-    else (B.vdia || []).forEach(x => { if (x[1] === P.tv || (S.v >= 0 && x[1] !== S.v)) return; const f = +x[0], fm = Math.floor(f / 100), fd = f % 100; if (x[2]) hayDocs = true;
-      if (fm === ym && fd <= cut) { docsD += +x[2] || 0; docDiaD[fd] = (docDiaD[fd] || 0) + (+x[2] || 0); } else if (fm === pm && fd <= cut) pdocsD += +x[2] || 0; }); }
+        if (fm === ym && fd <= cut) { docsD++; docDiaD[fd] = (docDiaD[fd] || 0) + 1; } else if (fm === pm && fd <= cutP) pdocsD++; } }); }
+    else (B.vdia || []).forEach(x => { if (x[1] === P.tv || (S.v >= 0 && !enV(x[1]))) return; const f = +x[0], fm = Math.floor(f / 100), fd = f % 100; if (x[2]) hayDocs = true;
+      if (fm === ym && fd <= cut) { docsD += +x[2] || 0; docDiaD[fd] = (docDiaD[fd] || 0) + (+x[2] || 0); } else if (fm === pm && fd <= cutP) pdocsD += +x[2] || 0; }); }
   if (S.sc !== "dist" && S.v < 0 && S.c == null && P.tv >= 0) (B.vdia || []).forEach(x => { if (x[1] !== P.tv) return; const f = +x[0], fm = Math.floor(f / 100), fd = f % 100; if (x[2]) hayDocs = true;   /* documentos de la tienda: BASE.vdia del vendedor «Tienda Hellywoof» */
-    if (fm === ym && fd <= cut) { docsT += +x[2] || 0; docDiaT[fd] = (docDiaT[fd] || 0) + (+x[2] || 0); } else if (fm === pm && fd <= cut) pdocsT += +x[2] || 0; });
+    if (fm === ym && fd <= cut) { docsT += +x[2] || 0; docDiaT[fd] = (docDiaT[fd] || 0) + (+x[2] || 0); } else if (fm === pm && fd <= cutP) pdocsT += +x[2] || 0; });
   const docs = docsD + docsT, pdocs = pdocsD + pdocsT, docDia = {}; [docDiaD, docDiaT].forEach(o => Object.keys(o).forEach(k => { docDia[k] = (docDia[k] || 0) + o[k]; }));
   /* metas y pendientes */
   const h = HB(); let metaD = 0; try { metaD = MV() ? 0 : (h && h.meta ? h.meta(y, m) : 0) || 0; } catch (e) {}
@@ -136,13 +146,14 @@ function agg() {
   const cliPorNombre = (() => { const o = {}; P.ci.forEach((c, i) => { o[c.nk] = i; }); return o; })();
   const cotOk = c => { if (S.c != null) { const i = cliPorNombre[nk(c[2])]; if (i == null || P.ci[i].gk !== S.c) return false; } return true; };
   const cotV = (c, vi) => nom1(c[4]) === nom1(nameV(vi));
-  const pendD = S.sc === "tienda" ? 0 : cots.filter(c => cotOk(c) && (S.v < 0 || cotV(c, S.v))).reduce((a, c) => a + (+c[7] || 0), 0);
+  const pendD = S.sc === "tienda" ? 0 : cots.filter(c => cotOk(c) && (S.v < 0 || S.vs.some(i => cotV(c, i)))).reduce((a, c) => a + (+c[7] || 0), 0);
   const pendT = S.sc !== "dist" && libre ? cotsT.reduce((a, c) => a + (+c[7] || 0), 0) : 0, pend = pendD + pendT;
   const vendIdx = P.V.map((n, i) => i).filter(i => i !== P.tv);
   const pendV = {}; vendIdx.forEach(i => { pendV[i] = cots.filter(c => cotOk(c) && cotV(c, i)).reduce((a, c) => a + (+c[7] || 0), 0); });
   if (MV() && MT) metaD = Object.values(MT).reduce((t, v) => t + (Number(v) || 0), 0);   /* modo ventas: la meta del mes es la del vendedor (MT solo trae la suya) */
   const metaT = MV() ? 0 : MT ? Object.entries(MT).filter(([k]) => /tienda|hellywoof/i.test(k)).reduce((t, [, v]) => t + (Number(v) || 0), 0) : 0;   /* misma regla que «Avance del mes» (patch_avance) */
-  const meta = S.sc === "tienda" ? metaT : S.c != null ? 0 : S.v >= 0 ? metaV(S.v) : S.sc === "total" ? metaD + metaT : metaD;
+  const metaVs = S.vs.every(i => metaV(i) > 0) ? S.vs.reduce((t, i) => t + metaV(i), 0) : 0;   /* varios vendedores: suma; si a alguno le falta meta no hay meta ni % */
+  const meta = S.sc === "tienda" ? metaT : S.c != null ? 0 : S.v >= 0 ? metaVs : S.sc === "total" ? metaD + metaT : metaD;
   /* días del gráfico: distribuidora = hábiles (Chile); tienda y total = días de apertura (todos salvo irrenunciables) */
   const dmm = dim(y, m), H = []; for (let d = 1; d <= dmm; d++) if (S.sc === "dist" ? hab(y, m, d) : abre(m, d)) H.push(d);
   const tot = H.length, tr = act ? H.filter(d => d <= cut).length : tot, ritmo = tr ? (S.sc === "dist" ? sc.vD : sc.v) / tr : 0;
@@ -153,12 +164,64 @@ function agg() {
   const tienV = S.sc === "dist" ? 0 : tien.v;
   const loc = Object.values(G).filter(g => g.gk[0] === "c"), unl = Object.values(G).filter(g => g.gk[0] === "u").sort((a, b) => b.v - a.v);
   const circ = loc.reduce((a, g) => a + g.v, 0), sin = unl.reduce((a, g) => a + g.v, 0);
-  return { ym, y, m, act, cut, pm, scope: S.sc, G, sc, vend, last, totV, totAll, circ, sin, loc, unl, conCompra, conCompraPrev, activos, docs, pdocs, docsD, pdocsD, docsT, pdocsT, hayDocs, porComuna, docDia, metaD, metaT, MT, metaV, meta, pend, pendD, pendT, pendV, vendIdx, tot, tr, ritmo, proy, projD, projT, totD, trD, totT, trT, H, nPrior,
+  const serie = H.filter(d => d <= cut).map(d => ({ v: sc.day[d] || 0, c: sc.dcost[d] || 0, n: docDia[d] || 0 }));
+  const R = { ym, y, m, act, cut, pm, scope: S.sc, multi: false, cmpOk: true, serie, act4, G, sc, vend, last, totV, totAll, circ, sin, loc, unl, conCompra, conCompraPrev, activos, docs, pdocs, docsD, pdocsD, docsT, pdocsT, hayDocs, porComuna, docDia, metaD, metaT, MT, metaV, meta, pend, pendD, pendT, pendV, vendIdx, tot, tr, ritmo, proy, projD, projT, totD, trD, totT, trT, H, nPrior,
     tien: { v: tienV, pv: S.sc === "dist" ? 0 : tien.pv, day: tien.day },
     cuadra: { circ, sin, tien: tienV, tot: totV + tienV, dif: Math.round(circ + sin + tienV - (totV + tienV)) } };
+  R.porMes = [R]; R.esp = espDe(R); R.espV = () => totD ? trD / totD : 0;
+  return R;
 }
+/* ---- varios meses: cada mes por separado y se combinan (31-12-2026). Sumas: venta, costo, documentos, pendientes, proyección; clientes = UNIÓN; meta solo si la tienen TODOS los meses; comparación = mismos meses del año anterior ---- */
+function aggVarios() {
+  const P = PR, S = ST, M = S.yms.map(k => aggMes(k, true)), L = M[M.length - 1], sum = f => M.reduce((a, x) => a + (f(x) || 0), 0);
+  const addO = (o, src) => { Object.keys(src).forEach(k => { o[k] = (o[k] || 0) + src[k]; }); };
+  const sc = { br: {}, cli: {}, pcli: {}, day: {}, dcost: {} };
+  ["v", "pv", "cost", "pcost", "nuevoV", "vD", "vT", "costD", "costT", "pvD", "pvT", "pcostD", "pcostT"].forEach(k => { sc[k] = sum(x => x.sc[k]); });
+  const G = {}, vend = {}, pendV = {};
+  M.forEach(x => { addO(sc.cli, x.sc.cli); addO(sc.pcli, x.sc.pcli); addO(vend, x.vend); addO(pendV, x.pendV);
+    Object.entries(x.sc.br).forEach(([k, o]) => { const t = sc.br[k] = sc.br[k] || { v: 0, c: 0, pv: 0 }; t.v += o.v; t.c += o.c; t.pv += o.pv; });
+    Object.values(x.G).forEach(g => { const t = G[g.gk] || (G[g.gk] = { gk: g.gk, lb: g.lb, fuera: g.fuera, v: 0, pv: 0, hab: 0, sum: {}, sv: {}, cli: new Set() }); t.v += g.v; t.pv += g.pv; addO(t.sum, g.sum); addO(t.sv, g.sv); }); });
+  Object.values(M[0].G).forEach(g => { G[g.gk].hab = g.hab; });   /* habitual = promedio de los 3 meses anteriores al primero elegido */
+  const act4 = Object.assign({}, M[0].act4); M.slice(1).forEach(x => addO(act4, x.sc.cli));
+  /* última compra: desde 3 meses antes del primer elegido hasta el último (incluye los meses intermedios no elegidos) */
+  const last = {}; for (let k = addM(M[0].ym, -3); k <= L.ym; k = addM(k, 1)) (filasMes(P, S.sc, k) || []).forEach(r => { const c = P.ci[r[0]], d = r[3] || 1; if (!c || c.tienda || r[7] === P.tv || !(+r[5] > 0) || (S.vs.length && !enV(r[7])) || (k === P.corte.ym && d > P.corte.d)) return; const f = k * 100 + d; if (!last[r[0]] || f > last[r[0]]) last[r[0]] = f; });
+  /* comparación: si en algún mes elegido falta la venta del mismo mes del año anterior, no se muestra variación */
+  const cmpOk = M.every(x => (S.sc === "tienda" || !P.por[x.ym] || !!P.por[x.ym - 100]) && (S.sc === "dist" || S.vs.length || S.c != null || !P.porT[x.ym] || !!P.porT[x.ym - 100]) && !!(filasMes(P, S.sc, x.ym - 100) || []).length);
+  const tien = { v: sum(x => x.tien.v), pv: sum(x => x.tien.pv), day: {} };
+  let conCompraPrev = Object.values(sc.pcli).filter(v => v > 0).length, pdocs = sum(x => x.pdocs), pdocsD = sum(x => x.pdocsD), pdocsT = sum(x => x.pdocsT);
+  if (!cmpOk) { sc.pv = sc.pcost = sc.pvD = sc.pvT = sc.pcostD = sc.pcostT = 0; sc.pcli = {}; conCompraPrev = 0; pdocs = pdocsD = pdocsT = 0; tien.pv = 0; Object.values(G).forEach(g => { g.pv = 0; }); Object.values(sc.br).forEach(o => { o.pv = 0; }); }
+  /* metas: la suma solo si TODOS los meses elegidos tienen meta */
+  const metaTodos = f => M.every(x => f(x) > 0) ? sum(f) : 0, algunos = f => M.some(x => f(x) > 0) && !M.every(x => f(x) > 0);
+  const metaD = metaTodos(x => x.metaD), metaT = metaTodos(x => x.metaT), mixta = algunos(x => x.metaD) || algunos(x => x.metaT), metaV = i => metaTodos(x => x.metaV(i));
+  const meta = S.sc === "tienda" ? metaT : S.c != null ? 0 : S.vs.length ? (S.vs.every(i => metaV(i) > 0) ? S.vs.reduce((t, i) => t + metaV(i), 0) : 0) : S.sc === "total" ? (mixta ? 0 : metaD + metaT) : metaD;
+  const tot = sum(x => x.tot), tr = sum(x => x.tr), ritmo = tr ? (S.sc === "dist" ? sc.vD : sc.v) / tr : 0;
+  const loc = Object.values(G).filter(g => g.gk[0] === "c"), unl = Object.values(G).filter(g => g.gk[0] === "u").sort((a, b) => b.v - a.v);
+  const circ = loc.reduce((a, g) => a + g.v, 0), sin = unl.reduce((a, g) => a + g.v, 0), totV = sum(x => x.totV), tienV = tien.v;
+  const docsD = sum(x => x.docsD), docsT = sum(x => x.docsT), hayDocs = M.some(x => x.hayDocs) && M.every(x => x.docs > 0 || !(x.sc.v > 0));
+  const A = { ym: L.ym, y: L.y, m: L.m, act: M.some(x => x.act), cut: L.cut, pm: L.pm, scope: S.sc, multi: true, cmpOk, porMes: M, serie: [].concat(...M.map(x => x.serie)), act4, G, sc, vend, last, totV, totAll: sum(x => x.totAll), circ, sin, loc, unl,
+    conCompra: Object.values(sc.cli).filter(v => v > 0).length, conCompraPrev, activos: Object.values(act4).filter(v => v > 0).length, docs: docsD + docsT, pdocs, docsD, pdocsD, docsT, pdocsT, hayDocs, porComuna: M.every(x => x.porComuna), docDia: {},
+    metaD, metaT, MT: null, metaV, meta, pend: sum(x => x.pend), pendD: sum(x => x.pendD), pendT: sum(x => x.pendT), pendV, vendIdx: L.vendIdx, tot, tr, ritmo, proy: sum(x => x.proy), projD: sum(x => x.projD), projT: sum(x => x.projT), totD: sum(x => x.totD), trD: sum(x => x.trD), totT: sum(x => x.totT), trT: sum(x => x.trT), H: [], nPrior: M[0].nPrior,
+    tien, cuadra: { circ, sin, tien: tienV, tot: totV + tienV, dif: Math.round(circ + sin + tienV - (totV + tienV)) } };
+  const tf = S.sc === "total" && !S.vs.length && S.c == null, mm_ = x => tf ? x.metaD + x.metaT : x.meta;
+  A.esp = meta > 0 && sum(mm_) > 0 ? sum(x => espDe(x) * mm_(x)) / sum(mm_) : 0;
+  A.espV = i => sum(x => x.metaV(i)) > 0 ? sum(x => x.metaV(i) * x.espV()) / sum(x => x.metaV(i)) : 0;
+  return A;
+}
+/* ---- textos de los filtros ---- */
+const mesesCorto = yms => { const a = yms.map(k => Math.floor(k / 100)), mes = k => MESL[k % 100 - 1];
+  if (yms.length === 1) return ymTxt(yms[0]);
+  if (yms.length === 2) return a[0] === a[1] ? mes(yms[0]) + " + " + ymTxt(yms[1]) : ymTxt(yms[0]) + " + " + ymTxt(yms[1]);
+  return yms.length + " meses"; };
+/* para rótulos de tarjetas: siempre dice cuáles son */
+const mesesTxt = () => { const yms = ST.yms; if (yms.length < 3) return mesesCorto(yms);
+  const seguidos = yms.every((k, i) => !i || k === addM(yms[i - 1], 1)), mismo = yms.every(k => Math.floor(k / 100) === Math.floor(yms[0] / 100)), mes = k => MESL[k % 100 - 1];
+  if (seguidos) return (mismo ? mes(yms[0]) : ymTxt(yms[0])) + "–" + ymTxt(yms[yms.length - 1]);
+  return mismo && yms.length <= 4 ? yms.map(mes).join(", ") + " " + Math.floor(yms[0] / 100) : yms.map(k => mes(k) + " " + String(Math.floor(k / 100)).slice(2)).join(", "); };
+const anioAnt = () => { const y = Math.floor(ST.yms[0] / 100); return ST.yms.every(k => Math.floor(k / 100) === y) ? "mismos meses " + (y - 1) : "mismos meses del año anterior"; };
+const vendTxt = () => ST.vs.length > 3 ? ST.vs.length + " vendedores" : ST.vs.map(i => PR.V[i]).join(" + ");
+const sinMetaTxt = A => A.multi && ST.c == null ? "sin meta para todos los meses" : ST.vs.length > 1 && ST.c == null ? "sin meta para todos los vendedores elegidos" : ST.c != null ? "sin meta por comuna" : "sin meta cargada";
 /* clase de color de un círculo: sube / plano / baja según variación, solo sobre el mínimo de venta */
-function clsCom(g) { const mx = Math.max(g.v, g.pv); if (mx < UMBRAL_MIN) return "nd"; if (g.pv <= 0) return "up"; const p = (g.v / g.pv - 1) * 100; return p >= UMBRAL_PCT ? "up" : p <= -UMBRAL_PCT ? "dn" : "fl"; }
+function clsCom(g) { if (LAST && LAST.cmpOk === false) return "nd"; const mx = Math.max(g.v, g.pv); if (mx < UMBRAL_MIN) return "nd"; if (g.pv <= 0) return "up"; const p = (g.v / g.pv - 1) * 100; return p >= UMBRAL_PCT ? "up" : p <= -UMBRAL_PCT ? "dn" : "fl"; }
 function clsP(p) { return p == null ? "up" : p >= UMBRAL_PCT ? "up" : p <= -UMBRAL_PCT ? "dn" : "fl"; }
 const arrow = c => c === "up" ? "▲" : c === "dn" ? "▼" : "▬";
 /* ================= estilos ================= */
@@ -174,9 +237,14 @@ const CSS = `
 .hd-logo i{width:1.7rem;height:1.7rem;border-radius:.55rem;background:linear-gradient(135deg,var(--t),#2B7C9A);display:grid;place-items:center;box-shadow:0 0 18px rgba(128,198,201,.45);color:#04202e;font-style:normal;font-size:.9rem;font-weight:900}
 .hd-logo small{display:block;font-size:.66rem;font-weight:600;color:var(--mut);letter-spacing:.08em;text-transform:uppercase}
 .hd-ctl{display:flex;align-items:center;gap:.5rem;margin-left:auto}
-.hd-ctl label{font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700;display:grid;gap:.1rem}
+.hd-ctl label,.hd-ctl .hd-mfw{font-size:.62rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700;display:grid;gap:.1rem}
+.hd-mfb{display:flex;align-items:center;justify-content:space-between;gap:.5rem;text-align:left}.hd-mfb>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.hd-mfb::after{content:"▾";color:var(--mut);flex:none}.hd-mfb:disabled{opacity:.9;cursor:default}.hd-mfb:disabled::after{content:""}
+.hd-ctl .hd-lms .hd-mfb{width:11.5rem}.hd-ctl .hd-lvd .hd-mfb{width:13rem}
+.hd-mfp{position:fixed;z-index:60;overflow-y:auto;overscroll-behavior:contain;max-width:calc(100% - 16px);background:var(--bg2);color:var(--tx);border:1px solid var(--bd2);border-radius:.65rem;box-shadow:var(--sh);padding:.25rem;font-size:.8rem;scrollbar-width:thin;scrollbar-color:var(--bd2) transparent}
+.hd-mfo{display:flex;align-items:center;gap:.55rem;padding:.32rem .55rem;border-radius:.4rem;cursor:pointer;font-weight:600;white-space:nowrap}.hd-mfo:hover{background:rgba(128,198,201,.14)}.hd-mfo:focus-within{background:rgba(128,198,201,.2);box-shadow:inset 0 0 0 1px var(--bd2)}
+.hd-mfo input{margin:0;width:1.05rem;height:1.05rem;accent-color:var(--t);flex:none;cursor:pointer}.hd-mfo input[aria-disabled=true]{opacity:.6;cursor:default}
 .hd-ctl select,.hd-btn{background:var(--pn-s);color:var(--tx);border:1px solid var(--bd);border-radius:.55rem;padding:.3rem .55rem;font-weight:650;font-size:.8rem;font-family:inherit;cursor:pointer;backdrop-filter:blur(8px);transition:border-color .2s,background .2s}
-.hd-ctl select:hover,.hd-btn:hover{border-color:var(--bd2)}
+.hd-ctl select:hover,.hd-btn:hover:not(:disabled){border-color:var(--bd2)}
 .hd-seg{display:inline-flex;border:1px solid var(--bd);border-radius:.55rem;overflow:hidden;background:var(--pn-s)}
 .hd-seg button{border:0;background:none;color:var(--mut);padding:.32rem .6rem;font-size:.74rem;font-weight:700;font-family:inherit;cursor:pointer;transition:all .2s}
 .hd-seg button[aria-pressed=true]{background:linear-gradient(135deg,var(--t),var(--t2));color:#03202c}
@@ -245,7 +313,7 @@ const CSS = `
 #hd-tip{position:absolute;z-index:6;pointer-events:none;background:rgba(4,20,30,.92);color:#EEF7FA;border:1px solid var(--bd2);border-radius:.6rem;padding:.55rem .7rem;font-size:.74rem;min-width:13rem;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 #hwfd[data-theme=light] #hd-tip{background:rgba(255,255,255,.96);color:#0B2230;box-shadow:0 12px 30px rgba(11,49,71,.25)}
 #hd-tip.on{opacity:1;transform:none}#hd-tip h4{margin:0 0 .3rem;font-size:.9rem;font-weight:800}#hd-tip h4 small{font-weight:600;color:var(--mut);font-size:.66rem;margin-left:.3rem}
-#hd-tip table{width:100%;border-collapse:collapse}#hd-tip td{padding:.07rem 0}#hd-tip td:last-child{text-align:right;font-weight:700}#hd-tip td:first-child{color:var(--mut)}
+#hd-tip{line-height:1.35;box-sizing:border-box;width:max-content}#hd-tip table{width:100%;border-collapse:collapse;margin:0;background:none}#hd-tip th,#hd-tip td,#hd-tip tr{font-size:inherit;line-height:inherit;border:0;background:none;text-transform:none;letter-spacing:normal;position:static;white-space:normal;min-width:0;height:auto;color:inherit}#hd-tip table{font-size:inherit;min-width:0}#hd-tip td{padding:.07rem 0;text-align:left;vertical-align:top}#hd-tip td:last-child{text-align:right;font-weight:700;padding-left:.7rem}#hd-tip td:first-child{color:var(--mut)}
 .lnd{fill:var(--land);stroke:var(--bd2);stroke-width:1}.rg0{fill:var(--r0)}.rg1{fill:var(--r1)}.rgl{stroke:var(--rg);fill:none}.arg{fill:var(--arg)}.grat{stroke:var(--line)}
 .gt{fill:var(--dim);font-weight:600;opacity:.8}.rt{fill:var(--mut);opacity:.4;font-weight:800;letter-spacing:.2em}
 .flow{fill:none;stroke:var(--t);stroke-linecap:round;animation:hd-flow 1.6s linear infinite}
@@ -318,7 +386,7 @@ const CSS_M = `
 #hwfd .hd-hd{flex-wrap:wrap;gap:8px}
 #hwfd .hd-logo{order:0;flex:1 1 0;min-width:0;white-space:normal;font-size:1.05rem;line-height:1.15}
 #hwfd .hd-ctl{display:contents}
-#hwfd .hd-ctl label{display:grid;gap:3px;min-width:0}
+#hwfd .hd-ctl label,#hwfd .hd-ctl .hd-mfw{display:grid;gap:3px;min-width:0}
 #hwfd .hd-lvl{order:1;font-size:0}
 #hwfd .hd-chipf{order:2}
 #hwfd .hd-lsc{order:3;flex:1 1 100%}
@@ -328,6 +396,9 @@ const CSS_M = `
 #hwfd .hd-seg{display:flex;width:100%}
 #hwfd .hd-seg button{flex:1;padding:9px 4px;min-height:38px;font-size:.82rem}
 #hwfd .hd-ctl select,#hwfd .hd-btn{width:100%;min-height:38px;font-size:.85rem}
+#hwfd .hd-ctl .hd-lms .hd-mfb,#hwfd .hd-ctl .hd-lvd .hd-mfb{width:100%}
+#hwfd .hd-mfp{font-size:.9rem}
+#hwfd .hd-mfo{min-height:40px}
 #hwfd .hd-lvl .hd-btn{width:auto;padding:0 12px}
 #hwfd .hd-kpis{grid-template-columns:1fr 1fr;gap:8px}
 #hwfd .hd-k{padding:10px 12px 10px 14px}
@@ -413,17 +484,14 @@ const CSS_M = `
 }
 `;
 function pref(css) { return css.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => sel.split(",").map(s => { s = s.trim(); return s.indexOf("#hwfd") === 0 ? s : "#hwfd " + s; }).join(",") + "{" + body + "}"); }
-/* modo ventas: sin selector de alcance, 5 indicadores (sin margen), proveedores sin columna de margen, vendedor bloqueado */
+/* modo ventas: sin selector de alcance (solo distribuidora) ni de Proveedor/Marca (solo marcas) */
 const CSS_V = `
-#hwfd.hd-mv .hd-lsc{display:none!important}
-#hwfd.hd-mv .hd-lvd select{opacity:.9;cursor:default}
-#hwfd.hd-mv .hd-mc{grid-template-columns:6.4rem minmax(0,1fr) 3.4rem}
+#hwfd.hd-mv .hd-lsc,#hwfd.hd-mv .hd-lmb{display:none!important}
 @media (min-width:1200px) and (max-width:1599px){
-#hwfd:not(.hd-mv) .hd-kv{font-size:1.32rem}
-#hwfd:not(.hd-mv) .hd-kg{width:2.5rem;height:2.3rem}
-#hwfd:not(.hd-mv) .hd-k{padding-left:.7rem;padding-right:.5rem}
+#hwfd .hd-kv{font-size:1.32rem}
+#hwfd .hd-kg{width:2.5rem;height:2.3rem}
+#hwfd .hd-k{padding-left:.7rem;padding-right:.5rem}
 }
-@media (min-width:1200px){#hwfd.hd-mv .hd-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
 `;
 /* ===== tarjetas con desplazamiento interno y vista ampliada (19-12-2026, pedido de gerencia) ===== */
 const SX_IDS = ["hd-bRank", "hd-bVend", "hd-bMar", "hd-bCob", "hd-bSin"], SX_SEL = SX_IDS.map(i => "#" + i).join(",") + ",.hd-xc .hd-xb";
@@ -490,7 +558,7 @@ const CSS_X = `
 #hwfd .hd-ampd .hd-xg{height:min(44vh,340px)}
 }
 @media (min-width:1200px){@container (min-width:440px){#hwfd #hd-xAv .hd-xk{grid-template-columns:repeat(4,minmax(0,1fr))}}}
-@media (min-width:1500px){#hwfd .hd-extra{grid-template-columns:repeat(4,minmax(0,1fr))}#hwfd.hd-mv .hd-extra{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1500px){#hwfd .hd-extra{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #hwfd .hd-xg{position:relative;height:150px}
 #hwfd .hd-xg>svg{position:absolute;left:0;top:0}
 `;
@@ -498,10 +566,10 @@ const CSSF = () => U(pref(CSS)) + CSS_RAW + U(CSS_M) + U(CSS_V) + U(CSS_S) + U(C
 /* ================= estructura ================= */
 /* ================= tarjetas adicionales (Fase 2, 18-12-2026): fila «Más indicadores» bajo el panel (escritorio: se baja con la rueda o «Más ↓»; teléfono: siguen a las demás tarjetas) ================= */
 const XC = [
-  { id: "av", t: "Avance del mes", em: "facturado + por facturar mañana vs meta", noMV: true, f: (A, bd, em) => xAvance(A, bd, em) },
+  { id: "av", t: "Avance del mes", em: "facturado + por facturar mañana vs meta", f: (A, bd, em) => xAvance(A, bd, em) },
   { id: "sku", t: "SKU, ticket y clientes · semanal", em: "distribuidora · semana ISO", f: (A, bd, em) => xSku(A, bd, em) },
   { id: "ant", t: "Cobranza por antigüedad", em: "vence hasta hoy + 31 y vencido", f: (A, bd, em) => xAnt(A, bd, em) },
-  { id: "cmp", t: "Comparativo entre años", em: "acumulado del año", noMV: true, f: (A, bd, em) => xCmp(A, bd, em) }
+  { id: "cmp", t: "Comparativo entre años", em: "acumulado del año", f: (A, bd, em) => xCmp(A, bd, em) }
 ];
 const XHTML = `<section class="hd-extra" id="hd-extra" aria-label="Más indicadores"><h2>Más indicadores</h2>${XC.map(x => `<div class="hd-pn hd-xc" data-k="x-${x.id}"><h3><span>${x.t}</span><em id="hd-xe-${x.id}">${x.em}</em></h3><div class="hd-bd hd-xb" id="hd-xb-${x.id}"></div></div>`).join("")}</section>`;
 const HTML = `<div class="hd-app">
@@ -511,8 +579,8 @@ const HTML = `<div class="hd-app">
       <span class="hd-chipf" id="hd-chipF"><span id="hd-chipT"></span><button id="hd-chipX" title="Quitar filtro" aria-label="Quitar filtro">×</button></span>
       <label class="hd-lsc">Alcance<div class="hd-seg" id="hd-segSc"><button data-sc="total" aria-pressed="true">Total</button><button data-sc="dist" aria-pressed="false">Distribuidora</button><button data-sc="tienda" aria-pressed="false">Tienda</button></div></label>
       <label class="hd-lmb">Marcas<div class="hd-seg" id="hd-segMb"><button data-m="pv" aria-pressed="true">Proveedor</button><button data-m="ma" aria-pressed="false">Marca</button></div></label>
-      <label class="hd-lms">Mes<select id="hd-selMes"></select></label>
-      <label class="hd-lvd">Vendedor<select id="hd-selVend"></select></label>
+      <div class="hd-mfw hd-lms"><span id="hd-lbMes">Mes</span><button type="button" class="hd-btn hd-mfb" id="hd-selMes" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="hd-lbMes hd-selMes"><span></span></button></div>
+      <div class="hd-mfw hd-lvd"><span id="hd-lbVend">Vendedor</span><button type="button" class="hd-btn hd-mfb" id="hd-selVend" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="hd-lbVend hd-selVend"><span></span></button></div>
       <label class="hd-ltm">Tema<button class="hd-btn" id="hd-btnTema" type="button">Claro</button></label>
       <label class="hd-lxs">&nbsp;<button class="hd-btn" id="hd-btnXs" type="button" title="Ir a los indicadores adicionales">Más ↓</button></label>
       <label class="hd-lpd">&nbsp;<button class="hd-btn" id="hd-btnPdf" type="button" title="Descargar la vista actual en PDF (respeta filtros y tema)">PDF</button></label>
@@ -573,48 +641,53 @@ const setH = (el, h) => { if (el) el.innerHTML = U(h); };
 const vacio = t => `<div class="hd-vacio">${esc(t)}</div>`;
 /* ================= render ================= */
 function render(anim) {
-  if (!root() || !PR) return; const A = LAST = agg(), S = ST, sc = A.sc, ymp = A.pm, tag = "1–" + A.cut + " " + MESN[A.m - 1], ptag = "1–" + A.cut + " " + MESN[ymp % 100 - 1];
+  if (!root() || !PR) return; const A = LAST = agg(), S = ST, sc = A.sc, ymp = A.pm, mu = A.multi;
+  const tag = mu ? mesesTxt() + (A.act ? " (" + MESL[PR.corte.m - 1] + " hasta el " + PR.corte.d + ")" : "") : "1–" + A.cut + " " + MESN[A.m - 1], ptag = mu ? anioAnt() : "1–" + A.cut + " " + MESN[ymp % 100 - 1], ptagC = mu ? ptag.replace(/^mismos meses (del )?/, "") : ptag; /* corto en las tarjetas para que no se corte: «vs 2025» */
+  const sinCmp = `<span class="hd-cp nd">sin comparación</span>`;
+  pintaMF();
   const sel = S.c != null ? (A.G[S.c] ? A.G[S.c].lb : "") : "";
-  $("hd-sub").textContent = (MV() ? "mi cartera · distribuidora" : S.sc === "dist" ? "distribuidora (sin tienda)" : S.sc === "tienda" ? "tienda Hellywoof" : "total · distribuidora + tienda") + " · datos al " + PR.corte.d + "-" + String(PR.corte.m).padStart(2, "0") + "-" + PR.corte.y + (MV() && HV().aviso ? HV().aviso() : "");
+  $("hd-sub").textContent = (MV() ? "distribuidora" : S.sc === "dist" ? "distribuidora (sin tienda)" : S.sc === "tienda" ? "tienda Hellywoof" : "total · distribuidora + tienda") + " · datos al " + PR.corte.d + "-" + String(PR.corte.m).padStart(2, "0") + "-" + PR.corte.y + (MV() && HV().aviso ? HV().aviso() : "");
   /* KPIs */
-  let cum = 0; const cumA = A.H.filter(d => d <= A.cut).map(d => cum += (sc.day[d] || 0)), dv = pct(sc.v, sc.pv);
+  let cum = 0; const cumA = A.serie.map(x => cum += x.v), dv = pct(sc.v, sc.pv);
+  { const kl = $("sVenta").parentNode.querySelector(".hd-kl"); kl.textContent = mu ? "Venta de " + mesesTxt() + " · facturado neto" : "Venta del mes · facturado neto"; }
   setNum("nVenta", sc.v, v => "$" + mm(v) + " MM");
-  setH($("sVenta"), `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptag}${sc.pv ? `<span class="hd-pvm" id="hd-pvm"> · mes anterior a la misma fecha: $${mm(sc.pv)} MM</span>` : ""}`); setH($("gVenta"), spark(cumA, "var(--t)"));
+  setH($("sVenta"), !A.cmpOk ? `${sinCmp} falta venta de los ${ptag}` : `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptagC}${sc.pv ? `<span class="hd-pvm" id="hd-pvm"> · ${mu ? (A.act ? "a la misma fecha" : "en esos meses") : "mes anterior a la misma fecha"}: $${mm(sc.pv)} MM</span>` : ""}`); setH($("gVenta"), spark(cumA, "var(--t)"));
   const av = sc.v + A.pend, hasMeta = A.meta > 0;
   setNum("nAv", av, v => "$" + mm(v) + " MM");
-  setH($("sAv"), hasMeta ? `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()}${S.c != null ? " · sin meta por comuna" : " · sin meta cargada"}`);
+  setH($("sAv"), hasMeta ? `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · ${sinMetaTxt(A)}`);
   { const kl = $("sAv").parentNode.querySelector(".hd-kl"); if (kl) kl.textContent = "Avance de meta · facturado + por facturar mañana"; }
   setH($("gAv"), ring(hasMeta ? sc.v / A.meta : 0, hasMeta ? A.pend / A.meta : 0, "var(--t2)", hasMeta ? Math.round(av / A.meta * 100) + "%" : "–"));
   const pr = hasMeta ? A.proy / A.meta : null, pc2 = pr == null ? "nd" : pr >= 1 ? "up" : pr >= .9 ? "fl" : "dn";
   setNum("nPr", A.proy, v => "$" + mm(v) + " MM");
-  setH($("sPr"), `${hasMeta ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + mm(A.projD) + " + tienda " + mm(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : " · mes cerrado"}`);
+  setH($("sPr"), `${hasMeta ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + mm(A.projD) + " + tienda " + mm(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : mu ? " · meses cerrados" : " · mes cerrado"}`);
   setH($("gPr"), ring(pr == null ? 0 : pr, 0, pc2 === "up" ? "var(--up)" : pc2 === "fl" ? "var(--fl)" : pc2 === "dn" ? "var(--dn)" : "var(--nd)", pr == null ? "–" : Math.round(pr * 100) + "%"));
-  if (!MV()) {   /* modo ventas: sin costo ni margen (la tarjeta ni existe) */
+  {   /* margen */
   const mg = sc.v ? (1 - sc.cost / sc.v) * 100 : 0, pmg = sc.pv ? (1 - sc.pcost / sc.pv) * 100 : 0, dm = mg - pmg; let cc = 0, cs = 0;
-  const mgDay = A.H.filter(d => d <= A.cut).map(d => { cs += sc.day[d] || 0; cc += sc.dcost[d] || 0; return cs ? (1 - cc / cs) * 100 : 0; });
+  const mgDay = A.serie.map(x => { cs += x.v; cc += x.c; return cs ? (1 - cc / cs) * 100 : 0; });
   setNum("nMg", mg, v => N(v, 1) + "%");
-  setH($("sMg"), `<span class="hd-cp ${sc.pv ? (Math.abs(dm) < .4 ? "fl" : dm > 0 ? "up" : "dn") : "nd"}">${sc.pv ? (dm >= 0 ? "▲ +" : "▼ −") + N(Math.abs(dm), 1) + " pp" : "sin base"}</span> vs ${ptag}`);
+  setH($("sMg"), !A.cmpOk ? `${sinCmp} vs ${ptag}` : `<span class="hd-cp ${sc.pv ? (Math.abs(dm) < .4 ? "fl" : dm > 0 ? "up" : "dn") : "nd"}">${sc.pv ? (dm >= 0 ? "▲ +" : "▼ −") + N(Math.abs(dm), 1) + " pp" : "sin base"}</span> vs ${ptagC}`);
   setH($("gMg"), spark(mgDay.length > 1 ? mgDay : [0, 0], "var(--fl)", 1));
   /* acumulado del año (YTD): venta neta y margen desde el 1-ene hasta el día de corte del mes elegido, contra los mismos días del año anterior; mismos filtros y alcance del panel (Total = distribuidora + tienda) */
   const Y = acumAnios(A), y1 = Y.v1 ? (1 - Y.c1 / Y.v1) * 100 : 0, y0 = Y.n0 && Y.v0 ? (1 - Y.c0 / Y.v0) * 100 : null, dy = Y.n0 ? pct(Y.v1, Y.v0) : null, dp = y0 == null ? null : y1 - y0;
-  $("kYt").textContent = "Acumulado " + Y.y + " · venta y margen";
+  $("kYt").textContent = "Acumulado " + Y.y + (mu ? " a " + MESN[Y.m - 1] : "") + " · venta y margen";
   setNum("nYv", Y.v1, v => "$" + mm(v) + " MM"); setNum("nYm", y1, v => N(v, 1) + "%");
   setH($("sYv"), dy == null ? "sin " + (Y.y - 1) : `<span class="hd-cp ${clsP(dy)}">${arrow(clsP(dy))} ${sg(dy)}</span> vs ${Y.y - 1}`);
   setH($("sYm"), (dp == null ? "" : `<span class="hd-cp ${Math.abs(dp) < .4 ? "fl" : dp > 0 ? "up" : "dn"}">${Math.abs(dp) < .05 ? "= igual" : (dp > 0 ? "▲ +" : "▼ −") + N(Math.abs(dp), 1) + " pp"}</span> `) + "$" + mm(Y.v1 - Y.c1) + " MM");
   $("hd-kYt").title = "Desde el 1 de enero hasta el " + Y.cut + " de " + MESN[Y.m - 1] + ", contra los mismos días de " + (Y.y - 1); Object.assign($("hd-kYt").dataset, { v1: Math.round(Y.v1), v0: Math.round(Y.v0), m1: y1.toFixed(3), m0: y0 == null ? "" : y0.toFixed(3) });
   }
-  const dc = pct(A.conCompra, A.conCompraPrev); let sN = 0; const seen = new Set(), cd = A.H.filter(d => d <= A.cut).map(d => d), cliDay = {};
-  (PR.por[A.ym] || []).forEach(r => { if ((r[3] || 1) <= A.cut && (S.v < 0 || r[7] === S.v) && (S.c == null || PR.ci[r[0]].gk === S.c) && +r[5] > 0) { const d = r[3] || 1; (cliDay[d] = cliDay[d] || new Set()).add(r[0]); } });
-  const cliS = cd.map(d => { if (cliDay[d]) cliDay[d].forEach(x => seen.add(x)); return seen.size; });
+  const dc = pct(A.conCompra, A.conCompraPrev), seen = new Set();
+  const cliS = [].concat(...A.porMes.map(x => { const cliDay = {};
+    (PR.por[x.ym] || []).forEach(r => { if ((r[3] || 1) <= x.cut && (S.v < 0 || enV(r[7])) && (S.c == null || PR.ci[r[0]].gk === S.c) && +r[5] > 0) { const d = r[3] || 1; (cliDay[d] = cliDay[d] || new Set()).add(r[0]); } });
+    return x.H.filter(d => d <= x.cut).map(d => { if (cliDay[d]) cliDay[d].forEach(c => seen.add(c)); return seen.size; }); }));
   if (S.sc === "tienda") { $("kCl").textContent = "Días de apertura"; setNum("nCl", A.tr, v => String(Math.round(v)));
-    setH($("sCl"), `de ${A.tot} del mes · ${dMM(A.ritmo)} por día abierto`); setH($("gCl"), spark(cumA, "var(--up)")); }
+    setH($("sCl"), `de ${A.tot} ${mu ? "de los meses" : "del mes"} · ${dMM(A.ritmo)} por día abierto`); setH($("gCl"), spark(cumA, "var(--up)")); }
   else { $("kCl").textContent = S.sc === "total" ? "Clientes con compra · distribuidora" : "Clientes con compra"; setNum("nCl", A.conCompra, v => String(Math.round(v)));
-    setH($("sCl"), `<span class="hd-cp ${clsP(dc)}">${arrow(clsP(dc))} ${sg(dc)}</span> de ${A.activos} activos (3 meses)`);
+    setH($("sCl"), (A.cmpOk ? `<span class="hd-cp ${clsP(dc)}">${arrow(clsP(dc))} ${sg(dc)}</span>` : sinCmp) + ` de ${A.activos} activos (${mu ? "elegidos + 3 anteriores" : "3 meses"})`);
     setH($("gCl"), spark(cliS.length > 1 ? cliS : [0, 0], "var(--up)")); }
   const okT = A.hayDocs && (S.c == null || A.porComuna) && A.docs > 0, tk = okT ? sc.v / A.docs : 0, ptk = A.pdocs ? sc.pv / A.pdocs : 0, dt = okT ? pct(tk, ptk) : null;
   if (okT) setNum("nTk", tk, v => "$" + Math.round(v / 1000) + " mil"); else { const e = $("nTk"); e._v = null; e.textContent = "—"; }
-  setH($("sTk"), okT ? `<span class="hd-cp ${clsP(dt)}">${arrow(clsP(dt))} ${sg(dt)}</span> ${A.docs} docs · sin NC` : (S.c != null ? "no disponible por comuna" : "sin n.º de documentos en los datos"));
-  const tkd = A.H.filter(d => d <= A.cut).map(() => 0); setH($("gTk"), okT ? spark(ticketDia(A), "var(--t)") : "");
+  setH($("sTk"), okT ? (A.cmpOk ? `<span class="hd-cp ${clsP(dt)}">${arrow(clsP(dt))} ${sg(dt)}</span>` : sinCmp) + ` ${A.docs} docs · sin NC` : (S.c != null ? "no disponible por comuna" : "sin n.º de documentos en los datos"));
+  setH($("gTk"), okT ? spark(ticketDia(A), "var(--t)") : "");
   /* ranking */
   $("hd-hRank").textContent = S.sc === "tienda" ? "Venta por día de la semana" : "Ranking de comunas";
   if (S.sc === "tienda") rankSemana(A);
@@ -623,9 +696,12 @@ function render(anim) {
   setH(bR, top.length ? top.map(g => { const c = clsCom(g), p = pct(g.v, g.pv); return `<div class="hd-row hd-rk ${S.c === g.gk ? "sel" : S.c != null ? "dim" : ""}" data-gk="${g.gk}"><span class="hd-nm">${esc(g.lb)}</span><div class="hd-tr" style="--c:var(--${c})"><i style="width:${g.v / mx * 100}%"></i></div><span class="hd-v">${mm(g.v)}</span><span class="hd-d ${c}">${c === "nd" ? "–" : sg(p)}</span></div>`; }).join("") : vacio("Sin ventas en comunas ubicadas"));
   $("eRank").textContent = rk.length + " con venta";
   }
-  dailyChart(A); $("eDia").textContent = tag; heat(A); $("eHeat").textContent = ymTxt(A.ym);
+  if (S.c != null) requestAnimationFrame(() => muestraSel($("hd-bRank")));
+  { const h = $("hd-bDia").parentNode.querySelector("h3"), t = mu ? "Venta por mes vs meta" : "Venta diaria vs ritmo necesario"; if (h.firstChild.textContent !== t) { h.firstChild.textContent = t; marcaBtnAmp(); } }
+  if (mu) monthChart(A); else dailyChart(A); $("eDia").textContent = tag;
+  heat(A.porMes[A.porMes.length - 1]); $("eHeat").textContent = mu ? "solo " + ymTxt(A.ym) + " (mes más reciente)" : ymTxt(A.ym);
   /* vendedores */
-  $("hd-hVend").textContent = MV() ? "Mi venta vs mi meta" : S.sc === "tienda" ? "Tienda · avance de la meta" : S.sc === "total" ? "Aporte por canal" : "Venta por vendedor vs meta"; $("eVend").textContent = MV() ? "solo tu cartera" : S.sc === "tienda" ? "solo facturado y pendientes" : S.sc === "total" ? "suman el total" : "clic para filtrar";
+  $("hd-hVend").textContent = S.sc === "tienda" ? "Tienda · avance de la meta" : S.sc === "total" ? "Aporte por canal" : "Venta por vendedor vs meta"; $("eVend").textContent = S.sc === "tienda" ? "solo facturado y pendientes" : S.sc === "total" ? "suman el total" : "clic para filtrar";
   if (S.sc === "tienda") panelTienda(A); else {
   const ap = S.sc === "total" ? aportes(A) : "";
   const bV = $("hd-bVend"), vl = A.vendIdx.map(i => ({ i, n: PR.V[i], f: A.vend[i] || 0, p: A.pendV[i] || 0, m: A.metaV(i) })).filter(x => x.f > 0 || x.m > 0 || x.p > 0).sort((a, b) => b.f - a.f);
@@ -633,18 +709,18 @@ function render(anim) {
   const mxv = Math.max(1, ...vl.map(x => Math.max(x.m, x.f + x.p))) * 1.06;
   const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6)) : vl.length;
   setH(bV, ap + `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>por facturar mañana</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>` +
-    (vl.slice(0, nV).map(x => { const a = x.m ? (x.f + x.p) / x.m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.trD / A.totD * 100 ? "t" : "fl";
-      return `<div class="hd-row hd-vd ${MV() ? "" : S.v === x.i ? "sel" : S.v >= 0 ? "dim" : ""}"${MV() ? ' style="cursor:default"' : ` data-v="${x.i}"`} title="${a == null ? "sin meta cargada para este mes" : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
-    (otros > 0 && !MV() ? `<div class="hd-hint" style="padding:.1rem .25rem">Otros (sin vendedor propio): ${mm(otros)} MM</div>` : ""));
+    (vl.slice(0, nV).map(x => { const a = x.m ? (x.f + x.p) / x.m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.espV(x.i) * 100 ? "t" : "fl";
+      return `<div class="hd-row hd-vd ${enV(x.i) ? "sel" : S.v >= 0 ? "dim" : ""}"data-v="${x.i}" title="${a == null ? (mu ? "sin meta para todos los meses" : "sin meta cargada para este mes") : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
+    (otros > 0 ? `<div class="hd-hint" style="padding:.1rem .25rem">Otros (sin vendedor propio): ${mm(otros)} MM</div>` : ""));
   }
   /* marcas / proveedores */
-  const bM = $("hd-bMar"), moM = S.mo === "m" && !MV();   /* orden por margen $ (Top proveedores/marcas: alternar venta ↔ margen, 18-12-2026); modo ventas: nunca margen */
+  const bM = $("hd-bMar"), moM = S.mo === "m";   /* orden por margen $ (Top proveedores/marcas: alternar venta ↔ margen, 18-12-2026) */
   const br = Object.entries(sc.br).map(([k, o]) => ({ k, v: o.v, mg: o.v - o.c, m: o.v ? (1 - o.c / o.v) * 100 : 0, p: pct(o.v, o.pv) })).filter(b => b.v > 0).sort((a, b) => moM ? b.mg - a.mg : b.v - a.v), nM = fitN(bM, 1.45, 0), bt = br.slice(0, nM), bmx = Math.max(1, ...bt.map(b => moM ? b.mg : b.v));
-  setH(bM, bt.length ? bt.map(b => `<div class="hd-row hd-mc" style="cursor:default"><span class="hd-nm">${esc(b.k)}</span><div class="hd-tr"><i style="width:${Math.max(0, (moM ? b.mg : b.v) / bmx * 100)}%"></i></div><span class="hd-v" title="${moM ? "margen $ (venta " + mm(b.v) + " MM)" : "venta"}">${mm(moM ? b.mg : b.v)}</span>${MV() ? "" : `<span class="hd-d ${b.m >= 25 ? "up" : b.m >= 15 ? "fl" : "dn"}" title="margen">${N(b.m, 0)}%</span>`}</div>`).join("") : vacio("Sin ventas con proveedor"));
-  $("eMar").textContent = MV() ? "venta MM" : moM ? "margen MM · margen %" : "venta MM · margen %"; { const sg2 = $("hd-segMo"); if (sg2) [...sg2.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.o === (moM ? "m" : "v"))); } $("hd-hMar").firstChild.textContent = S.mb === "ma" ? "Top marcas" : "Top proveedores";
-  if (S.sc === "tienda") { cobranzaTienda(); mejoresDias(A); } else { $("hd-hSin").textContent = "Comunas sin compra este mes"; $("eSin").textContent = "oportunidad"; cobranza(); sinCompra(A); }
-  $("hd-mtT").textContent = "Venta neta por comuna · " + ymTxt(A.ym);
-  $("hd-mtS").textContent = tag + (S.v >= 0 ? " · " + PR.V[S.v] : "") + " · círculo = venta neta · color = variación vs " + ptag + " (solo sobre " + CLP(UMBRAL_MIN).replace("$", "$") + ")";
+  setH(bM, bt.length ? bt.map(b => `<div class="hd-row hd-mc" style="cursor:default"><span class="hd-nm">${esc(b.k)}</span><div class="hd-tr"><i style="width:${Math.max(0, (moM ? b.mg : b.v) / bmx * 100)}%"></i></div><span class="hd-v" title="${moM ? "margen $ (venta " + mm(b.v) + " MM)" : "venta"}">${mm(moM ? b.mg : b.v)}</span><span class="hd-d ${b.m >= 25 ? "up" : b.m >= 15 ? "fl" : "dn"}" title="margen">${N(b.m, 0)}%</span></div>`).join("") : vacio(MV() ? "Sin ventas con marca" : "Sin ventas con proveedor"));
+  $("eMar").textContent = moM ? "margen MM · margen %" : "venta MM · margen %"; { const sg2 = $("hd-segMo"); if (sg2) [...sg2.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.o === (moM ? "m" : "v"))); } $("hd-hMar").firstChild.textContent = S.mb === "ma" ? "Top marcas" : "Top proveedores";
+  if (S.sc === "tienda") { cobranzaTienda(); mejoresDias(A); } else { $("hd-hSin").textContent = mu ? "Comunas sin compra en esos meses" : "Comunas sin compra este mes"; $("eSin").textContent = "oportunidad"; cobranza(); sinCompra(A); }
+  $("hd-mtT").textContent = "Venta neta por comuna · " + mesesTxt();
+  $("hd-mtS").textContent = tag + (S.v >= 0 ? " · " + vendTxt() : "") + " · círculo = venta neta · color = variación vs " + ptag + " (solo sobre " + CLP(UMBRAL_MIN).replace("$", "$") + ")";
   extras(A);
   overlays(A); drawMap(anim); legend(A);
   $("hd-chipF").classList.toggle("on", S.c != null); if (S.c != null) $("hd-chipT").textContent = "Comuna: " + sel;
@@ -655,22 +731,24 @@ function render(anim) {
 const dMM = v => Math.abs(v) >= 1e6 ? "$" + mm(v) + " MM" : "$" + Math.round(v / 1000) + " mil";
 function rankSemana(A) {
   const nm = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"], sum = [0, 0, 0, 0, 0, 0, 0], nd = [0, 0, 0, 0, 0, 0, 0];
-  for (let d = 1; d <= A.cut; d++) { const w = (new Date(A.y, A.m - 1, d).getDay() + 6) % 7; if (abre(A.m, d)) nd[w]++; sum[w] += A.sc.day[d] || 0; }
+  A.porMes.forEach(x => { for (let d = 1; d <= x.cut; d++) { const w = (new Date(x.y, x.m - 1, d).getDay() + 6) % 7; if (abre(x.m, d)) nd[w]++; sum[w] += x.sc.day[d] || 0; } });
   const mx = Math.max(1, ...sum);
   setH($("hd-bRank"), sum.map((v, i) => `<div class="hd-row hd-rk" style="cursor:default" title="${nd[i] ? "promedio por día abierto: " + CLP(v / nd[i]) : ""}"><span class="hd-nm">${nm[i]}</span><div class="hd-tr"><i style="width:${v / mx * 100}%"></i></div><span class="hd-v">${mm(v)}</span><span class="hd-d nd">${nd[i]} d</span></div>`).join(""));
   $("eRank").textContent = "venta MM · días abiertos";
 }
 function panelTienda(A) {
-  const f = A.sc.v, p = A.pendT, m = A.metaT, mxv = Math.max(1, m, f + p) * 1.06, a = m ? (f + p) / m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.tr / Math.max(1, A.tot) * 100 ? "t" : "fl";
-  const dias = Object.entries(A.sc.day).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1])[0];
+  const f = A.sc.v, p = A.pendT, m = A.metaT, mxv = Math.max(1, m, f + p) * 1.06, a = m ? (f + p) / m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= (A.multi ? A.esp : A.tr / Math.max(1, A.tot)) * 100 ? "t" : "fl";
+  const dias = diasVenta(A)[0], sinM = A.multi ? "sin meta para todos los meses" : "sin meta cargada para este mes";
   setH($("hd-bVend"), `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>por facturar mañana</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>
-   <div class="hd-row hd-vd" style="cursor:default" title="${a == null ? "sin meta cargada para este mes" : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">Tienda Hellywoof</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(f + p) / mxv * 100}%"></u><i style="width:${f / mxv * 100}%"></i>${m ? `<b style="left:${m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(f + p)}<small class="hd-hint">${m ? " / " + mm(m) : ""}</small></span></div>
-   <div class="hd-hint" style="padding:.2rem .25rem;line-height:1.5">${m ? "" : "Sin meta de la tienda cargada para este mes.<br>"}Abierta ${A.tr} de ${A.tot} días del mes (todos salvo irrenunciables) · ${dMM(A.ritmo)} por día abierto${dias ? "<br>Mejor día: " + dias[0] + " " + MESN[A.m - 1] + " · " + mm(dias[1]) + " MM" : ""}<br>No hay venta por hora en los datos de la app.</div>`);
+   <div class="hd-row hd-vd" style="cursor:default" title="${a == null ? sinM : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">Tienda Hellywoof</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(f + p) / mxv * 100}%"></u><i style="width:${f / mxv * 100}%"></i>${m ? `<b style="left:${m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(f + p)}<small class="hd-hint">${m ? " / " + mm(m) : ""}</small></span></div>
+   <div class="hd-hint" style="padding:.2rem .25rem;line-height:1.5">${m ? "" : (A.multi ? "La tienda no tiene meta para todos los meses elegidos." : "Sin meta de la tienda cargada para este mes.") + "<br>"}Abierta ${A.tr} de ${A.tot} días ${A.multi ? "de " + mesesTxt() : "del mes"} (todos salvo irrenunciables) · ${dMM(A.ritmo)} por día abierto${dias ? "<br>Mejor día: " + dias[0] + " · " + mm(dias[1]) + " MM" : ""}<br>No hay venta por hora en los datos de la app.</div>`);
 }
+/* [«día mes», venta] de los meses elegidos, de mayor a menor */
+const diasVenta = A => [].concat(...A.porMes.map(x => Object.entries(x.sc.day).filter(d => d[1] > 0).map(d => [d[0] + " " + MESN[x.m - 1], d[1]]))).sort((a, b) => b[1] - a[1]);
 function mejoresDias(A) {
-  $("hd-hSin").textContent = "Mejores días del mes"; $("eSin").textContent = "venta neta MM";
-  const bd = $("hd-bSin"), L = Object.entries(A.sc.day).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]), n = Math.max(1, fitN(bd, 1.45));
-  setH(bd, L.slice(0, n).map(([d, v]) => `<div class="hd-row" style="grid-template-columns:1fr auto;cursor:default;height:1.45rem"><span class="hd-nm">${d} ${MESN[A.m - 1]}</span><span class="hd-v">${mm(v)}</span></div>`).join("") || vacio("Sin ventas en el mes"));
+  $("hd-hSin").textContent = A.multi ? "Mejores días de " + mesesTxt() : "Mejores días del mes"; $("eSin").textContent = "venta neta MM";
+  const bd = $("hd-bSin"), L = diasVenta(A), n = Math.max(1, fitN(bd, 1.45));
+  setH(bd, L.slice(0, n).map(([d, v]) => `<div class="hd-row" style="grid-template-columns:1fr auto;cursor:default;height:1.45rem"><span class="hd-nm">${d}</span><span class="hd-v">${mm(v)}</span></div>`).join("") || vacio("Sin ventas en el mes"));
 }
 function cobranzaTienda() { $("eCob").textContent = "—"; setH($("hd-bCob"), vacio("La tienda vende al contado: no tiene cobranza")); }
 /* «Aporte por canal»: composición del total (las partes suman 100 %); sin ranking ni flechas entre canales */
@@ -682,7 +760,21 @@ function aportes(A) {
    <div class="hd-apg">${card("Distribuidora", sc.vD, pD, mg(sc.vD, sc.costD), tk(sc.vD, A.docsD), "var(--t)")}${card("Tienda", sc.vT, pT, mg(sc.vT, sc.costT), tk(sc.vT, A.docsT), "#F0A818")}</div>
    <div class="hd-hint">Total $${mm(sc.v)} MM = distribuidora + tienda${sc.vT === 0 && (ST.v >= 0 || ST.c != null) ? " · con filtro de vendedor o comuna solo cuenta la distribuidora" : ""}</div></div>`;
 }
-function ticketDia(A) { let v = 0, n = 0; return A.H.filter(d => d <= A.cut).map(d => { v += A.sc.day[d] || 0; n += A.docDia[d] || 0; return n ? v / n : 0; }); }
+function ticketDia(A) { let v = 0, n = 0; return A.serie.map(x => { v += x.v; n += x.n; return n ? v / n : 0; }); }
+/* varios meses: una barra por mes (no se suman los «días 5» de meses distintos); meta de cada mes como raya y proyección del mes en curso punteada */
+function monthChart(A) {
+  const bd = $("hd-bDia"), [w, h] = inner(bd); if (w < 10) return; const M = A.porMes, n = M.length, L = 34, Rr = 8, T = 16, B = 18, iw = w - L - Rr, ih = h - T - B, fs = Math.max(9, Math.min(11, h / 16));
+  const metaDe = x => A.scope === "total" && !ST.vs.length && ST.c == null ? (x.metaD > 0 ? x.metaD + x.metaT : 0) : x.meta;
+  const mxv = Math.max(1, ...M.map(x => Math.max(x.sc.v, x.proy, metaDe(x)))) * 1.1, Y = v => T + ih - Math.max(0, v) / mxv * ih, paso = iw / n, bw = Math.min(paso * .7, 70); let g = "";
+  for (let t = 0; t <= 3; t++) { const v = mxv * t / 3, y = Y(v); g += `<line class="hd-axl" x1="${L}" x2="${w - Rr}" y1="${y}" y2="${y}"/><text class="hd-tx" x="${L - 5}" y="${y + 3}" text-anchor="end" font-size="${fs}">${N(v / 1e6, mxv < 4e6 ? 1 : 0)}</text>`; }
+  M.forEach((x, i) => { const cx = L + paso * (i + .5), bx = cx - bw / 2, me = metaDe(x), lab = MESN[x.m - 1] + (n > 6 ? "" : " " + String(x.y).slice(2)), tt = `${ymTxt(x.ym)}: ${CLP(x.sc.v)}${me > 0 ? " · meta " + CLP(me) : " · sin meta"}${x.act ? " · en curso, proyección " + CLP(x.proy) : ""}`;
+    if (x.act && x.proy > x.sc.v) g += `<rect x="${bx}" y="${Y(x.proy)}" width="${bw}" height="${T + ih - Y(x.proy)}" rx="3" fill="none" stroke="var(--t)" stroke-dasharray="4 3"/>`;
+    g += `<rect class="hd-bm" data-ym="${x.ym}" data-v="${Math.round(x.sc.v)}" x="${bx}" y="${Y(x.sc.v)}" width="${bw}" height="${T + ih - Y(x.sc.v)}" rx="3" fill="var(--t)" fill-opacity=".75"><title>${tt}</title></rect>`;
+    if (me > 0) g += `<line x1="${bx - 3}" x2="${bx + bw + 3}" y1="${Y(me)}" y2="${Y(me)}" stroke="var(--warn)" stroke-width="2.2"><title>meta ${ymTxt(x.ym)}: ${CLP(me)}</title></line>`;
+    if (n <= 8) g += `<text class="hd-lpro" x="${cx}" y="${Math.max(fs, Y(Math.max(x.sc.v, x.act ? x.proy : 0, me)) - 4)}" text-anchor="middle" font-size="${fs - 1}" fill="var(--tx)" font-weight="700">${N(x.sc.v / 1e6, 1)}</text>`;
+    g += `<text class="hd-gx" x="${cx}" y="${h - 4}" text-anchor="middle" font-size="${fs - 1}">${lab}</text>`; });
+  bd.innerHTML = `<svg width="${w}" height="${h}" role="img" aria-label="Venta facturada por mes">${g}</svg>`;
+}
 function dailyChart(A) {
   const bd = $("hd-bDia"), [w, h] = inner(bd); if (w < 10) return; const L = 34, Rr = 8, T = 14, B = 18, iw = w - L - Rr, ih = h - T - B, H = A.H, n = H.length;
   const vals = H.map(d => d <= A.cut ? (A.sc.day[d] || 0) : null), mxv = Math.max(...vals.map(v => v || 0), A.ritmo * 1.6, 1) * 1.12, rem = n - A.tr, hasMeta = A.meta > 0;
@@ -726,8 +818,8 @@ function cobDocs() {
   let docs = null;
   try { if (MV()) docs = (HV().cobranza() || {}).docs || []; else if (typeof cxCobr === "function") docs = cxCobr(); else if (typeof cxTodos === "function") { const h = hasta31(); docs = cxTodos().filter(d => { const v = String(d && d.fv || "").slice(0, 10); return !v || v <= h; }); } } catch (e) { docs = null; }   /* Administración aún no trae la ventana de 31 días: se aplica aquí con la misma regla */
   if (!docs || !docs.length) return null;
-  const S = ST, nv = S.v >= 0 ? nk(PR.V[S.v]) : null;
-  return docs.filter(d => (nv == null || nom1(d.cart) === nom1(nv)) && (S.c == null || (MV() ? d.ci >= 0 && PR.ci[d.ci] && PR.ci[d.ci].gk === S.c : PR.cl[String(d.rut || "").replace(/[^0-9kK]/g, "").toUpperCase()] != null && PR.ci[PR.cl[String(d.rut).replace(/[^0-9kK]/g, "").toUpperCase()]].gk === S.c)));
+  const S = ST, nv = S.vs.length ? S.vs.map(i => nom1(PR.V[i])) : null;
+  return docs.filter(d => (nv == null || nv.indexOf(nom1(d.cart)) >= 0) && (S.c == null || (MV() ? d.ci >= 0 && PR.ci[d.ci] && PR.ci[d.ci].gk === S.c : PR.cl[String(d.rut || "").replace(/[^0-9kK]/g, "").toUpperCase()] != null && PR.ci[PR.cl[String(d.rut).replace(/[^0-9kK]/g, "").toUpperCase()]].gk === S.c)));
 }
 function cobHasta() { let hasta = ""; try { hasta = MV() ? (HV().cobranza() || {}).hasta || hasta31() : typeof cxHasta === "function" ? cxHasta() : hasta31(); } catch (e) {} return hasta ? hasta.slice(8, 10) + "-" + hasta.slice(5, 7) + "-" + hasta.slice(0, 4) : "hoy + 31"; }
 function cobranza() {
@@ -754,17 +846,17 @@ function extras(A) {
   skuDibuja();   /* al final: el alto de la fila depende de todas las tarjetas */
 }
 const kx = (l, b, s, c) => `<div><span>${l}</span><b${c ? ` class="${c}"` : ""}>${b}</b>${s ? `<small>${s}</small>` : ""}</div>`;
-const alcTxt = () => (ST.sc === "total" ? "Total · distribuidora + tienda" : ST.sc === "tienda" ? "Tienda" : "Distribuidora") + (ST.v >= 0 ? " · " + PR.V[ST.v] : "") + (ST.c != null && LAST && LAST.G[ST.c] ? " · " + LAST.G[ST.c].lb : "");
+const alcTxt = () => (ST.sc === "total" ? "Total · distribuidora + tienda" : ST.sc === "tienda" ? "Tienda" : "Distribuidora") + (ST.v >= 0 ? " · " + vendTxt() : "") + (ST.c != null && LAST && LAST.G[ST.c] ? " · " + LAST.G[ST.c].lb : "");
 /* ---- #2 Avance del mes (Total) con «Aporte de cada canal»: mismas definiciones de patch_avance_total (facturado + por facturar mañana vs meta; esperado a la fecha = tiempo de cada canal ponderado por su meta; proyección SOLO sobre lo facturado) ---- */
 function xAvance(A, bd, em) {
   const S = ST, sc = A.sc, tot = S.sc === "total" && S.v < 0 && S.c == null, esT = S.sc === "tienda", fact = sc.v, pend = A.pend, av = fact + pend;
   const metaOk = tot ? A.metaD > 0 && A.metaT > 0 : A.meta > 0, meta = tot ? A.metaD + A.metaT : A.meta;   /* sin meta de un canal no hay meta total ni % */
-  const tD = A.totD ? A.trD / A.totD : 0, tT = A.totT ? A.trT / A.totT : 0, esp = !metaOk ? 0 : tot ? (A.metaD * tD + A.metaT * tT) / meta : esT ? tT : tD;
+  const esp = !metaOk ? 0 : A.esp;
   const pc = v => Math.round(v * 100) + "%", M = v => "$" + mm(v) + " MM";
-  em.textContent = alcTxt() + " · " + ymTxt(A.ym);
-  const falta = !A.metaD && !A.metaT ? "ni la distribuidora ni la tienda tienen" : !A.metaT ? "la tienda no tiene" : "la distribuidora no tiene";
+  em.textContent = alcTxt() + " · " + mesesTxt();
+  const falta = (!A.metaD && !A.metaT ? "ni la distribuidora ni la tienda tienen" : !A.metaT ? "la tienda no tiene" : "la distribuidora no tiene") + (A.multi ? " (en todos los meses)" : "");
   let h = `<div id="hd-xAv" data-fact="${Math.round(fact)}" data-pend="${Math.round(pend)}" data-meta="${metaOk ? Math.round(meta) : 0}" data-esp="${esp.toFixed(4)}" data-proy="${Math.round(A.proy)}" data-pd="${tot && fact > 0 ? Math.round(sc.vD / fact * 100) : ""}" data-pt="${tot && fact > 0 ? 100 - Math.round(sc.vD / fact * 100) : ""}">`;
-  h += `<div class="hd-xk">${kx("Facturado", M(fact), metaOk ? pc(fact / meta) + " de la meta" : "")}${kx("Por facturar mañana", M(pend), tot ? "distribuidora " + M(A.pendD) + " · tienda " + M(A.pendT) : "")}${kx(tot ? "Meta total" : "Meta", metaOk ? M(meta) : "incompleta", metaOk ? (tot ? "distribuidora " + M(A.metaD) + " + tienda " + M(A.metaT) : "") : (tot ? "falta la meta: " + falta : S.c != null ? "sin meta por comuna" : "sin meta cargada"))}${kx("Proyección de cierre", M(A.proy), metaOk ? pc(A.proy / meta) + " de la meta · solo facturado" : "solo facturado, al ritmo de cada canal")}</div>`;
+  h += `<div class="hd-xk">${kx("Facturado", M(fact), metaOk ? pc(fact / meta) + " de la meta" : "")}${kx("Por facturar mañana", M(pend), tot ? "distribuidora " + M(A.pendD) + " · tienda " + M(A.pendT) : "")}${kx(tot ? "Meta total" : "Meta", metaOk ? M(meta) : "incompleta", metaOk ? (tot ? "distribuidora " + M(A.metaD) + " + tienda " + M(A.metaT) : "") : (tot ? "falta la meta: " + falta : sinMetaTxt(A)))}${kx("Proyección de cierre", M(A.proy), metaOk ? pc(A.proy / meta) + " de la meta · solo facturado" : "solo facturado, al ritmo de cada canal")}</div>`;
   if (metaOk) {
     const mx = Math.max(meta, av) * 1.04, W = v => Math.max(0, Math.min(100, v / mx * 100)).toFixed(1) + "%";
     h += `<div class="hd-xbar" role="img" aria-label="facturado ${pc(fact / meta)} de la meta, con lo por facturar mañana ${pc(av / meta)}, esperado a la fecha ${pc(esp)}"><i class="p" style="width:${W(av)}"></i><i class="f" style="width:${W(fact)}"></i><s style="left:${W(meta)}" title="meta"></s><s class="e" style="left:${W(meta * esp)}" title="esperado a la fecha"></s></div>
@@ -773,7 +865,7 @@ function xAvance(A, bd, em) {
   if (tot) {
     const pD = fact > 0 ? Math.round(sc.vD / fact * 100) : 0, pT = fact > 0 ? 100 - pD : 0;
     h += `<div class="hd-xsub">Aporte de cada canal</div>` + (fact > 0 ? `<div class="hd-xbar xap" id="hd-xAp" role="img" aria-label="distribuidora ${pD} %, tienda ${pT} %"><i class="d" style="width:${pD}%"></i><i class="t" style="width:${pT}%"></i></div>
-      <div class="hd-lg"><span data-c="dist"><i style="background:var(--t)"></i>Distribuidora ${M(sc.vD)} · ${pD}%</span><span data-c="tienda"><i style="background:#F0A818"></i>Tienda ${M(sc.vT)} · ${pT}%</span></div><p>Total ${M(fact)} = distribuidora + tienda (canales complementarios: se suman).</p>` : `<p>Aún sin venta facturada en ${ymTxt(A.ym)}.</p>`);
+      <div class="hd-lg"><span data-c="dist"><i style="background:var(--t)"></i>Distribuidora ${M(sc.vD)} · ${pD}%</span><span data-c="tienda"><i style="background:#F0A818"></i>Tienda ${M(sc.vT)} · ${pT}%</span></div><p>Total ${M(fact)} = distribuidora + tienda (canales complementarios: se suman).</p>` : `<p>Aún sin venta facturada en ${mesesTxt()}.</p>`);
   }
   setH(bd, h + "</div>");
 }
@@ -783,11 +875,11 @@ function xAvance(A, bd, em) {
 function isoSem(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); t.setUTCDate(t.getUTCDate() + 3 - (t.getUTCDay() + 6) % 7); const iy = t.getUTCFullYear(); return [iy, 1 + Math.floor((t - Date.UTC(iy, 0, 1)) / 864e5 / 7)]; }
 let SKUC = null;
 function skuSem() {
-  const P = PR, B = P.B, S = ST, key = [P.n, P.nc, S.v, S.c].join("|"); if (SKUC && SKUC.P === P && SKUC.key === key) return SKUC.r;
+  const P = PR, B = P.B, S = ST, key = [P.n, P.nc, S.vs.join(","), S.c].join("|"); if (SKUC && SKUC.P === P && SKUC.key === key) return SKUC.r;
   const cs = P.corte, cd = Date.UTC(cs.y, cs.m - 1, cs.d), dow = (new Date(cd).getUTCDay() + 6) % 7, dom = new Date(cd - dow * 864e5 - 864e5);   /* domingo anterior a la semana del corte */
   const u = isoSem(dom.getUTCFullYear(), dom.getUTCMonth() + 1, dom.getUTCDate()), Y = u[0], wMax = u[1];
   const mk = () => Array.from({ length: wMax + 1 }, () => ({ cl: new Set(), p: 0, v: 0 })), T = [mk(), mk()], M = new Map();   /* T[1] = año Y, T[0] = año anterior */
-  for (const r of B.rows) { const c = P.ci[r[0]]; if (!c || c.tienda || r[7] === P.tv) continue; if (S.v >= 0 && r[7] !== S.v) continue; if (S.c != null && c.gk !== S.c) continue;
+  for (const r of B.rows) { const c = P.ci[r[0]]; if (!c || c.tienda || r[7] === P.tv) continue; if (S.v >= 0 && !enV(r[7])) continue; if (S.c != null && c.gk !== S.c) continue;
     const w = isoSem(r[8] || P.anioB, r[2], r[3] || 1), iy = w[0]; if ((iy !== Y && iy !== Y - 1) || w[1] > wMax || w[1] < 1) continue; const a = iy === Y ? 1 : 0, neto = +r[5] || 0;
     T[a][w[1]].v += neto; const k = ((a * 64 + w[1]) * 65536 + r[0]) * 65536 + r[1]; M.set(k, (M.get(k) || 0) + neto); }
   M.forEach((q, k) => { if (!(q > 0)) return; const prod = k % 65536; let t = (k - prod) / 65536; const cli = t % 65536; t = (t - cli) / 65536; const w = t % 64, a = (t - w) / 64, c = T[a][w]; c.p++; c.cl.add(cli); });
@@ -795,7 +887,7 @@ function skuSem() {
   const D = [new Array(wMax + 1).fill(0), new Array(wMax + 1).fill(0)];
   const sum = (f, q) => { const w = isoSem(Math.floor(f / 10000), Math.floor(f / 100) % 100, f % 100), iy = w[0]; if ((iy === Y || iy === Y - 1) && w[1] >= 1 && w[1] <= wMax) D[iy === Y ? 1 : 0][w[1]] += q; };
   if (Array.isArray(B.docsCD) && B.docsCD.length && S.v < 0) B.docsCD.forEach(x => { const c = P.ci[x[0]]; if (!c || c.tienda || (S.c != null && c.gk !== S.c)) return; for (let k = 1; k < x.length; k++) sum(+x[k], 1); });
-  else if (S.c == null) (B.vdia || []).forEach(x => { if (x[1] === P.tv || (S.v >= 0 && x[1] !== S.v)) return; sum(+x[0], +x[2] || 0); });
+  else if (S.c == null) (B.vdia || []).forEach(x => { if (x[1] === P.tv || (S.v >= 0 && !enV(x[1]))) return; sum(+x[0], +x[2] || 0); });
   const media4 = (w, i, k) => { const win = []; for (let j = i - 3; j <= i; j++) if (j >= 1 && w[j] && w[j][k] != null) win.push(w[j][k]); return i >= 4 && win.length === 4 ? win.reduce((x, y) => x + y, 0) / 4 : null; };
   const ser = a => { const w = [null]; let n = 0, p = 0, v = 0, ss = 0, ns = 0, st = 0, nt = 0, docs = 0; for (let i = 1; i <= wMax; i++) { const c = T[a][i], nc = c.cl.size, s = nc ? c.p / nc : null; n += nc; p += c.p; v += c.v; if (s != null) { ss += s; ns++; } const nd = D[a][i], tk = nd && c.v > 0 ? c.v / nd : null; docs += nd; if (tk != null) { st += tk; nt++; } w.push({ n: nc, p: c.p, v: c.v, s, tk }); }
     w.forEach((c, i) => { if (!c) return; c.ma = media4(w, i, "s"); c.tkma = media4(w, i, "tk"); c.nma = media4(w, i, "n"); });
@@ -823,7 +915,7 @@ function xSku(A, bd, em) {
   if (ST.sc === "tienda") { setH(bd, vacio("La tienda no entra: el SKU por cliente es solo de la distribuidora")); return; }
   const R = skuSem(); if (!R || R.wMax < 4 || R.a1.media == null) { setH(bd, vacio("Aún no hay semanas ISO completas con ventas para este alcance")); return; }
   const a1 = R.a1, a0 = R.a0, dif = a0.media ? (a1.media / a0.media - 1) * 100 : null, dtk = a1.ticket != null && a0.ticket ? (a1.ticket / a0.ticket - 1) * 100 : null, dcl = a0.cli ? (a1.cli / a0.cli - 1) * 100 : null, P$ = v => "$" + N(v, 0);
-  em.textContent = "semanas ISO 1–" + R.wMax + " · solo distribuidora" + (ST.v >= 0 ? " · " + PR.V[ST.v] : "") + (ST.c != null && A.G[ST.c] ? " · " + A.G[ST.c].lb : "");
+  em.textContent = "semanas ISO 1–" + R.wMax + " · solo distribuidora" + (ST.v >= 0 ? " · " + vendTxt() : "") + (ST.c != null && A.G[ST.c] ? " · " + A.G[ST.c].lb : "");
   const hist = R.hist ? String(R.hist) : "", histTxt = /^\d{8}$/.test(hist) ? hist.slice(6) + "-" + hist.slice(4, 6) + "-" + hist.slice(0, 4) : "";
   setH(bd, `<div id="hd-xSku" data-w="${R.wMax}" data-y="${R.Y}" data-m1="${a1.media.toFixed(4)}" data-m0="${a0.media != null ? a0.media.toFixed(4) : ""}" data-n1="${a1.n}" data-p1="${a1.p}" data-v1="${Math.round(a1.v)}" data-n0="${a0.n}" data-p0="${a0.p}" data-v0="${Math.round(a0.v)}" data-tk1="${a1.ticket != null ? Math.round(a1.ticket) : ""}" data-tk0="${a0.ticket != null ? Math.round(a0.ticket) : ""}" data-c1="${a1.cli != null ? a1.cli.toFixed(4) : ""}" data-c0="${a0.cli != null ? a0.cli.toFixed(4) : ""}" data-d1="${a1.docs}" data-d0="${a0.docs}">
     <div class="hd-xk">${kx("SKU por cliente · promedio semanal " + R.Y, N(a1.media, 2), a0.media != null ? R.Y - 1 + ": " + N(a0.media, 2) + (dif != null ? " · " + sg(dif) : "") : "sin " + (R.Y - 1))}${kx("Ticket promedio · semanal " + R.Y, a1.ticket != null ? P$(a1.ticket) : "—", a1.ticket == null ? "sin documentos para este filtro" : a0.ticket != null ? R.Y - 1 + ": " + P$(a0.ticket) + (dtk != null ? " · " + sg(dtk) : "") : "sin " + (R.Y - 1))}${kx("Clientes con compra · promedio semanal " + R.Y, N(a1.cli, 1), a0.cli != null ? R.Y - 1 + ": " + N(a0.cli, 1) + (dcl != null ? " · " + sg(dcl) : "") : "sin " + (R.Y - 1))}</div>
@@ -832,7 +924,7 @@ function xSku(A, bd, em) {
 }
 /* ---- #6 Cobranza por antigüedad: la misma ventana que la pantalla Cobranza (vence hasta hoy + 31 días y todo lo vencido) en barras por tramo, con días calle ---- */
 function diasCalleP() {
-  try { if (MV() || ST.c != null || typeof dcCalc !== "function" || typeof dcRef !== "function" || typeof cxTodos !== "function") return null; const B = baseApp();
+  try { if (MV() || ST.c != null || ST.vs.length > 1 || typeof dcCalc !== "function" || typeof dcRef !== "function" || typeof cxTodos !== "function") return null; const B = baseApp();
     const r = dcCalc({ docs: cxTodos(), rows: B.rows || [], clientes: B.clientes || [], anio: B.anio, corte: B.corte, pagos: (window.__dvGet && __dvGet("CXC_PAGOS")) || [], fuente: (window.__dvGet && __dvGet("CXC_PAGOS_FUENTE")) || "cobranza", cart: ST.v >= 0 ? PR.V[ST.v] : undefined });
     const v = r && r.T ? dcRef(r.T) : null; return v != null && isFinite(v) ? v : null; } catch (e) { return null; }
 }
@@ -850,7 +942,7 @@ function xAnt(A, bd, em) {
 /* ---- #8 Comparativo entre años: acumulado del año hasta el mes (y día de corte) del panel contra el MISMO período del año anterior + enlace al menú «Comparativo» ---- */
 function acumAnios(A) {
   const P = PR, S = ST, y = A.y, m = A.m, cut = A.cut; let v1 = 0, v0 = 0, n0 = 0, c1 = 0, c0 = 0;
-  const okR = (r, c) => (c.tienda || r[7] === P.tv) ? S.v < 0 && S.c == null : (S.v < 0 || r[7] === S.v) && (S.c == null || c.gk === S.c);
+  const okR = (r, c) => (c.tienda || r[7] === P.tv) ? S.v < 0 && S.c == null : (S.v < 0 || enV(r[7])) && (S.c == null || c.gk === S.c);
   for (let mes = 1; mes <= m; mes++) for (const yy of [y, y - 1]) { const ym = yy * 100 + mes, rows = S.sc === "dist" ? P.por[ym] : S.sc === "tienda" ? P.porT[ym] : (P.porA[ym] || (P.porA[ym] = (P.por[ym] || []).concat(P.porT[ym] || []))); if (!rows) continue;
     for (const r of rows) { if (mes === m && (r[3] || 1) > cut) continue; const c = P.ci[r[0]]; if (!c || !okR(r, c)) continue; const v = +r[5] || 0, k = (+r[4] || 0) * (+r[6] || 0); if (yy === y) { v1 += v; c1 += k; } else { v0 += v; c0 += k; n0++; } } }
   return { y, m, cut, v1, v0, n0, c1, c0 };
@@ -869,6 +961,8 @@ function xCmp(A, bd, em) {
     <p>Venta neta acumulada ${per} ${R.y} contra el mismo período de ${R.y - 1} (mismos días), sin IVA, con los filtros del panel.</p>${link}</div>`);
   const l = $("hd-xLnk"); if (l) l.onclick = irComparativo;
 }
+/* «última»: días desde la última compra (venta positiva) de la comuna, de los vendedores elegidos, hasta el CORTE del mes elegido; nunca posterior a él. Con varios meses: hasta el corte del
+   último elegido, mirando desde 3 meses antes del primero (incluye los meses intermedios). «cli.» = clientes con compra en ese mismo tramo. */
 function sinCompra(A) {
   const bd = $("hd-bSin"), P = PR, cart = {}; P.ci.forEach(c => { if (c.gk[0] === "c") cart[c.gk] = (cart[c.gk] || 0) + 0; });
   const refD = new Date(A.y, A.m - 1, A.cut) / 864e5, nCli = {};
@@ -883,8 +977,8 @@ function sinCompra(A) {
 function espejoCu() { const a = $("hd-cuadra"), b = $("hd-cuM"); if (a && b) b.textContent = a.textContent; }
 function overlays(A) {
   if (A.scope === "tienda") { const T = A.tien, pv = T.pv ? pct(T.v, T.pv) : null;
-    setH($("hd-ovL"), `<h5>Tienda Hellywoof</h5><div class="hd-row" style="cursor:default"><span class="hd-nm">Venta neta del mes</span><span class="hd-v">${mm(T.v)} MM</span></div><div class="hd-row" style="cursor:default"><span class="hd-nm">Mismo período anterior</span><span class="hd-d ${pv == null ? "nd" : clsP(pv)}">${pv == null ? "–" : sg(pv)}</span></div><div class="hd-hint" style="margin-top:.3rem">La tienda vende con boleta: no tiene comuna de cliente. Se muestra en Curicó.</div>`);
-    setH($("hd-ovR"), `<div class="hd-hint" id="hd-cuadra">${A.cuadra.dif === 0 ? "Cuadra: punto de la tienda = venta del mes ✓" : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
+    setH($("hd-ovL"), `<h5>Tienda Hellywoof</h5><div class="hd-row" style="cursor:default"><span class="hd-nm">${A.multi ? "Venta neta de " + mesesTxt() : "Venta neta del mes"}</span><span class="hd-v">${mm(T.v)} MM</span></div><div class="hd-row" style="cursor:default"><span class="hd-nm">${A.multi ? "vs " + anioAnt() : "Mismo período anterior"}</span><span class="hd-d ${pv == null ? "nd" : clsP(pv)}">${pv == null ? "–" : sg(pv)}</span></div><div class="hd-hint" style="margin-top:.3rem">La tienda vende con boleta: no tiene comuna de cliente. Se muestra en Curicó.</div>`);
+    setH($("hd-ovR"), `<div class="hd-hint" id="hd-cuadra">${A.cuadra.dif === 0 ? "Cuadra: punto de la tienda = venta " + (A.multi ? "de los meses" : "del mes") + " ✓" : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
     espejoCu(); ajustaOv(); return; }
   const gr = A.loc.filter(g => g.v >= UMBRAL_MIN && g.pv >= UMBRAL_MIN).map(g => ({ gk: g.gk, n: g.lb, p: pct(g.v, g.pv) }));
   const row = (l, c) => l.map(x => `<div class="hd-row ${ST.c === x.gk ? "sel" : ""}" data-gk="${x.gk}"><span class="hd-nm">${esc(x.n)}</span><span class="hd-d ${c}">${sg(x.p)}</span></div>`).join("") || `<div class="hd-hint">–</div>`;
@@ -893,14 +987,14 @@ function overlays(A) {
   const su = A.unl.filter(g => g.v !== 0);
   setH($("hd-ovR"), `<h5>Venta por región</h5>` + rv.map(x => `<div class="hd-row hd-rr"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr"><i style="width:${Math.max(0, x.v) / rx * 100}%"></i></div><span class="hd-v">${N(Math.max(0, x.v) / rt * 100, 0)}%</span></div>`).join("") +
     `<h5 style="margin-top:.45rem">Comunas sin ubicar</h5>` + (su.length ? su.slice(0, 3).map(g => `<div class="hd-row hd-su" data-sin="1"><span class="hd-nm">${esc(g.lb)}${g.fuera ? " ·fuera" : ""}</span><span class="hd-v">${mm(g.v)}</span></div>`).join("") + `<div class="hd-row hd-su" data-sin="1"><span class="hd-hint">${su.length} en total · ver todas</span><span></span></div>` : `<div class="hd-hint">Todas las comunas con venta están ubicadas ✓</div>`) +
-    `<div class="hd-hint" id="hd-cuadra" style="margin-top:.25rem">${A.cuadra.dif === 0 ? (A.scope === "total" && A.tien.v > 0 ? "Cuadra: círculos + sin ubicar + tienda = venta del mes ✓" : "Cuadra: círculos + sin ubicar = venta del mes ✓") : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
+    `<div class="hd-hint" id="hd-cuadra" style="margin-top:.25rem">${A.cuadra.dif === 0 ? (A.scope === "total" && A.tien.v > 0 ? "Cuadra: círculos + sin ubicar + tienda" : "Cuadra: círculos + sin ubicar") + " = venta " + (A.multi ? "de los meses" : "del mes") + " ✓" : "¡No cuadra: dif. " + CLP(A.cuadra.dif) + "!"}</div>`);
   espejoCu(); ajustaOv();
 }
 function modalSin() {
   const A = LAST, root_ = root(); if (!A || !root_) return; const m = document.createElement("div"); m.className = "hd-modal"; m.id = "hd-modal";
   const L = A.unl.filter(g => g.v !== 0 || g.hab > 0);
-  m.innerHTML = U(`<div><h4>Comunas sin ubicar en el mapa</h4><p class="hd-hint" style="margin:0 0 .5rem">La venta de estos clientes no se pierde: está en los totales y aquí se detalla. Círculos del mapa ${CLP(A.circ)} + sin ubicar ${CLP(A.sin)} = ${CLP(A.circ + A.sin)} (venta del mes${ST.v >= 0 ? " del vendedor" : ""} ${CLP(A.totV)}).</p>
-   <table><tr><th>Comuna (como viene en los datos)</th><th>Clientes</th><th>Venta del mes</th><th>Motivo</th></tr>${L.map(g => { const n = Object.keys(g.sum).length; return `<tr><td>${esc(g.lb)}</td><td>${n}</td><td>${CLP(g.v)}</td><td>${g.fuera ? "fuera de la zona del mapa" : "no está en la tabla de comunas"}</td></tr>`; }).join("") || `<tr><td colspan="4">Ninguna: todas las comunas están ubicadas.</td></tr>`}</table>
+  m.innerHTML = U(`<div><h4>Comunas sin ubicar en el mapa</h4><p class="hd-hint" style="margin:0 0 .5rem">La venta de estos clientes no se pierde: está en los totales y aquí se detalla. Círculos del mapa ${CLP(A.circ)} + sin ubicar ${CLP(A.sin)} = ${CLP(A.circ + A.sin)} (venta ${A.multi ? "de " + mesesTxt() : "del mes"}${ST.vs.length > 1 ? " de los vendedores" : ST.v >= 0 ? " del vendedor" : ""} ${CLP(A.totV)}).</p>
+   <table><tr><th>Comuna (como viene en los datos)</th><th>Clientes</th><th>${A.multi ? "Venta" : "Venta del mes"}</th><th>Motivo</th></tr>${L.map(g => { const n = Object.keys(g.sum).length; return `<tr><td>${esc(g.lb)}</td><td>${n}</td><td>${CLP(g.v)}</td><td>${g.fuera ? "fuera de la zona del mapa" : "no está en la tabla de comunas"}</td></tr>`; }).join("") || `<tr><td colspan="4">Ninguna: todas las comunas están ubicadas.</td></tr>`}</table>
    <p style="text-align:right;margin:.6rem 0 0"><button class="hd-btn" id="hd-modalX" type="button">Cerrar</button></p></div>`);
   root_.appendChild(m); m.onclick = e => { if (e.target === m || e.target.id === "hd-modalX") m.remove(); };
 }
@@ -949,20 +1043,33 @@ function drawMap(anim) {
   const svg = $("hd-map"); svg.setAttribute("viewBox", `${vis.x} ${vis.y} ${vis.w} ${vis.h}`); svg.innerHTML = s + ls;
 }
 function legend(A) {
-  setH($("hd-lgd"), `<div style="font-weight:700;color:var(--tx)">Variación vs mismo período anterior</div><div style="color:var(--up)"><i></i><span style="color:var(--mut)">Sube ≥ +${UMBRAL_PCT} %</span></div><div style="color:var(--fl)"><i></i><span style="color:var(--mut)">Plano (±${UMBRAL_PCT} %)</span></div><div style="color:var(--dn)"><i></i><span style="color:var(--mut)">Baja ≤ −${UMBRAL_PCT} %</span></div><div style="color:var(--nd)"><i></i><span style="color:var(--mut)">Venta baja (&lt; ${CLP(UMBRAL_MIN)}): sin tendencia</span></div><div><i class="ring"></i>Sin compra este mes</div><div style="color:var(--tx)">◆ Base Curicó · líneas = flujo de despacho</div>${A.scope === "total" ? `<div style="color:var(--tx)"><b style="color:#F0A818">■</b> Tienda (punto aparte en Curicó) · <b>Total = distribuidora + tienda</b></div>` : A.scope === "tienda" ? `<div style="color:var(--tx)"><b style="color:#F0A818">■</b> Tienda Hellywoof (Curicó)</div>` : ""}`);
+  setH($("hd-lgd"), `<div style="font-weight:700;color:var(--tx)">${!A.cmpOk ? "Sin comparación: falta venta de " + anioAnt() : "Variación vs " + (A.multi ? anioAnt() : "mismo período anterior")}</div><div style="color:var(--up)"><i></i><span style="color:var(--mut)">Sube ≥ +${UMBRAL_PCT} %</span></div><div style="color:var(--fl)"><i></i><span style="color:var(--mut)">Plano (±${UMBRAL_PCT} %)</span></div><div style="color:var(--dn)"><i></i><span style="color:var(--mut)">Baja ≤ −${UMBRAL_PCT} %</span></div><div style="color:var(--nd)"><i></i><span style="color:var(--mut)">Venta baja (&lt; ${CLP(UMBRAL_MIN)}): sin tendencia</span></div><div><i class="ring"></i>Sin compra ${A.multi ? "en esos meses" : "este mes"}</div><div style="color:var(--tx)">◆ Base Curicó · líneas = flujo de despacho</div>${A.scope === "total" ? `<div style="color:var(--tx)"><b style="color:#F0A818">■</b> Tienda (punto aparte en Curicó) · <b>Total = distribuidora + tienda</b></div>` : A.scope === "tienda" ? `<div style="color:var(--tx)"><b style="color:#F0A818">■</b> Tienda Hellywoof (Curicó)</div>` : ""}`);
   const rm = A.rmax || 30, v = [A.vmax, A.vmax / 4, A.vmax / 16], w = rm * 2 + 70;
   $("hd-szl").innerHTML = `<div style="font-weight:700;color:var(--tx);margin-bottom:.15em">Venta neta</div><svg width="${w}" height="${rm * 2 + 12}"><g transform="translate(0 8)">${v.map(x => { const r = A.rp(x); return `<circle cx="${rm + 2}" cy="${rm * 2 + 2 - r}" r="${r}" fill="none" stroke="var(--mut)"/><line x1="${rm + 2}" x2="${rm * 2 + 10}" y1="${rm * 2 + 2 - 2 * r}" y2="${rm * 2 + 2 - 2 * r}" stroke="var(--dim)" stroke-dasharray="2 2"/><text x="${rm * 2 + 13}" y="${rm * 2 + 2 - 2 * r + 3}" font-size="9.5" fill="var(--mut)">${N(x / 1e6, 1)} MM</text>`; }).join("")}</g></svg>`;
 }
+/* el cuadro va SIEMPRE entero dentro del mapa (se mide su tamaño real) y al lado de la comuna, sin taparla: derecha, izquierda, abajo o arriba según quepa */
+function muestraSel(l) { const f = l && l.querySelector(".sel"); if (!f) return; const r = f.getBoundingClientRect(), c = l.getBoundingClientRect(); if (r.top < c.top || r.bottom > c.bottom) l.scrollTop += r.top - c.top - (c.height - r.height) / 2; }
+function ubicaTip(t, e) {
+  const box = $("hd-mapbox"), b = box.getBoundingClientRect(), W = box.clientWidth, H = box.clientHeight, m = 6, s = 8;
+  t.style.left = "0px"; t.style.top = "0px"; t.style.maxWidth = (W - 2 * m) + "px"; t.classList.add("on");
+  const w = t.offsetWidth, h = t.offsetHeight, px = e.clientX - b.left, py = e.clientY - b.top;
+  const g = e.target && e.target.closest && e.target.closest(".cc,.nos,.tpt"), o = g && (g.querySelector("circle,rect") || g).getBoundingClientRect();
+  const a = o && o.width < W / 3 && o.height < H / 3 ? { l: o.left - b.left, r: o.right - b.left, t: o.top - b.top, b: o.bottom - b.top } : { l: px - 10, r: px + 10, t: py - 10, b: py + 10 };
+  const cx = v => Math.max(m, Math.min(v, W - w - m)), cy = v => Math.max(m, Math.min(v, H - h - m));
+  const op = [[a.r + s, cy(py - h / 2)], [a.l - s - w, cy(py - h / 2)], [cx(px - w / 2), a.b + s], [cx(px - w / 2), a.t - s - h]];
+  const c = op.find(([x, y]) => x >= m && y >= m && x + w <= W - m && y + h <= H - m) || [cx(px < W / 2 ? a.r + s : a.l - s - w), cy(py < H / 2 ? a.b + s : a.t - s - h)];
+  t.style.left = c[0] + "px"; t.style.top = c[1] + "px";
+}
 function tipTienda(e) {
   const A = LAST, T = A.tien, tot = A.sc.v || 1, t = $("hd-tip"), pv = T.pv ? pct(T.v, T.pv) : null, mg = A.sc.vT ? (1 - A.sc.costT / A.sc.vT) * 100 : 0;
-  t.innerHTML = `<h4>Tienda Hellywoof<small>Curicó · boleta, sin comuna de cliente</small></h4><table><tr><td>Venta neta</td><td>${CLP(T.v)}</td></tr><tr><td>Parte del total</td><td>${N(T.v / tot * 100, 1)} %</td></tr><tr><td>Margen</td><td>${N(mg, 1)} %</td></tr><tr><td>Mismo período del mes anterior</td><td>${pv == null ? "sin base" : sg(pv)}</td></tr></table>`;
-  const r = $("hd-mapbox").getBoundingClientRect(); let lx = e.clientX - r.left + 16, ly = e.clientY - r.top + 14; if (lx + 230 > r.width) lx -= 250; if (ly + 130 > r.height) ly -= 140; t.style.left = lx + "px"; t.style.top = ly + "px"; t.classList.add("on");
+  t.innerHTML = `<h4>Tienda Hellywoof<small>Curicó · boleta, sin comuna de cliente</small></h4><table><tr><td>Venta neta</td><td>${CLP(T.v)}</td></tr><tr><td>Parte del total</td><td>${N(T.v / tot * 100, 1)} %</td></tr><tr><td>Margen</td><td>${N(mg, 1)} %</td></tr><tr><td>${A.multi ? "vs " + anioAnt() : "Mismo período del mes anterior"}</td><td>${pv == null ? "sin base" : sg(pv)}</td></tr></table>`;
+  ubicaTip(t, e);
 }
 function tip(gk, e) {
   const A = LAST, g = A.G[gk]; if (!g) return; const p = pct(g.v, g.pv), c = clsCom(g), cl = Object.values(g.sum).filter(v => v > 0).length;
   const vs = Object.entries(g.sv).sort((a, b) => b[1] - a[1])[0], vn = vs && vs[1] > 0 ? PR.V[+vs[0]] : "—", reg = gk[0] === "c" ? REG[COM[+gk.slice(1)].g] : "sin ubicar";
-  const t = $("hd-tip"); t.innerHTML = `<h4>${esc(g.lb)}<small>${esc(reg)}</small></h4><table><tr><td>Venta neta</td><td>${CLP(g.v)}</td></tr><tr><td>Clientes con compra</td><td>${cl}</td></tr><tr><td>Variación vs 1–${A.cut} ${MESN[A.pm % 100 - 1]}</td><td class="${c}">${c === "nd" ? "venta baja (< " + CLP(UMBRAL_MIN) + ")" : sg(p)}</td></tr>${MV() ? "" : `<tr><td>Vendedor principal</td><td>${esc(vn)}</td></tr>`}</table>`;
-  const r = $("hd-mapbox").getBoundingClientRect(); let lx = e.clientX - r.left + 16, ly = e.clientY - r.top + 14; if (lx + 230 > r.width) lx -= 250; if (ly + 130 > r.height) ly -= 140; t.style.left = lx + "px"; t.style.top = ly + "px"; t.classList.add("on");
+  const t = $("hd-tip"); t.innerHTML = `<h4>${esc(g.lb)}<small>${esc(reg)}</small></h4><table><tr><td>Venta neta</td><td>${CLP(g.v)}</td></tr><tr><td>Clientes con compra</td><td>${cl}</td></tr><tr><td>Variación vs ${A.multi ? anioAnt() : "1–" + A.cut + " " + MESN[A.pm % 100 - 1]}</td><td class="${c}">${!A.cmpOk ? "sin comparación" : c === "nd" ? "venta baja (< " + CLP(UMBRAL_MIN) + ")" : sg(p)}</td></tr><tr><td>Vendedor principal</td><td>${esc(vn)}</td></tr></table>`;
+  ubicaTip(t, e);
 }
 /* ================= exportar a PDF (solo PDF o Excel, regla del proyecto): vista actual (filtros y tema), horizontal, una hoja ================= */
 function pdfDeCanvas(cv) { /* mismo método que la Inteligencia de negocio de Gerencia: imagen JPEG dentro de un PDF mínimo (sin librerías) */
@@ -1026,6 +1133,7 @@ function ampliar(card) {
     if (!f.length) { e.preventDefault(); dg.focus(); return; } const i = f.indexOf(document.activeElement);
     if (e.shiftKey && (i <= 0)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); } });
   try { dg.focus({ preventScroll: true }); } catch (e) {}
+  setTimeout(() => { if (AMP && AMP.ov === ov && !dg.contains(document.activeElement)) try { dg.focus({ preventScroll: true }); } catch (e) {} }, 400);
   render(false); marcaSxTodo(); requestAnimationFrame(marcaSxTodo); marcaBtnAmp();
 }
 function cerrarAmpl() {
@@ -1066,7 +1174,7 @@ function enlazar(R) {
     if (MOB() && mapaFull() && e.target.closest(".tpt")) return tipTienda(e);
     const r = e.target.closest(".hd-row[data-gk]"); if (r) return setC(r.dataset.gk);
     if (e.target.closest("[data-sin]")) return modalSin();
-    const v = e.target.closest(".hd-row[data-v]"); if (v) { ST.v = ST.v === +v.dataset.v ? -1 : +v.dataset.v; $("hd-selVend").value = String(ST.v); render(true); } });
+    const v = e.target.closest(".hd-row[data-v]"); if (v) { ST.v = ST.vs.length === 1 && ST.v === +v.dataset.v ? -1 : +v.dataset.v; render(true); } });
   $("hd-chipX").onclick = () => { ST.c = null; render(false); };
   $("hd-btnX").onclick = () => cerrar(); $("hd-btnPdf").onclick = () => bajarPdf();
   $("hd-map").addEventListener("mousemove", e => { const g = e.target.closest(".cc,.nos"); if (g) tip(g.dataset.gk, e); else if (e.target.closest(".tpt")) tipTienda(e); else $("hd-tip").classList.remove("on"); });
@@ -1076,8 +1184,7 @@ function enlazar(R) {
   { const so = $("hd-segMo"); if (so) so.onclick = e => { const b = e.target.closest("button"); if (!b) return; ST.mo = b.dataset.o === "m" ? "m" : "v"; render(false); }; }
   { const xs = $("hd-btnXs"); if (xs) xs.onclick = () => { const x = $("hd-extra"); if (x) x.scrollIntoView({ behavior: RM() ? "auto" : "smooth", block: "start" }); }; }
   $("hd-segMb").onclick = e => { const b = e.target.closest("button"); if (!b) return; ST.mb = b.dataset.m; [...$("hd-segMb").children].forEach(x => x.setAttribute("aria-pressed", x === b)); render(false); };
-  $("hd-selMes").onchange = e => { ST.ym = +e.target.value; ST.c = null; render(true); };
-  $("hd-selVend").onchange = e => { if (MV()) return; ST.v = +e.target.value; render(true); };   /* modo ventas: vendedor bloqueado */
+  enlazaMF(R);
   $("hd-zm").innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button type="button" data-z="${k}" aria-pressed="${k === ST.view}">${v[0]}</button>`).join("");
   $("hd-zm").onclick = e => { const b = e.target.closest("button"); if (!b) return; ST.view = b.dataset.z; marcaChip(); const v = VIEWS[ST.view]; animaA({ cx: PX(v[1]), cy: PY(v[2]), h: v[3] * 100 }); };
   $("hd-zc").onclick = e => { const b = e.target.closest("button"); if (!b) return; const bx = $("hd-mapbox"); if (b.dataset.zb === "reset") return irInicial(); zoomEn(b.dataset.zb === "in" ? 1.6 : 1 / 1.6, bx.clientWidth / 2, bx.clientHeight / 2, true); };
@@ -1086,10 +1193,56 @@ function enlazar(R) {
 }
 /* meses con venta según el alcance; al cambiar de alcance se conserva el mes si existe */
 function mesesDe(sc) { return (sc === "tienda" ? PR.mesesT : sc === "total" ? PR.mesesA : PR.meses).slice(0, 18); }
-function llenaMeses() { const ms = mesesDe(ST.sc), P = PR; ST.ym = ms.includes(ST.ym) ? ST.ym : (ms.includes(P.corte.ym) ? P.corte.ym : ms[0]);
-  $("hd-selMes").innerHTML = ms.map(m => `<option value="${m}">${ymTxt(m)}${m === P.corte.ym ? " (en curso)" : ""}</option>`).join(""); $("hd-selMes").value = String(ST.ym); }
+function llenaMeses() { const ms = mesesDe(ST.sc), P = PR, q = ST.yms.filter(m => ms.includes(m)); ST.yms = q.length ? q : [ms.includes(P.corte.ym) ? P.corte.ym : ms[0]]; pintaMF(); }
+/* ================= filtros MES y VENDEDOR: botón con lista de casillas (31-12-2026). La lista cuelga de #hwfd con posición fija: ni el encabezado ni la columna del teléfono la recortan. ================= */
+let MF = null;   /* { tipo: "mes" | "vend", btn, pop } */
+const vendOps = () => PR.V.map((n, i) => i).filter(i => i !== PR.tv && PR.V[i]);
+const mesOpTxt = m => ymTxt(m) + (m === PR.corte.ym ? " (en curso)" : "");
+function pintaMF() {
+  const bm = $("hd-selMes"), bv = $("hd-selVend"); if (!bm || !bv || !PR) return;
+  bm.firstElementChild.textContent = ST.yms.length === 1 ? mesOpTxt(ST.ym) : mesesCorto(ST.yms);
+  bv.firstElementChild.textContent = !ST.vs.length ? "Todos los vendedores" : ST.vs.length === 1 ? PR.V[ST.v] : ST.vs.length + " vendedores";
+  bm.title = ST.yms.map(ymTxt).join(", "); bv.title = ST.vs.length ? ST.vs.map(i => PR.V[i]).join(", ") : "Todos los vendedores";
+  if (!MF) return;
+  MF.pop.querySelectorAll("input").forEach(x => { const v = +x.value, on = MF.tipo === "mes" ? ST.yms.includes(v) : v < 0 ? !ST.vs.length : enV(v); x.checked = on; x.setAttribute("aria-disabled", String(MF.tipo === "mes" && on && ST.yms.length === 1)); });
+}
+function ubicaMF() {
+  if (!MF) return; const p = MF.pop, r = MF.btn.getBoundingClientRect(), W = innerWidth, H = innerHeight, w = Math.min(Math.max(r.width, p.offsetWidth), W - 16);
+  p.style.minWidth = Math.min(r.width, W - 16) + "px"; p.style.left = Math.max(8, Math.min(r.left, W - w - 8)) + "px";
+  const abajo = H - r.bottom - 12, arriba = r.top - 12; p.style.maxHeight = ""; const alto = p.scrollHeight + 2;
+  if (alto <= abajo || abajo >= arriba) { p.style.top = (r.bottom + 4) + "px"; p.style.bottom = "auto"; p.style.maxHeight = Math.max(120, abajo) + "px"; } else { p.style.top = "auto"; p.style.bottom = (H - r.top + 4) + "px"; p.style.maxHeight = arriba + "px"; }
+}
+function cierraMF(foco) { if (!MF) return; const { btn, pop } = MF; MF = null; pop.remove(); btn.setAttribute("aria-expanded", "false"); btn.removeAttribute("aria-controls"); if (foco) try { btn.focus({ preventScroll: true }); } catch (e) {} }
+function marcaMF(x) {
+  const v = +x.value;
+  if (MF.tipo === "mes") { const s = x.checked ? ST.yms.concat(v) : ST.yms.filter(m => m !== v); if (!s.length) return pintaMF();   /* nunca cero meses */
+    ST.yms = [...new Set(s)].sort((a, b) => a - b); ST.c = null; }
+  else { ST.vs = v < 0 ? [] : x.checked ? [...new Set(ST.vs.concat(v))].sort((a, b) => a - b) : ST.vs.filter(i => i !== v); }
+  render(true); ubicaMF();
+}
+function abreMF(tipo, btn) {
+  const R = root(); if (!R) return;
+  cierraMF();
+  const p = document.createElement("div"); p.id = "hd-mfp"; p.className = "hd-mfp"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", tipo === "mes" ? "Elegir meses" : "Elegir vendedores"); p.dataset.f = tipo;
+  const op = (v, t) => `<label class="hd-mfo"><input type="checkbox" value="${v}"><span>${esc(t)}</span></label>`;
+  p.innerHTML = tipo === "mes" ? mesesDe(ST.sc).map(m => op(m, mesOpTxt(m))).join("") : op(-1, "Todos los vendedores") + vendOps().map(i => op(i, PR.V[i])).join("");
+  R.appendChild(p); MF = { tipo, btn, pop: p }; btn.setAttribute("aria-expanded", "true"); btn.setAttribute("aria-controls", "hd-mfp"); pintaMF(); ubicaMF();
+  p.addEventListener("change", e => marcaMF(e.target));
+  p.addEventListener("keydown", e => { const f = [...p.querySelectorAll("input")], i = f.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); f[(i + (e.key === "ArrowDown" ? 1 : -1) + f.length) % f.length].focus(); }
+    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); f[e.key === "Home" ? 0 : f.length - 1].focus(); }
+    else if (e.key === "Enter" && i >= 0) { e.preventDefault(); f[i].click(); }
+    else if (e.key === "Tab") { e.preventDefault(); cierraMF(true); } });
+  const ini = p.querySelector("input:checked") || p.querySelector("input"); if (ini) try { ini.focus({ preventScroll: true }); ini.scrollIntoView({ block: "nearest" }); } catch (e) {}
+}
+function enlazaMF(R) {
+  [["mes", $("hd-selMes")], ["vend", $("hd-selVend")]].forEach(([t, b]) => { b.onclick = () => { if (MF && MF.tipo === t) cierraMF(true); else abreMF(t, b); };
+    b.onkeydown = e => { if (e.key === "ArrowDown" && !b.disabled) { e.preventDefault(); abreMF(t, b); } }; });
+  R.addEventListener("pointerdown", e => { if (MF && !MF.pop.contains(e.target) && !MF.btn.contains(e.target)) cierraMF(false); }, true);
+  R.addEventListener("scroll", e => { if (MF && !MF.pop.contains(e.target)) ubicaMF(); }, true);
+}
 function cambiaAlcance(sc) {
-  if (MV() || !SCN[sc] || (sc !== "dist" && !PR.hayT)) return; ST.sc = sc;   /* modo ventas: alcance fijo «Distribuidora» */ ST.c = null; ST.v = -1; $("hd-selVend").value = "-1";
+  if (MV() || !SCN[sc] || (sc !== "dist" && !PR.hayT)) return; ST.sc = sc;   /* modo ventas: alcance fijo «Distribuidora» */ cierraMF(); ST.c = null; ST.v = -1;
   [...$("hd-segSc").children].forEach(x => x.setAttribute("aria-pressed", x.dataset.sc === sc));
   $("hd-selVend").parentNode.style.display = sc === "tienda" ? "none" : "";   /* la tienda no tiene vendedores ni comunas */
   llenaMeses();
@@ -1157,10 +1310,10 @@ function enlazaMapa() {
     else if (k === "ArrowUp") { panPx(0, st); e.preventDefault(); } else if (k === "ArrowDown") { panPx(0, -st); e.preventDefault(); } });
 }
 function ticker() {
-  const P = PR, ym = P.corte.ym, rows = (ST.sc === "tienda" ? P.porT[ym] || [] : P.por[ym] || []).filter(r => (r[3] || 1) <= P.corte.d && (!MV() || ST.v < 0 || r[7] === ST.v)), g = {};
+  const P = PR, ym = P.corte.ym, rows = (ST.sc === "tienda" ? P.porT[ym] || [] : P.por[ym] || []).filter(r => (r[3] || 1) <= P.corte.d), g = {};
   rows.forEach(r => { const k = ST.sc === "tienda" ? "t|" + r[3] : r[0] + "|" + r[3]; const o = g[k] = g[k] || { ci: ST.sc === "tienda" ? -1 : r[0], d: r[3] || 1, v: 0, vi: r[7] }; o.v += +r[5] || 0; });
   const L = Object.values(g).filter(x => x.v > 0).sort((a, b) => b.d - a.d || b.v - a.v).slice(0, 18);
-  const it = L.map(o => o.ci < 0 ? `<span><b>Tienda Hellywoof</b> · venta del día · <em>${CLP(o.v)}</em> · ${String(o.d).padStart(2, "0")}-${String(P.corte.m).padStart(2, "0")}</span>` : `<span><b>${esc(P.ci[o.ci].nombre)}</b> · ${esc(P.ci[o.ci].lb)} · ${MV() ? "" : esc(P.V[o.vi] || "") + " · "}<em>${CLP(o.v)}</em> · ${String(o.d).padStart(2, "0")}-${String(P.corte.m).padStart(2, "0")}</span>`).join("");
+  const it = L.map(o => o.ci < 0 ? `<span><b>Tienda Hellywoof</b> · venta del día · <em>${CLP(o.v)}</em> · ${String(o.d).padStart(2, "0")}-${String(P.corte.m).padStart(2, "0")}</span>` : `<span><b>${esc(P.ci[o.ci].nombre)}</b> · ${esc(P.ci[o.ci].lb)} · ${esc(P.V[o.vi] || "")} · <em>${CLP(o.v)}</em> · ${String(o.d).padStart(2, "0")}-${String(P.corte.m).padStart(2, "0")}</span>`).join("");
   setH($("hd-run"), it + it); $("hd-tkTag").textContent = ST.sc === "tienda" ? "Facturado reciente (venta de la tienda por día)" : "Facturado reciente (por cliente y día)";
   const dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], tick = () => { const c = $("hd-clk"); if (!c) { clearInterval(CLK); return; } const d = new Date(), p = n => String(n).padStart(2, "0"); c.textContent = dias[d.getDay()] + " " + p(d.getDate()) + "-" + p(d.getMonth() + 1) + "-" + d.getFullYear() + " · " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()); };
   tick(); clearInterval(CLK); CLK = setInterval(tick, 1000);
@@ -1168,26 +1321,25 @@ function ticker() {
 function abrir(onClose) {
   if (root()) return true; const P = preparar(); if (!P) return "sin datos";
   const st = document.createElement("style"); st.id = "hwfdCss"; st.textContent = CSSF(); document.head.appendChild(st);
-  const R = document.createElement("div"); R.id = "hwfd"; R.dataset.theme = lsG("hwf-dash-tema", "dark") === "light" ? "light" : "dark"; R.innerHTML = U(HTML); document.body.appendChild(R); { const lg = R.querySelector(".hd-logo div"); if (lg && lg.firstChild) lg.firstChild.textContent = MV() ? "HWF Ventas · Mi panel gráfico" : (/Administraci[oó]n/.test(document.title) ? "HWF Administración" : "HWF Gerencia") + " · Panel gráfico"; }
+  const R = document.createElement("div"); R.id = "hwfd"; R.dataset.theme = lsG("hwf-dash-tema", "dark") === "light" ? "light" : "dark"; R.innerHTML = U(HTML); document.body.appendChild(R); { const lg = R.querySelector(".hd-logo div"); if (lg && lg.firstChild) lg.firstChild.textContent = MV() ? "HWF Ventas · Panel gráfico" : (/Administraci[oó]n/.test(document.title) ? "HWF Administración" : "HWF Gerencia") + " · Panel gráfico"; }
   $("hd-btnTema").textContent = R.dataset.theme === "dark" ? "Claro" : "Oscuro"; hwfDash._cierra = onClose || null;
   ST.mo = "v";
-  if (MV()) { R.classList.add("hd-mv"); const k = $("nMg"); if (k && k.closest(".hd-k")) k.closest(".hd-k").remove(); const ky = $("hd-kYt"); if (ky) ky.remove();   /* sin tarjeta de margen ni acumulado con margen */
-    const so = $("hd-segMo"); if (so) so.remove(); XC.filter(x => x.noMV).forEach(x => { const n = R.querySelector('[data-k="x-' + x.id + '"]'); if (n) n.remove(); }); }   /* modo ventas: sin margen ni tienda ni comparativo entre canales */
+  if (MV()) { R.classList.add("hd-mv"); ST.mb = "ma"; $("hd-hMar").firstChild.textContent = "Top marcas"; }   /* modo ventas: marcas, nunca proveedores */
   ST.sc = MV() || !P.hayT ? "dist" : "total";   /* por defecto el Total (distribuidora + tienda); sin ventas de tienda en los datos, solo la distribuidora */
   if (!mesesDe(ST.sc).length) { R.querySelector(".hd-app").innerHTML = vacio("Sin ventas cargadas"); return true; }
   llenaMeses();
   [...$("hd-segSc").children].forEach(x => { x.setAttribute("aria-pressed", x.dataset.sc === ST.sc); if (x.dataset.sc !== "dist" && !P.hayT) { x.disabled = true; x.title = "Esta app no trae ventas de la tienda"; } });
-  const vi = P.V.map((n, i) => i).filter(i => i !== P.tv && P.V[i]); $("hd-selVend").innerHTML = `<option value="-1">Todos los vendedores</option>` + vi.map(i => `<option value="${i}">${esc(P.V[i])}</option>`).join(""); ST.v = -1; ST.c = null; ST.view = "full"; VW = { cx: PX(-72.3), cy: PY(-36), h: 830 };
-  if (MV()) { const ow = P.V.indexOf(HV().vendedor()), oi = ow >= 0 ? ow : vi.length ? vi[0] : -1; $("hd-selVend").innerHTML = oi >= 0 ? `<option value="${oi}">${esc(P.V[oi])}</option>` : ""; $("hd-selVend").value = String(oi); $("hd-selVend").disabled = true; ST.v = oi; }   /* vendedor fijo: solo lo suyo */
-  enlazar(R); enlazaTarjetas(R); KEY = e => { if (e.key !== "Escape") return; if ($("hd-modal")) return $("hd-modal").remove(); if (AMP) return cerrarAmpl(); if (mapaFull()) return mapaFull(false); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
+  if (MV()) ["hd-segSc", "hd-segMb"].forEach(i => { $(i).innerHTML = ""; });   /* ni en el DOM: en Ventas no se nombra la tienda ni el proveedor */
+  const vi = vendOps(); ST.v = -1; ST.c = null; ST.view = "full"; VW = { cx: PX(-72.3), cy: PY(-36), h: 830 };
+  pintaMF(); enlazar(R); enlazaTarjetas(R); KEY = e => { if (e.key !== "Escape") return; if (MF) return cierraMF(true); if ($("hd-modal")) return $("hd-modal").remove(); if (AMP) return cerrarAmpl(); if (mapaFull()) return mapaFull(false); if (ST.c != null) { ST.c = null; render(false); } else if (zoomado()) irInicial(); else cerrar(); }; document.addEventListener("keydown", KEY);
   RZ = new ResizeObserver(() => {
     /* teléfono: el navegador sube y baja su barra de direcciones MIENTRAS el dedo desplaza (cambia solo el alto). Redibujar todas las tarjetas en ese momento interrumpe el desplazamiento táctil
        (18-12-2026, «estas tarjetas no se puede hacer scroll»): solo se redibuja si cambió el ANCHO (o el mapa está en pantalla completa, que sí usa el alto). */
     const w = R.clientWidth; if (MOB() && RZ._w === w && !mapaFull()) return; RZ._w = w;
-    clearTimeout(RZ._t); RZ._t = setTimeout(() => render(false), 120); }); RZ.observe(R);
+    clearTimeout(RZ._t); RZ._t = setTimeout(() => { render(false); ubicaMF(); }, 120); }); RZ.observe(R);
   ticker(); requestAnimationFrame(() => render(true)); return true;
 }
-function cerrar() { const R = root(); if (!R) return; AMP = null; if (RZ) RZ.disconnect(); clearInterval(CLK); document.removeEventListener("keydown", KEY); R.remove(); const s = $("hwfdCss"); if (s) s.remove(); const f = hwfDash._cierra; hwfDash._cierra = null; if (typeof f === "function") f(); }
+function cerrar() { const R = root(); if (!R) return; AMP = null; MF = null; if (RZ) RZ.disconnect(); clearInterval(CLK); document.removeEventListener("keydown", KEY); R.remove(); const s = $("hwfdCss"); if (s) s.remove(); const f = hwfDash._cierra; hwfDash._cierra = null; if (typeof f === "function") f(); }
 const hwfDash = { ampliada: () => !!AMP, ampliar: k => { const c = root() && root().querySelector('[data-k="' + k + '"]'); if (c && c.matches(TARJ_SEL)) ampliar(c); return !!AMP; }, cerrarAmpliada: cerrarAmpl, mapa: mapaFull, movil: MOB, modoVentas: MV, zoom: () => ({ VW: Object.assign({}, VW), view: ST.view, ov: $("hd-ovL") ? $("hd-ovL").style.display : "" }), abrir, pdf: pdfVista, cerrar, abierto: () => !!root(), estado: () => ({ ST, A: LAST, PR }), umbral: () => UMBRAL_MIN, tabla: () => COM, geo, nk, refrescar: () => { PR = null; if (preparar()) render(false); } };
 window.hwfDash = hwfDash;
 })();

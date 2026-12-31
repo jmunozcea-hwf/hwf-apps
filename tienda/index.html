@@ -1761,8 +1761,8 @@ const VENDK = "vendedores";   /* patch_tiendaingreso: vendedores = hoja «Person
 let USUARIOS = (() => { try { const v = JSON.parse(localStorage.getItem(VENDK) || "null"); return v && Array.isArray(v.L) ? v.L.filter(x => typeof x === "string" && x.trim()) : []; } catch (e) { return []; } })(), TAG = " (Tienda)", VEND_EST = "";
 let TURNOS = (() => { try { const v = JSON.parse(localStorage.getItem(VENDK) || "null"); return (v && v.turnos) || {}; } catch (e) { return {}; } })();   /* {semana, finde} desde «Personal» */
 
-/* ================= plan escalonado: 14 meses, subida gradual 11,2 → 14,4 → 18,6 MM ================= */
-const PLAN = [{"ym": 202611, "y": 2026, "m": 11, "meta": 10000000, "hito": 0}, {"ym": 202612, "y": 2026, "m": 12, "meta": 10000000, "hito": 0}, {"ym": 202701, "y": 2027, "m": 1, "meta": 11200000, "hito": 11.2}, {"ym": 202702, "y": 2027, "m": 2, "meta": 11000000, "hito": 0}, {"ym": 202703, "y": 2027, "m": 3, "meta": 12800000, "hito": 0}, {"ym": 202704, "y": 2027, "m": 4, "meta": 13500000, "hito": 0}, {"ym": 202705, "y": 2027, "m": 5, "meta": 14400000, "hito": 0}, {"ym": 202706, "y": 2027, "m": 6, "meta": 14400000, "hito": 14.4}, {"ym": 202707, "y": 2027, "m": 7, "meta": 15100000, "hito": 0}, {"ym": 202708, "y": 2027, "m": 8, "meta": 15700000, "hito": 0}, {"ym": 202709, "y": 2027, "m": 9, "meta": 14800000, "hito": 0}, {"ym": 202710, "y": 2027, "m": 10, "meta": 17600000, "hito": 0}, {"ym": 202711, "y": 2027, "m": 11, "meta": 15600000, "hito": 0}, {"ym": 202712, "y": 2027, "m": 12, "meta": 18600000, "hito": 18.6}];   /* patch_plan1000: 14 meses = $1.000 MM con distribuidora */
+/* ================= plan escalonado: 14 meses, subida gradual 8,0 → 8,0 → 8,0 MM ================= */
+const PLAN = [{"ym": 202611, "y": 2026, "m": 11, "meta": 10000000, "hito": 0}, {"ym": 202612, "y": 2026, "m": 12, "meta": 10000000, "hito": 0}, {"ym": 202701, "y": 2027, "m": 1, "meta": 8000000, "hito": 8.0}, {"ym": 202702, "y": 2027, "m": 2, "meta": 8000000, "hito": 0}, {"ym": 202703, "y": 2027, "m": 3, "meta": 8000000, "hito": 0}, {"ym": 202704, "y": 2027, "m": 4, "meta": 8000000, "hito": 0}, {"ym": 202705, "y": 2027, "m": 5, "meta": 8000000, "hito": 0}, {"ym": 202706, "y": 2027, "m": 6, "meta": 8000000, "hito": 8.0}, {"ym": 202707, "y": 2027, "m": 7, "meta": 8000000, "hito": 0}, {"ym": 202708, "y": 2027, "m": 8, "meta": 8000000, "hito": 0}, {"ym": 202709, "y": 2027, "m": 9, "meta": 8000000, "hito": 0}, {"ym": 202710, "y": 2027, "m": 10, "meta": 8000000, "hito": 0}, {"ym": 202711, "y": 2027, "m": 11, "meta": 8000000, "hito": 0}, {"ym": 202712, "y": 2027, "m": 12, "meta": 8000000, "hito": 8.0}];   /* patch_plan1000: tienda fija en 8 MM al mes en 2027 */
 const metaDe = (y, m) => { const p = PLAN.find(x => x.ym === y * 100 + m); return p ? p.meta : (y * 100 + m < PLAN[0].ym ? PLAN[0].meta : PLAN[PLAN.length - 1].meta); };
 
 /* ================= conexión con el script de Google ================= */
@@ -1962,8 +1962,8 @@ function pintarGuia() {
 /* ================= plan ================= */
 function pintarPlan() {
   const R = resumen(), box = $("sPlan"), mes = R ? R.mes : {}, cur = R ? R.y * 100 + R.m : 0;
-  box.innerHTML = `<div class="t-card"><h2>Plan de crecimiento Hellywoof <small>nov-dic 2026 según META; 2027 · subida gradual de 10,0 a 18,6 millones al mes</small></h2>
-    <p class="t-vacio">Hitos: <b>11,2 MM</b> en enero 2027 · <b>14,4 MM</b> en junio 2027 · <b>18,6 MM</b> en diciembre 2027 (plan total con distribuidora: $1.000 MM en 2027). La meta del mes en Ventas sale de esta tabla.</p>
+  box.innerHTML = `<div class="t-card"><h2>Plan de crecimiento Hellywoof <small>nov-dic 2026 según META; 2027 · meta fija de 8 millones al mes en 2027</small></h2>
+    <p class="t-vacio">Meta 2027: <b>8 MM</b> netos al mes, fija todo el año (96 MM; plan total con distribuidora: $1.156 MM). La meta del mes en Ventas sale de esta tabla.</p>
     <div class="t-tw"><table class="t-t"><thead><tr><th>Mes</th><th>Objetivo</th><th>Real</th><th>Cumplimiento</th><th>Diferencia</th></tr></thead><tbody>
     ${PLAN.map(p => { const v = mes[p.ym] || 0, fut = p.ym > cur, act = p.ym === cur;
       return `<tr class="${act ? "hoy" : ""}${p.hito ? " hito" : ""}"><td>${MC[p.m - 1]} ${p.y}${p.hito ? " · hito " + p.hito + " MM" : ""}${act ? " · en curso" : ""}</td><td>${mm(p.meta)}</td><td>${fut ? "" : mm(v)}</td>
@@ -2519,7 +2519,7 @@ const stAbrev = n => ST_ABR.reduce((s, [r, t]) => s.replace(r, t), String(n || "
 try { if ($("sStock") && !$("sStock").hidden) pintarStock(); } catch (e) {}
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261225115412", HWF_APP = "tienda";
+const HWF_VER = "20261231143620", HWF_APP = "tienda";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -2828,7 +2828,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   const NOM = { admin: "HWF (administración)", ventas: "VENTAS (app de los vendedores)", log: "LOGÍSTICA", tienda: "TIENDA (Tienda Hellywoof)" }[T] || T;
   const ALC = {
     ventas: "App de los vendedores de HWF. Secciones: Inicio (avance del mes, buenas noticias), Pedido (crear notas de pedido, se envían al script y llegan por correo con PDF y Excel; botones para PDF, enviar e imprimir), Clientes (cartera, ficha, última compra, sugerencias de productos), Ruta (planificar visitas del día, PDF), Cobranza (documentos por cobrar), Prospectos (clientes potenciales), Panel, BI (apartado propio: venta de la distribuidora por marca, formato y producto; exportar a PDF, Excel, correo e imprimir), Documentos (catálogo, listas de precio y manuales; descargar en PDF para enviar por WhatsApp o imprimir). ESTE ASISTENTE SOLO REVISA: ventas, stock de la bodega distribuidora, prospectos y cobranza. No tiene costos, márgenes ni compras: si preguntan otra cosa, dilo.",
-    admin: "App de administración HWF (gerencia). Secciones: Inicio (avance del mes contra la meta, proyección de cierre), Ventas y ranking por vendedor, cliente y producto, Inventario con BI (unidades Ventas y Logística: ventas y compras en $ o unidades, filtros proveedor/marca/formato/producto, canal, análisis avanzado con Pareto, alertas y pronóstico, exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida por mes según pronóstico y stock de seguridad por clase ABC), Plan de ventas 2027 ($1.000 MM: distribuidora 825,3 + tienda 174,7; nov y dic 2026 con el archivo META), Pago a proveedores (plan 2027: Planet Pet a contado, Montaraz −50 % de la deuda), Catálogo y listas de precio (archivos en Drive), Cobranza, Prospectos y notas de pedido de la app.",
+    admin: "App de administración HWF (gerencia). Secciones: Inicio (avance del mes contra la meta, proyección de cierre), Ventas y ranking por vendedor, cliente y producto, Inventario con BI (unidades Ventas y Logística: ventas y compras en $ o unidades, filtros proveedor/marca/formato/producto, canal, análisis avanzado con Pareto, alertas y pronóstico, exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida por mes según pronóstico y stock de seguridad por clase ABC), Plan de ventas 2027 ($1.156 MM: distribuidora 1.060 + tienda 96; nov y dic 2026 con el archivo META), Pago a proveedores (plan 2027: Planet Pet a contado, Montaraz −50 % de la deuda), Catálogo y listas de precio (archivos en Drive), Cobranza, Prospectos y notas de pedido de la app.",
     tienda: "App de la Tienda Hellywoof (venta en local con boleta). Secciones: Inicio, Ventas, Panel, Plan (meta mensual de la tienda), Stock (bodega de la tienda), Nutrición, Ranking y Documentos. ESTE ASISTENTE SOLO REVISA: ventas de la tienda y stock de la bodega de la tienda. No tiene costos ni márgenes: si preguntan otra cosa, dilo.",
     log: "App de logística HWF. Secciones: Panel (buenas noticias, avance), BI (unidades Ventas y Logística: ventas, compras y stock por proveedor/marca/formato/producto y canal; exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida según pronóstico y stock de seguridad), Rutas de despacho (armar rutas del día, enviarlas a la app Chofer, seguimiento GPS y entregas con foto/firma; PDF), stock de todas las bodegas, pedidos pendientes y clientes para despacho."
   }[T] || "";
@@ -2858,7 +2858,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     L.push("APP: " + NOM, "ALCANCE Y FUNCIONES: " + ALC, "Usuario: " + usuario(),
       "Fecha de hoy: " + hoy.toLocaleDateString("es-CL") + ". Ventas facturadas (Defontana, neto sin IVA) al " + (B.corte || "?") + "; " + MES[cm - 1] + " " + cy + " va en curso. Stock al " + (B.stockFecha || (X && X.stockFecha) || "?") + ".",
       RC ? "Esta app NO muestra costos, márgenes ni compras en pesos: no los tienes." : "Costo = cantidad × costo unitario; margen = venta − costo.",
-      "Plan de ventas 2027: $1.000 MM de enero a diciembre (distribuidora 825,3 MM + tienda 174,7 MM), con estacionalidad. Noviembre y diciembre 2026 usan la meta del archivo META.");
+      "Plan de ventas 2027: $1.156 MM de enero a diciembre (distribuidora 1.060 MM, con estacionalidad + tienda 96 MM, fija en 8 MM al mes). Noviembre y diciembre 2026 usan la meta del archivo META.");
     const info = P.map(p => { const pm = HB.prov(cats[p[1]]); return { n: p[0], cod: String(p[2]), pv: pm[0], ma: pm[1] || pm[0] }; });
     /* venta mensual */
     const mesK = {}, z = () => ({ dv: 0, du: 0, dc: 0, tv: 0, tu: 0, tc: 0 });
@@ -2928,7 +2928,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   function ctxTienda() { const D = DATA() || {}, R = D.rows || [], P = D.productos || [], L = [], tab = (t, cab, filas) => { if (!filas.length) return; L.push("", "## " + t, cab.join(" | ")); filas.forEach(f => L.push(f.join(" | "))); };
     const cy = Number(String(D.corte || "").slice(0, 4)) || D.anio, cm = Number(String(D.corte || "").slice(5, 7)) || 12, cd = Number(String(D.corte || "").slice(8, 10)) || 0, dim = new Date(cy, cm, 0).getDate();
     L.push("APP: " + NOM, "ALCANCE Y FUNCIONES: " + ALC, "Fecha de hoy: " + new Date().toLocaleDateString("es-CL") + ". Ventas de la tienda (boletas y facturas, neto sin IVA) al " + (D.corte || "?") + "; " + MES[cm - 1] + " " + cy + " va en curso. Stock de la tienda al " + (D.stockFecha || "?") + ".",
-      "La tienda abre todos los días salvo feriados irrenunciables. Plan: la meta de la tienda parte en $10 MM en nov-26 y sube con estacionalidad (plan total ene-27 a dic-27 con distribuidora: $1.000 MM).");
+      "La tienda abre todos los días salvo feriados irrenunciables. Plan: en 2027 la meta de la tienda es fija, $8 MM netos al mes (plan total ene-27 a dic-27 con distribuidora: $1.156 MM).");
     const mk = {}; R.forEach(r => { const k = (r[6] || D.anio) * 100 + r[1], o = mk[k] = mk[k] || { v: 0, u: 0, docs: new Set() }; o.v += Number(r[4]) || 0; o.u += Number(r[3]) || 0; if (r[7] && Number(r[4]) > 0) o.docs.add(r[7]); });
     tab("Venta neta mensual de la tienda", ["Mes", "Venta $", "Unidades", "Tickets", "Ticket promedio $"], Object.keys(mk).map(Number).sort().map(k => { const o = mk[k], n = o.docs.size; return [MES[k % 100 - 1] + "-" + Math.floor(k / 100), pz(o.v), n0(o.u), n || "s/d", n ? pz(o.v / n) : "s/d"]; }));
     let PL = []; try { PL = typeof PLAN !== "undefined" ? PLAN : []; } catch (e) {} tab("Meta mensual de la tienda (plan)", ["Mes", "Meta $"], PL.map(x => [MES[x.m - 1] + "-" + x.y, pz(x.meta)]));

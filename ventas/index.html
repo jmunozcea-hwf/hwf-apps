@@ -7228,11 +7228,12 @@ const proxHabil = () => { const d = new Date(); do { d.setDate(d.getDate() + 1);
 } catch (e) {} })();
 </script>
 
-<script>/* rankdist: plan 60,4 → 73,9 → 79,9 MM en 14 meses y ranking de vendedores por objetivos */
+<script>/* rankdist: plan 66,0 → 88,0 → 112,0 MM en 14 meses y ranking de vendedores por objetivos */
 /* patch_plan14modelo: plan calculado con pronóstico (ensamble de 5 modelos) */
-const PLAN14 = [{"ym": 202611, "y": 2026, "m": 11, "meta": 63000000, "fc": 55600000, "nivel": 63.0, "hito": 0}, {"ym": 202612, "y": 2026, "m": 12, "meta": 65000000, "fc": 55600000, "nivel": 65.0, "hito": 0}, {"ym": 202701, "y": 2027, "m": 1, "meta": 60400000, "fc": 55700000, "nivel": 60.4, "hito": 60}, {"ym": 202702, "y": 2027, "m": 2, "meta": 62500000, "fc": 55700000, "nivel": 62.5, "hito": 0}, {"ym": 202703, "y": 2027, "m": 3, "meta": 65700000, "fc": 55700000, "nivel": 65.7, "hito": 0}, {"ym": 202704, "y": 2027, "m": 4, "meta": 66200000, "fc": 55700000, "nivel": 66.2, "hito": 0}, {"ym": 202705, "y": 2027, "m": 5, "meta": 60400000, "fc": 55700000, "nivel": 60.4, "hito": 0}, {"ym": 202706, "y": 2027, "m": 6, "meta": 73900000, "fc": 55700000, "nivel": 73.9, "hito": 74}, {"ym": 202707, "y": 2027, "m": 7, "meta": 70100000, "fc": 55700000, "nivel": 70.1, "hito": 0}, {"ym": 202708, "y": 2027, "m": 8, "meta": 63300000, "fc": 55700000, "nivel": 63.3, "hito": 0}, {"ym": 202709, "y": 2027, "m": 9, "meta": 80400000, "fc": 55700000, "nivel": 80.4, "hito": 0}, {"ym": 202710, "y": 2027, "m": 10, "meta": 70500000, "fc": 55800000, "nivel": 70.5, "hito": 0}, {"ym": 202711, "y": 2027, "m": 11, "meta": 72000000, "fc": 55800000, "nivel": 72.0, "hito": 0}, {"ym": 202712, "y": 2027, "m": 12, "meta": 79900000, "fc": 55800000, "nivel": 79.9, "hito": 80}];
+const PLAN14 = [{"ym": 202611, "y": 2026, "m": 11, "meta": 63000000, "fc": 55600000, "nivel": 63.0, "hito": 0}, {"ym": 202612, "y": 2026, "m": 12, "meta": 65000000, "fc": 55600000, "nivel": 65.0, "hito": 0}, {"ym": 202701, "y": 2027, "m": 1, "meta": 66000000, "fc": 55700000, "nivel": 66.0, "hito": 66}, {"ym": 202702, "y": 2027, "m": 2, "meta": 71000000, "fc": 55700000, "nivel": 71.0, "hito": 0}, {"ym": 202703, "y": 2027, "m": 3, "meta": 75000000, "fc": 55700000, "nivel": 75.0, "hito": 0}, {"ym": 202704, "y": 2027, "m": 4, "meta": 81000000, "fc": 55700000, "nivel": 81.0, "hito": 0}, {"ym": 202705, "y": 2027, "m": 5, "meta": 83000000, "fc": 55700000, "nivel": 83.0, "hito": 0}, {"ym": 202706, "y": 2027, "m": 6, "meta": 88000000, "fc": 55700000, "nivel": 88.0, "hito": 88}, {"ym": 202707, "y": 2027, "m": 7, "meta": 90000000, "fc": 55700000, "nivel": 90.0, "hito": 0}, {"ym": 202708, "y": 2027, "m": 8, "meta": 95000000, "fc": 55700000, "nivel": 95.0, "hito": 0}, {"ym": 202709, "y": 2027, "m": 9, "meta": 93000000, "fc": 55700000, "nivel": 93.0, "hito": 0}, {"ym": 202710, "y": 2027, "m": 10, "meta": 101000000, "fc": 55800000, "nivel": 101.0, "hito": 0}, {"ym": 202711, "y": 2027, "m": 11, "meta": 105000000, "fc": 55800000, "nivel": 105.0, "hito": 0}, {"ym": 202712, "y": 2027, "m": 12, "meta": 112000000, "fc": 55800000, "nivel": 112.0, "hito": 112}];
+const metaCompra = (ym, plan, base) => ym < 202701 ? plan : Math.min(plan, Math.max(59e6, Number(base) || 0));   /* patch_compra_actuales: compras sin las líneas nuevas del plan 2027 */
 const metaArch = (y, m) => { try { const B = (typeof DB !== "undefined" && DB && DB.d && DB.d.metas) ? DB.d : (typeof D !== "undefined" && D && D.metas ? D : null); if (!B || Number(B.metaMes) !== m || (B.anio && Number(B.anio) !== y)) return 0; return Object.entries(B.metas).filter(([k]) => !/tienda|hellywoof/i.test(k)).reduce((t, [, v]) => t + (Number(v) || 0), 0); } catch (e) { return 0; } };
-const metaPlan14 = (y, m) => { const ym = y * 100 + m; if (ym <= 202612) { const a = metaArch(y, m); if (a > 0) return a; }   /* plan 14 meses desactivado (22-11-2026): nov-dic 2026 = archivo META; 2027 = plan $1.000 MM */
+const metaPlan14 = (y, m) => { const ym = y * 100 + m; if (ym <= 202612) { const a = metaArch(y, m); if (a > 0) return a; }   /* plan 14 meses desactivado (22-11-2026): nov-dic 2026 = archivo META; 2027 = plan de ventas 2027 */
   const p = PLAN14.find(x => x.ym === ym); return p ? p.meta : ym < PLAN14[0].ym ? PLAN14[0].meta : PLAN14[PLAN14.length - 1].meta; };
 const RKD_W = [["venta", "Venta ponderada", 33], ["ticket", "Ticket promedio", 19], ["contado", "Venta contado", 14], ["sku", "SKU por cliente", 11], ["margen", "Margen total", 9], ["nuevos", "Clientes nuevos", 7], ["fecha", "Facturación temprana", 7]];
 const rkdPesoDia = (d, n) => n > 1 ? 1.5 - (d - 1) / (n - 1) : 1;   /* 1,5 el día 1 → 0,5 el último día del mes */
@@ -7296,10 +7297,10 @@ function plan14Html(B) {
   if (!B || !B.rows) return "";
   const tv = B.vend.indexOf("Tienda Hellywoof"), real = {}; B.rows.forEach(r => { if (r[7] === tv) return; const k = (r[8] || B.anio) * 100 + r[2]; real[k] = (real[k] || 0) + r[5]; });
   const [cy, cm] = String(B.corte || "").split("-").map(Number), cur = cy * 100 + cm, pmm = n => "$" + (n / 1e6).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MM";
-  return `<div class="card"><h2>Plan de ventas 2027 <span class="muted">venta neta mensual de la distribuidora (sin la tienda): 60,4 → 73,9 → 79,9 MM</span></h2>
+  return `<div class="card"><h2>Plan de ventas 2027 <span class="muted">venta neta mensual de la distribuidora (sin la tienda): 66,0 → 88,0 → 112,0 MM</span></h2>
     <div style="overflow-x:auto"><table class="p14t" style="width:100%;border-collapse:collapse;font-size:.85rem"><thead><tr><th style="text-align:left">Mes</th><th>Objetivo</th><th title="lo que se vendería sin cambios, según el pronóstico">Pronóstico base</th><th>Real</th><th>Cumplimiento</th><th>Diferencia</th></tr></thead><tbody>
     ${PLAN14.map(p => { const v = real[p.ym] || 0, fut = p.ym > cur; return `<tr${p.ym === cur ? ' style="background:#FFF8E6"' : ""}><td style="text-align:left${p.hito ? ";font-weight:800" : ""}">${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][p.m - 1]} ${p.y}${p.hito ? " · hito " + p.hito + " MM" : ""}${p.ym === cur ? " · en curso" : ""}</td>
-      <td style="text-align:right">${pmm(p.meta)}</td><td style="text-align:right;color:#5B6874">${p.fc ? pmm(p.fc) : ""}</td><td style="text-align:right">${fut ? "" : pmm(v)}</td><td style="text-align:right">${fut ? "" : Math.round(v / p.meta * 100) + "%"}</td><td style="text-align:right;color:${v >= p.meta ? "#1C7A4E" : "#B42318"}">${fut ? "" : (v >= p.meta ? "+" : "") + pmm(v - p.meta)}</td></tr>`; }).join("")}</tbody></table></div><p class="muted" style="font-size:.78rem;margin:8px 0 0">Cómo se calculó: la venta mensual es irregular (venta que se corre de un mes al siguiente, p. ej. may-26 $41 MM y jun-26 $69 MM), por eso se <b>suaviza</b> con promedio móvil de 3 meses sobre la venta por día hábil (ene-2025 a oct-2026, feriados de Chile). El <b>pronóstico base</b> (lo que se vendería sin cambios, ≈$55,6 MM al mes) combina Holt amortiguado, ARIMA y regresión; frente a la venta mensual real se equivoca en promedio ±12%. El <b>objetivo</b> sube con la tendencia y la estacionalidad de cada mes: 60,4 (ene-27) → 73,9 (jun-27) → 79,9 MM (dic-27). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). Total 2027 con tienda: $1.000 MM (nov y dic 2026: archivo META). La diferencia entre ambos es el crecimiento que hay que lograr.</p></div>`;
+      <td style="text-align:right">${pmm(p.meta)}</td><td style="text-align:right;color:#5B6874">${p.fc ? pmm(p.fc) : ""}</td><td style="text-align:right">${fut ? "" : pmm(v)}</td><td style="text-align:right">${fut ? "" : Math.round(v / p.meta * 100) + "%"}</td><td style="text-align:right;color:${v >= p.meta ? "#1C7A4E" : "#B42318"}">${fut ? "" : (v >= p.meta ? "+" : "") + pmm(v - p.meta)}</td></tr>`; }).join("")}</tbody></table></div><p class="muted" style="font-size:.78rem;margin:8px 0 0">Cómo se calculó: la venta mensual es irregular (venta que se corre de un mes al siguiente, p. ej. may-26 $41 MM y jun-26 $69 MM), por eso se <b>suaviza</b> con promedio móvil de 3 meses sobre la venta por día hábil (ene-2025 a oct-2026, feriados de Chile). El <b>pronóstico base</b> (lo que se vendería sin cambios, ≈$55,6 MM al mes) combina Holt amortiguado, ARIMA y regresión; frente a la venta mensual real se equivoca en promedio ±12%. El <b>objetivo</b> sigue el plan 2027 mes a mes: 66,0 (ene-27) → 88,0 (jun-27) → 112,0 MM (dic-27). Total 2027 con tienda: $1.156 MM (nov y dic 2026: archivo META). La diferencia entre ambos es el crecimiento que hay que lograr.</p></div>`;
 }
 document.head.insertAdjacentHTML("beforeend", "<style>.rkd-t th,.rkd-t td{padding:7px 8px;border-bottom:1px solid var(--line,#DAE1E7);text-align:right;white-space:nowrap}.rkd-t th{font-size:.74rem;color:var(--muted,#5B6874)}</style>");
 
@@ -7470,7 +7471,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261229194806", HWF_APP = "ventas";
+const HWF_VER = "20261231143620", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -7857,7 +7858,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     B.rows.forEach(r => { const y = an(r), m = r[2], v = Number(r[5]) || 0, f = y * 10000 + m * 100 + (r[3] || 0);
       if (y === cy && m === cm) { vMes += v; if (r[7] !== tv) vDist += v; if (conDia && r[7] !== tv) porDia[r[3]] = (porDia[r[3]] || 0) + v; }
       if (y === cy - 1 && m === cm) vAnt += conDia ? (r[3] <= cd ? v : 0) : v * cd / dim;
-      if (y * 100 + m >= 202611) vPlan += v;
+      if (y * 100 + m >= 202701) vPlan += v;
       if (y === cy && m < cm || y === cy - 1 && m < cm) { const p = B.productos[r[1]], k = p ? (HB.prov(B.cats[p[1]])[1] || "") : ""; if (k) { if (y === cy) { marca[k] = (marca[k] || 0) + v; totA += v; } else marcaAnt[k] = (marcaAnt[k] || 0) + v; } }
       if (conCli && r[7] !== tv && v > 0) { const c = r[0]; if (y === cy && m === cm) { (mesCli[c] = mesCli[c] || { v: 0, vend: r[7], f }).v += v; if (f < mesCli[c].f) mesCli[c].f = f; } else if (f < cy * 10000 + cm * 100 && (!ult[c] || f > ult[c])) ult[c] = f; if (!prim[c] || f < prim[c]) prim[c] = f; } });
     const mesN = MESL[cm - 1], meta = (() => { try { return HB.meta(cy, cm) || 0; } catch (x) { return 0; } })(), tiempo = habiles(cy, cm, cd) / Math.max(1, habiles(cy, cm));
@@ -7893,13 +7894,13 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     else if (prev && prev.quiebres != null && M.quiebres != null && M.quiebres < prev.quiebres) N.push([70, "📦", "Menos quiebres en productos clave", "Bajamos de " + prev.quiebres + " a " + M.quiebres + " productos clave sin stock desde la revisión anterior."]);
     if (M.pend != null) { if (M.atras === 0) N.push([86, "🚚", "Ningún pedido atrasado", "Los " + M.pend + " pedidos por despachar tienen menos de 3 días: los clientes reciben a tiempo."]);
       else if (prev && prev.atras != null && M.atras < prev.atras) N.push([68, "🚚", "Menos pedidos esperando", "Los pedidos con 3 días o más bajaron de " + prev.atras + " a " + M.atras + "."]); }
-    /* plan de $1.000 MM (ene-27 → dic-27) */
-    const plan = vPlan > 0 && cy * 100 + cm >= 202611 ? { v: vPlan, p: Math.min(1, vPlan / 1e9) } : null;
+    /* plan de $1.156 MM (ene-27 → dic-27) */
+    const plan = vPlan > 0 && cy * 100 + cm >= 202701 ? { v: vPlan, p: Math.min(1, vPlan / 1156e6) } : null;
     return { N: N.sort((a, b) => b[0] - a[0]).slice(0, 5), plan, mesN, corte: B.corte }; }
   function html(R) { if (!R || (!R.N.length && !R.plan)) return "";
     return `<section class="nt-card" id="ntCard" aria-label="Buenas noticias"><h3>🎉 Buenas noticias <small>datos al ${e(String(R.corte || "").split("-").reverse().join("-"))}</small></h3>
       ${R.N.map(n => `<div class="nt-i"><span class="e" aria-hidden="true">${n[1]}</span><div><b>${e(n[2])}</b><small>${e(n[3])}</small></div></div>`).join("") || '<div class="nt-i"><span class="e" aria-hidden="true">🌤️</span><div><b>Seguimos sumando</b><small>Cada pedido, cada entrega y cada cliente atendido acerca la meta. Aquí aparecerán los logros apenas se den.</small></div></div>'}
-      ${R.plan ? `<div class="nt-plan"><b>Plan de crecimiento: ${mm(R.plan.v)} de $1.000 MM</b> (${(R.plan.p * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })} %) · noviembre 2026 → diciembre 2027<div class="nt-bar"><i style="width:${Math.max(1.5, R.plan.p * 100)}%"></i></div>Lo construimos entre todos: ventas, bodega, despacho y tienda.</div>` : ""}</section>`; }
+      ${R.plan ? `<div class="nt-plan"><b>Plan de crecimiento: ${mm(R.plan.v)} de $1.156 MM</b> (${(R.plan.p * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })} %) · enero → diciembre 2027<div class="nt-bar"><i style="width:${Math.max(1.5, R.plan.p * 100)}%"></i></div>Lo construimos entre todos: ventas, bodega, despacho y tienda.</div>` : ""}</section>`; }
   function poner() { try { const cont = document.getElementById(HB.tipo === "ventas" ? "crmInicio" : "s-dash"); if (!cont) return; const v = cont.querySelector("#ntCard"); if (v) v.remove(); const h = html(calcular()); if (!h) return;
       const ancla = HB.tipo === "ventas" ? cont.querySelector("#vmCard") : cont.querySelector(".card"); if (ancla && HB.tipo === "ventas") ancla.insertAdjacentHTML("beforebegin", h); else if (ancla) ancla.insertAdjacentHTML("afterend", h); else cont.insertAdjacentHTML("afterbegin", h); } catch (x) {} }
   const fn = HB.tipo === "ventas" ? "pintarInicio" : "pintarDash";
@@ -8368,7 +8369,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
       if (r[6] > 0 && f >= o.cuF) { o.cuF = f; o.cu = r[6]; } });
     if (X.C) X.C.rows.forEach(r => { const k = X.porCod[String(r[0])]; if (k == null || Math.floor(r[1] / 100) !== E.anio || r[1] % 100 < M1() || r[1] % 100 > M2()) return; const inf = X.info[k]; if (!pasa(inf)) return; const cc = compra(r); if (!cc) return; const o = g(k); o.cq += cc[0]; o.cv += cc[1]; if (r[2] > 0) o.pm[r[1]] = (r[3] || 0) / r[2]; });
     const FC = (B.fc && B.fc.p) || null; let baseD = 0; if (FC) Object.keys(FC).forEach(k => baseD += FC[k][1] || 0);
-    let metaD3 = 0; try { for (let i = 0; i < 3; i++) { const d = new Date(cy, cm - 1 + i, 1); metaD3 += HOST.meta(d.getFullYear(), d.getMonth() + 1); } } catch (e) { metaD3 = 0; }
+    let metaD3 = 0; try { for (let i = 0; i < 3; i++) { const d = new Date(cy, cm - 1 + i, 1); metaD3 += metaCompra(d.getFullYear() * 100 + d.getMonth() + 1, HOST.meta(d.getFullYear(), d.getMonth() + 1), baseD); } } catch (e) { metaD3 = 0; }
     const fD = FC && baseD > 0 && metaD3 > 0 ? metaD3 / baseD : 3;
     const L = Object.values(prod).map(o => { const inf = X.info[o.i], sd = inv === "d" || inv === "all" ? stD(inf.cod) : null, stt = inv === "t" || inv === "all" ? stT(inf.cod) : null, st = sd == null && stt == null ? null : Math.max(0, Number(sd) || 0) + Math.max(0, Number(stt) || 0); o.n = inf.n; o.cod = inf.cod; o.grp = nivel() === "producto" ? inf.n : nivel() === "marca" ? inf.ma : inf.pv;
       o.st = st == null ? null : Math.max(0, Number(st) || 0); o.sv = (o.st || 0) * o.cu; o.dias = o.c3 > 0 ? o.sv / (o.c3 / 91) : (o.sv > 0 ? Infinity : 0);
@@ -8429,7 +8430,7 @@ rutaElegirPr = function () { return rutaSoloPr(); };
         <div class="tbl" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>${que[0].toUpperCase() + que.slice(1)}</th><th>Venta esperada</th><th class="bi-c bi-l">Costo de esa venta</th><th class="bi-c bi-l">Stock a costo</th><th class="bi-l">Cobertura</th></tr></thead><tbody>
           ${A.GL.filter(a => a.fv > 0).map(a => { const i = ind(a), co = a.v > 0 ? a.fv * a.c / a.v : 0; return `<tr><td>${esc(a.n)}</td><td>${fm(a.fv)}</td><td class="bi-c bi-l">${fm(co)}</td><td class="bi-c bi-l">${fm(a.sv)}</td><td class="bi-l ${i.cob == null ? "" : i.cob < 0.5 ? "bi-neg" : ""}">${i.cob == null ? "—" : i.cob.toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " meses"}</td></tr>`; }).join("")}
           <tr class="tot"><td>Total</td><td>${fm(T.fv)}</td><td class="bi-c bi-l">${fm(T.v > 0 ? T.fv * T.c / T.v : 0)}</td><td class="bi-c bi-l">${fm(T.sv)}</td><td class="bi-l">${IT.cob == null ? "—" : IT.cob.toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " meses"}</td></tr></tbody></table></div>
-        <p class="bi-nota">Venta esperada = pronóstico por producto (el mismo de Abastecimiento) llevado a la meta del plan de la distribuidora de los próximos 3 meses, más la venta base de la tienda. Cobertura = meses de la venta esperada que cubre el stock (${A.invTxt}; en rojo, menos de medio mes). La compra producto a producto está en Más → Abastecimiento.</p></div>` : ""}`; }
+        <p class="bi-nota">Venta esperada = pronóstico por producto (el mismo de Abastecimiento) llevado a la meta de la distribuidora de los próximos 3 meses (en 2027, sin las líneas nuevas del plan), más la venta base de la tienda. Cobertura = meses de la venta esperada que cubre el stock (${A.invTxt}; en rojo, menos de medio mes). La compra producto a producto está en Más → Abastecimiento.</p></div>` : ""}`; }
   /* ===== exportar la unidad en pantalla: Excel, PDF, correo e imprimir ===== */
   const unidadTxt = () => E.un === "v" ? "Ventas" : "Logística", perTxt = () => enDias() ? dmy(E.d1) + " a " + dmy(E.d2) + " " + E.anio : (M1() > 1 || M2() < 12 ? MES[M1() - 1] + (M2() > M1() ? "–" + MES[M2() - 1] : "") + " " : "") + E.anio, filtroTxt = () => [CAN[E.canal], E.canal === "d" && E.vend ? "vendedor " + E.vend : "", E.marca, E.fmt, E.prod ? "producto " + E.prod : "", perTxt(), E.u === "$" ? "pesos" : "unidades"].filter(Boolean).join(" · ");
   function hojas(R) { const V = E.un === "v", r0 = x => Math.round(x || 0), r1 = x => x == null ? "" : Math.round(x * 1000) / 10, H = [];
@@ -9153,7 +9154,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   const NOM = { admin: "HWF (administración)", ventas: "VENTAS (app de los vendedores)", log: "LOGÍSTICA", tienda: "TIENDA (Tienda Hellywoof)" }[T] || T;
   const ALC = {
     ventas: "App de los vendedores de HWF. Secciones: Inicio (avance del mes, buenas noticias), Pedido (crear notas de pedido, se envían al script y llegan por correo con PDF y Excel; botones para PDF, enviar e imprimir), Clientes (cartera, ficha, última compra, sugerencias de productos), Ruta (planificar visitas del día, PDF), Cobranza (documentos por cobrar), Prospectos (clientes potenciales), Panel, BI (apartado propio: venta de la distribuidora por marca, formato y producto; exportar a PDF, Excel, correo e imprimir), Documentos (catálogo, listas de precio y manuales; descargar en PDF para enviar por WhatsApp o imprimir). ESTE ASISTENTE SOLO REVISA: ventas, stock de la bodega distribuidora, prospectos y cobranza. No tiene costos, márgenes ni compras: si preguntan otra cosa, dilo.",
-    admin: "App de administración HWF (gerencia). Secciones: Inicio (avance del mes contra la meta, proyección de cierre), Ventas y ranking por vendedor, cliente y producto, Inventario con BI (unidades Ventas y Logística: ventas y compras en $ o unidades, filtros proveedor/marca/formato/producto, canal, análisis avanzado con Pareto, alertas y pronóstico, exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida por mes según pronóstico y stock de seguridad por clase ABC), Plan de ventas 2027 ($1.000 MM: distribuidora 825,3 + tienda 174,7; nov y dic 2026 con el archivo META), Pago a proveedores (plan 2027: Planet Pet a contado, Montaraz −50 % de la deuda), Catálogo y listas de precio (archivos en Drive), Cobranza, Prospectos y notas de pedido de la app.",
+    admin: "App de administración HWF (gerencia). Secciones: Inicio (avance del mes contra la meta, proyección de cierre), Ventas y ranking por vendedor, cliente y producto, Inventario con BI (unidades Ventas y Logística: ventas y compras en $ o unidades, filtros proveedor/marca/formato/producto, canal, análisis avanzado con Pareto, alertas y pronóstico, exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida por mes según pronóstico y stock de seguridad por clase ABC), Plan de ventas 2027 ($1.156 MM: distribuidora 1.060 + tienda 96; nov y dic 2026 con el archivo META), Pago a proveedores (plan 2027: Planet Pet a contado, Montaraz −50 % de la deuda), Catálogo y listas de precio (archivos en Drive), Cobranza, Prospectos y notas de pedido de la app.",
     tienda: "App de la Tienda Hellywoof (venta en local con boleta). Secciones: Inicio, Ventas, Panel, Plan (meta mensual de la tienda), Stock (bodega de la tienda), Nutrición, Ranking y Documentos. ESTE ASISTENTE SOLO REVISA: ventas de la tienda y stock de la bodega de la tienda. No tiene costos ni márgenes: si preguntan otra cosa, dilo.",
     log: "App de logística HWF. Secciones: Panel (buenas noticias, avance), BI (unidades Ventas y Logística: ventas, compras y stock por proveedor/marca/formato/producto y canal; exportar PDF/Excel/correo/imprimir), Abastecimiento (compra sugerida según pronóstico y stock de seguridad), Rutas de despacho (armar rutas del día, enviarlas a la app Chofer, seguimiento GPS y entregas con foto/firma; PDF), stock de todas las bodegas, pedidos pendientes y clientes para despacho."
   }[T] || "";
@@ -9183,7 +9184,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     L.push("APP: " + NOM, "ALCANCE Y FUNCIONES: " + ALC, "Usuario: " + usuario(),
       "Fecha de hoy: " + hoy.toLocaleDateString("es-CL") + ". Ventas facturadas (Defontana, neto sin IVA) al " + (B.corte || "?") + "; " + MES[cm - 1] + " " + cy + " va en curso. Stock al " + (B.stockFecha || (X && X.stockFecha) || "?") + ".",
       RC ? "Esta app NO muestra costos, márgenes ni compras en pesos: no los tienes." : "Costo = cantidad × costo unitario; margen = venta − costo.",
-      "Plan de ventas 2027: $1.000 MM de enero a diciembre (distribuidora 825,3 MM + tienda 174,7 MM), con estacionalidad. Noviembre y diciembre 2026 usan la meta del archivo META.");
+      "Plan de ventas 2027: $1.156 MM de enero a diciembre (distribuidora 1.060 MM, con estacionalidad + tienda 96 MM, fija en 8 MM al mes). Noviembre y diciembre 2026 usan la meta del archivo META.");
     const info = P.map(p => { const pm = HB.prov(cats[p[1]]); return { n: p[0], cod: String(p[2]), pv: pm[0], ma: pm[1] || pm[0] }; });
     /* venta mensual */
     const mesK = {}, z = () => ({ dv: 0, du: 0, dc: 0, tv: 0, tu: 0, tc: 0 });
@@ -9253,7 +9254,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
   function ctxTienda() { const D = DATA() || {}, R = D.rows || [], P = D.productos || [], L = [], tab = (t, cab, filas) => { if (!filas.length) return; L.push("", "## " + t, cab.join(" | ")); filas.forEach(f => L.push(f.join(" | "))); };
     const cy = Number(String(D.corte || "").slice(0, 4)) || D.anio, cm = Number(String(D.corte || "").slice(5, 7)) || 12, cd = Number(String(D.corte || "").slice(8, 10)) || 0, dim = new Date(cy, cm, 0).getDate();
     L.push("APP: " + NOM, "ALCANCE Y FUNCIONES: " + ALC, "Fecha de hoy: " + new Date().toLocaleDateString("es-CL") + ". Ventas de la tienda (boletas y facturas, neto sin IVA) al " + (D.corte || "?") + "; " + MES[cm - 1] + " " + cy + " va en curso. Stock de la tienda al " + (D.stockFecha || "?") + ".",
-      "La tienda abre todos los días salvo feriados irrenunciables. Plan: la meta de la tienda parte en $10 MM en nov-26 y sube con estacionalidad (plan total ene-27 a dic-27 con distribuidora: $1.000 MM).");
+      "La tienda abre todos los días salvo feriados irrenunciables. Plan: en 2027 la meta de la tienda es fija, $8 MM netos al mes (plan total ene-27 a dic-27 con distribuidora: $1.156 MM).");
     const mk = {}; R.forEach(r => { const k = (r[6] || D.anio) * 100 + r[1], o = mk[k] = mk[k] || { v: 0, u: 0, docs: new Set() }; o.v += Number(r[4]) || 0; o.u += Number(r[3]) || 0; if (r[7] && Number(r[4]) > 0) o.docs.add(r[7]); });
     tab("Venta neta mensual de la tienda", ["Mes", "Venta $", "Unidades", "Tickets", "Ticket promedio $"], Object.keys(mk).map(Number).sort().map(k => { const o = mk[k], n = o.docs.size; return [MES[k % 100 - 1] + "-" + Math.floor(k / 100), pz(o.v), n0(o.u), n || "s/d", n ? pz(o.v / n) : "s/d"]; }));
     let PL = []; try { PL = typeof PLAN !== "undefined" ? PLAN : []; } catch (e) {} tab("Meta mensual de la tienda (plan)", ["Mes", "Meta $"], PL.map(x => [MES[x.m - 1] + "-" + x.y, pz(x.meta)]));
@@ -11233,7 +11234,7 @@ html,body{max-width:100%;overflow-x:clip}
 .vm-res b{display:block;font-size:.95rem;color:var(--ink,#0F1E29);font-variant-numeric:tabular-nums}
 </style>
 <script>/* patch_grafventas: venta neta mensual 2025, 2026 y plan (distribuidora) */
-const VM_PLAN = [[202701, 71600000], [202702, 73500000], [202703, 78500000], [202704, 79700000], [202705, 74800000], [202706, 88300000], [202707, 85200000], [202708, 79000000], [202709, 95200000], [202710, 88100000], [202711, 87600000], [202712, 98500000]];
+const VM_PLAN = [[202701, 74000000], [202702, 79000000], [202703, 83000000], [202704, 89000000], [202705, 91000000], [202706, 96000000], [202707, 98000000], [202708, 103000000], [202709, 101000000], [202710, 109000000], [202711, 113000000], [202712, 120000000]];
 function vmDeBase(B) { try {
   if (!B || !B.rows || !B.rows.length) return null;
   const a = {}; B.rows.forEach(r => { const y = r[8] || B.anio; (a[y] = a[y] || new Array(12).fill(0))[r[2] - 1] += Number(r[5]) || 0; });   /* TOTAL: distribuidora + tienda */
@@ -11266,7 +11267,7 @@ function vmHtml(VM, id) {
     <div class="vm-ley"><span><i style="background:#9AA8B4"></i>2025</span><span><i style="background:#0B3146"></i>2026${parc ? " (○ " + VM_MES[CM - 1] + " parcial al " + String(CD).padStart(2, "0") + "-" + String(CM).padStart(2, "0") + ")" : ""}</span><span><i style="background:#E07B24"></i>Meta 2026</span><span><i style="background:#F5C25B"></i>Plan 2027</span></div>
     <svg class="vm-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta neta mensual 2025 y 2026 y meta, mismo eje">${g}</svg>
     <div class="vm-det">Toca el gráfico para ver cada mes.</div>
-    <div class="vm-res"><div>2026 ene–${VM_MES[Math.max(0, mesesCerr - 1)]}<b>${vmMM(t26)}</b></div><div>vs mismo período 2025${t25 ? `<b style="color:${vs >= 0 ? "#1C7A4E" : "#B42318"}">${(vs >= 0 ? "+" : "−") + Math.abs(vs * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })}%</b>` : "<b>—</b>"}</div><div>Plan 2027 (ene → dic)<b>${plan14 ? vmMM(plan14) : "—"}</b>distribuidora 825,3 + tienda 174,7 MM</div></div></div>`;
+    <div class="vm-res"><div>2026 ene–${VM_MES[Math.max(0, mesesCerr - 1)]}<b>${vmMM(t26)}</b></div><div>vs mismo período 2025${t25 ? `<b style="color:${vs >= 0 ? "#1C7A4E" : "#B42318"}">${(vs >= 0 ? "+" : "−") + Math.abs(vs * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })}%</b>` : "<b>—</b>"}</div><div>Plan 2027 (ene → dic)<b>${plan14 ? vmMM(plan14) : "—"}</b>distribuidora 1.060 + tienda 96 MM</div></div></div>`;
 }
 /* metas por mes (ym → $): plan total (distribuidora + tienda) y, si el script las manda, metas guardadas de meses anteriores */
 const VM_META26 = [[202611, 73000000], [202612, 75000000]];   /* metas nov y dic 2026 del archivo META (total con tienda; 24-11-2026) */
@@ -13783,39 +13784,31 @@ body.m-pgraf #crmMeta{display:none!important}
 #crmPgraf h2{margin:0;font-size:1.15rem}
 #crmPgraf p{margin:0;line-height:1.45}
 #crmPgraf .pg-mal{color:#B42318;font-weight:600}
-#crmPgraf .pg-mut{color:var(--muted,#5B6874);font-size:.82rem}
-#crmPgraf .pg-f{display:grid;gap:8px}
-#crmPgraf input{font:inherit;border:1px solid var(--line,#C9D3DB);border-radius:10px;padding:11px 12px;min-height:44px;width:100%;box-sizing:border-box;background:var(--surface,#fff);color:inherit}
 #crmPgraf .pg-b{border:0;background:#0B3146;color:#fff;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;min-height:46px}
-#crmPgraf .pg-l{border:0;background:none;color:var(--muted,#5B6874);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;justify-self:start;padding:6px 0}
 </style>
-<script id="pgrafVentas">/* patch_dashboard_ventas: «Panel gráfico» de Ventas (etapa 2, 15-12-2026): el panel de Gerencia en modo «ventas», con la acción datosVendedor */
+<script id="pgrafVentas">/* patch_dashboard_ventas: «Panel gráfico» de Ventas (31-12-2026): el panel de Gerencia en modo «ventas» (sin proveedores ni tienda, sin código), con la acción datosPanelVentas */
 (function () {
   if (typeof setModo !== "function" || typeof NAV_ORDEN === "undefined" || typeof syLlamar !== "function" || !document.getElementById("mInicio") || document.getElementById("mPgraf")) return;
-  const KD = "hwf-vdt-datos:", KC = "hwf-vdt-cod:", $ = id => document.getElementById(id);
+  const KD = "hwf-pnv-datos", $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const lsG = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsS = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, lsD = k => { try { localStorage.removeItem(k); } catch (e) {} };
-  const yo = () => { try { return (SES && SES.vendedor && SES.vendedor.nombre) || ""; } catch (e) { return ""; } };
-  const nk = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-  const kUsr = () => nk(yo()) || "sin-sesion";
-  const getCod = () => (lsG(KC + kUsr()) || "").trim();
-  let DAT = null, INF = null, MSG = "", MAL = false, PIDE = false, CARGANDO = false, AVISO = "", ULT = 0, PREV = "inicio", PROM = null;
-  /* ---- datos del vendedor: copia guardada SIN costos ---- */
-  const limpia = d => { try { ((d.base && d.base.rows) || []).forEach(r => { if (r && r.length > 6) r[6] = null; }); } catch (e) {} return d; };   /* el teléfono no guarda costo ni margen aunque el servidor lo mandara */
-  const guarda = d => { try { if (!lsS(KD + kUsr(), JSON.stringify(d))) lsD(KD + kUsr()); } catch (e) { lsD(KD + kUsr()); } };
-  const lee = () => { try { const d = JSON.parse(lsG(KD + kUsr()) || "null"); return d && d.base && Array.isArray(d.base.rows) ? limpia(d) : null; } catch (e) { return null; } };
+  /* las copias del panel anterior (solo lo del vendedor, con código) ya no sirven: se borran para dejar espacio. Los códigos guardados NO se tocan (los usa «Venta por grupo») */
+  try { Object.keys(localStorage).filter(k => k.indexOf("hwf-vdt-datos:") === 0).forEach(lsD); } catch (e) {}
+  let DAT = null, INF = null, MSG = "", MAL = false, CARGANDO = false, AVISO = "", ULT = 0, PREV = "inicio", PROM = null;
+  /* ---- datos del panel: copia guardada (la misma para todos los vendedores) ---- */
+  const guarda = d => { try { if (!lsS(KD, JSON.stringify(d))) lsD(KD); } catch (e) { lsD(KD); } };
+  const lee = () => { try { const d = JSON.parse(lsG(KD) || "null"); return d && d.base && Array.isArray(d.base.rows) ? d : null; } catch (e) { return null; } };
   const ponDat = d => { DAT = d; INF = null; };
   const fechaTxt = t => { try { const d = new Date(t), p = n => String(n).padStart(2, "0"); return p(d.getDate()) + "-" + p(d.getMonth() + 1) + "-" + d.getFullYear() + " " + p(d.getHours()) + ":" + p(d.getMinutes()); } catch (e) { return ""; } };
   /* ---- lo que lee el panel (dashboard.js, modo ventas) ---- */
   window.hwfDashVentas = {
     base: () => DAT ? DAT.base : null,
     info: () => { if (!DAT) return []; if (!INF) { try { INF = window.hwfBi && hwfBi.info ? hwfBi.info(DAT.base) : []; } catch (e) { INF = []; } } return INF; },
-    vendedor: () => (DAT && (DAT.vendedor || (DAT.base.vend || [])[0])) || "",
     cobranza: () => (DAT && DAT.cobranza) || { docs: [], hasta: "" },
     metas: (y, m) => { const B = DAT && DAT.base; if (!B) return null; if (Number(B.metaMes) === m && (!B.anio || B.anio === y) && B.metas) return B.metas; const k = y + "-" + String(m).padStart(2, "0"); return B.metasMes && B.metasMes[k] ? B.metasMes[k] : null; },
     aviso: () => AVISO
   };
-  /* ---- pantalla de entrada (código personal, estados y mensajes) ---- */
+  /* ---- pantalla de entrada (estados y mensajes) ---- */
   const tab = document.createElement("button"); tab.type = "button"; tab.setAttribute("role", "tab"); tab.id = "mPgraf"; tab.setAttribute("aria-selected", "false"); tab.title = "Panel gráfico"; tab.textContent = "Panel gráfico";
   $("mInicio").after(tab);
   const box = document.createElement("div"); box.id = "crmPgraf"; box.hidden = true; $("crmInicio").after(box);
@@ -13823,17 +13816,13 @@ body.m-pgraf #crmMeta{display:none!important}
   try { tab.dataset.modo = "pgraf"; tab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + NAV_ICO.pgraf + "</svg><span>Panel gráfico</span>"; } catch (e) {}
   const OCULTA = ["crmFicha", "crmLista", "crmAgenda", "crmRuta", "crmInicio", "crmCobranza", "crmEmbudo", "crmNut", "crmDash", "crmAvance", "crmMeta", "crmTec", "crmBi", "crmB2b", "crmMail", "crmInv", "crmCat", "crmEerr", "crmAct", "crmMet", "crmIg", "crmPeds", "crmTraza", "crmNotas", "crmRoi"];
   const pintar = () => {
-    const hay = !!DAT && !MAL, cod = !!getCod();
     box.innerHTML = '<div class="pg-card"><h2>Panel gráfico</h2>' +
-      (CARGANDO ? '<p>Cargando tu panel…</p>' : "") +
+      (CARGANDO ? '<p>Cargando el panel…</p>' : "") +
       (!CARGANDO && MSG ? '<p class="' + (MAL ? "pg-mal" : "") + '" id="pgMsg">' + esc(MSG) + "</p>" : "") +
-      (!CARGANDO && PIDE ? '<div class="pg-f"><label for="pgCod" class="pg-mut">Código personal</label><input id="pgCod" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe tu código personal"><button type="button" class="pg-b" id="pgGuardar">Guardar y abrir</button></div>' : "") +
-      (!CARGANDO && hay && !PIDE ? '<button type="button" class="pg-b" id="pgAbrir">Abrir el panel</button>' : "") +
-      (!CARGANDO && cod && !PIDE ? '<button type="button" class="pg-l" id="pgCambiar">Cambiar mi código personal</button>' : "") + "</div>";
-    const g = $("pgGuardar"); if (g) g.onclick = () => { const v = ($("pgCod").value || "").trim(); if (v.length < 8) { MSG = "Escribe el código completo. Pide tu código personal a Gerencia."; MAL = true; return pintar(); } lsS(KC + kUsr(), v); MAL = false; MSG = ""; PIDE = false; iniciar(true); };
+      (!CARGANDO && DAT ? '<button type="button" class="pg-b" id="pgAbrir">Abrir el panel</button>' : "") +
+      (!CARGANDO && !DAT ? '<button type="button" class="pg-b" id="pgRe">Volver a intentar</button>' : "") + "</div>";
     const a = $("pgAbrir"); if (a) a.onclick = () => abrirPanel();
-    const c = $("pgCambiar"); if (c) c.onclick = () => { lsD(KC + kUsr()); lsD(KD + kUsr()); ponDat(null); AVISO = ""; PIDE = true; MAL = false; MSG = "Escribe tu nuevo código personal. Pide tu código personal a Gerencia."; pintar(); };
-    if ($("pgCod")) { $("pgCod").onkeydown = e => { if (e.key === "Enter") $("pgGuardar").click(); }; }
+    const r = $("pgRe"); if (r) r.onclick = () => iniciar(true);
   };
   const cargarJs = () => window.hwfDash ? Promise.resolve() : PROM || (PROM = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "dashboard.js"; s.onload = () => window.hwfDash ? ok() : no(); s.onerror = () => { PROM = null; s.remove(); no(); }; document.head.appendChild(s); }));
   function abrirPanel() {
@@ -13841,28 +13830,27 @@ body.m-pgraf #crmMeta{display:none!important}
     cargarJs().then(() => {
       if (box.hidden || !window.hwfDash || window.hwfDash.abierto()) return;
       const r = window.hwfDash.abrir(() => { try { setModo(PREV && PREV !== "pgraf" ? PREV : "inicio"); } catch (e) {} });
-      if (r !== true) { MSG = "Aún no hay ventas cargadas para tu panel."; MAL = false; pintar(); }
+      if (r !== true) { MSG = "Aún no hay ventas cargadas para el panel."; MAL = false; pintar(); }
     }, () => { MSG = "No se pudo abrir el panel gráfico (sin conexión y sin copia guardada)."; MAL = true; pintar(); });
   }
   async function iniciar(forzar) {
     if (CARGANDO) return;
-    const cfg = typeof syCfg === "function" ? syCfg() : null, cod = getCod();
-    if (!cod) { ponDat(null); AVISO = ""; PIDE = true; MAL = false; MSG = "Escribe tu código personal para ver tu panel. Pide tu código personal a Gerencia."; return pintar(); }
-    PIDE = false;
+    const cfg = typeof syCfg === "function" ? syCfg() : null;
     if (DAT && !forzar && Date.now() - ULT < 300000) { MSG = ""; MAL = false; pintar(); return abrirPanel(); }
-    if (!cfg || !cfg.url) { const c = lee(); if (c) { ponDat(c); AVISO = " · copia guardada del " + fechaTxt(c.t) + " (sin conexión)"; MSG = ""; MAL = false; pintar(); return abrirPanel(); } MSG = "Esta app no está conectada al script de Google."; MAL = true; return pintar(); }
+    const copia = (c, txt) => { ponDat(c); AVISO = " · copia guardada del " + fechaTxt(c.t) + txt; MSG = ""; MAL = false; pintar(); return abrirPanel(); };
+    if (!cfg || !cfg.url) { const c = lee(); if (c) return copia(c, " (sin conexión)"); MSG = "Esta app no está conectada al script de Google."; MAL = true; return pintar(); }
     CARGANDO = true; MSG = ""; MAL = false; pintar();
-    let r = null; try { r = await syLlamar(cfg, { accion: "datosVendedor", app: "ventas", codigo: cod }); } catch (e) { r = { ok: false, red: true }; }
+    let r = null; try { r = await syLlamar(cfg, { accion: "datosPanelVentas", app: "ventas" }); } catch (e) { r = { ok: false, red: true }; }
     CARGANDO = false;
     if (r && r.ok && r.base && Array.isArray(r.base.rows)) {
-      const d = limpia({ t: Date.now(), v: r.version || "", vendedor: r.vendedor || "", base: r.base, cobranza: r.cobranza && Array.isArray(r.cobranza.docs) ? { hasta: r.cobranza.hasta || "", emision: r.cobranza.emision || "", docs: r.cobranza.docs } : { docs: [], hasta: "" } });
+      const C = r.cobranza, d = { t: Date.now(), v: r.version || "", base: r.base, cobranza: C && Array.isArray(C.docs) ? { hasta: C.hasta || "", emision: C.emision || "", docs: C.docs } : { docs: [], hasta: "" } };
       ponDat(d); guarda(d); ULT = Date.now(); AVISO = ""; MSG = ""; MAL = false; pintar(); return abrirPanel();
     }
-    if (r && r.permiso === false) { ponDat(null); lsD(KD + kUsr()); AVISO = ""; PIDE = true; MAL = true; MSG = "Tu código personal no es válido o ya no sirve. Pide tu código personal a Gerencia."; return pintar(); }
+    if (r && r.permiso === false) { ponDat(null); lsD(KD); AVISO = ""; MAL = true; MSG = "Esta app no tiene permiso para ver el panel. Avisa a Gerencia."; return pintar(); }
     if (r && r.clave === false) { MAL = true; MSG = "La clave de la app no coincide con la del script de HWF. Vuelve a conectar la app."; return pintar(); }
-    const c = DAT || lee();
-    if (c) { ponDat(c); AVISO = " · copia guardada del " + fechaTxt(c.t) + (r && r.red ? " (sin conexión)" : " (no se pudo actualizar)"); MSG = ""; MAL = false; pintar(); return abrirPanel(); }
-    MAL = true; MSG = r && r.red ? "Sin conexión y sin copia guardada de tu panel. Conéctate a internet y vuelve a intentar." : ((r && r.error) || "No se pudo cargar tu panel. Intenta en unos minutos.");
+    const vieja = !!(r && /desconocida/i.test(r.error || "")), c = DAT || lee();
+    if (c) return copia(c, r && r.red ? " (sin conexión)" : " (no se pudo actualizar)");
+    MAL = true; MSG = r && r.red ? "Sin conexión y sin copia guardada del panel. Conéctate a internet y vuelve a intentar." : vieja ? "El panel necesita la versión nueva del sistema de HWF, que todavía no está activa. Vuelve a intentar en un rato." : ((r && r.error) || "No se pudo cargar el panel. Intenta en unos minutos.");
     pintar();
   }
   const _sm = setModo;
@@ -13956,7 +13944,7 @@ body.ini-u #vgCard{order:3}body.ini-u.it-dia #vgCard{display:none!important}
     c.innerHTML = '<div class="vg-h"><h3>' + (L.length > 1 ? "Venta por grupo" : "Venta de " + e(g.nombre)) + "</h3><small>" + (V.dia ? "venta neta de " + nm(V.mes) + ", al " + V.dia : "aún sin ventas informadas de " + nm(V.mes)) + "</small></div>" +
       (L.length > 1 ? '<select id="vgSel" aria-label="Grupo de productos">' + L.map(x => '<option value="' + e(x.id) + '"' + (x === g ? " selected" : "") + ">" + e(x.nombre) + "</option>").join("") + "</select>" : "") +
       '<div class="vg-g">' + (P ? fila(P.d, g.id, "Tu venta" + (P.d.dia !== V.dia ? " (al " + P.d.dia + ")" : ""), true) : "") + fila(V, g.id, "La empresa (distribuidora)", false) + "</div>" +
-      (adm() ? "" : !cod() ? '<button type="button" class="vg-l" id="vgCod">Para ver también tu venta, ingresa tu código personal en Panel gráfico</button>' : aviso ? "<small>" + e(aviso) + "</small>" : "");
+      (adm() || !cod() || !aviso ? "" : "<small>" + e(aviso) + "</small>");
     if ($("vgSel")) $("vgSel").onchange = ev => { ls(KS, ev.target.value); pintar(); const n = $("vgSel"); if (n) n.focus(); };
     if ($("vgCod")) $("vgCod").onclick = () => { try { setModo("pgraf"); } catch (x) {} };
   }
@@ -13968,7 +13956,7 @@ body.ini-u #vgCard{order:3}body.ini-u.it-dia #vgCard{display:none!important}
     ocup = true; ult = Date.now(); let r = null; try { r = await syLlamar(cfg, { accion: "datosVendedor", app: "ventas", codigo: k, solo: "grupos" }); } catch (x) {} ocup = false;
     if (usr() !== u || cod() !== k) { ult = 0; return traer(); }   /* cambió el usuario o el código mientras llegaba */
     if (r && r.ok && vale(r.GRUPOS_VTA)) { ls(KM + u, JSON.stringify({ v: (r.datos && r.datos.version) || ver, c: k, d: r.GRUPOS_VTA })); aviso = ""; if (((r.datos && r.datos.version) || ver) >= ver) ult = 0; }
-    else if (r && r.permiso === false) { ld(KM + u); aviso = "Tu código personal no es válido: revísalo en Panel gráfico."; }
+    else if (r && r.permiso === false) { ld(KM + u); aviso = "Tu código personal ya no es válido: no se puede mostrar tu venta."; }
     else aviso = P ? "Tu venta es la última copia guardada (no se pudo actualizar)." : "No se pudo cargar tu venta. Vuelve a abrir Avance en unos minutos.";
     pintar(); }
   const todo = () => { try { pintar(); traer(); } catch (x) { console.error(x); } };
