@@ -5765,7 +5765,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261231143620", HWF_APP = "admin";
+const HWF_VER = "20261231164218", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -18789,6 +18789,42 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
       clearInterval(iv); tab.click(); seg.click();
     }, 100);
   } catch (e) {}
+})();
+</script>
+<style>/* patch_metas_aviso */
+#mtAviso{margin:0 0 12px;padding:10px 12px;border:1px solid #E3B341;border-left-width:4px;border-radius:10px;background:#FFF8E6;color:#4A3500;font-size:.86rem;line-height:1.4;overflow-wrap:anywhere}
+#mtAviso b{display:block;margin-bottom:2px}#mtAviso ul{margin:4px 0;padding-left:18px}
+</style>
+<script>/* patch_metas_aviso: metas del archivo META sin leer */
+(function () {
+  var MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function av() { try { var a = (window.hwfBi.base() || {}).metasAviso; return a && Array.isArray(a.filas) && a.filas.length ? a : null; } catch (e) { return null; } }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function mes(m) { return (MES[+String(m).slice(5, 7) - 1] || m) + " " + String(m).slice(0, 4); }
+  function html(a) { var g = {}, L = [];
+    a.filas.forEach(function (x) { var k = x.v + "|" + x.t; if (!g[k]) L.push(g[k] = { v: x.v, t: x.t, m: [] }); g[k].m.push(mes(x.m)); });
+    var n = +a.total || a.filas.length;
+    return "<b>" + (n === 1 ? "1 meta no se pudo leer" : n + " metas no se pudieron leer") + " y " + (n === 1 ? "quedó" : "quedaron") + " en $0 o con un monto errado</b>Archivo «" + esc(a.archivo) + "»:<ul>" +
+      L.map(function (x) { return "<li>" + esc(x.v) + " · " + esc(x.m.join(", ")) + ": " + (x.t === "texto" ? "está escrita como texto" : "celda vacía o fórmula sin valor") + "</li>"; }).join("") +
+      "</ul>" + (n > a.filas.length ? "y " + (n - a.filas.length) + " más. " : "") + "Escribe el monto como número (sin puntos ni letras) en el archivo de Drive; se corrige solo en la próxima actualización."; }
+  function enDatos() { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } }
+  function pintar() { var e = document.getElementById("mtAviso"), d = document.getElementById("defAct"), a = enDatos() ? av() : null;
+    if (!a || !d || !d.parentNode) { if (e) e.remove(); return; }
+    if (!e) { e = document.createElement("div"); e.id = "mtAviso"; e.setAttribute("role", "status"); }
+    if (e.nextSibling !== d) d.before(e);
+    var h = html(a); if (e._h !== h) { e._h = h; e.innerHTML = h; } }
+  function enlazar() {
+    if (!window.urExtra || !window.urExtra.__mta) { var pe = window.urExtra;
+      var fe = function () { var L = []; try { L = typeof pe === "function" ? pe() || [] : []; } catch (e) {}
+        var a = av(), n = a ? +a.total || a.filas.length : 0;
+        if (n > 0 && !L.some(function (x) { return x && x[0] === "x:metas"; })) L = L.concat([["x:metas", n, n === 1 ? "Meta por corregir" : "Metas por corregir", "archivo META de Drive"]]);
+        return L; };
+      fe.__mta = 1; window.urExtra = fe; }
+    if (!window.urIr || !window.urIr.__mta) { var pi = window.urIr;
+      var fi = function (k) { if (k === "x:metas") { try { if (TAB !== "mas") navIrTab("mas"); navIrMas("datos"); } catch (e) {} setTimeout(pintar, 60); return; } if (typeof pi === "function") return pi.apply(this, arguments); };
+      fi.__mta = 1; window.urIr = fi; } }
+  function paso() { if (!av() && !document.getElementById("mtAviso")) return; enlazar(); pintar(); }
+  paso(); setInterval(paso, 700);
 })();
 </script>
 </body>

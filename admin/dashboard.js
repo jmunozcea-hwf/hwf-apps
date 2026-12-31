@@ -242,6 +242,8 @@ const CSS = `
 .hd-ctl .hd-lms .hd-mfb{width:11.5rem}.hd-ctl .hd-lvd .hd-mfb{width:13rem}
 .hd-mfp{position:fixed;z-index:60;overflow-y:auto;overscroll-behavior:contain;max-width:calc(100% - 16px);background:var(--bg2);color:var(--tx);border:1px solid var(--bd2);border-radius:.65rem;box-shadow:var(--sh);padding:.25rem;font-size:.8rem;scrollbar-width:thin;scrollbar-color:var(--bd2) transparent}
 .hd-mfo{display:flex;align-items:center;gap:.55rem;padding:.32rem .55rem;border-radius:.4rem;cursor:pointer;font-weight:600;white-space:nowrap}.hd-mfo:hover{background:rgba(128,198,201,.14)}.hd-mfo:focus-within{background:rgba(128,198,201,.2);box-shadow:inset 0 0 0 1px var(--bd2)}
+.hd-mfr{display:flex;align-items:center;gap:.25rem}.hd-mfr .hd-mfo{flex:1 1 auto}
+.hd-mfs{flex:none;border:1px solid var(--bd2);background:transparent;color:var(--mut);font:inherit;font-size:.72rem;font-weight:700;border-radius:.4rem;padding:.16rem .5rem;margin-right:.2rem;cursor:pointer}.hd-mfs:hover,.hd-mfs:focus-visible{background:var(--t);color:#04202e;border-color:var(--t);outline:none}
 .hd-mfo input{margin:0;width:1.05rem;height:1.05rem;accent-color:var(--t);flex:none;cursor:pointer}.hd-mfo input[aria-disabled=true]{opacity:.6;cursor:default}
 .hd-ctl select,.hd-btn{background:var(--pn-s);color:var(--tx);border:1px solid var(--bd);border-radius:.55rem;padding:.3rem .55rem;font-weight:650;font-size:.8rem;font-family:inherit;cursor:pointer;backdrop-filter:blur(8px);transition:border-color .2s,background .2s}
 .hd-ctl select:hover,.hd-btn:hover:not(:disabled){border-color:var(--bd2)}
@@ -399,6 +401,7 @@ const CSS_M = `
 #hwfd .hd-ctl .hd-lms .hd-mfb,#hwfd .hd-ctl .hd-lvd .hd-mfb{width:100%}
 #hwfd .hd-mfp{font-size:.9rem}
 #hwfd .hd-mfo{min-height:40px}
+#hwfd .hd-mfs{min-height:36px;min-width:52px;font-size:.8rem}
 #hwfd .hd-lvl .hd-btn{width:auto;padding:0 12px}
 #hwfd .hd-kpis{grid-template-columns:1fr 1fr;gap:8px}
 #hwfd .hd-k{padding:10px 12px 10px 14px}
@@ -491,6 +494,10 @@ const CSS_V = `
 #hwfd .hd-kv{font-size:1.32rem}
 #hwfd .hd-kg{width:2.5rem;height:2.3rem}
 #hwfd .hd-k{padding-left:.7rem;padding-right:.5rem}
+}
+/* 31-12-2026: títulos de los indicadores completos en computador (se cortaban con «…»): hasta 2 líneas y todas las cifras a la misma altura */
+@media (min-width:1200px){
+#hwfd .hd-kpis .hd-kl{white-space:normal;overflow:visible;line-height:1.2;min-height:2.4em;letter-spacing:.06em;text-wrap:balance}
 }
 `;
 /* ===== tarjetas con desplazamiento interno y vista ampliada (19-12-2026, pedido de gerencia) ===== */
@@ -1220,16 +1227,21 @@ function marcaMF(x) {
   else { ST.vs = v < 0 ? [] : x.checked ? [...new Set(ST.vs.concat(v))].sort((a, b) => a - b) : ST.vs.filter(i => i !== v); }
   render(true); ubicaMF();
 }
+/* «solo»: deja esa única opción y cierra la lista (cambiar de mes o vendedor con un toque) */
+function soloMF(v) { if (!MF) return; if (MF.tipo === "mes") { ST.yms = [v]; ST.c = null; } else ST.vs = [v]; cierraMF(true); render(true); }
 function abreMF(tipo, btn) {
   const R = root(); if (!R) return;
   cierraMF();
   const p = document.createElement("div"); p.id = "hd-mfp"; p.className = "hd-mfp"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", tipo === "mes" ? "Elegir meses" : "Elegir vendedores"); p.dataset.f = tipo;
-  const op = (v, t) => `<label class="hd-mfo"><input type="checkbox" value="${v}"><span>${esc(t)}</span></label>`;
+  const op = (v, t) => `<div class="hd-mfr"><label class="hd-mfo"><input type="checkbox" value="${v}"><span>${esc(t)}</span></label>${v < 0 ? "" : `<button type="button" class="hd-mfs" data-solo="${v}" tabindex="-1" aria-label="Solo ${esc(t)}">solo</button>`}</div>`;
   p.innerHTML = tipo === "mes" ? mesesDe(ST.sc).map(m => op(m, mesOpTxt(m))).join("") : op(-1, "Todos los vendedores") + vendOps().map(i => op(i, PR.V[i])).join("");
   R.appendChild(p); MF = { tipo, btn, pop: p }; btn.setAttribute("aria-expanded", "true"); btn.setAttribute("aria-controls", "hd-mfp"); pintaMF(); ubicaMF();
   p.addEventListener("change", e => marcaMF(e.target));
-  p.addEventListener("keydown", e => { const f = [...p.querySelectorAll("input")], i = f.indexOf(document.activeElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); f[(i + (e.key === "ArrowDown" ? 1 : -1) + f.length) % f.length].focus(); }
+  p.addEventListener("click", e => { const b = e.target.closest("[data-solo]"); if (b) soloMF(+b.dataset.solo); });
+  p.addEventListener("keydown", e => { const f = [...p.querySelectorAll("input")], i = f.indexOf(document.activeElement), s = document.activeElement && document.activeElement.closest(".hd-mfs");
+    if (e.key === "ArrowRight" && i >= 0) { const b = f[i].closest(".hd-mfr").querySelector(".hd-mfs"); if (b) { e.preventDefault(); b.focus(); } }   /* teclado: → va a «solo», ← vuelve */
+    else if (s && e.key === "ArrowLeft") { e.preventDefault(); s.parentNode.querySelector("input").focus(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); f[(i + (e.key === "ArrowDown" ? 1 : -1) + f.length) % f.length].focus(); }
     else if (e.key === "Home" || e.key === "End") { e.preventDefault(); f[e.key === "Home" ? 0 : f.length - 1].focus(); }
     else if (e.key === "Enter" && i >= 0) { e.preventDefault(); f[i].click(); }
     else if (e.key === "Tab") { e.preventDefault(); cierraMF(true); } });

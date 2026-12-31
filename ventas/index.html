@@ -7471,7 +7471,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20261231143620", HWF_APP = "ventas";
+const HWF_VER = "20261231164218", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -10688,7 +10688,10 @@ try { if (document.getElementById("crmInicio") && SES) pintarInicio(); } catch (
     } catch (e) {}
   }
   aplicar(); setTimeout(aplicar, 500); setTimeout(aplicar, 1600);
-  let pend = false; new MutationObserver(() => { if (pend) return; pend = true; setTimeout(() => { pend = false; aplicar(); }, 60); }).observe(document.body, { childList: true, subtree: true });
+  let pend = false; new MutationObserver(ms => {
+    /* 31-12-2026: si una pantalla se vuelve a dibujar con su grupo de filtros, el botón se repone ANTES de pintar (no desaparece ni salta) */
+    if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(SEL) || n.querySelector(SEL))))) aplicar();
+    if (pend) return; pend = true; setTimeout(() => { pend = false; aplicar(); }, 60); }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
 <style>/* patch_actividades */
@@ -13840,10 +13843,13 @@ body.m-pgraf #crmMeta{display:none!important}
     const copia = (c, txt) => { ponDat(c); AVISO = " · copia guardada del " + fechaTxt(c.t) + txt; MSG = ""; MAL = false; pintar(); return abrirPanel(); };
     if (!cfg || !cfg.url) { const c = lee(); if (c) return copia(c, " (sin conexión)"); MSG = "Esta app no está conectada al script de Google."; MAL = true; return pintar(); }
     CARGANDO = true; MSG = ""; MAL = false; pintar();
-    let r = null; try { r = await syLlamar(cfg, { accion: "datosPanelVentas", app: "ventas" }); } catch (e) { r = { ok: false, red: true }; }
+    /* copia que ya está en el teléfono: si nada cambió, el script contesta «sin cambios» y no se bajan los datos otra vez */
+    const ya = DAT || lee(), q = { accion: "datosPanelVentas", app: "ventas" }; if (ya && ya.h) q.tengo = ya.h;
+    let r = null; try { r = await syLlamar(cfg, q); } catch (e) { r = { ok: false, red: true }; }
     CARGANDO = false;
+    if (r && r.ok && r.sinCambios && ya && r.huella === ya.h) { ya.t = Date.now(); if (DAT !== ya) ponDat(ya); guarda(ya); ULT = ya.t; AVISO = ""; MSG = ""; MAL = false; pintar(); return abrirPanel(); }
     if (r && r.ok && r.base && Array.isArray(r.base.rows)) {
-      const C = r.cobranza, d = { t: Date.now(), v: r.version || "", base: r.base, cobranza: C && Array.isArray(C.docs) ? { hasta: C.hasta || "", emision: C.emision || "", docs: C.docs } : { docs: [], hasta: "" } };
+      const C = r.cobranza, d = { t: Date.now(), v: r.version || "", h: r.huella || "", base: r.base, cobranza: C && Array.isArray(C.docs) ? { hasta: C.hasta || "", emision: C.emision || "", docs: C.docs } : { docs: [], hasta: "" } };
       ponDat(d); guarda(d); ULT = Date.now(); AVISO = ""; MSG = ""; MAL = false; pintar(); return abrirPanel();
     }
     if (r && r.permiso === false) { ponDat(null); lsD(KD); AVISO = ""; MAL = true; MSG = "Esta app no tiene permiso para ver el panel. Avisa a Gerencia."; return pintar(); }
