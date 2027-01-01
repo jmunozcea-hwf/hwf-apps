@@ -70,6 +70,11 @@ function preparar() {
   for (const r of B.rows) { const c = ci[r[0]]; if (!c) continue; const ym = (r[8] || anioB) * 100 + r[2]; if (c.tienda || r[7] === tv) (porT[ym] = porT[ym] || []).push(r); else (por[ym] = por[ym] || []).push(r); }
   const ord = o => Object.keys(o).map(Number).sort((a, b) => b - a), meses = ord(por), mesesT = ord(porT), mesesA = ord(Object.assign({}, por, porT));
   const cs = String(B.corte || ""), corte = { y: +cs.slice(0, 4) || anioB, m: +cs.slice(5, 7) || 1, d: +cs.slice(8, 10) || 28 }; corte.ym = corte.y * 100 + corte.m;
+  /* 01-01-2027: el mes del corte entra en la lista aunque aún no tenga ventas (se ve en $0 con su meta y sus días). Solo si es posterior al último mes con datos; la tienda, solo si hay tienda. */
+  if (B.rows.length) { const hayTienda = mesesT.length > 0;
+    if (!(meses[0] >= corte.ym)) { meses.unshift(corte.ym); por[corte.ym] = por[corte.ym] || []; }
+    if (hayTienda && !(mesesT[0] >= corte.ym)) { mesesT.unshift(corte.ym); porT[corte.ym] = porT[corte.ym] || []; }
+    if (!(mesesA[0] >= corte.ym)) mesesA.unshift(corte.ym); }
   const cl = {}; ci.forEach((c, i) => { if (c.rut) cl[c.rut.replace(/[^0-9kK]/g, "").toUpperCase()] = i; });
   PR = { B, n: B.rows.length, nc: B.clientes.length, V, tv, ci, por, porT, porA: {}, meses, mesesT, mesesA, hayT: mesesT.length > 0, corte, info, anioB, cl };
   return PR;
