@@ -7501,7 +7501,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101172549", HWF_APP = "ventas";
+const HWF_VER = "20270101182916", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -13974,7 +13974,7 @@ body.ini-u #vgCard{order:3}body.ini-u.it-dia #vgCard{display:none!important}
   /* mismo usuario y mismo código personal que «Panel gráfico» */
   const usr = () => { try { return String(SES.vendedor.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim() || "sin-sesion"; } catch (x) { return "sin-sesion"; } };
   const adm = () => { try { return !!SES.vendedor.admin; } catch (x) { return false; } };
-  const cod = () => (lg(KC + usr()) || "").trim();
+  const cod = () => { const c = (lg(KC + usr()) || "").trim(); return c === rech ? "" : c; };
   const mio = V => { if (!cod() || adm()) return null; try { const o = JSON.parse(lg(KM + usr()) || "null"); return o && vale(o.d) && o.d.mes === V.mes ? o : null; } catch (x) { return null; } };
   const NM = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], nm = ym => NM[Number(String(ym).slice(5, 7)) - 1] || "";
   const un = q => q.toLocaleString("es-CL", { maximumFractionDigits: 1 }) + (Math.abs(q) === 1 ? " unidad" : " unidades");
@@ -13984,6 +13984,55 @@ body.ini-u #vgCard{order:3}body.ini-u.it-dia #vgCard{display:none!important}
     if (a) { const fin = new Date(+V.mes.slice(0, 4), +V.mes.slice(5, 7), 0).getDate(), per = V.dia >= fin ? nm(V.ant) : (V.dia > 1 ? "1 al " + V.dia : "1") + " de " + nm(V.ant), p = a[0] > 0 ? Math.round((x[0] - a[0]) / a[0] * 100) : null;
       cmp = "<small>" + (p == null ? "" : '<span class="' + (p > 0 ? "up" : p < 0 ? "dn" : "") + '">' + (p > 0 ? "▲ " : p < 0 ? "▼ " : "= ") + Math.abs(p) + "%</span> ") + "vs " + e(per) + ": " + pesos(a[0]) + " · " + un(a[1]) + "</small>"; }
     return '<div class="vg-f' + (yo ? " yo" : "") + '" data-vg="' + (yo ? "yo" : "emp") + '"><span>' + e(tit) + '</span><div class="vg-n"><b>' + pesos(x[0]) + "</b><span>" + un(x[1]) + "</span></div>" + cmp + "</div>"; }
+  /* patch_ventas_tuventa: «Tu venta» desde los datos del Panel gráfico (datosPanelVentas) para quien no tiene código guardado */
+  const KD = "hwf-pnv-datos", KP = "hwf-vta-grupo-pnv", KY = "hwf-vta-grupo-yo:";
+  let rech = "", mem = null, raw = null, pOcup = false, pUlt = 0, pMsg = "", pOff = false, pVisto = "";
+  const nr = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const panel = () => { const s = lg(KD); if (s && s !== raw) { try { const d = JSON.parse(s); if (d && d.base && Array.isArray(d.base.rows)) { mem = d; raw = s; } } catch (x) {} } return mem; };
+  const nombres = B => (B.vend || []).filter(n => n && !/tienda|hellyw|gen[eé]rico|^sin cartera$/i.test(n) && !(typeof hwfSinCart === "function" && hwfSinCart(n)));
+  /* mismo nombre con que entró: completo, o los dos primeros nombres, o el primero si es único */
+  function quienSoy(L) {
+    if (adm()) return null; let yo = ""; try { yo = nr(SES.vendedor.cartera || SES.vendedor.nombre); } catch (x) {} if (!yo) return null;
+    const de = f => { const r = L.filter(f); return r.length === 1 ? r[0] : null; }, dos = s => nr(s).split(" ").slice(0, 2).join(" "), uno = s => nr(s).split(" ")[0];
+    return de(n => nr(n) === yo) || (yo.indexOf(" ") > 0 ? de(n => dos(n) === dos(yo)) : de(n => uno(n) === yo)); }
+  /* igual que gruposVta_ del script, para un vendedor y un grupo */
+  function calcular(B, g, vi, mes) {
+    const c = String(B.corte || ""), cv = String(B.corteV || c), y = +c.slice(0, 4), m = +c.slice(5, 7); if (c.slice(0, 7) !== mes || !y || !m) return null;
+    const anio = +B.anio || y, dia = cv.slice(0, 7) === mes ? +cv.slice(8, 10) || 0 : 0, py = m > 1 ? y : y - 1, pm = m > 1 ? m - 1 : 12, dm = new Date(y, m, 0).getDate(), dp = new Date(py, pm, 0).getDate();
+    const tope = dia >= dm ? 31 : dia <= dp ? dia : 0, cod = new Set(g.codigos || []), P = (B.productos || []).map(p => cod.has(String((p || [])[2])));
+    const x = [0, 0], a = [0, 0], suma = (o, r) => { o[0] += Math.trunc(Number(r[5]) || 0); o[1] += Number(r[4]) || 0; }; let hay = false;
+    B.rows.forEach(r => { const ry = r[8] || anio, ant = ry === py && r[2] === pm; if (ant) hay = true; if (r[7] !== vi || !P[r[1]]) return; if (ry === y && r[2] === m) suma(x, r); if (ant && r[3] <= tope) suma(a, r); });
+    x[1] = Math.round(x[1] * 100) / 100; a[1] = Math.round(a[1] * 100) / 100;
+    const ok = !!(tope && hay), o = { m: { [mes]: x } }; if (ok) o.a = a;
+    return Object.assign({ v: 1, mes, dia, g: { [g.id]: o } }, ok ? { ant: py + "-" + String(pm).padStart(2, "0") } : {}); }
+  function tuPanel(V, g) {
+    if (pOff || document.body.classList.contains("it-dia")) return "";
+    const caja = t => '<div class="vg-f yo" data-vg="espera"><span>Tu venta</span><small>' + e(t) + "</small></div>", d = panel();
+    if (!d) return caja(pMsg || "Cargando tu venta…");
+    const B = d.base, L = nombres(B), auto = quienSoy(L), guard = lg(KY + usr()), yo = auto || (L.includes(guard) ? guard : "");
+    const sel = auto ? "" : '<select id="vgYo" aria-label="Vendedor"><option value="">Elige tu nombre para ver tu venta</option>' + L.slice().sort((a, b) => a.localeCompare(b, "es")).map(n => '<option value="' + e(n) + '"' + (n === yo ? " selected" : "") + ">" + e(n) + "</option>").join("") + "</select>";
+    if (!yo) return '<div class="vg-f yo" data-vg="elegir">' + sel + "</div>";
+    const R = calcular(B, g, B.vend.indexOf(yo), V.mes);
+    if (!R) return sel + caja(pMsg || "Aún no se actualiza tu venta de " + nm(V.mes) + ".");
+    return sel + fila(R, g.id, "Tu venta" + (R.dia !== V.dia ? " (al " + R.dia + ")" : ""), true) + (pMsg ? "<small>" + e(pMsg) + "</small>" : ""); }
+  /* pide los datos del panel solo si la copia no está o es anterior a los datos de la app; con `tengo`, si nada cambió no se vuelve a bajar */
+  async function traerPanel() {
+    const V = T(); if (!V || pOcup || pOff || !document.body.classList.contains("it-av") || !document.body.classList.contains("ini-u") || typeof syLlamar !== "function") return;
+    const ver = (window.__DV && window.__DV.v) || "", d = panel(); let visto = pVisto; if (!visto) try { visto = JSON.parse(lg(KP) || "{}").v || ""; } catch (x) {}   /* pVisto: por si el teléfono no deja guardar */
+    if (d && visto && visto >= ver) return; if (pUlt && Date.now() - pUlt < 300000) return;
+    const cfg = typeof syCfg === "function" ? syCfg() : null; if (!cfg || !cfg.url) { if (!d) { pMsg = "Esta app no está conectada: no se puede cargar tu venta."; pintar(); } return; }
+    pOcup = true; pUlt = Date.now(); const q = { accion: "datosPanelVentas", app: "ventas" }; if (d && d.h) q.tengo = d.h;
+    let r = null; try { r = await syLlamar(cfg, q); } catch (x) {} pOcup = false;
+    const dv = (r && r.datos && r.datos.version) || ver;
+    if (r && r.ok && r.sinCambios && d && r.huella === d.h) { pMsg = ""; pVisto = dv; ls(KP, JSON.stringify({ v: dv })); }
+    else if (r && r.ok && r.base && Array.isArray(r.base.rows)) {
+      const C = r.cobranza; mem = { t: Date.now(), v: r.version || "", h: r.huella || "", base: r.base, cobranza: C && Array.isArray(C.docs) ? { hasta: C.hasta || "", emision: C.emision || "", docs: C.docs } : { docs: [], hasta: "" } };
+      raw = JSON.stringify(mem); ls(KD, raw); if (lg(KD) !== raw) ld(KD); pMsg = ""; pVisto = dv; ls(KP, JSON.stringify({ v: dv })); }
+    else if (r && r.permiso === false) { mem = raw = null; ld(KD); pOff = true; }
+    else if (r && /desconocida/i.test(r.error || "")) pOff = true;
+    else pMsg = d ? "Tu venta es la última copia guardada (no se pudo actualizar)." : "No se pudo cargar tu venta. Vuelve a abrir Avance en unos minutos.";
+    if (dv >= ver && !pMsg) pUlt = 0;
+    pintar(); }
   let ocup = false, ult = 0, aviso = "";
   function pintar() {
     const ini = $("crmInicio"), V = T(); let c = $("vgCard"); if (!ini || !V || typeof SES === "undefined" || !SES) { if (c) c.remove(); return; }
@@ -13992,20 +14041,21 @@ body.ini-u #vgCard{order:3}body.ini-u.it-dia #vgCard{display:none!important}
     const s = lg(KS), g = L.find(x => x.id === s) || L[0], P = mio(V);
     c.innerHTML = '<div class="vg-h"><h3>' + (L.length > 1 ? "Venta por grupo" : "Venta de " + e(g.nombre)) + "</h3><small>" + (V.dia ? "venta neta de " + nm(V.mes) + ", al " + V.dia : "aún sin ventas informadas de " + nm(V.mes)) + "</small></div>" +
       (L.length > 1 ? '<select id="vgSel" aria-label="Grupo de productos">' + L.map(x => '<option value="' + e(x.id) + '"' + (x === g ? " selected" : "") + ">" + e(x.nombre) + "</option>").join("") + "</select>" : "") +
-      '<div class="vg-g">' + (P ? fila(P.d, g.id, "Tu venta" + (P.d.dia !== V.dia ? " (al " + P.d.dia + ")" : ""), true) : "") + fila(V, g.id, "La empresa (distribuidora)", false) + "</div>" +
+      '<div class="vg-g">' + (P ? fila(P.d, g.id, "Tu venta" + (P.d.dia !== V.dia ? " (al " + P.d.dia + ")" : ""), true) : cod() && !adm() ? "" : tuPanel(V, g)) + fila(V, g.id, "La empresa (distribuidora)", false) + "</div>" +
       (adm() || !cod() || !aviso ? "" : "<small>" + e(aviso) + "</small>");
+    if ($("vgYo")) $("vgYo").onchange = ev => { ls(KY + usr(), ev.target.value); pintar(); };
     if ($("vgSel")) $("vgSel").onchange = ev => { ls(KS, ev.target.value); pintar(); const n = $("vgSel"); if (n) n.focus(); };
     if ($("vgCod")) $("vgCod").onclick = () => { try { setModo("pgraf"); } catch (x) {} };
   }
   /* la venta propia: solo con la pestaña «Avance» a la vista y una vez por versión de los datos (si falla, reintenta a los 5 min) */
   async function traer() {
-    const V = T(); if (!V || ocup || !cod() || adm() || !document.body.classList.contains("it-av") || !document.body.classList.contains("ini-u") || typeof syLlamar !== "function") return;
+    const V = T(); if (!cod() || adm()) return traerPanel(); if (!V || ocup || !document.body.classList.contains("it-av") || !document.body.classList.contains("ini-u") || typeof syLlamar !== "function") return;
     const ver = (window.__DV && window.__DV.v) || "", P = mio(V), u = usr(), k = cod(); if (P && P.v >= ver && P.c === k) return; if (Date.now() - ult < 300000 && ult) return;
     const cfg = typeof syCfg === "function" ? syCfg() : null; if (!cfg || !cfg.url) return;
     ocup = true; ult = Date.now(); let r = null; try { r = await syLlamar(cfg, { accion: "datosVendedor", app: "ventas", codigo: k, solo: "grupos" }); } catch (x) {} ocup = false;
     if (usr() !== u || cod() !== k) { ult = 0; return traer(); }   /* cambió el usuario o el código mientras llegaba */
     if (r && r.ok && vale(r.GRUPOS_VTA)) { ls(KM + u, JSON.stringify({ v: (r.datos && r.datos.version) || ver, c: k, d: r.GRUPOS_VTA })); aviso = ""; if (((r.datos && r.datos.version) || ver) >= ver) ult = 0; }
-    else if (r && r.permiso === false) { ld(KM + u); aviso = "Tu código personal ya no es válido: no se puede mostrar tu venta."; }
+    else if (r && r.permiso === false) { ld(KM + u); rech = k; aviso = ""; setTimeout(todo, 0); }
     else aviso = P ? "Tu venta es la última copia guardada (no se pudo actualizar)." : "No se pudo cargar tu venta. Vuelve a abrir Avance en unos minutos.";
     pintar(); }
   const todo = () => { try { pintar(); traer(); } catch (x) { console.error(x); } };
