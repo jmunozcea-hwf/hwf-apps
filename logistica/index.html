@@ -722,7 +722,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101175630", HWF_APP = "logistica";
+const HWF_VER = "20270101182916", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -865,8 +865,9 @@ const HWF_VER = "20270101175630", HWF_APP = "logistica";
 @media print{.nt-card{display:none}}
 </style>
 <script>/* patch_noticias: buenas noticias automáticas para el equipo (VENTAS y LOGÍSTICA) */
-(function () {
-  const HB = window.hwfBi; if (!HB || (HB.tipo !== "ventas" && HB.tipo !== "log")) return;
+(function iniciar() {
+  const HB = window.hwfBi; if (!HB) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar, { once: true }); return; }   /* patch_noticias_log: hwfBi se define más abajo */
+  if (HB.tipo !== "ventas" && HB.tipo !== "log") return;
   const MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
   const mm = n => "$" + (Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : Math.round(n / 1e3).toLocaleString("es-CL") + " mil");
   const pc = x => Math.round(x * 100) + " %", e = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -2153,13 +2154,13 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (MG && RC) return "En esta app no se muestran costos ni márgenes. Puedo darte ventas y unidades" + (DIM ? " por " + { marca: "marca", prov: "proveedor", prod: "producto", cli: "cliente", vend: "vendedor", comuna: "comuna", mes: "mes" }[DIM] : "") + ".";
     const cy = Number(String(B.corte || "").slice(0, 4)) || B.anio, cm = Number(String(B.corte || "").slice(5, 7)) || 12;
     /* período */
-    let y = cy, m1 = 1, m2 = cm, per = "ene–" + MES[cm - 1] + " " + cy;
+    let y = cy, m1 = 1, m2 = cm, per = (cm > 1 ? "ene–" : "") + MES[cm - 1] + " " + cy;
     const ya = (s.match(/\b(20\d\d)\b/) || [])[1], mi = MESL.findIndex(m => new RegExp("\\b" + m + "\\b").test(s));
     if (has("año pasado", "ano pasado", "anio pasado")) { y = cy - 1; m1 = 1; m2 = 12; per = String(y); }
-    if (ya) { y = Number(ya); m1 = 1; m2 = y === cy ? cm : 12; per = y === cy ? "ene–" + MES[cm - 1] + " " + y : String(y); }
+    if (ya) { y = Number(ya); m1 = 1; m2 = y === cy ? cm : 12; per = y === cy ? (cm > 1 ? "ene–" : "") + MES[cm - 1] + " " + y : String(y); }
     if (mi >= 0) { if (!ya) y = mi + 1 > cm ? cy - 1 : cy; m1 = m2 = mi + 1; per = MESL[mi] + " " + y; }
     else if (has("este mes", "mes actual", "del mes", "en el mes")) { y = cy; m1 = m2 = cm; per = MESL[cm - 1] + " " + cy + " (en curso)"; }
-    else if (has("trimestre", "3 meses", "tres meses")) { m2 = y === cy ? cm : 12; m1 = Math.max(1, m2 - 2); per = MES[m1 - 1] + "–" + MES[m2 - 1] + " " + y; }
+    else if (has("trimestre", "3 meses", "tres meses")) { m2 = y === cy ? cm : 12; m1 = Math.max(1, m2 - 2); per = (m2 > m1 ? MES[m1 - 1] + "–" : "") + MES[m2 - 1] + " " + y; }
     /* negocio */
     const canal = has("tienda") && !has("sin tienda") ? "t" : has("total", "con tienda", "todo el negocio") ? "" : "d", CAN = { "": "total (distribuidora + tienda)", d: "distribuidora", t: "tienda" }[canal];
     /* filtros por nombre: marca, proveedor, vendedor, comuna, cliente (o «mis …» en Ventas) */
@@ -2241,7 +2242,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (has("marca") && has("crec", "cae", "caen", "suben", "bajan", "subiendo", "bajando", "crecimiento")) { const m = {}; X.prods.forEach(w => { const o = m[w.marca] = m[w.marca] || { a: 0, b: 0, c: 0 }; o.a += w.a; o.b += w.b; o.c += w.b2 || 0; }); const L = Object.entries(m).filter(([, o]) => o.a > 0 || o.b > 0).map(([k, o]) => [k, o.a, o.b, o.b ? o.a / o.b - 1 : null, o.c]);
       const C = L.filter(x => x[3] != null && x[2] >= 1e6), sube = C.slice().sort((a, b) => b[3] - a[3]).filter(x => x[3] > 0).slice(0, 5), baja = C.slice().sort((a, b) => a[3] - b[3]).filter(x => x[3] < 0).slice(0, 5), f = x => [x[0], MM(x[1]), MM(x[2]), MM(x[4]), (x[3] >= 0 ? "+" : "") + pc(x[3])];
       if (!C.length) return "**Marcas con más venta en " + X.cy + "** (no hay datos suficientes del año anterior para comparar):\n\n" + tabla(["Marca", "Venta " + X.cy], L.sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => [x[0], MM(x[1])])) + pie;
-      return "**Marcas, ene–" + MES[X.cm - 1] + " " + X.cy + (X.mf ? " (al día " + X.mf.d + ")" : "") + " vs. mismo período " + (X.cy - 1) + " y " + (X.cy - 2) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
+      return "**Marcas, " + (X.cm > 1 ? "ene–" : "") + MES[X.cm - 1] + " " + X.cy + (X.mf ? " (al día " + X.mf.d + ")" : "") + " vs. mismo período " + (X.cy - 1) + " y " + (X.cy - 2) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
     if (has("mas se vend", "mas vendid", "top", "mejores producto", "se venden mas", "estrella")) { const mes = has("mes"), l = X.prods.slice().sort((a, b) => mes ? b.ma - a.ma : b.a - a.a).slice(0, 10); return "**Productos más vendidos " + (mes ? "en " + mesN : "en " + X.cy) + "**:\n\n" + tabla(["Producto", "Venta", "Unidades"], l.map(w => [w.n, MM(mes ? w.ma : w.a), n0(mes ? w.mu : w.au)])) + pie; }
     if (T !== "tienda" && T !== "log" && has("cliente") && has("no compra", "dormid", "sin compr", "hace", "recuperar", "perdid")) { const n = lim || 60, me = yo(), hoy = new Date(), dd = f => Math.round((hoy - new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100)) / 864e5);
       const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0).sort((a, b) => (b.a + b.b) - (a.a + a.b));
@@ -2882,7 +2883,7 @@ function vmHtml(VM, id) {
   const sum = (y, n) => (VM.a[y] || []).slice(0, n).reduce((t, v) => t + v, 0), n = CM - 1, tot = s => s.reduce((t, p) => t + p[1], 0), D2 = x => String(x).padStart(2, "0");
   const pct = (a, b) => b ? `<b style="color:${a >= b ? "#1C7A4E" : "#B42318"}">${(a >= b ? "+" : "−") + Math.abs((a / b - 1) * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })}%</b>` : "<b>—</b>";
   /* en enero no hay meses cerrados del año: se muestra el año anterior completo */
-  const y1 = n ? CY : CY - 1, n1 = n || 12, per = n ? `${CY} ene–${VM_MES[n - 1]}` : `${CY - 1} completo`, pl = Q.sig.length ? Q.sig : Q.act, yp = Q.sig.length ? CY + 1 : CY, ley = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
+  const y1 = n ? CY : CY - 1, n1 = n || 12, per = n ? `${CY} ${n > 1 ? "ene–" : ""}${VM_MES[n - 1]}` : `${CY - 1} completo`, pl = Q.sig.length ? Q.sig : Q.act, yp = Q.sig.length ? CY + 1 : CY, ley = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
   return `<div class="card vm-card" id="${id}"><h3>Venta neta mensual <small>total distribuidora + tienda · facturas − NC, sin IVA</small></h3>
     <div class="vm-ley">${Q.L.map(s => ley(s.c, s.y + (s.y === CY ? ` (○ ${VM_MES[CM - 1]} parcial al ${D2(CD)}-${D2(CM)})` : ""))).join("")}${A ? "" : ley(VM_COL[0], CY + " (sin ventas aún)")}${Q.act.length ? ley("#E07B24", "Meta " + CY) : ""}${Q.sig.length ? ley("#F5C25B", "Plan " + (CY + 1)) : ""}</div>
     <svg class="vm-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta neta mensual ${Q.L.map(s => s.y).join(", ")} y meta, mismo eje">${g}</svg>
@@ -7586,7 +7587,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     '.cmp-t thead th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted,#5B6874)}.cmp-t td small{display:block;font-size:.7rem;color:var(--muted,#5B6874);margin-left:16px}.cmp-r.cmp-l1 td{font-weight:800;background:var(--sunk,#EEF2F5)}.cmp-r.cmp-l2 td{font-weight:700}.cmp-l2 td:first-child{padding-left:22px}.cmp-l3 td:first-child{padding-left:38px}.cmp-r.cmp-p{cursor:pointer}.cmp-r:focus-visible,.cmp-u button:focus-visible{outline:2px solid #1F5673;outline-offset:-2px}' +
     '.cmp-tg{display:inline-block;width:16px;color:var(--muted,#5B6874)}.cmp-neg{color:#B3261E}.cmp-pos{color:#1C7A4E}.cmp-tag{display:inline-block;padding:2px 7px;border-radius:999px;font-size:.7rem;font-weight:800;background:#E3F2EA;color:#1C7A4E}.cmp-s{background:#FBE9E7;color:#B3261E}@media(max-width:560px){.cmp-pc{display:none}.cmp-t th:last-child{display:none}.cmp-t{min-width:440px}.cmp-ejey{min-width:44px}.cmp-labs{margin-left:50px}.cmp-hp{grid-template-columns:1fr}}@media print{.cmp-f,.cmp-bt{display:none!important}}</style>';
   function opciones(R, ys) { const o = (v, l, s) => '<option value="' + esc(v) + '"' + (v === s ? " selected" : "") + ">" + esc(l) + "</option>"; return { y: ys, p: o("", "Todos", S.prov) + R.provs.map(p => o(p, p, S.prov)).join(""), m: o("", "Todas", S.marca) + R.marcas.map(m => o(m, m === SM ? "Sin marca" : tc(m), S.marca)).join("") }; }
-  function nota(R) { const per = R.modo === "anio" ? "año completo" : R.efectivo && R.log && !R.mf ? "mismo período: ventas y compras por mes completo (ene–" + (R.cFin ? MES[R.cFin - 1] : "—") + "; Logística no trae el día de cada venta)" : R.efectivo ? "mismo período: ventas del 1 ene al " + R.corte.d + "-" + String(R.corte.m).padStart(2, "0") + " de ambos años; " + (R.cFin ? "compras por mes completo (ene–" + MES[R.cFin - 1] + ", el informe de compras es mensual)" : "aún sin meses cerrados de compras") : "año completo (el año comparado no es el del corte de los datos)";
+  function nota(R) { const per = R.modo === "anio" ? "año completo" : R.efectivo && R.log && !R.mf ? "mismo período: ventas y compras por mes completo (" + (R.cFin > 1 ? "ene–" : "") + (R.cFin ? MES[R.cFin - 1] : "—") + "; Logística no trae el día de cada venta)" : R.efectivo ? "mismo período: ventas del 1 ene al " + R.corte.d + "-" + String(R.corte.m).padStart(2, "0") + " de ambos años; " + (R.cFin ? "compras por mes completo (ene–" + MES[R.cFin - 1] + ", el informe de compras es mensual)" : "aún sin meses cerrados de compras") : "año completo (el año comparado no es el del corte de los datos)";
     const par = R.parcial.length ? " · Meses de compras parciales en el informe: " + R.parcial.map(ym => MES[ym % 100 - 1] + "-" + Math.floor(ym / 100)).join(", ") + " (el informe de Defontana los cubre solo en parte)." : "";
     return "Comparación " + per + "." + par; }
   function notaCont(R) { return "Ventas = facturado neto sin IVA (facturas − notas de crédito). Compras = ingresos de mercadería («Parte de entrada» del Mayor Auxiliar) a costo neto sin IVA; no se restan notas de crédito de proveedores ni devoluciones de clientes. El proveedor y la marca salen de la categoría Defontana del producto." + (R.log ? " Logística ve solo unidades." : ""); }

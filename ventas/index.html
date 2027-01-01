@@ -2188,6 +2188,8 @@ function pcPoner(L, x) { L.pc = x.neto; L.po = x.origen || ""; L.pf = x.fecha ||
 const pcFecha = f => /^\d{4}-\d\d-\d\d$/.test(f || "") ? f.split("-").reverse().join("-") : "";
 const pcTxt = L => { if (!L.pc) return ""; const f = pcFecha(L.pf).replace(/-/g, "\u2011"), s = f ? " " + f : ""; return L.po === "factura" ? "Último facturado" + s : L.po === "cotizacion" ? "Última cotización" + s : L.po === "promocion" ? "Promoción" : ""; };
 const pcOp = L => { const f = pcFecha(L.pf), s = f ? " (" + f + ")" : ""; return L.po === "factura" ? "Último precio facturado" + s : L.po === "cotizacion" ? "Última cotización" + s : L.po === "promocion" ? "Promoción" : "Precio de lista"; };
+/* patch_usar_lista */
+const pcBtn = (L, c) => L.pc ? "usar lista" : L.ml && pcDe(c) ? "usar precio cliente" : "";
 /* línea restaurada de una nota ya registrada */
 function pcRest(L, i) { if (i.man) L.m = 1; if (i.pb > 0) { L.pc = i.pb; if (i.man) L.pk = "?"; } return L; }
 const line = c => { if (S.lines[c]) return S.lines[c]; const x = pcDe(c), L = {q:0,d:pcDef(c)}; return x ? pcPoner(L, x) : L; };
@@ -2262,7 +2264,7 @@ function rowHTML(p){
     <div class="info"><div class="desc">${esc(p.d)} <span class="cod-d" style="white-space:nowrap;font-size:.8em;font-weight:700;color:var(--muted)">· Cód. ${esc(p.s || p.i)}</span></div>
       <div class="codes num"><span>${esc(p.o || "Unidad")}${(Number(p.u) || 1) > 1 ? " · múltiplo " + p.u : ""}</span></div>
       <div class="tags">${(hwfNv(p) || window.__CONT && (window.__CONT.novedades || []).some(n => (n.productos || []).map(String).includes(String(p.i)) && (!n.desde || n.desde <= new Date().toISOString().slice(0, 10)) && (!n.hasta || new Date().toISOString().slice(0, 10) <= n.hasta))) ? `<span class="tag" style="background:#0B3146;color:#fff">NUEVO</span>` : ""}<span class="tag">${esc(p.g)}${hwfCatNueva(p.g)?" · nueva categoría":""}</span>${window.hwfMarca&&window.hwfMarca(p.i)?`<span class="tag tag-marca">${esc(window.hwfMarca(p.i))}</span>`:""}${p.pr?`<span class="tag promo">${esc(p.pr)}</span>`:""}</div></div>
-    <div class="price num"><span class="lst"${L.d>0?"":" hidden"}>${fmt(L.pc||p.p)}</span><span class="net" data-u>${fmt(u)}</span><span class="umv">neto por unidad · mín. ${p.u}</span><span class="pc-o" data-pco${pcTxt(L)?"":" hidden"}>${pcTxt(L)}</span></div>
+    <div class="price num"><span class="lst"${L.d>0?"":" hidden"}>${fmt(L.pc||p.p)}</span><span class="net" data-u>${fmt(u)}</span><span class="umv">neto por unidad · mín. ${p.u}</span><span class="pc-o" data-pco${pcTxt(L)?"":" hidden"}>${pcTxt(L)}</span><button type="button" class="pc-b" data-pcb${pcBtn(L,p.i)?"":" hidden"}>${pcBtn(L,p.i)}</button></div>
     <div class="dsc"><span class="lbl">Desc. %</span><span style="display:flex;align-items:center;gap:4px"><input class="num" data-d type="text" inputmode="decimal" value="${String(L.d).replace(".",",")}" aria-label="Descuento % de ${esc(p.d)}"><span>%</span></span></div>
     <div class="qty"><button type="button" data-m aria-label="Restar ${p.u}">−</button><input class="num" data-q type="number" inputmode="numeric" min="0" step="${p.u}" value="${L.q||""}" placeholder="0" aria-label="Cantidad de ${esc(p.d)}, múltiplos de ${p.u}"><button type="button" data-p aria-label="Sumar ${p.u}">+</button></div>
     <div class="val num${v?"":" zero"}" data-v><span class="lbl">Valor neto</span>${fmt(v)}</div>
@@ -2283,7 +2285,14 @@ function setQty(c,q){
 }
 function setDsc(c,d){
   const p=byCode[c], L=Object.assign({},line(c)); L.d=d;
-  if(d!==(L.pc?0:p.dc)){L.m=1; if(L.pc)L.pk=PCLI.k;} else {delete L.m; delete L.pk; const x=pcDe(c); if(x){pcPoner(L,x); L.d=0;}}
+  if(d!==(L.pc?0:p.dc)){L.m=1; if(L.pc)L.pk=PCLI.k;} else {delete L.m; delete L.ml; delete L.pk; const x=pcDe(c); if(x){pcPoner(L,x); L.d=0;}}
+  if(L.q>0||L.m||L.d!==pcDef(c)) S.lines[c]=L; else delete S.lines[c];
+  save(); refreshRow(c); totals();
+}
+function pcAlternar(c){   /* patch_usar_lista */
+  const p=byCode[c], L=Object.assign({},line(c));
+  if(L.pc){delete L.pc; delete L.po; delete L.pf; L.d=p.dc; L.m=1; L.ml=1; L.pk=PCLI.k;}
+  else {const x=pcDe(c); if(!x) return; delete L.m; delete L.ml; delete L.pk; pcPoner(L,x); L.d=0;}
   if(L.q>0||L.m||L.d!==pcDef(c)) S.lines[c]=L; else delete S.lines[c];
   save(); refreshRow(c); totals();
 }
@@ -2293,6 +2302,7 @@ function refreshRow(c){
   el.classList.toggle("on",L.q>0);
   el.querySelector("[data-u]").textContent=fmt(u); el.querySelector(".lst").hidden=!(L.d>0); el.querySelector(".lst").textContent=fmt(L.pc||p.p);
   el.classList.toggle("pc-on",!!L.pc); const po=el.querySelector("[data-pco]"); if(po){po.textContent=pcTxt(L); po.hidden=!pcTxt(L);}
+  const pb=el.querySelector("[data-pcb]"); if(pb){pb.textContent=pcBtn(L,c); pb.hidden=!pcBtn(L,c);}
   const qi=el.querySelector("[data-q]"); if(document.activeElement!==qi) qi.value=L.q||"";
   el.querySelector("[data-x]").classList.toggle("off",isEmpty(c));
   const di=el.querySelector("[data-d]"); if(document.activeElement!==di) di.value=String(L.d).replace(".",",");
@@ -2300,6 +2310,7 @@ function refreshRow(c){
 }
 $("rows").addEventListener("click",e=>{
   const row=e.target.closest(".row"); if(!row) return; const c=row.dataset.c, p=byCode[c], q=line(c).q;
+  if(e.target.closest("[data-pcb]")){pcAlternar(c);return}
   if(e.target.closest("[data-x]")){delete S.lines[c];save();refreshRow(c);totals();toast("Producto borrado del pedido.");if(solo)applyFilter();return}
   if(e.target.closest("[data-p]")) setQty(c,q+p.u);
   else if(e.target.closest("[data-m]")) setQty(c,Math.max(0,q-p.u));
@@ -7490,7 +7501,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101175630", HWF_APP = "ventas";
+const HWF_VER = "20270101182916", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -9393,13 +9404,13 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (MG && RC) return "En esta app no se muestran costos ni márgenes. Puedo darte ventas y unidades" + (DIM ? " por " + { marca: "marca", prov: "proveedor", prod: "producto", cli: "cliente", vend: "vendedor", comuna: "comuna", mes: "mes" }[DIM] : "") + ".";
     const cy = Number(String(B.corte || "").slice(0, 4)) || B.anio, cm = Number(String(B.corte || "").slice(5, 7)) || 12;
     /* período */
-    let y = cy, m1 = 1, m2 = cm, per = "ene–" + MES[cm - 1] + " " + cy;
+    let y = cy, m1 = 1, m2 = cm, per = (cm > 1 ? "ene–" : "") + MES[cm - 1] + " " + cy;
     const ya = (s.match(/\b(20\d\d)\b/) || [])[1], mi = MESL.findIndex(m => new RegExp("\\b" + m + "\\b").test(s));
     if (has("año pasado", "ano pasado", "anio pasado")) { y = cy - 1; m1 = 1; m2 = 12; per = String(y); }
-    if (ya) { y = Number(ya); m1 = 1; m2 = y === cy ? cm : 12; per = y === cy ? "ene–" + MES[cm - 1] + " " + y : String(y); }
+    if (ya) { y = Number(ya); m1 = 1; m2 = y === cy ? cm : 12; per = y === cy ? (cm > 1 ? "ene–" : "") + MES[cm - 1] + " " + y : String(y); }
     if (mi >= 0) { if (!ya) y = mi + 1 > cm ? cy - 1 : cy; m1 = m2 = mi + 1; per = MESL[mi] + " " + y; }
     else if (has("este mes", "mes actual", "del mes", "en el mes")) { y = cy; m1 = m2 = cm; per = MESL[cm - 1] + " " + cy + " (en curso)"; }
-    else if (has("trimestre", "3 meses", "tres meses")) { m2 = y === cy ? cm : 12; m1 = Math.max(1, m2 - 2); per = MES[m1 - 1] + "–" + MES[m2 - 1] + " " + y; }
+    else if (has("trimestre", "3 meses", "tres meses")) { m2 = y === cy ? cm : 12; m1 = Math.max(1, m2 - 2); per = (m2 > m1 ? MES[m1 - 1] + "–" : "") + MES[m2 - 1] + " " + y; }
     /* negocio */
     const canal = has("tienda") && !has("sin tienda") ? "t" : has("total", "con tienda", "todo el negocio") ? "" : "d", CAN = { "": "total (distribuidora + tienda)", d: "distribuidora", t: "tienda" }[canal];
     /* filtros por nombre: marca, proveedor, vendedor, comuna, cliente (o «mis …» en Ventas) */
@@ -9481,7 +9492,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (has("marca") && has("crec", "cae", "caen", "suben", "bajan", "subiendo", "bajando", "crecimiento")) { const m = {}; X.prods.forEach(w => { const o = m[w.marca] = m[w.marca] || { a: 0, b: 0, c: 0 }; o.a += w.a; o.b += w.b; o.c += w.b2 || 0; }); const L = Object.entries(m).filter(([, o]) => o.a > 0 || o.b > 0).map(([k, o]) => [k, o.a, o.b, o.b ? o.a / o.b - 1 : null, o.c]);
       const C = L.filter(x => x[3] != null && x[2] >= 1e6), sube = C.slice().sort((a, b) => b[3] - a[3]).filter(x => x[3] > 0).slice(0, 5), baja = C.slice().sort((a, b) => a[3] - b[3]).filter(x => x[3] < 0).slice(0, 5), f = x => [x[0], MM(x[1]), MM(x[2]), MM(x[4]), (x[3] >= 0 ? "+" : "") + pc(x[3])];
       if (!C.length) return "**Marcas con más venta en " + X.cy + "** (no hay datos suficientes del año anterior para comparar):\n\n" + tabla(["Marca", "Venta " + X.cy], L.sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => [x[0], MM(x[1])])) + pie;
-      return "**Marcas, ene–" + MES[X.cm - 1] + " " + X.cy + " vs. mismo período " + (X.cy - 1) + " y " + (X.cy - 2) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
+      return "**Marcas, " + (X.cm > 1 ? "ene–" : "") + MES[X.cm - 1] + " " + X.cy + " vs. mismo período " + (X.cy - 1) + " y " + (X.cy - 2) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
     if (has("mas se vend", "mas vendid", "top", "mejores producto", "se venden mas", "estrella")) { const mes = has("mes"), l = X.prods.slice().sort((a, b) => mes ? b.ma - a.ma : b.a - a.a).slice(0, 10); return "**Productos más vendidos " + (mes ? "en " + mesN : "en " + X.cy) + "**:\n\n" + tabla(["Producto", "Venta", "Unidades"], l.map(w => [w.n, MM(mes ? w.ma : w.a), n0(mes ? w.mu : w.au)])) + pie; }
     if (T !== "tienda" && T !== "log" && has("cliente") && has("no compra", "dormid", "sin compr", "hace", "recuperar", "perdid")) { const n = lim || 60, me = yo(), hoy = new Date(), dd = f => Math.round((hoy - new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100)) / 864e5);
       const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0 && !moraGrande(w.n)).sort((a, b) => (b.a + b.b) - (a.a + a.b));
@@ -11297,7 +11308,7 @@ function vmHtml(VM, id) {
   const sum = (y, n) => (VM.a[y] || []).slice(0, n).reduce((t, v) => t + v, 0), n = CM - 1, tot = s => s.reduce((t, p) => t + p[1], 0), D2 = x => String(x).padStart(2, "0");
   const pct = (a, b) => b ? `<b style="color:${a >= b ? "#1C7A4E" : "#B42318"}">${(a >= b ? "+" : "−") + Math.abs((a / b - 1) * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })}%</b>` : "<b>—</b>";
   /* en enero no hay meses cerrados del año: se muestra el año anterior completo */
-  const y1 = n ? CY : CY - 1, n1 = n || 12, per = n ? `${CY} ene–${VM_MES[n - 1]}` : `${CY - 1} completo`, pl = Q.sig.length ? Q.sig : Q.act, yp = Q.sig.length ? CY + 1 : CY, ley = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
+  const y1 = n ? CY : CY - 1, n1 = n || 12, per = n ? `${CY} ${n > 1 ? "ene–" : ""}${VM_MES[n - 1]}` : `${CY - 1} completo`, pl = Q.sig.length ? Q.sig : Q.act, yp = Q.sig.length ? CY + 1 : CY, ley = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
   return `<div class="card vm-card" id="${id}"><h3>Venta neta mensual <small>total distribuidora + tienda · facturas − NC, sin IVA</small></h3>
     <div class="vm-ley">${Q.L.map(s => ley(s.c, s.y + (s.y === CY ? ` (○ ${VM_MES[CM - 1]} parcial al ${D2(CD)}-${D2(CM)})` : ""))).join("")}${A ? "" : ley(VM_COL[0], CY + " (sin ventas aún)")}${Q.act.length ? ley("#E07B24", "Meta " + CY) : ""}${Q.sig.length ? ley("#F5C25B", "Plan " + (CY + 1)) : ""}</div>
     <svg class="vm-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta neta mensual ${Q.L.map(s => s.y).join(", ")} y meta, mismo eje">${g}</svg>
@@ -14081,7 +14092,7 @@ const nfEspera = setInterval(() => {
   pintarInicio = function () { const r = _piNF.apply(this, arguments); nfRefrescar(); return r; };
 }, 300);
 </script>
-<style>/* patch_precio_cliente */.price .pc-o{display:block;font-size:.68rem;font-weight:700;line-height:1.25;color:var(--accent,#13506F)}.price .pc-o[hidden]{display:none}.row.pc-on .hpx-l{display:none}#csSel .pc-av{color:#9A5B00;font-weight:700}</style>
+<style>/* patch_precio_cliente */.price .pc-o{display:block;font-size:.68rem;font-weight:700;line-height:1.25;color:var(--accent,#13506F)}.price .pc-o[hidden]{display:none}.price .pc-b{display:table;white-space:nowrap;margin:3px 0 0;padding:3px 9px;font:inherit;font-size:.7rem;font-weight:700;line-height:1.2;color:var(--accent,#13506F);background:transparent;border:1px solid currentColor;border-radius:999px;cursor:pointer}.price .pc-b[hidden]{display:none}.row.pc-on .hpx-l{display:none}#csSel .pc-av{color:#9A5B00;font-weight:700}</style>
 <script>/* patch_precio_cliente: pide el precio del cliente al elegirlo y lo propone en la nota */
 (function () {
   if (typeof syLlamar !== "function" || typeof PCLI === "undefined") return;
@@ -14100,6 +14111,7 @@ const nfEspera = setInterval(() => {
     let cambio = false;
     Object.keys(S.lines).forEach(c => { const L = S.lines[c], p = byCode[c]; if (!p) return; const a = [L.pc, L.po, L.pf, L.d].join("|");
       if (!L.m && !L.pc && L.d !== p.dc) L.m = 1;   /* descuento puesto antes de conocer el precio: se respeta */
+      if (L.ml && L.pk && PCLI.k && L.pk !== PCLI.k) { delete L.m; delete L.ml; delete L.pk; }
       if (L.m) { if (L.pk === "?") { if (PCLI.k) L.pk = PCLI.k; }   /* restaurada de una nota: es de este cliente */
         else if (L.pc && L.pk && PCLI.k && L.pk !== PCLI.k) { delete L.pc; delete L.po; delete L.pf; delete L.pk; } }
       else { const x = pcDe(c); if (x) { pcPoner(L, x); L.d = 0; } else if (L.pc) { delete L.pc; delete L.po; delete L.pf; L.d = p.dc; } }
