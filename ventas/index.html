@@ -7501,7 +7501,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101204902", HWF_APP = "ventas";
+const HWF_VER = "20270101211520", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -7872,8 +7872,9 @@ rutaElegirPr = function () { return rutaSoloPr(); };
 @media print{.nt-card{display:none}}
 </style>
 <script>/* patch_noticias: buenas noticias automáticas para el equipo (VENTAS y LOGÍSTICA) */
-(function () {
-  const HB = window.hwfBi; if (!HB || (HB.tipo !== "ventas" && HB.tipo !== "log")) return;
+(function iniciar() {
+  const HB = window.hwfBi; if (!HB) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar, { once: true }); return; }   /* patch_noticias_log: hwfBi se define más abajo */
+  if (HB.tipo !== "ventas" && HB.tipo !== "log") return;
   const MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"], DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
   const mm = n => "$" + (Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " MM" : Math.round(n / 1e3).toLocaleString("es-CL") + " mil");
   const pc = x => Math.round(x * 100) + " %", e = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -7901,9 +7902,13 @@ rutaElegirPr = function () { return rutaSoloPr(); };
     const iYo = yo ? (B.vend || []).findIndex(v => String(v).toLowerCase() === String(yo).toLowerCase()) : -1;
     if (conCli) { const fd = f => new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, Math.max(1, f % 100)), nom = c => tc((B.clientes[c] || [])[0] || ""), nuevos = [], vuelven = [];
       Object.keys(mesCli).forEach(c => { const o = mesCli[c]; if (prim[c] >= cy * 10000 + cm * 100) nuevos.push([c, o]); else if (ult[c] && (fd(o.f) - fd(ult[c])) / 864e5 > 60) vuelven.push([c, o]); });
-      const lista = l => l.sort((a, b) => b[1].v - a[1].v).slice(0, 3).map(x => nom(x[0])).filter(Boolean).join(", ") + (l.length > 3 ? " y " + (l.length - 3) + " más" : "");
-      if (nuevos.length) N.push([80, "🤝", nuevos.length + (nuevos.length === 1 ? " cliente nuevo" : " clientes nuevos") + " en " + mesN, "Compraron por primera vez: " + lista(nuevos) + "."]);
-      if (vuelven.length) N.push([78, "🔄", vuelven.length + (vuelven.length === 1 ? " cliente volvió" : " clientes volvieron") + " a comprar", "Llevaban más de 60 días sin pedir: " + lista(vuelven) + "."]);
+      /* patch_noticias_cartera: en Ventas solo se nombran clientes de la cartera de quien mira */
+      const nk = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+      let mias = null; if (HB.tipo === "ventas") { mias = new Set(); try { const ct = SES.vendedor.cartera; if (ct) clientesLocal().forEach(c => { if (c.vendedor === ct) mias.add(nk(c.nombre)); }); } catch (x) {} }
+      const detalle = (ini, l) => { const s = l.sort((a, b) => b[1].v - a[1].v).filter(x => !mias || mias.has(nk(nom(x[0])))), t = s.slice(0, 3).map(x => nom(x[0])).filter(Boolean).join(", ") + (s.length > 3 ? " y " + (s.length - 3) + " más" : "");
+        return t ? ini + (mias ? ". De tu cartera: " : ": ") + t + "." : ini + "."; };
+      if (nuevos.length) N.push([80, "🤝", nuevos.length + (nuevos.length === 1 ? " cliente nuevo" : " clientes nuevos") + " en " + mesN, detalle("Compraron por primera vez", nuevos)]);
+      if (vuelven.length) N.push([78, "🔄", vuelven.length + (vuelven.length === 1 ? " cliente volvió" : " clientes volvieron") + " a comprar", detalle("Llevaban más de 60 días sin pedir", vuelven)]);
       if (iYo >= 0) { const mios = nuevos.filter(x => x[1].vend === iYo).length + vuelven.filter(x => x[1].vend === iYo).length, vYo = Object.values(mesCli).filter(o => o.vend === iYo).reduce((t, o) => t + o.v, 0), mYo = Number((B.metas || {})[B.vend[iYo]]) || 0, nmb = String(yo).split(" ")[0];
         if (mYo > 0 && vYo / mYo >= Math.min(1, tiempo)) N.push([95, "⭐", nmb + ", vas " + (vYo >= mYo ? "con tu meta cumplida" : "adelantado en tu meta"), "Llevas " + mm(vYo) + ", el " + pc(vYo / mYo) + " de tu meta de " + mesN + "."]);
         if (mios) N.push([82, "👏", nmb + ", " + mios + (mios === 1 ? " cliente tuyo es nuevo o recuperado" : " clientes tuyos son nuevos o recuperados"), "Cada cliente que entra o vuelve suma al plan de todos."]); } }
