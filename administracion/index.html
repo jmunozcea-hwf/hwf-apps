@@ -10499,6 +10499,9 @@ html,body{max-width:100%;overflow-x:clip}
   async function llamar(d) { const c = SYC(); if (!c || !c.url) return { ok: false, error: "Primero conecta HWF con el script (Menú → Datos)." };
     try { const r = await window.hwfFetchT(c.url, { method: "POST", body: JSON.stringify(Object.assign({ clave: c.clave }, d)) }); return JSON.parse(await r.text()); } catch (e) { return { ok: false, error: "Sin conexión a internet." }; } }
   let E = null, ocupado = false, tPoll = null;
+  /* patch_sinmayores: primeros días del año, sin Mayores todavía */
+  const sinMay = () => { const x = E && E.sinMayores; if (!x || !x.anio) return ""; const L = x.faltan || [];
+    return " " + (L.length === 1 ? L[0] : "Mayores") + " " + x.anio + ": Defontana aún no " + (L.length === 1 ? "lo" : "los") + " entrega (año recién iniciado); se " + (L.length === 1 ? "usa el" : "usan los") + " de " + (x.anio - 1) + "."; };
   function texto() { if (!E) return ["Revisando…", ""]; if (!E.ok) return [E.error || "No se pudo leer el estado.", "ba"];
     const n = (E.archivos || []).length;
     switch (E.estado) {
@@ -10507,8 +10510,8 @@ html,body{max-width:100%;overflow-x:clip}
       case "en_curso": { const P = E.progreso, m = P && P.actualizado_en ? Math.max(0, Math.round((Date.now() - new Date(P.actualizado_en)) / 60000)) : null;   /* 27-11-2026: avance que informa el PC */
         if (P && P.total) return [(P.hechos || 0) + " de " + P.total + (P.actual ? (P.actual === "Moviendo a META" ? " · Moviendo los archivos a META" : " · Descargando: " + P.actual) : "") + (m != null ? " · última señal " + (m < 1 ? "recién" : "hace " + m + " min") : "") + (E.aviso ? ". " + E.aviso : ""), E.aviso ? "ba" : "wa"];
         return [E.aviso || "Descargando informes en el PC desde las " + hh(E.tomado_en) + "…", E.aviso ? "ba" : "wa"]; }
-      case "listo": return ["Informes descargados a las " + hh(E.terminado_en) + (n ? " (" + n + " archivos)" : "") + ". " + (drvOcup ? "Calculando los datos nuevos: aparecen solos en 1 a 2 minutos." : E.porProcesar || !E.procesado_en ? "Por calcular…" : "La app muestra los datos nuevos apenas quedan calculados."), "ok"];
-      case "error": return ["No se pudo descargar: " + (E.error || "error en el PC") + ". Revisa que Defontana esté abierto en Chrome y vuelve a pedirlo.", "ba"];
+      case "listo": return ["Informes descargados a las " + hh(E.terminado_en) + (n ? " (" + n + " archivos)" : "") + ". " + (drvOcup ? "Calculando los datos nuevos: aparecen solos en 1 a 2 minutos." : E.porProcesar || !E.procesado_en ? "Por calcular…" : "La app muestra los datos nuevos apenas quedan calculados.") + sinMay(), "ok"];
+      case "error": return ["No se pudo descargar: " + String(E.error || "error en el PC").replace(/\s*Vuelve a pulsar Actualizar\.*/i, "").replace(/[.\s]+$/, "") + ". Revisa que Defontana esté abierto en Chrome y vuelve a pedirlo.", "ba"];
       default: return ["Estado: " + E.estado, ""]; } }
   const enDatos = () => { try { return TAB === "mas" && vistaMas === "datos"; } catch (e) { return false; } };
   const fcorta = t => { if (!t) return "—"; const d = new Date(t), dd = Math.floor((Date.now() - d) / 864e5); return String(d.getDate()).padStart(2, "0") + "-" + String(d.getMonth() + 1).padStart(2, "0") + " " + hh(t).slice(0, 5) + (dd >= 2 ? ` · hace ${dd} días` : ""); };
@@ -17551,7 +17554,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101034904", HWF_APP = "administracion";
+const HWF_VER = "20270101044310", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
