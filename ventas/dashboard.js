@@ -390,19 +390,22 @@ const CSS_M = `
 #hwfd{--u:13px}
 #hwfd .hd-app{display:block;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom))}
 #hwfd .hd-app>*+*{margin-top:10px}
-#hwfd .hd-hd{flex-wrap:wrap;gap:8px}
-#hwfd .hd-logo{order:0;flex:1 1 0;min-width:0;white-space:normal;font-size:1.05rem;line-height:1.15}
+#hwfd .hd-hd{flex-wrap:wrap;gap:8px;align-items:flex-end}
+#hwfd .hd-logo{order:0;flex:1 1 55%;min-width:0;white-space:normal;font-size:1.05rem;line-height:1.15;align-self:center}
+#hwfd .hd-logo>i{flex:none}
+#hwfd .hd-logo>div{min-width:0;overflow-wrap:anywhere}
 #hwfd .hd-ctl{display:contents}
 #hwfd .hd-ctl label,#hwfd .hd-ctl .hd-mfw{display:grid;gap:3px;min-width:0}
-#hwfd .hd-lvl{order:1;font-size:0}
+#hwfd .hd-ctl .hd-lvl{order:1;flex:none;font-size:0;gap:0;align-self:center}
 #hwfd .hd-chipf{order:2}
 #hwfd .hd-lsc{order:3;flex:1 1 100%}
 #hwfd .hd-lms,#hwfd .hd-lvd{order:4;flex:1 1 40%}
-#hwfd .hd-lmb{order:5;flex:1 1 100%}
-#hwfd .hd-ltm,#hwfd .hd-lpd{order:6;flex:1 1 40%;font-size:0}
+#hwfd .hd-ctl .hd-lmb{order:5;flex:2 1 45%;font-size:0;gap:0}
+#hwfd .hd-ctl .hd-ltm,#hwfd .hd-ctl .hd-lpd{order:6;flex:1 1 20%;font-size:0;gap:0}
 #hwfd .hd-seg{display:flex;width:100%}
 #hwfd .hd-seg button{flex:1;padding:9px 4px;min-height:38px;font-size:.82rem}
 #hwfd .hd-ctl select,#hwfd .hd-btn{width:100%;min-height:38px;font-size:.85rem}
+#hwfd .hd-hd select,#hwfd .hd-hd button{max-width:none}
 #hwfd .hd-ctl .hd-lms .hd-mfb,#hwfd .hd-ctl .hd-lvd .hd-mfb{width:100%}
 #hwfd .hd-mfp{font-size:.9rem}
 #hwfd .hd-mfo{min-height:40px}
@@ -434,7 +437,7 @@ const CSS_M = `
 #hwfd .hd-lg{font-size:.72rem;gap:.5rem .9rem}
 #hwfd .hd-hint{font-size:.72rem}
 #hwfd{overflow:hidden}
-#hwfd .hd-lxs{display:none}
+#hwfd .hd-ctl .hd-lxs{display:none}
 #hwfd .hd-extra{display:grid;grid-template-columns:1fr;gap:10px;padding:0}
 #hwfd .hd-extra>h2{margin:6px 2px 0;font-size:.74rem}
 #hwfd .hd-xr{grid-template-columns:6.6rem minmax(0,1fr) 3.4rem 2.8rem;min-height:34px;height:auto;font-size:.82rem}
