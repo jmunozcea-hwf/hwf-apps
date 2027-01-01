@@ -390,27 +390,31 @@ const CSS_M = `
 #hwfd{--u:13px}
 #hwfd .hd-app{display:block;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom))}
 #hwfd .hd-app>*+*{margin-top:10px}
+/* encabezado (01-01-2027): fila 1 = Volver, Tema, PDF y Más; fila 2 = título a lo ancho; después los filtros. Las reglas van con «.hd-ctl label.x» para ganarle a «.hd-ctl label» (antes «Más» y los rótulos no se ocultaban y los botones tapaban el título) */
 #hwfd .hd-hd{flex-wrap:wrap;gap:8px;align-items:flex-end}
-#hwfd .hd-logo{order:0;flex:1 1 55%;min-width:0;white-space:normal;font-size:1.05rem;line-height:1.15;align-self:center}
-#hwfd .hd-logo>i{flex:none}
-#hwfd .hd-logo>div{min-width:0;overflow-wrap:anywhere}
+#hwfd .hd-hd button{max-width:none}/* la app limita «header button» a 112 px: recortaba Mes, Vendedor y Alcance */
 #hwfd .hd-ctl{display:contents}
 #hwfd .hd-ctl label,#hwfd .hd-ctl .hd-mfw{display:grid;gap:3px;min-width:0}
-#hwfd .hd-ctl .hd-lvl{order:1;flex:none;font-size:0;gap:0;align-self:center}
-#hwfd .hd-chipf{order:2}
-#hwfd .hd-lsc{order:3;flex:1 1 100%}
-#hwfd .hd-lms,#hwfd .hd-lvd{order:4;flex:1 1 40%}
-#hwfd .hd-ctl .hd-lmb{order:5;flex:2 1 45%;font-size:0;gap:0}
-#hwfd .hd-ctl .hd-ltm,#hwfd .hd-ctl .hd-lpd{order:6;flex:1 1 20%;font-size:0;gap:0}
+#hwfd .hd-ctl label.hd-lvl{order:0;flex:2 1 auto}
+#hwfd .hd-ctl label.hd-ltm{order:1}
+#hwfd .hd-ctl label.hd-lpd{order:2}
+#hwfd .hd-ctl label.hd-lxs{order:3}
+#hwfd .hd-ctl label.hd-ltm,#hwfd .hd-ctl label.hd-lpd,#hwfd .hd-ctl label.hd-lxs{flex:1 1 auto}
+#hwfd .hd-ctl label.hd-lvl,#hwfd .hd-ctl label.hd-ltm,#hwfd .hd-ctl label.hd-lpd,#hwfd .hd-ctl label.hd-lxs{font-size:0;gap:0}
+#hwfd .hd-logo{order:4;flex:1 1 100%;min-width:0;white-space:normal;font-size:1.05rem;line-height:1.2}
+#hwfd .hd-logo i{flex:none}#hwfd .hd-logo div{min-width:0}
+#hwfd .hd-chipf{order:5}
+#hwfd .hd-ctl label.hd-lsc{order:6;flex:1 1 100%}
+#hwfd .hd-ctl .hd-lms,#hwfd .hd-ctl .hd-lvd{order:7;flex:1 1 40%}
+#hwfd .hd-ctl label.hd-lmb{order:8;flex:1 1 100%}
 #hwfd .hd-seg{display:flex;width:100%}
 #hwfd .hd-seg button{flex:1;padding:9px 4px;min-height:38px;font-size:.82rem}
 #hwfd .hd-ctl select,#hwfd .hd-btn{width:100%;min-height:38px;font-size:.85rem}
-#hwfd .hd-hd select,#hwfd .hd-hd button{max-width:none}
 #hwfd .hd-ctl .hd-lms .hd-mfb,#hwfd .hd-ctl .hd-lvd .hd-mfb{width:100%}
 #hwfd .hd-mfp{font-size:.9rem}
 #hwfd .hd-mfo{min-height:40px}
 #hwfd .hd-mfs{min-height:36px;min-width:52px;font-size:.8rem}
-#hwfd .hd-lvl .hd-btn{width:auto;padding:0 12px}
+#hwfd .hd-ctl .hd-lvl .hd-btn,#hwfd .hd-ctl .hd-ltm .hd-btn,#hwfd .hd-ctl .hd-lpd .hd-btn,#hwfd .hd-ctl .hd-lxs .hd-btn{padding:0 10px;white-space:nowrap}
 #hwfd .hd-kpis{grid-template-columns:1fr 1fr;gap:8px}
 #hwfd .hd-k{padding:10px 12px 10px 14px}
 #hwfd .hd-k:nth-child(1),#hwfd .hd-k:nth-child(6),#hwfd .hd-k:nth-child(7){grid-column:1/-1}
@@ -437,7 +441,6 @@ const CSS_M = `
 #hwfd .hd-lg{font-size:.72rem;gap:.5rem .9rem}
 #hwfd .hd-hint{font-size:.72rem}
 #hwfd{overflow:hidden}
-#hwfd .hd-ctl .hd-lxs{display:none}
 #hwfd .hd-extra{display:grid;grid-template-columns:1fr;gap:10px;padding:0}
 #hwfd .hd-extra>h2{margin:6px 2px 0;font-size:.74rem}
 #hwfd .hd-xr{grid-template-columns:6.6rem minmax(0,1fr) 3.4rem 2.8rem;min-height:34px;height:auto;font-size:.82rem}
