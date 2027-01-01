@@ -5661,6 +5661,19 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) dvRe
 
 /* ---------- Arranque ---------- */
 $("authLogo").src = document.querySelector(".brand .logo").src;
+/* patch_sin_clave: el vendedor queda recordado en el equipo; aquí se revalida contra los datos antes de abrir */
+function scVendedor(nombre) {
+  const k = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(), n = k(nombre); if (!n) return "";
+  const L = [...new Set((CRM_BASE.metas || []).map(m => m.vendedor).filter(v => v && !/tienda|gen[eé]rico|^sin cartera$/i.test(v) && !(typeof hwfSinCart === "function" && hwfSinCart(v))))];
+  const uno = f => { const r = L.filter(f); return r.length === 1 ? r[0] : ""; }, p = (s, c) => k(s).split(" ").slice(0, c).join(" ");
+  return uno(v => k(v) === n) || (n.includes(" ") ? uno(v => p(v, 2) === p(n, 2)) : uno(v => p(v, 1) === n)); }
+try {
+  const conDatos = (CRM_BASE.metas || []).length > 0, adm = !!(SES && SES.vendedor && SES.vendedor.admin);
+  let q = SES && SES.vendedor ? SES.vendedor.cartera || SES.vendedor.nombre : ""; if (!SES) q = localStorage.getItem("hwf-pv-ultimo") || "";
+  if (!adm && conDatos) { const v = scVendedor(q);
+    if (v && (!SES || SES.vendedor.cartera !== v || SES.vendedor.nombre !== v)) guardarSesion({ token: "local", local: true, vendedor: { nombre: v, usuario: v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, "."), cartera: v } });
+    else if (!v && SES) { SES = null; localStorage.removeItem(SKEY); } }
+} catch (e) { console.error(e); }
 if (SES && SES.local) {
   entrarApp(); setModo("inicio");
   api("verificar", { token: SES.token }).then(r => {
@@ -7427,6 +7440,7 @@ body{padding-bottom:16px!important}
   function abrir() {
     const items = (typeof NAV_ORDEN !== "undefined" ? NAV_ORDEN : []).map(([m, id]) => [m, document.getElementById(id)]).filter(([, b]) => b);
     pan.innerHTML = `<div class="sn-top"><b>VENTAS HWF</b><button type="button" class="sn-x" aria-label="Cerrar">×</button></div>` +
+      (typeof SES !== "undefined" && SES && SES.vendedor ? `<div class="sc-quien"><b>${String(SES.vendedor.nombre || "").replace(/[<>&]/g, "")}</b><button type="button" id="scCambiar" aria-label="Cambiar vendedor">Cambiar</button></div>` : "") +
       items.map(([m, b]) => `<button type="button" class="sn-i" data-sm="${m}" aria-current="${typeof MODO !== "undefined" && MODO === m}"><span class="sn-e">${ICO[m] || "•"}</span>${nombre(b).replace(/[<>&]/g, "")}</button>`).join("");
     pan.classList.add("on"); velo.classList.add("on");
   }
@@ -7501,7 +7515,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101211520", HWF_APP = "ventas";
+const HWF_VER = "20270101211649", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -8713,6 +8727,9 @@ function prUnifV(l) {
 .pv-in{display:grid;gap:10px}.pv-in label{font-weight:800;font-size:.9rem}
 .pv-in select{font:inherit;font-size:1.1rem;padding:14px;border:1.5px solid var(--line,#DAE1E7);border-radius:14px;background:var(--bg,#fff);color:inherit;cursor:pointer;width:100%}
 .pv-in .pv-ok{background:#1C7A4E;color:#fff;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer}
+.pv-in .pv-no{background:none;color:inherit;border:1.5px solid var(--line,#DAE1E7)}body.locked #snBtn,body.locked #iaBtn{display:none!important}
+.sc-quien{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 10px 8px;border-bottom:1px solid var(--line,#DAE1E7);margin-bottom:6px;font-size:.92rem}.sc-quien b{min-width:0;overflow-wrap:anywhere}
+.sc-quien button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line,#DAE1E7);border-radius:10px;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .pv-in .pv-e{color:#B42318;font-size:.88rem;min-height:1em}.pv-in small{color:var(--muted,#5B6874)}
 .pv-emp{background:#fff;border-radius:16px;padding:14px;display:grid;gap:10px;box-shadow:0 2px 10px rgba(11,49,70,.08)}
 .pv-emp h3{margin:0;font-size:1.05rem}.pv-emp .pv-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -8744,7 +8761,7 @@ function prUnifV(l) {
     q.innerHTML = `<div class="pv-in"><label for="pvNom">¿Quién eres?</label>
       ${MENU.length ? `<select id="pvNom"><option value="">— elige tu nombre —</option>${opts}</select>` : `<div class="pv-e" style="color:#fff;opacity:.9">Cargando la lista de vendedores de la distribuidora… (necesita conexión la primera vez)</div><input id="pvNom" type="hidden" value="">`}
       <div class="pv-e" id="pvE"></div><button type="button" class="pv-ok" id="pvB">Entrar</button>
-      <small>Verás el resumen de la empresa y luego solo tus clientes, tus metas y tus notas.</small></div>`;
+      <small>Se elige una sola vez en este equipo, sin clave. Para cambiarlo: ☰ Menú → «Cambiar».</small></div>`;
     q.hidden = false; window.scrollTo(0, 0);
     const go = () => {
       const sel = $("pvNom").value;
@@ -8757,7 +8774,9 @@ function prUnifV(l) {
       const L = VENDS(), n = nrm(sel);
       const v = L.find(x => nrm(x) === n) || L.find(x => nrm(x).split(" ")[0] === n.split(" ")[0]);
       if (!v) { $("pvE").textContent = "No encontramos ese nombre en el equipo. Pide a HWF que te agregue."; return; }
+      const cambia = !!SES, fin = SES ? "-" + iniciales(SES.vendedor.nombre) : "";   /* patch_sin_clave: el N° del pedido en curso lleva las iniciales del vendedor: se quitan las del anterior */
       guardarSesion({ token: "local", local: true, vendedor: { nombre: v, usuario: nrm(v).replace(/\s+/g, "."), cartera: v } });
+      if (cambia) { if (fin.length > 1 && String(S.num).endsWith(fin)) S.num = S.num.slice(0, -fin.length); saveNow(); location.reload(); return; }
       try { CRMD = null; } catch (e) {} entrarApp(); setModo("inicio"); toast("Hola, " + v.split(" ")[0] + ".");
     };
     $("pvB").onclick = go; $("pvNom").onkeydown = e => { if (e.key === "Enter") go(); };
@@ -8832,11 +8851,11 @@ function prUnifV(l) {
   new MutationObserver(pvPicker).observe(document.body, { childList: true, subtree: true });
   setTimeout(pvPicker, 300); /* también al cargar (si SES ya existe) */
 
-  /* portada de ingreso cada vez que se abre la app */
-  /* …pero una recarga de la misma pestaña (datos nuevos, versión nueva) NO saca al vendedor: la marca vive en sessionStorage */
-  try { if (!esAdmin() && !sessionStorage.getItem("hwf-ses-viva")) { localStorage.removeItem(SKEY); SES = null; } } catch (e) {}
-  { const _gs = guardarSesion; guardarSesion = function (s) { const r = _gs.apply(this, arguments); try { if (s) sessionStorage.setItem("hwf-ses-viva", "1"); } catch (e) {} return r; }; }
-  { const _cs = cerrarSesion; cerrarSesion = function () { try { sessionStorage.removeItem("hwf-ses-viva"); } catch (e) {} return _cs.apply(this, arguments); }; }
+  /* patch_sin_clave: la portada «¿Quién eres?» sale solo la primera vez en el equipo; después, ☰ Menú → «Cambiar» */
+  window.scCambiar = function () { mostrarAcceso(); const b = $("pvB"); if (!SES || !b) return;
+    b.insertAdjacentHTML("afterend", '<button type="button" class="pv-ok pv-no" id="pvNo">Cancelar</button>');
+    $("pvNo").onclick = () => { document.body.classList.remove("locked"); $("auth").hidden = true; $("quien").innerHTML = ""; }; };
+  document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest("#scCambiar")) return; const v = document.getElementById("snVelo"); if (v) v.click(); window.scCambiar(); });
   if (!SES) { try { mostrarAcceso(); } catch (e) {} }
 })();
 </script>
