@@ -5772,7 +5772,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101155649", HWF_APP = "admin";
+const HWF_VER = "20270101175630", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -5885,13 +5885,15 @@ function av2TotalHtml(K) {
 
 const av2N = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z ]/g, " ").trim().split(/\s+/)[0] || "";
 function av2DiasTienda(y, m, hasta) { const IRR = ["01-01", "05-01", "09-18", "09-19", "12-25"]; let n = 0; for (let d = 1; d <= hasta; d++) if (!IRR.includes(String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"))) n++; return n; }
+/* patch_regalos_margen: % del margen que cuestan los regalos («» si no hay margen positivo) */
+function hwfPctReg(reg, marg) { if (!(marg > 0) || !(reg > 0)) return ""; const p = reg / marg * 100; return p < 0.1 ? "menos de 0,1%" : p.toLocaleString("es-CL", { maximumFractionDigits: p < 10 ? 1 : 0 }) + "%"; }
 function av2Datos(B) {
   if (!B || !B.rows || !B.rows.length || !B.vend) return null; const [y, m] = String(B.corte || "").split("-").map(Number); if (!y) return null;
   const R = rkdCalc(B, y, m); if (!R) return null;
-  const tv = B.vend.indexOf("Tienda Hellywoof"), an = r => r[8] || B.anio, prim = {}, cli = {}, cn = {}; let venta = 0, costo = 0, nuevos = 0, vT = 0;
+  const tv = B.vend.indexOf("Tienda Hellywoof"), an = r => r[8] || B.anio, prim = {}, cli = {}, cn = {}; let venta = 0, costo = 0, nuevos = 0, vT = 0, reg = 0;
   B.rows.forEach(r => { const f = (an(r) * 100 + r[2]) * 100 + r[3]; if (r[5] > 0 && (prim[r[0]] == null || f < prim[r[0]])) prim[r[0]] = f; });
   B.rows.forEach(r => { if (an(r) !== y || r[2] !== m || r[3] > R.ultDia) return; if (r[7] === tv) { vT += r[5]; return; }
-    venta += r[5]; costo += r[4] * r[6]; cn[r[0] + "|" + r[1]] = (cn[r[0] + "|" + r[1]] || 0) + r[5]; });
+    venta += r[5]; costo += r[4] * r[6]; if (r[4] > 0 && r[5] <= 0) reg += r[4] * r[6]; cn[r[0] + "|" + r[1]] = (cn[r[0] + "|" + r[1]] || 0) + r[5]; });
   Object.entries(cn).forEach(([kq, q]) => { if (!(q > 0)) return; const i = kq.lastIndexOf("|"), c = kq.slice(0, i); (cli[c] = cli[c] || new Set()).add(+kq.slice(i + 1)); });   /* skuneto */
   Object.entries(prim).forEach(([ci, f]) => { if (Math.floor(f / 100) === y * 100 + m && f % 100 <= R.ultDia && cli[ci]) nuevos++; });
   const np = {}; (B.cots || []).forEach(c => { const k = av2N(c[4]); np[k] = (np[k] || 0) + (Number(c[7]) || 0); });
@@ -5899,7 +5901,7 @@ function av2Datos(B) {
   const nc = Object.keys(cli).length, meta = metaPlan14(y, m), dm = new Date(y, m, 0).getDate();
   const metaT = B.metas ? Object.entries(B.metas).filter(([k]) => /tienda|hellywoof/i.test(k)).reduce((t, [, v]) => t + (Number(v) || 0), 0) : 0;
   const dT = av2DiasTienda(y, m, Math.min(R.ultDia, dm)), dTt = av2DiasTienda(y, m, dm);
-  return { R, y, m, meta, venta, costo, np, npDist, nuevos, nc, sku: nc ? Object.values(cli).reduce((s, x) => s + x.size, 0) / nc : 0,
+  return { R, y, m, meta, venta, costo, reg, np, npDist, nuevos, nc, sku: nc ? Object.values(cli).reduce((s, x) => s + x.size, 0) / nc : 0,
     proy: R.hPas ? venta / R.hPas * R.hTot : venta, tienda: { venta: vT, meta: metaT, proy: dT ? vT / dT * dTt : vT, np: np[av2N("Tienda Hellywoof")] || 0, tiempo: dTt ? dT / dTt : 0 } };
 }
 function av2Html(B, yo, act) {
@@ -5912,6 +5914,7 @@ function av2Html(B, yo, act) {
   const bar = (f, p, meta, t) => { const W = x => Math.max(0, Math.min(100, meta ? x / meta * 100 : 0)).toFixed(1) + "%"; return `<div class="av2-bar" role="img" aria-label="facturado ${pc(meta ? f / meta : 0)}, con pendientes ${pc(meta ? (f + p) / meta : 0)}, tiempo ${pc(t)}"><i class="p" style="width:${W(f + p)}"></i><i class="f" style="width:${W(f)}"></i><s style="left:${Math.min(100, t * 100).toFixed(1)}%"></s></div>`; };
   const ley = (f, p, meta, t) => `<div class="av2-ley"><span><i class="f"></i>${pc(meta ? f / meta : 0)} facturado</span><span><i class="p"></i>${pc(meta ? (f + p) / meta : 0)} con pendientes (${pmm(p)})</span><span><i class="t"></i>tiempo ${pc(t)}</span></div>`;
   const k = (t, b, s, c) => `<div class="av2-k"><span>${t}</span><b${c ? ` class="${c}"` : ""}>${b}</b>${s ? `<small>${s}</small>` : ""}</div>`;
+  const rg = (reg, marg) => { const p = hwfPctReg(reg, marg); return `<i data-reg="${Math.round(reg)}" style="display:block;font-style:normal">${reg > 0 ? "regalos a $0: " + pmm(reg) + (p ? " (" + p + " del margen, ya restado)" : ", ya restado") : "sin regalos a $0"}</i>`; };
   const fe = act && act.drive ? ` · Drive ${String(act.drive).replace(/[<>&]/g, "")}` : "";
   let html = `<section class="av2" id="kpCard"><div class="av2-hd"><h3>📊 Avance de ${MES}</h3><span class="av2-fe">datos al ${R.ultDia} · ${R.hPas} de ${R.hTot} días hábiles${fe}</span></div>`;
   if (!yo) html += av2TotalHtml(K);   /* patch_avance_total */
@@ -5921,13 +5924,13 @@ function av2Html(B, yo, act) {
       ${v.meta ? bar(v.venta, np, v.meta, tp) + ley(v.venta, np, v.meta, tp) : ""}
       <div class="av2-g">${k("Proyección de cierre", pmm(pr), v.meta ? pc(pr / v.meta) + " de tu meta" : "al ritmo actual", v.meta ? (pr >= v.meta ? "ok" : pr >= v.meta * .85 ? "wa" : "ba") : "")}
         ${k("Falta facturar", pmm(falta), rest ? pmm(falta / rest) + " por día hábil (" + rest + ")" : "último día")}${k("Tus NP Defontana", pmm(np), "pedidos por facturar")}
-        ${k("Tu margen", pc(v.margPct), pmm(v.marg))}${k("Nuevos · SKU/cliente", v.nuevos + " · " + n1(v.sku), "clientes nuevos · productos por cliente")}</div></div>`; }
+        ${k("Tu margen", pc(v.margPct), pmm(v.marg) + rg(B.rows.reduce((s, r) => s + (B.vend[r[7]] === v.v && (r[8] || B.anio) === K.y && r[2] === K.m && r[3] <= R.ultDia && r[4] > 0 && r[5] <= 0 ? r[4] * r[6] : 0), 0), v.marg))}${k("Nuevos · SKU/cliente", v.nuevos + " · " + n1(v.sku), "clientes nuevos · productos por cliente")}</div></div>`; }
   const a = K.meta ? K.venta / K.meta : 0, [sc, st] = est(a, tp);
   html += `<div class="av2-blk"><div class="av2-top"><span class="t">Distribuidora${yo ? " (todo el equipo)" : ""} · sin tienda</span><b class="nf-m" data-nf="${K.venta}">${pmm(K.venta)}</b><span class="de">de ${pmm(K.meta)}</span><span class="av2-st ${sc}">${st}</span></div>
     ${bar(K.venta, K.npDist, K.meta, tp)}${ley(K.venta, K.npDist, K.meta, tp)}
     <div class="av2-g">${k("Proyección de cierre", pmm(K.proy), pc(K.meta ? K.proy / K.meta : 0) + " de la meta", K.proy >= K.meta ? "ok" : K.proy >= K.meta * .85 ? "wa" : "ba")}
       ${k("Falta facturar", pmm(Math.max(0, K.meta - K.venta)), rest ? pmm(Math.max(0, K.meta - K.venta) / rest) + " por día hábil" : "")}${k("Total NP Defontana", pmm(K.npDist), "pedidos por facturar")}
-      ${k("Margen", pc(K.venta ? 1 - K.costo / K.venta : 0), pmm(K.venta - K.costo))}${k("Nuevos · SKU/cliente", K.nuevos + " · " + n1(K.sku), K.nc + " clientes compraron")}</div>`;
+      ${k("Margen", pc(K.venta ? 1 - K.costo / K.venta : 0), pmm(K.venta - K.costo) + rg(K.reg, K.venta - K.costo))}${k("Nuevos · SKU/cliente", K.nuevos + " · " + n1(K.sku), K.nc + " clientes compraron")}</div>`;
   if (!yo) html += `<div style="overflow-x:auto"><table class="av2-t"><thead><tr><th>Vendedor</th><th>Facturado</th><th>Pendiente</th><th>Avance</th><th>Proyección</th><th>Margen</th><th>Nuevos</th><th>SKU/cl.</th></tr></thead><tbody>
     ${R.L.map(x => { const np = K.np[av2N(x.v)] || 0, pr = R.hPas ? x.venta / R.hPas * R.hTot : x.venta, W = y => Math.max(0, Math.min(100, x.meta ? y / x.meta * 100 : 0)).toFixed(1) + "%", c = est(x.meta ? x.venta / x.meta : 0, tp)[0];
       return `<tr><td>${String(x.v).replace(/[<>&]/g, "")}${x.meta ? `<span class="av2-mb"><i class="p" style="width:${W(x.venta + np)}"></i><i class="f" style="width:${W(x.venta)}"></i><s style="left:${(tp * 100).toFixed(1)}%"></s></span>` : ""}</td>
@@ -7483,6 +7486,36 @@ function npVer(n) {
 .mg-aj{display:grid;gap:4px}.mg-aj-h{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}.mg-aj-h h2{margin:0}@media (max-width:600px){#mgAjT td.n{max-width:42vw}#mgAjT td,#mgAjT th{padding-left:4px;padding-right:4px}}.mg-aj-h>b{font-size:1.15rem;white-space:nowrap}
 .mg-vac{padding:18px 4px;text-align:center;color:var(--muted)}
 </style>
+<style>/* patch_sincosto */
+.sc-av{display:flex;gap:8px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#FFF4E0;border:1px solid #E8BE5E;color:#5C3B00;border-radius:14px;padding:11px 13px;font-size:.86rem;line-height:1.4}
+.sc-av button{font:inherit;font-weight:800;border:0;border-radius:999px;background:#0B3146;color:#fff;padding:8px 16px;min-height:38px;cursor:pointer}
+</style>
+<script>/* patch_sincosto: salidas de mercadería sin costo (solo lectura) */
+(function () {
+  const MES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const es = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const plata = n => (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(Number(n) || 0)).toLocaleString("es-CL");
+  const nl = n => n.toLocaleString("es-CL") + (n === 1 ? " línea" : " líneas");
+  let K = null, CON = null;
+  const conCosto = () => { if (K !== D.rows) { K = D.rows; CON = new Set(); D.rows.forEach(r => { if (r[4] !== 0 && r[6] > 0) CON.add(r[1]); }); } return CON; };
+  const es0 = r => r[4] > 0 && !(r[6] > 0) && !conCosto().has(r[1]);
+  const venta = L => L.reduce((s, r) => s + r[5], 0);
+  function delMes() { if (typeof D === "undefined" || !D || !D.rows) return { L: [], nom: "" }; const p = String(D.corte || "").split("-").map(Number), y = p[0], m = p[1];
+    return { L: D.rows.filter(r => es0(r) && (r[8] || D.anio) === y && r[2] === m), nom: MES[m] + " " + y }; }
+  function ver(L, nom) {
+    if (!L) { const x = delMes(); L = x.L; nom = x.nom; }
+    const F = L.slice().sort((a, b) => b[5] - a[5] || b[4] - a[4]), dos = n => String(n).padStart(2, "0");
+    abrirSheet(`<div class="hd"><div><span class="muted">${es(nom)}</span><h2>Salidas sin costo</h2></div><button class="x" type="button" aria-label="Cerrar">×</button></div>
+      <div class="card" id="scDet"><p class="muted" style="margin:0 0 8px;font-size:.85rem">${nl(F.length)} · venta ${plata(venta(F))}. Son unidades entregadas de productos sin costo en Defontana: el margen puede estar sobreestimado. No incluye las bonificaciones del proveedor, que van a $0 a propósito.</p>
+      <div class="lst">${F.slice(0, 200).map(r => `<div class="it"><span class="n"><b>${es((D.productos[r[1]] || [""])[0])}</b><small>${dos(r[3])}-${dos(r[2])}-${r[8] || D.anio} · ${es((D.clientes[r[0]] || [""])[0])} · ${r[4].toLocaleString("es-CL", { maximumFractionDigits: 2 })} u</small></span><span class="v num">${r[5] ? plata(r[5]) : "sin cobro"}</span></div>`).join("")}</div>
+      ${F.length > 200 ? `<p class="muted" style="margin:8px 0 0;font-size:.85rem">Se muestran las 200 de mayor venta.</p>` : ""}</div>`);
+  }
+  window.hwfSinCosto = { es: es0, ver, venta, delMes, plata, nl };
+  /* fila de «Para hoy» (la suma patch_admgrupos) */
+  window.hwfSinCostoFila = () => { try { const x = delMes(); if (!x.L.length) return []; const v = venta(x.L);
+    return [["x:sincosto", x.L.length, "Salidas sin costo", x.nom.split(" ")[0] + ": " + (v ? "venta " + plata(v) : "sin cobro") + " · el margen puede estar inflado"]]; } catch (e) { return []; } };
+})();
+</script>
 <script>/* patch_margenes: pestaña Márgenes en HWF Admin */
 (function () {
   if (typeof refrescar !== "function" || typeof cartDe !== "function" || typeof corte !== "function" || typeof D === "undefined" || typeof NAV_TABS === "undefined") return;
@@ -7565,7 +7598,7 @@ function npVer(n) {
       if (t < R.a || t > R.b) return;
       const g = r[4] > 0 && v <= 0 ? r[4] : 0, gc = g ? c : 0;
       T.v += v; T.c += c; T.n++; T.gq += g; T.gc += gc; if (g) T.gn++;
-      if (r[4] > 0 && v > 0 && r[6] <= 0) { T.z++; T.zv += v; }
+      if (window.hwfSinCosto && hwfSinCosto.es(r)) { T.z++; T.zv += v; (T.zr || (T.zr = [])).push(r); }   /* patch_sincosto */
       add(dim.cli, r[0], D.clientes[r[0]][0], v, c, g, gc); add(dim.ven, ven, ven, v, c, g, gc);
       add(dim.mar, inf.ma, inf.ma, v, c, g, gc); add(dim.pro, r[1], inf.n, v, c, g, gc); add(dim.fmt, inf.ft, inf.ft, v, c, g, gc);
     });
@@ -7728,16 +7761,16 @@ function npVer(n) {
     const ms = pm != null && m != null ? `${pp(m - pm)} vs ${X.R.pn} (${pctS(pm)})` : "";
     const us = P ? `${ut >= P.v - P.c ? "▲" : "▼"} ${comp(Math.abs(ut - (P.v - P.c)))} vs ${X.R.pn}` : "";
     const ca = D.costoAjuste && D.costoAjuste.lineas ? `El script corrigió ${D.costoAjuste.lineas.toLocaleString("es-CL")} líneas con costo casi nulo (+${comp(D.costoAjuste.costo)} de costo)${D.costoAjuste.gratisProveedor && D.costoAjuste.gratisProveedor.lineas ? `; ${D.costoAjuste.gratisProveedor.lineas} líneas con ${D.costoAjuste.gratisProveedor.unidades.toLocaleString("es-CL")} unidades bonificadas por Montaraz/Planet quedan a costo $0` : ""}. ` : "";
-    const sc = T.z ? `${T.z.toLocaleString("es-CL")} líneas con venta (${comp(T.zv)}) no traen costo en Defontana: su margen puede estar sobreestimado. ` : "";
+    const sc = T.z ? `<div class="sc-av" id="mgSC" role="status"><span>⚠️ <b>${T.z === 1 ? "1 línea salió" : T.z.toLocaleString("es-CL") + " líneas salieron"} sin costo en Defontana</b> (${T.zv ? "venta " + comp(T.zv) : "sin cobro"}): el margen puede estar sobreestimado.</span><button type="button" id="mgSCv">Ver detalle</button></div>` : "";   /* patch_sincosto */
     $m("mgOut").innerHTML = `
       <div class="mg-acc"><span class="mg-sub">${F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Total · distribuidora + tienda"} · ${e2(X.R.nom)}</span>${chips()}</div>
-      ${T.n ? `<div class="mg-kp">${kp("Venta neta", comp(T.v), vs)}${kp("Margen", pctS(m), ms, cls(niv(m)))}${kp("Utilidad bruta", comp(ut), us, ut < 0 ? "ba" : "")}${kp("Costo", comp(T.c), "cantidad × costo unitario")}${kp("Entregado sin cobro", T.gq ? comp(T.gc) : "$0", T.gq ? T.gq.toLocaleString("es-CL") + " unidades · " + T.gn + " líneas" : "sin bonificaciones")}${kp("Productos con pérdida", neg.toLocaleString("es-CL"), neg ? "venta menor que el costo" : "ninguno", neg ? "ba" : "ok")}</div>${ajusteHtml(X)}
+      ${T.n ? `<div class="mg-kp">${kp("Venta neta", comp(T.v), vs)}${kp("Margen", pctS(m), ms, cls(niv(m)))}${kp("Utilidad bruta", comp(ut), us, ut < 0 ? "ba" : "")}${kp("Costo", comp(T.c), "cantidad × costo unitario")}${kp("Entregado sin cobro", T.gq ? comp(T.gc) : "$0", T.gq ? T.gq.toLocaleString("es-CL") + " unidades · " + T.gn + " líneas" + (hwfPctReg(T.gc, ut) ? " · " + hwfPctReg(T.gc, ut) + " del margen, ya restado" : "") : "sin bonificaciones")}${kp("Productos con pérdida", neg.toLocaleString("es-CL"), neg ? "venta menor que el costo" : "ninguno", neg ? "ba" : "ok")}</div>${sc}${ajusteHtml(X)}
       <div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>${tablaAnios(X)}
       <div class="card"><h2>Detalle</h2><div class="mg-dim" id="mgDim" role="group" aria-label="Ver por">${DIMS.map(([k, t]) => `<button type="button" data-d="${k}" aria-pressed="${k === F.dim}">${t}</button>`).join("")}</div>
         <p class="mg-nota" style="margin:8px 0">Toca una fila para filtrar. Toca el título de una columna para ordenar.</p>${tablaDim(X, L)}
         <div class="mg-acc" style="margin-top:10px"><button type="button" id="mgExp">⬇️ Exportar Excel</button></div></div>
       ${listas(X)}
-      <p class="mg-nota">Margen = (venta neta − costo) ÷ venta neta. Venta: facturas − notas de crédito, sin IVA. Costo: cantidad × costo unitario de Defontana; las unidades entregadas sin cobro suman su costo. Vendedor = cartera (última factura). ${ca}${sc}</p>`
+      <p class="mg-nota">Margen = (venta neta − costo) ÷ venta neta. Venta: facturas − notas de crédito, sin IVA. Costo: cantidad × costo unitario de Defontana; las unidades entregadas sin cobro suman su costo. Vendedor = cartera (última factura). ${ca}</p>`
       : `<div class="card"><p class="mg-vac">No hay ventas con estos filtros. Prueba con otro período o quita algún filtro.</p></div><div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>${tablaAnios(X)}`}`;
     enlaza();
   }
@@ -7752,6 +7785,7 @@ function npVer(n) {
       if (F.dim === "ven") F.ven = x.k; else if (F.dim === "mar") { F.mar = x.k; F.fmt = ""; } else if (F.dim === "fmt") F.fmt = x.k; else if (F.dim === "cli") { F.cli = x.n; $m("mgCli").value = x.n; } else { F.pro = x.n; $m("mgPro").value = x.n; }
       guarda(); opciones(); pintar(); window.scrollTo({ top: $m("s-mar").offsetTop - 70, behavior: "smooth" }); });
     ajusteEnlaza(out);
+    { const b = $m("mgSCv"); if (b) b.onclick = () => hwfSinCosto.ver(XC.T.zr, XC.R.nom); }
     out.querySelectorAll(".mg-li").forEach(li => li.onclick = () => { F.pro = li.dataset.pro; $m("mgPro").value = F.pro; guarda(); opciones(); pintar(); });
   }
   function armar() {
@@ -10843,6 +10877,7 @@ html,body{max-width:100%;overflow-x:clip}
   const activo = () => { try { return TAB === "mas" ? "m:" + vistaMas : "t:" + TAB; } catch (e) { return ""; } };
   const cnt = () => { try { return typeof navContadores === "function" ? navContadores() : {}; } catch (e) { return {}; } };
   function ir(k) { if (k === "qr") { const q = document.getElementById("qrItem"); if (q) q.click(); return; }
+    if (k === "x:sincosto") { try { window.hwfSinCosto.ver(); } catch (e) { console.error(e); } return; }
     if (k.indexOf("x:") === 0) { if (typeof window.urIr === "function") window.urIr(k); return; }   /* filas que agregan otros parches (patch_acciones, 28-11-2026) */
     if (k[0] === "t") navIrTab(k.slice(2)); else { if (TAB !== "mas") navIrTab("mas"); navIrMas(k.slice(2)); }
     try { if (typeof navMarcar === "function") navMarcar(); } catch (e) {} window.scrollTo({ top: 0 }); }
@@ -10863,7 +10898,7 @@ html,body{max-width:100%;overflow-x:clip}
     const pr = typeof window.pdRecientes === "function" ? window.pdRecientes() : null, dh = (n, h) => "nuevos sin procesar" + (n === h ? " · hoy" : h ? ` · desde ayer (${h} hoy)` : " · de ayer");   /* 28-11-2026: pedidos B2B y app junto a Defontana */
     const L = [["m:cots", c.cots, "Pendientes Defontana", "notas por facturar"], ["m:pedidos", pr ? pr.b2b : 0, "Pedidos portal B2B", pr ? dh(pr.b2b, pr.b2bHoy) : ""], ["m:pedidos", pr ? pr.app : 0, "Notas app de ventas", pr ? dh(pr.app, pr.appHoy) : ""], ["m:cobranza", c.cobranza, "Cobranza vencida", "clientes con deuda vencida"],
       ["m:cambios", c.cambios, "Cambios de clientes", "por revisar"], ["m:b2b", b2, "Portal B2B", "solicitudes por aprobar"]].filter(x => x[1] > 0 && (x[0] === "m:b2b" || x[0] === "m:pedidos" || existe(x[0])))
-      .concat((() => { try { return typeof window.urExtra === "function" ? (window.urExtra() || []).filter(x => x && x[1] > 0) : []; } catch (e) { return []; } })());   /* «Acciones pendientes» (patch_acciones) */
+      .concat((() => { try { return typeof window.urExtra === "function" ? (window.urExtra() || []).filter(x => x && x[1] > 0) : []; } catch (e) { return []; } })()).concat(window.hwfSinCostoFila ? window.hwfSinCostoFila() : []);   /* patch_sincosto */   /* «Acciones pendientes» (patch_acciones) */
     const html = `<h3>📌 Para hoy <small>${L.length ? "toca para ir" : ""}</small></h3>` + (L.length ? `<div class="ur-g">${L.map(([k, n, t, d]) => `<button type="button" data-ur="${k}"><span class="ur-n">${n}</span><span class="ur-t">${t}<small>${d}</small></span><span class="ur-f">›</span></button>`).join("")}</div>` : `<p class="ur-ok">✅ Todo al día: sin pendientes de Defontana ni cobranza vencida.</p>`);
     let u = document.getElementById("urHoy"); if (!u) { u = document.createElement("section"); u.id = "urHoy"; u.onclick = ev => { const b = ev.target.closest("[data-ur]"); if (b) ir(b.dataset.ur); }; s.prepend(u); }
     else if (u.parentNode !== s || s.firstElementChild !== u) s.prepend(u);
