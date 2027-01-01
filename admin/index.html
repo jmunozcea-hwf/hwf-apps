@@ -5772,7 +5772,7 @@ html #snPanel{padding-bottom:calc(175px + env(safe-area-inset-bottom))!important
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101145611", HWF_APP = "admin";
+const HWF_VER = "20270101155649", HWF_APP = "admin";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -18861,14 +18861,14 @@ window.hwfActConf = { estado: ACF, leer: acfLeer, enviar: acfEnviar };
 <script type="module">/* patch_numberflow: componente local, sin CDN */
 import "./number-flow.esm.min.js";
 const nfPoner = b => {
-  const v = +b.dataset.nf || 0, grande = Math.abs(v) >= 1e6;
+  const v = +b.dataset.nf || 0, a = Math.abs(v), mm = a >= 1e6, mil = !mm && a >= 1e3;   /* patch_numberflow_formato: misma unidad que pmm */
   let el = b.querySelector("number-flow");
   if (!el) { el = document.createElement("number-flow"); const nfTxt = b.textContent; b.textContent = ""; b.appendChild(el); const nfT = document.createElement("span"); nfT.setAttribute("aria-hidden", "true"); nfT.textContent = nfTxt; nfT.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"; b.appendChild(nfT);   /* el texto de la cifra sigue en la página (copiar, buscar, pruebas): number-flow lo dibuja aparte */ }
   el.locales = "es-CL";
-  el.format = grande ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: 0 };
-  el.numberPrefix = "$";
-  el.numberSuffix = grande ? " MM" : "";
-  el.update(grande ? v / 1e6 : Math.round(v));
+  el.format = { maximumFractionDigits: mm ? 1 : 0 };
+  el.numberPrefix = (v < 0 ? "\u2212" : "") + "$";
+  el.numberSuffix = mm ? " MM" : mil ? " mil" : "";
+  el.update(mm ? a / 1e6 : mil ? Math.round(a / 1e3) : Math.round(a));
 };
 const nfRevisar = () => {
   if (!customElements.get("number-flow")) return;
