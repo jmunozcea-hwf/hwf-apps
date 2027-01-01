@@ -2192,7 +2192,7 @@ const pcOp = L => { const f = pcFecha(L.pf), s = f ? " (" + f + ")" : ""; return
 const pcBtn = (L, c) => L.pc ? "usar lista" : L.ml && pcDe(c) ? "usar precio cliente" : "";
 /* línea restaurada de una nota ya registrada */
 function pcRest(L, i) { if (i.man) L.m = 1; if (i.pb > 0) { L.pc = i.pb; if (i.man) L.pk = "?"; } return L; }
-const line = c => { if (S.lines[c]) return S.lines[c]; const x = pcDe(c), L = {q:0,d:pcDef(c)}; return x ? pcPoner(L, x) : L; };
+const line = c => { if (S.lines[c]) return S.lines[c]; const x = pcDe(c), L = {q:0,d:pcDef(c)}; if (x) pcPoner(L, x); return typeof rgPoner === "function" ? rgPoner(c, L) : L; };
 const unit = p => { const L = line(p.i); return (L.pc || p.p) * (1 - L.d/100); };
 
 /* ---------- Ficha cliente ---------- */
@@ -3657,7 +3657,7 @@ async function syLlamar(cfg, datos) {
 function iniciales(n) { return String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase(); }
 function syPayload() {
   const t = calc(), c = S.cli, cp = clientePedido(), [y, m, d] = S.emision.split("-").map(Number);
-  const items = t.items.map(({ p, L, u, v }) => ({ cod: p.s, desc: p.d, cat: p.g, mar: _mkNP(p), fmt: p.o, promo: p.pr || "", umv: p.u, q: L.q, pl: p.p, dsc: L.d / 100, pu: Math.round(u * 100) / 100, v: Math.round(v), gratis: !!L.gratis, bx: L.bx || 0, by: L.by || 0, ap: L.ap || "", ...(L.m ? { man: 1 } : {}), ...(L.pc && !L.gratis ? { pb: L.pc, op: pcOp(L) } : {}) }));
+  const items = t.items.map(({ p, L, u, v }) => ({ cod: p.s, desc: p.d, cat: p.g, mar: _mkNP(p), fmt: p.o, promo: p.pr || "", umv: p.u, q: L.q, pl: p.p, dsc: L.d / 100, pu: Math.round(u * 100) / 100, v: Math.round(v), gratis: !!L.gratis, bx: L.bx || 0, by: L.by || 0, ap: L.ap || "", ...(L.m ? { man: 1 } : {}), ...(L.pc && !L.gratis ? { pb: L.pc, op: pcOp(L) } : {}), ...(L.au && !L.gratis ? { au: 1 } : {}) }));
   return { id: S.id, num: S.num, emision: S.emision, y, m, d, vend: SES ? SES.vendedor.nombre : "", cart: SES ? SES.vendedor.cartera : "", codCliente: cp ? cp.codigo : (S.cliCodigo || ""),
     cliente: c.razon || "", rut: c.rut || "", giro: c.giro || "", contacto: c.contacto || "", fono: c.fono || "", mail: c.mail || "", dir: c.dir || "", comuna: c.comuna || "",
     entrega: c.entrega || "", despacho: c.tipo || "", dirEnt: c.tipo === "Retiro en bodega" ? "Retiro en bodega" : (c.dirdesp || ""), obs: c.obs || "",
@@ -3806,7 +3806,7 @@ const _syEncolarR = syEncolar;
 syEncolar = function () {
   _syEncolarR();
   const p = syPayload(), E = lsGet(SYENV, {});
-  if (E[p.id]) { Object.assign(E[p.id], { entrega: p.entrega, codCliente: p.codCliente, items: p.items.map(i => ({ cod: i.cod, desc: i.desc, q: i.q, v: i.v, dsc: i.dsc, gratis: i.gratis, bx: i.bx, by: i.by, ap: i.ap, man: i.man, pb: i.pb })),
+  if (E[p.id]) { Object.assign(E[p.id], { nr: S.nr, entrega: p.entrega, codCliente: p.codCliente, items: p.items.map(i => ({ cod: i.cod, desc: i.desc, q: i.q, v: i.v, dsc: i.dsc, gratis: i.gratis, bx: i.bx, by: i.by, ap: i.ap, man: i.man, pb: i.pb, au: i.au })),
     cli: { razon: S.cli.razon, rut: S.cli.rut, giro: S.cli.giro, contacto: S.cli.contacto, fono: S.cli.fono, mail: S.cli.mail, dir: S.cli.dir, comuna: S.cli.comuna, tipo: S.cli.tipo, dirModo: S.cli.dirModo, dirdesp: S.cli.dirdesp, obs: S.cli.obs, entrega: S.cli.entrega } }); lsSet(SYENV, E); }
 };
 const _syPintarR = syPintar;
@@ -7501,7 +7501,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101182916", HWF_APP = "ventas";
+const HWF_VER = "20270101200355", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -14109,18 +14109,18 @@ const nfEspera = setInterval(() => {
   /* lleva los precios vigentes a las líneas no cambiadas a mano y repinta solo lo que cambia */
   function aplicar(antes) {
     let cambio = false;
-    Object.keys(S.lines).forEach(c => { const L = S.lines[c], p = byCode[c]; if (!p) return; const a = [L.pc, L.po, L.pf, L.d].join("|");
+    Object.keys(S.lines).forEach(c => { const L = S.lines[c], p = byCode[c]; if (!p) return; const a = [L.pc, L.po, L.pf, L.d, L.bx, L.by, L.au].join("|"); if (typeof rgPoner === "function") rgPoner(c, L);
       if (!L.m && !L.pc && L.d !== p.dc) L.m = 1;   /* descuento puesto antes de conocer el precio: se respeta */
       if (L.ml && L.pk && PCLI.k && L.pk !== PCLI.k) { delete L.m; delete L.ml; delete L.pk; }
       if (L.m) { if (L.pk === "?") { if (PCLI.k) L.pk = PCLI.k; }   /* restaurada de una nota: es de este cliente */
         else if (L.pc && L.pk && PCLI.k && L.pk !== PCLI.k) { delete L.pc; delete L.po; delete L.pf; delete L.pk; } }
       else { const x = pcDe(c); if (x) { pcPoner(L, x); L.d = 0; } else if (L.pc) { delete L.pc; delete L.po; delete L.pf; L.d = p.dc; } }
-      if ([L.pc, L.po, L.pf, L.d].join("|") !== a) cambio = true; });
-    const codigos = new Set([...Object.keys(antes || {}), ...Object.keys(PCLI.m), ...Object.keys(S.lines)]);
+      if ([L.pc, L.po, L.pf, L.d, L.bx, L.by, L.au].join("|") !== a) cambio = true; });
+    const codigos = new Set([...Object.keys(antes || {}), ...Object.keys(PCLI.m), ...Object.keys(S.lines), ...Object.keys(PCLI.rg || {}), ...Object.keys(PCLI.rgAntes || {})]);
     codigos.forEach(c => { if (byCode[c]) refreshRow(c); });
     totals(); if (cambio) save();
   }
-  function poner(m) { const antes = PCLI.m; PCLI.m = m; aplicar(antes); aviso(); }
+  function poner(m, g) { const antes = PCLI.m; PCLI.rgAntes = PCLI.rg; PCLI.m = m; PCLI.rg = g || null; aplicar(antes); aviso(); }
   function sincronizar(forzar) {
     const k = clave();
     if (k === PCLI.k && !forzar) { aplicar(); aviso(); return; }
@@ -14129,7 +14129,7 @@ const nfEspera = setInterval(() => {
     if (!k || !cfg) return;
     syLlamar(cfg, { accion: "precioCliente", app: "ventas", rut: S.cli.rut || "", cliente: S.cli.razon || "" }).then(r => {
       if (t !== turno || clave() !== k) return;
-      if (r && r.ok && r.precios) { const m = limpio(r.precios); guardar(k, m); falla = false; poner(m); }
+      if (r && r.ok && r.precios) { const m = limpio(r.precios); guardar(k, m); falla = false; poner(m, r.regalos || {}); }
       else if (r && (r.ocupado || /acci[oó]n desconocida/i.test(r.error || ""))) { falla = false; poner({}); }   /* script anterior (también «ocupado»: solo él toma el bloqueo): como siempre */
       else if (r && r.red && leer()[k]) { falla = false; poner(limpio(leer()[k].p)); }           /* sin conexión: la copia del equipo */
       else { falla = true; poner({}); toast("Precio de lista (sin conexión al precio del cliente)."); }   /* falla: nunca es «sin historial» ni se guarda */
@@ -14164,6 +14164,49 @@ const nfaRevisar = () => {
 };
 new MutationObserver(nfaRevisar).observe(document.body, { childList: true, subtree: true });
 customElements.whenDefined("number-flow").then(nfaRevisar);
+</script>
+<script>/* patch_regalo_auto: «lleva X, regala Y» sola en la nota. L.au = la puso la app; L.ak = para qué cliente; S.nr = productos donde el vendedor la quitó */
+function rgPoner(c, L) {
+  const quitar = () => { delete L.bx; delete L.by; delete L.ap; delete L.au; delete L.ak; }, no = !!(S.nr && S.nr[c]);
+  if (L.au) { if (!L.ak && PCLI.k) L.ak = PCLI.k; if (no || !PCLI.k || L.ak !== PCLI.k) quitar(); }   /* otro cliente: fuera */
+  if (no || (L.bx > 0 && !L.au) || !PCLI.rg || !PCLI.k) return L;   /* quitada, puesta a mano o sin respuesta del script */
+  const x = PCLI.rg[c], X = x && Math.floor(Number(x.lleva)), Y = x && Math.floor(Number(x.regalo));
+  if (X > 0 && Y > 0) { L.bx = X; L.by = Y; L.ap = "propio"; L.au = 1; L.ak = PCLI.k; } else if (L.au) quitar();
+  return L;
+}
+(function () {
+  if (typeof gratisDe !== "function" || typeof guardarLinea !== "function" || typeof PCLI === "undefined") return;
+  /* la automática regala igual que el portal: floor(q / lleva) * regalo (la de mano sigue redondeando al múltiplo de venta) */
+  const _gratis = gratisDe;
+  gratisDe = function (L, p) { return L && L.au && L.bx > 0 && L.by > 0 && L.q > 0 ? Math.floor(L.q / L.bx) * L.by : _gratis(L, p); };
+  const _chip = promoChip;
+  promoChip = function (p) {
+    const h = _chip(p), L = line(p.i); if (!L.au) return h;
+    const g = gratisDe(L, p);
+    return `<button type="button" class="pm on" data-promo="${esc(p.i)}" title="Promoción automática: toca para cambiarla o quitarla">Lleva ${L.bx}, regala ${L.by}${g ? ` · ${fmtN(g)} gratis` : ""}</button>`;
+  };
+  /* «Quitar promoción» = no volver a ponerla en esta nota; cambiarla = queda como puesta a mano */
+  const _guardar = guardarLinea;
+  guardarLinea = function (c, L) {
+    const a = line(c);
+    if (a.bx > 0 && !(L.bx > 0)) { S.nr = Object.assign({}, S.nr, { [c]: 1 }); delete L.au; delete L.ak; }
+    else if (L.au && (L.bx !== a.bx || L.by !== a.by || L.ap !== a.ap)) { delete L.au; delete L.ak; }
+    _guardar(c, L);
+  };
+  /* nota restaurada: la de mano sigue de mano y la automática sigue automática (las líneas a $0 ya se descartan) */
+  const _copiar = rgCopiar;
+  rgCopiar = function (x) {
+    const r = _copiar.apply(this, arguments);
+    (x.items || []).forEach(i => { const L = !i.gratis && i.bx > 0 && S.lines[i.cod]; if (!L) return; delete L.au; delete L.ak; if (i.au) L.au = 1; });
+    save(); applyFilter(); totals(); return r;
+  };
+  /* al modificar una nota enviada se recuerdan los productos sin promo */
+  const _fill = fillHeader;
+  fillHeader = function () {
+    if (S.editando && !S.nr) { const e = (lsGet(SYENV, {}) || {})[S.id]; if (e && e.nr) S.nr = Object.assign({}, e.nr); }
+    return _fill.apply(this, arguments);
+  };
+})();
 </script>
 </body>
 </html>
