@@ -3954,43 +3954,48 @@ function npBarrasMes(pend) {
    yaCalc(D, Y, M, lim, incl, cart): mes M a la misma fecha (día ≤ lim), año a la fecha, mes completo del año anterior,
    venta mensual de ambos años y detalle por cartera. Devuelve null si no hay ventas del año anterior. */
 const YA_MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+/* patch_tres_anios_todo */
 function yaCalc(D, Y, M, lim, incl, cart) {
-  const A = Y - 1, an = r => r[8] || D.anio;
-  const o = { Y, A, M, lim, mesY: 0, mesA: 0, mesAfull: 0, ytdY: 0, ytdA: 0, anioA: 0, porMes: {}, cart: {}, hay: false };
-  for (let m = 1; m <= 12; m++) o.porMes[m] = [0, 0];
+  const A = Y - 1, B = Y - 2, an = r => r[8] || D.anio;
+  const o = { Y, A, B, M, lim, mesY: 0, mesA: 0, mesB: 0, mesAfull: 0, mesBfull: 0, ytdY: 0, ytdA: 0, ytdB: 0, anioA: 0, anioB: 0, porMes: {}, cart: {}, hay: false, hayB: false };
+  for (let m = 1; m <= 12; m++) o.porMes[m] = [0, 0, 0];
   D.rows.forEach(r => {
-    const y = an(r); if (y !== Y && y !== A) return; if (!incl(r)) return;
-    const m = r[2], d = r[3], v = r[5], i = y === Y ? 0 : 1, c = cart(r) || "Sin cartera";
+    const i = Y - an(r); if (i < 0 || i > 2) return; if (!incl(r)) return;
+    const m = r[2], d = r[3], v = r[5], L = "YAB"[i], c = cart(r) || "Sin cartera";
     o.porMes[m][i] += v;
-    const k = o.cart[c] = o.cart[c] || { mY: 0, mA: 0, yY: 0, yA: 0 };
-    const enYtd = m < M || (m === M && d <= lim), enMes = m === M && d <= lim;
-    if (i === 0) { if (enMes) { o.mesY += v; k.mY += v; } if (enYtd) { o.ytdY += v; k.yY += v; } }
-    else { o.hay = true; o.anioA += v; if (m === M) o.mesAfull += v; if (enMes) { o.mesA += v; k.mA += v; } if (enYtd) { o.ytdA += v; k.yA += v; } }
+    const k = o.cart[c] = o.cart[c] || { mY: 0, mA: 0, mB: 0, yY: 0, yA: 0, yB: 0 };
+    if (m === M && d <= lim) { o["mes" + L] += v; k["m" + L] += v; }
+    if (m < M || (m === M && d <= lim)) { o["ytd" + L] += v; k["y" + L] += v; }
+    if (i) { o[i === 1 ? "hay" : "hayB"] = true; o["anio" + L] += v; if (m === M) o["mes" + L + "full"] += v; }
   });
-  return o.hay ? o : null;
+  return o.hay || o.hayB ? o : null;
 }
 function yaVar(a, b) { return b ? a / b - 1 : null; }
 function yaChip(v) { return v == null || !isFinite(v) ? '<i class="ya-ch">—</i>' : `<i class="ya-ch ${v >= 0 ? "up" : "down"}">${v >= 0 ? "▲" : "▼"} ${Math.abs(Math.round(v * 100))}%</i>`; }
 /* tarjeta HTML. f = formato de pesos (corto), mesN = nombre del mes, conCart = mostrar tabla por cartera */
 function yaHtml(o, f, mesN, conCart) {
-  const dd = String(o.lim).padStart(2, "0"), mm = String(o.M).padStart(2, "0"), max = Math.max(1, ...Object.values(o.porMes).flat());
-  const hastaM = m => m <= o.M;
-  const barras = Object.entries(o.porMes).map(([m, [y, a]]) => { m = Number(m);
-    return `<div class="ya-m" title="${YA_MESES[m - 1]} ${o.Y}: ${f(y)}${hastaM(m) && m === o.M ? " (a la fecha)" : ""} · ${o.A}: ${f(a)}">
-      <div class="ya-b"><i class="a" style="height:${(a / max * 100).toFixed(1)}%"></i>${hastaM(m) ? `<i class="y${m === o.M ? " cur" : ""}" style="height:${(y / max * 100).toFixed(1)}%"></i>` : '<i class="y" style="visibility:hidden"></i>'}</div><span>${YA_MESES[m - 1]}</span></div>`; }).join("");
-  const filas = Object.entries(o.cart).filter(([, k]) => k.mY || k.mA || k.yY || k.yA).sort((a, b) => b[1].yY - a[1].yY);
-  const tabla = conCart && filas.length > 1 ? `<div class="ya-tbl"><table><thead><tr><th>Cartera</th><th class="n">${mesN} ${o.Y}</th><th class="n">${o.A}</th><th class="n"></th><th class="n">Año ${o.Y}</th><th class="n">${o.A}</th><th class="n"></th></tr></thead><tbody>
-    ${filas.map(([c, k]) => `<tr><td>${c.replace(/[&<>"']/g, "")}</td><td class="n">${f(k.mY)}</td><td class="n">${f(k.mA)}</td><td class="n">${yaChip(yaVar(k.mY, k.mA))}</td><td class="n">${f(k.yY)}</td><td class="n">${f(k.yA)}</td><td class="n">${yaChip(yaVar(k.yY, k.yA))}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const falta = Math.max(0, o.mesAfull - o.mesY);
-  return `<div class="ya"><h3>Comparación con ${o.A} <small>mismo período · al ${dd}-${mm}</small></h3>
+  const dd = String(o.lim).padStart(2, "0"), mm = String(o.M).padStart(2, "0"), max = Math.max(1, ...Object.values(o.porMes).flat()), b2 = o.hayB;
+  const hastaM = m => m <= o.M, ant = (a, b) => `${o.A}: ${f(a)}${b2 ? `<br>${o.B}: ${f(b)}` : ""}`, alt = v => `style="height:${(Math.max(0, v) / max * 100).toFixed(1)}%"`;
+  const meses = Object.entries(o.porMes).map(([m, v]) => [Number(m), v]);
+  const barras = meses.map(([m, [y, a, b]]) => `<div class="ya-m" title="${YA_MESES[m - 1]} · ${b2 ? `${o.B}: ${f(b)} · ` : ""}${o.A}: ${f(a)}${hastaM(m) ? ` · ${o.Y}: ${f(y)}${m === o.M ? " (a la fecha)" : ""}` : ""}">
+      <div class="ya-b${b2 ? " tres" : ""}">${b2 ? `<i class="b" ${alt(b)}></i>` : ""}<i class="a" ${alt(a)}></i>${hastaM(m) ? `<i class="y${m === o.M ? " cur" : ""}" ${alt(y)}></i>` : '<i class="y" style="visibility:hidden"></i>'}</div><span>${YA_MESES[m - 1]}</span></div>`).join("");
+  const th = (t, n) => `<th${n ? ' class="n"' : ""}>${t}</th>`, td = t => `<td class="n">${t}</td>`, cB = t => b2 ? td(t) : "", hB = b2 ? th(o.B, 1) : "";
+  const porMes = `<details class="ya-det"><summary>Ver los meses en tabla</summary><div class="ya-tbl ya-tm"><table><thead><tr>${th("Mes")}${hB}${th(o.A, 1)}${th(o.Y, 1)}${th("vs " + o.A, 1)}</tr></thead><tbody>
+    ${meses.map(([m, [y, a, b]]) => `<tr><td>${YA_MESES[m - 1]}${m === o.M ? "*" : ""}</td>${cB(f(b))}${td(f(a))}${td(hastaM(m) ? f(y) : "—")}${td(hastaM(m) && m !== o.M ? yaChip(yaVar(y, a)) : "")}</tr>`).join("")}
+    <tr><td><b>Total</b></td>${cB(`<b>${f(o.anioB)}</b>`)}${td(`<b>${f(o.anioA)}</b>`)}${td(`<b>${f(o.ytdY)}</b>`)}${td("")}</tr></tbody></table></div><small>* ${o.Y} hasta el ${dd}-${mm}; los años anteriores, mes completo.</small></details>`;
+  const filas = Object.entries(o.cart).filter(([, k]) => k.mY || k.mA || k.mB || k.yY || k.yA || k.yB).sort((a, b) => b[1].yY - a[1].yY || b[1].yA - a[1].yA);
+  const tabla = conCart && filas.length > 1 ? `<div class="ya-tbl"><table><thead><tr>${th("Cartera")}${th(mesN + " " + o.Y, 1)}${th(o.A, 1)}${hB}${th("", 1)}${th("Año " + o.Y, 1)}${th(o.A, 1)}${hB}${th("", 1)}</tr></thead><tbody>
+    ${filas.map(([c, k]) => `<tr><td>${c.replace(/[&<>"']/g, "")}</td>${td(f(k.mY))}${td(f(k.mA))}${cB(f(k.mB))}${td(yaChip(yaVar(k.mY, k.mA)))}${td(f(k.yY))}${td(f(k.yA))}${cB(f(k.yB))}${td(yaChip(yaVar(k.yY, k.yA)))}</tr>`).join("")}</tbody></table></div>` : "";
+  const falta = Math.max(0, o.mesAfull - o.mesY), bL = t => b2 ? `${o.B}: ${f(t)}<br>` : "";
+  return `<div class="ya" data-anios="${[o.Y, o.A].concat(b2 ? [o.B] : []).join(",")}"><h3>Comparación ${b2 ? o.B + ", " : ""}${o.A} y ${o.Y} <small>mismo período · al ${dd}-${mm}</small></h3>
     <div class="ya-k">
-      <div><span>${mesN} a la fecha</span><b>${f(o.mesY)}</b><small>${o.A}: ${f(o.mesA)}</small>${yaChip(yaVar(o.mesY, o.mesA))}</div>
-      <div><span>Año a la fecha</span><b>${f(o.ytdY)}</b><small>${o.A}: ${f(o.ytdA)}</small>${yaChip(yaVar(o.ytdY, o.ytdA))}</div>
-      <div><span>${mesN} ${o.A} completo</span><b>${f(o.mesAfull)}</b><small>${falta ? `faltan ${f(falta)} para igualarlo` : "ya superado ✓"}</small></div>
-      <div><span>Año ${o.A} completo</span><b>${f(o.anioA)}</b><small>${o.anioA ? `${Math.round(o.ytdY / o.anioA * 100)}% ya vendido en ${o.Y}` : ""}</small></div>
+      <div><span>${mesN} a la fecha</span><b>${f(o.mesY)}</b><small>${ant(o.mesA, o.mesB)}</small>${yaChip(yaVar(o.mesY, o.mesA))}</div>
+      <div><span>Año a la fecha</span><b>${f(o.ytdY)}</b><small>${ant(o.ytdA, o.ytdB)}</small>${yaChip(yaVar(o.ytdY, o.ytdA))}</div>
+      <div><span>${mesN} ${o.A} completo</span><b>${f(o.mesAfull)}</b><small>${bL(o.mesBfull)}${falta ? `faltan ${f(falta)} para igualar ${o.A}` : "ya superado ✓"}</small></div>
+      <div><span>Año ${o.A} completo</span><b>${f(o.anioA)}</b><small>${bL(o.anioB)}${o.anioA ? `${Math.round(o.ytdY / o.anioA * 100)}% ya vendido en ${o.Y}` : ""}</small></div>
     </div>
     <div class="ya-g">${barras}</div>
-    <div class="ya-ley"><span><i class="y"></i>${o.Y}</span><span><i class="a"></i>${o.A}</span></div>${tabla}</div>`;
+    <div class="ya-ley">${b2 ? `<span><i class="b"></i>${o.B}</span>` : ""}<span><i class="a"></i>${o.A}</span><span><i class="y"></i>${o.Y}</span></div>${porMes}${tabla}</div>`;
 }
 const YA_CSS = `
 .ya{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 14px;display:grid;gap:12px;min-width:0}
@@ -4009,6 +4014,8 @@ const YA_CSS = `
 .ya-b{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
 .ya-b i{display:block;width:42%;border-radius:3px 3px 0 0;min-height:1px}
 .ya-b i.a,.ya-ley i.a{background:#F28C28}.ya-b i.y,.ya-ley i.y{background:#0B3C5D}.ya-b i.y.cur{background:#0B3C5D}
+.ya{grid-template-columns:minmax(0,1fr)}.ya .ya-tbl table{min-width:0}.ya .ya-tbl th,.ya .ya-tbl td{padding-left:4px;padding-right:4px}@media (max-width:480px){.ya .ya-tbl table{font-size:.78rem}.ya .ya-tbl th{font-size:.64rem}}.ya-b.tres i{width:29%}.ya-b.tres{gap:1px}.ya-b i.b,.ya-ley i.b{background:#9FB0BD}
+.ya-det summary{cursor:pointer;font-size:.84rem;font-weight:700;padding:6px 0}.ya-det small{font-size:.74rem;color:var(--muted)}
 .ya-ley{display:flex;gap:14px;font-size:.78rem;color:var(--muted)}.ya-ley span{display:flex;align-items:center;gap:5px}.ya-ley i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .ya-tbl{overflow-x:auto}.ya-tbl table{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
 .ya-tbl th,.ya-tbl td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.ya-tbl th{font-size:.72rem;color:var(--muted);text-transform:uppercase}
@@ -5946,7 +5953,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     const DD = enDias(), DIA = [], DIX = {}; if (DD) { const a = new Date(E.anio, Number(String(E.d1).slice(5, 7)) - 1, Number(String(E.d1).slice(8, 10))), b = new Date(E.anio, Number(String(E.d2).slice(5, 7)) - 1, Number(String(E.d2).slice(8, 10)));
       for (let d = new Date(a); d <= b && DIA.length < 400; d.setDate(d.getDate() + 1)) { DIX[(d.getMonth() + 1) * 100 + d.getDate()] = DIA.length; DIA.push([d.getMonth() + 1, d.getDate()]); } }
     const diario = DD && DIA.length <= 62, ix = (m, d) => diario ? (DIX[m * 100 + (d || 1)] != null ? DIX[m * 100 + (d || 1)] : 0) : m - 1, vend = {};
-    const z = () => ({ vq: 0, vv: 0, vc: 0, cq: 0, cv: 0 }), mes = (diario ? DIA : MES).map(z), prov = {}, prod = {}, provs = new Set(), marcas = new Set(), fmts = new Set(), prods = {}, nv = nivel();
+    const z = () => ({ vq: 0, vv: 0, vc: 0, cq: 0, cv: 0, q1: 0, a1: 0, q2: 0, a2: 0 }), mes = (diario ? DIA : MES).map(z), prov = {}, prod = {}, provs = new Set(), marcas = new Set(), fmts = new Set(), prods = {}, nv = nivel();
     const suma = (i, m, f) => { if (E.grupo && !window.hwfGr.cods(E.grupo).has(String(i.cod))) return; provs.add(i.pv); if (!E.prov || i.pv === E.prov) { marcas.add(i.ma); if (!E.marca || i.ma === E.marca) { fmts.add(i.ft); if (!E.fmt || i.ft === E.fmt) prods[i.cod] = i.n; } }
       if (!pasa(i)) return; f(mes[m]); const gk = nv === "proveedor" ? i.pv : nv === "marca" ? i.ma : i.cod;
       f(prov[gk] = prov[gk] || Object.assign(z(), nv === "producto" ? { n: i.n, cod: i.cod, x: i.ma + " · " + i.ft } : { n: gk })); f(prod[i.cod] = prod[i.cod] || Object.assign(z(), { n: i.n, cod: i.cod, x: i.ma, ft: i.ft, pv: i.pv })); };
@@ -5965,30 +5972,36 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     if (E.marca && !marcas.has(E.marca)) { E.marca = E.prod = ""; return calc(); }
     if (E.fmt && !fmts.has(E.fmt)) { E.fmt = ""; return calc(); }
     if (E.prod && !(E.prod in prods)) { E.prod = ""; return calc(); }
+    const hA = new Set(); (B.rows || []).forEach(r => { const da = E.anio - (r[8] || B.anio), md = r[2] * 100 + (r[3] || 1); if ((da !== 1 && da !== 2) || r[2] < M1() || r[2] > M2() || !vCanal(r, tv) || !vVend(r, B)) return;   /* patch_tres_anios_todo */
+      if (DD && (md < DK(E.d1) || md > DK(E.d2) || (diario && DIX[md] == null))) return; const i = X.info[r[1]]; if (!i || (E.grupo && !window.hwfGr.cods(E.grupo).has(String(i.cod))) || !pasa(i)) return; hA.add(da);
+      const f = o => { o["q" + da] += r[4] || 0; o["a" + da] += r[5] || 0; }, gk = nv === "proveedor" ? i.pv : nv === "marca" ? i.ma : i.cod; f(mes[ix(r[2], r[3])]);
+      f(prov[gk] = prov[gk] || Object.assign(z(), nv === "producto" ? { n: i.n, cod: i.cod, x: i.ma + " · " + i.ft } : { n: gk })); if (prod[i.cod]) f(prod[i.cod]); });
     const tot = mes.reduce((t, o) => { Object.keys(t).forEach(k => t[k] += o[k]); return t; }, z());
-    let ult = diario ? mes.length - 1 : M2() - 1; if (!diario) while (ult > M1() - 1 && !(mes[ult].vv || mes[ult].cv || mes[ult].vq || mes[ult].cq)) ult--; const ini = diario ? 0 : M1() - 1;
+    let ult = diario ? mes.length - 1 : M2() - 1; if (!diario) while (ult > M1() - 1 && !(mes[ult].vv || mes[ult].cv || mes[ult].vq || mes[ult].cq)) ult--; const ini = diario ? 0 : M1() - 1, ultA = ult - ini - (!diario && !(mes[ult].vv || mes[ult].cv || mes[ult].vq || mes[ult].cq) ? 1 : 0); if (hA.size && !diario) ult = M2() - 1;
     const lab = diario ? DIA.map(x => x[1] + " " + MES[x[0] - 1]) : MES.slice(ini);
-    return { X, B, AN, hayC, sinBod, diario, vend: Object.entries(vend).map(([n, o]) => Object.assign({ n }, o)), mes: mes.slice(ini, ult + 1), lab, tot, ult: ult - ini, prov: Object.values(prov), prod: Object.values(prod), provs: [...provs].sort((a, b) => a.localeCompare(b, "es")), marcas: [...marcas].sort((a, b) => a.localeCompare(b, "es")), fmts: [...fmts].sort(fmtOrd), prods: Object.keys(prods).map(c => [c, prods[c]]).sort((a, b) => a[1].localeCompare(b[1], "es")), nv, GR }; }
+    return { X, B, AN, hayC, sinBod, diario, ultA, hA: [1, 2].filter(k => hA.has(k)), vend: Object.entries(vend).map(([n, o]) => Object.assign({ n }, o)), mes: mes.slice(ini, ult + 1), lab, tot, ult: ult - ini, prov: Object.values(prov), prod: Object.values(prod), provs: [...provs].sort((a, b) => a.localeCompare(b, "es")), marcas: [...marcas].sort((a, b) => a.localeCompare(b, "es")), fmts: [...fmts].sort(fmtOrd), prods: Object.keys(prods).map(c => [c, prods[c]]).sort((a, b) => a[1].localeCompare(b[1], "es")), nv, GR }; }
+  const BI_AC = { 1: "#5E8CA8", 2: "#B4BFC8" }, aTh = R => R.hA.map(k => `<th>${E.anio - k}</th>`).join(""), aTd = (R, o) => R.hA.map(k => `<td>${F(o[(E.u === "$" ? "a" : "q") + k])}</td>`).join(""), aTx = (R, o) => R.hA.map(k => (E.anio - k) + ": " + F(o[(E.u === "$" ? "a" : "q") + k])).join(" · ");
   function grafico(R) { const W = 640, H = 250, L = 44, Rr = 8, T = 12, Bm = 26, n = R.ult + 1, v = o => E.u === "$" ? o.vv : o.vq, c = o => E.u === "$" ? (RC ? 0 : o.cv) : o.cq, verC = R.hayC && !(RC && E.u === "$") && E.un !== "v", verK = E.u === "$" && !RC && E.un !== "l";
-    const mx = Math.max(1, ...R.mes.slice(0, n).map(o => Math.max(v(o), c(o), verK ? o.vc : 0))), esc_ = E.u === "$" ? 1e6 : 1, paso = (() => { const p = Math.pow(10, Math.floor(Math.log10(mx / esc_ || 1))), q = mx / esc_ / p; return (q > 5 ? 2 : q > 2 ? 1 : 0.5) * p * esc_; })();
+    const aV = (o, k) => E.u === "$" ? o["a" + k] : o["q" + k], verA = R.hA, mx = Math.max(1, ...R.mes.slice(0, n).map(o => Math.max(v(o), c(o), verK ? o.vc : 0, ...verA.map(k => aV(o, k))))), esc_ = E.u === "$" ? 1e6 : 1, paso = (() => { const p = Math.pow(10, Math.floor(Math.log10(mx / esc_ || 1))), q = mx / esc_ / p; return (q > 5 ? 2 : q > 2 ? 1 : 0.5) * p * esc_; })();
     const top = Math.ceil(mx / paso) * paso, y = x => T + (H - T - Bm) * (1 - x / top), g = (W - L - Rr) / n; let s = "";
     for (let k = 0; k <= top + 1e-9; k += paso) s += `<line x1="${L}" x2="${W - Rr}" y1="${y(k)}" y2="${y(k)}" stroke="#DDE3E8" stroke-width="1"/><text x="${L - 6}" y="${y(k) + 4}" text-anchor="end" font-size="11" fill="#5B6874">${E.u === "$" ? (k / 1e6).toLocaleString("es-CL") : k.toLocaleString("es-CL")}</text>`;
     const pts = { v: "", c: "", k: "" }; let dots = "";
+    verA.slice().reverse().forEach(k => { s += `<polyline data-anio="${E.anio - k}" points="${R.mes.slice(0, n).map((o, i) => (L + g * (i + 0.5)) + "," + y(Math.max(0, aV(o, k)))).join(" ")}" fill="none" stroke="${BI_AC[k]}" stroke-width="2" stroke-linejoin="round"/>`; });
     R.mes.slice(0, n).forEach((o, i) => { const cx = L + g * (i + 0.5), yv = y(Math.max(0, v(o))), yc = y(Math.max(0, c(o)));
+      if (n <= 14 || i % Math.ceil(n / 12) === 0) s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#5B6874">${R.lab[i]}</text>`; if (i > R.ultA) return;
       pts.v += `${cx},${yv} `; pts.c += `${cx},${yc} `; if (verK) pts.k += `${cx},${y(Math.max(0, o.vc))} `;
-      dots += `<circle cx="${cx}" cy="${yv}" r="4" fill="#0B3146"><title>${R.lab[i]}: ventas ${F(v(o))}</title></circle>` + (verC ? `<circle cx="${cx}" cy="${yc}" r="4" fill="#E07B24"><title>${R.lab[i]}: compras ${F(c(o))}</title></circle>` : "");
-      if (n <= 14 || i % Math.ceil(n / 12) === 0) s += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#5B6874">${R.lab[i]}</text>`; });
+      dots += `<circle cx="${cx}" cy="${yv}" r="4" fill="#0B3146"><title>${R.lab[i]}: ventas ${F(v(o))}</title></circle>` + (verC ? `<circle cx="${cx}" cy="${yc}" r="4" fill="#E07B24"><title>${R.lab[i]}: compras ${F(c(o))}</title></circle>` : ""); });
     if (verK) s += `<polyline points="${pts.k}" fill="none" stroke="#5B6874" stroke-width="2" stroke-dasharray="5 4"/>`;
     if (verC) s += `<polyline points="${pts.c}" fill="none" stroke="#E07B24" stroke-width="2.5" stroke-linejoin="round"/>`;
     s += `<polyline points="${pts.v}" fill="none" stroke="#0B3146" stroke-width="2.5" stroke-linejoin="round"/>` + dots;
     return `<svg class="bi-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas y compras por mes">${s}</svg>`; }
   function html(R) { const P = E.u === "$", t = R.tot, PC = P && !RC, Fc = n => PC ? fm(n) : fu(n) + " u", v = P ? t.vv : t.vq, c = PC ? t.cv : t.cq, ref = PC ? t.vc : t.vq, dif = c - ref, hay = !!R.hayC;
     const dcl = x => x > 0 ? "bi-neg" : x < 0 ? "bi-pos" : "";
-    const filaM = (o, i) => { const vv = P ? o.vv : o.vq, cc = PC ? o.cv : o.cq, rr = PC ? o.vc : o.vq; return `<tr><td>${R.lab[i]} ${E.anio}</td><td>${F(vv)}</td>${PC ? `<td class="bi-v">${fm(o.vc)}</td>` : ""}<td class="bi-l">${hay ? Fc(cc) : "—"}</td><td class="bi-l ${dcl(cc - rr)}">${hay ? Fc(cc - rr) : "—"}</td>${PC ? `<td class="bi-v">${o.vv ? Math.round((1 - o.vc / o.vv) * 100) + "%" : "—"}</td>` : ""}</tr>`; };
-    const ord = l => l.slice().sort((a, b) => (P ? b.vv - a.vv || b.cv - a.cv : b.vq - a.vq || b.cq - a.cq));
+    const filaM = (o, i) => { const vv = P ? o.vv : o.vq, cc = PC ? o.cv : o.cq, rr = PC ? o.vc : o.vq; if (i > R.ultA) return `<tr><td>${R.lab[i]}</td><td>—</td>${aTd(R, o)}${PC ? '<td class="bi-v">—</td>' : ""}<td class="bi-l">—</td><td class="bi-l">—</td>${PC ? '<td class="bi-v">—</td>' : ""}</tr>`; return `<tr><td>${R.lab[i]}${R.hA.length ? "" : " " + E.anio}</td><td>${F(vv)}</td>${aTd(R, o)}${PC ? `<td class="bi-v">${fm(o.vc)}</td>` : ""}<td class="bi-l">${hay ? Fc(cc) : "—"}</td><td class="bi-l ${dcl(cc - rr)}">${hay ? Fc(cc - rr) : "—"}</td>${PC ? `<td class="bi-v">${o.vv ? Math.round((1 - o.vc / o.vv) * 100) + "%" : "—"}</td>` : ""}</tr>`; };
+    const ord = l => l.slice().sort((a, b) => (P ? b.vv - a.vv || b.cv - a.cv || b.a1 - a.a1 || b.a2 - a.a2 : b.vq - a.vq || b.cq - a.cq || b.q1 - a.q1 || b.q2 - a.q2));
     const filaG = (o, clic) => { const vv = P ? o.vv : o.vq, cc = PC ? o.cv : o.cq, rr = PC ? o.vc : o.vq, st = o.cod != null ? HOST.stock(o.cod) : null;
-      return `<tr${clic ? ` data-bp="${esc(o.cod != null ? o.cod : o.n)}"` : ""}><td>${esc(o.n)}${o.cod != null ? `<small>${esc(o.cod)}${o.x ? " · " + esc(o.x) : ""}${st != null ? " · stock " + fu(st) : ""}</small>` : ""}</td><td>${F(vv)}</td><td class="bi-l">${hay ? Fc(cc) : "—"}</td><td class="bi-l ${dcl(cc - rr)}">${hay ? Fc(cc - rr) : "—"}</td><td class="bi-v">${v ? Math.round(vv / v * 100) + "%" : "—"}</td></tr>`; };
-    const G = ord(R.prov).filter(o => o.vq || o.cq || o.vv || o.cv), NV = R.nv, hayF = !!(E.prov || E.marca || E.fmt || E.prod || E.grupo), filt = [E.grupo ? window.hwfGr.etiqueta(E.grupo) : "", E.prov, E.marca, E.fmt, E.prod ? (R.prods.find(x => x[0] === E.prod) || [])[1] : ""].filter(Boolean).join(" · ");
+      return `<tr${clic ? ` data-bp="${esc(o.cod != null ? o.cod : o.n)}"` : ""}><td>${esc(o.n)}${o.cod != null ? `<small>${esc(o.cod)}${o.x ? " · " + esc(o.x) : ""}${st != null ? " · stock " + fu(st) : ""}</small>` : ""}</td><td>${F(vv)}</td>${aTd(R, o)}<td class="bi-l">${hay ? Fc(cc) : "—"}</td><td class="bi-l ${dcl(cc - rr)}">${hay ? Fc(cc - rr) : "—"}</td><td class="bi-v">${v ? Math.round(vv / v * 100) + "%" : "—"}</td></tr>`; };
+    const G = ord(R.prov).filter(o => o.vq || o.cq || o.vv || o.cv || o.a1 || o.a2), NV = R.nv, hayF = !!(E.prov || E.marca || E.fmt || E.prod || E.grupo), filt = [E.grupo ? window.hwfGr.etiqueta(E.grupo) : "", E.prov, E.marca, E.fmt, E.prod ? (R.prods.find(x => x[0] === E.prod) || [])[1] : ""].filter(Boolean).join(" · ");
     return `<div class="card"><h2>BI ${E.un === "v" ? "Ventas" : "Logística"} <span class="muted">${({ "": "Total", d: "Distribuidora", t: "Tienda" })[E.canal]} · ${perTxt()}</span></h2>
       <div class="bi-fil">${HOST.t === "ventas" || HOST.t === "log" ? "" : `<label class="bi-full">Negocio<span class="bi-u" id="biCanal">${[["", "Total"], ["d", "Distribuidora"], ["t", "Tienda"]].map(([k, t]) => `<button type="button" data-c="${k}" aria-pressed="${E.canal === k}">${t}</button>`).join("")}</span></label>`}
         <label>Ver en<span class="bi-u" id="biU"><button type="button" data-u="$" aria-pressed="${P}">Pesos $</button><button type="button" data-u="u" aria-pressed="${!P}">Unidades</button></span></label>
@@ -6011,25 +6024,25 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
         <div data-u="${PC ? "v" : "l"}">${PC ? "Costo de lo vendido" : "Compras ÷ ventas" + (RC && P ? " (unidades)" : "")}<b>${PC ? fm(t.vc) : (hay && t.vq ? Math.round(c / t.vq * 100) + "%" : "—")}</b><small>${PC ? (t.vv ? "margen " + Math.round((1 - t.vc / t.vv) * 100) + "%" : "") : "100% = se compra lo que se vende"}</small></div>
         <div data-u="l">Compras − ${PC ? "costo vendido" : "ventas" + (RC && P ? " (unidades)" : "")}<b class="${hay ? dcl(dif) : ""}">${hay ? Fc(dif) : "—"}</b><small>${hay ? (dif > 0 ? "se compró más de lo vendido: sube el inventario" : dif < 0 ? "se compró menos: baja el inventario" : "") : ""}</small></div></div></div>
     <div class="card"><h2>Por ${R.diario ? "día" : "mes"} <span class="muted">${hayF ? esc(filt) : "todas las marcas"} · ${P ? "millones de $" : "unidades"}</span></h2>
-      <div class="bi-ley"><span><i style="background:#0B3146;height:3px;width:16px;vertical-align:4px"></i>Ventas${P ? " netas" : ""}</span>${(RC && P) || E.un === "v" || !hay ? "" : '<span><i style="background:#E07B24;height:3px;width:16px;vertical-align:4px"></i>Compras</span>'}${PC && E.un !== "l" ? '<span><i style="background:none;border-top:2px dashed #5B6874;height:0;border-radius:0;vertical-align:4px"></i>Costo de lo vendido</span>' : ""}</div>
+      <div class="bi-ley"><span><i style="background:#0B3146;height:3px;width:16px;vertical-align:4px"></i>Ventas${P ? " netas" : ""} ${E.anio}</span>${R.hA.map(k => `<span><i style="background:${BI_AC[k]};height:3px;width:16px;vertical-align:4px"></i>${E.anio - k}</span>`).join("")}${(RC && P) || E.un === "v" || !hay ? "" : '<span><i style="background:#E07B24;height:3px;width:16px;vertical-align:4px"></i>Compras</span>'}${PC && E.un !== "l" ? '<span><i style="background:none;border-top:2px dashed #5B6874;height:0;border-radius:0;vertical-align:4px"></i>Costo de lo vendido</span>' : ""}</div>
       ${!hay && !((RC && P) || E.un === "v") ? `<p class="muted bi-sinc" style="font-size:.8rem;margin:2px 0 6px">${R.sinBod ? "Compras por bodega: con la próxima actualización de datos." : "Sin compras de " + E.anio + " en el informe de Defontana (Mayor Auxiliar): no se dibuja la línea de compras. Para comparar con otro año hay que subir a META un Mayor Auxiliar que lo incluya."}</p>` : ""}
       ${grafico(R)}
-      <div class="tbl bi-tmw" style="overflow-x:auto;margin-top:8px"><table class="bi-t"><thead><tr><th>${R.diario ? "Día" : "Mes"}</th><th>Ventas</th>${PC ? '<th class="bi-v">Costo vendido</th>' : ""}<th class="bi-l">Compras${RC && P ? " (u)" : ""}</th><th class="bi-l">Compras − ${PC ? "costo" : "ventas"}${RC && P ? " (u)" : ""}</th>${PC ? '<th class="bi-v">Margen</th>' : ""}</tr></thead><tbody>
-        ${R.mes.slice(0, R.ult + 1).map(filaM).join("")}<tr class="tot"><td>Total</td><td>${F(v)}</td>${PC ? `<td class="bi-v">${fm(t.vc)}</td>` : ""}<td class="bi-l">${hay ? Fc(c) : "—"}</td><td class="bi-l ${hay ? dcl(dif) : ""}">${hay ? Fc(dif) : "—"}</td>${PC ? `<td class="bi-v">${t.vv ? Math.round((1 - t.vc / t.vv) * 100) + "%" : "—"}</td>` : ""}</tr></tbody></table></div>
+      <div class="tbl bi-tmw" style="overflow-x:auto;margin-top:8px"><table class="bi-t"><thead><tr><th>${R.diario ? "Día" : "Mes"}</th><th>Ventas${R.hA.length ? " " + E.anio : ""}</th>${aTh(R)}${PC ? '<th class="bi-v">Costo vendido</th>' : ""}<th class="bi-l">Compras${RC && P ? " (u)" : ""}</th><th class="bi-l">Compras − ${PC ? "costo" : "ventas"}${RC && P ? " (u)" : ""}</th>${PC ? '<th class="bi-v">Margen</th>' : ""}</tr></thead><tbody>
+        ${R.mes.slice(0, R.ult + 1).map(filaM).join("")}<tr class="tot"><td>Total</td><td>${F(v)}</td>${aTd(R, t)}${PC ? `<td class="bi-v">${fm(t.vc)}</td>` : ""}<td class="bi-l">${hay ? Fc(c) : "—"}</td><td class="bi-l ${hay ? dcl(dif) : ""}">${hay ? Fc(dif) : "—"}</td>${PC ? `<td class="bi-v">${t.vv ? Math.round((1 - t.vc / t.vv) * 100) + "%" : "—"}</td>` : ""}</tr></tbody></table></div>
       ${(() => { const L = R.mes.slice(0, R.ult + 1), mx = Math.max(1, ...L.map(o => Math.abs(P ? o.vv : o.vq)));   /* celular: lista con barras (22-11-2026) */
         return `<div class="bi-ml" role="list">${L.map((o, i) => { const vv = P ? o.vv : o.vq, cc = PC ? o.cv : o.cq;
-          return `<div class="bi-mr" role="listitem"><span class="bi-mn">${R.lab[i]}</span><span class="bi-mb"><i style="width:${Math.max(vv > 0 ? 3 : 0, Math.round(vv / mx * 100))}%"></i></span><b>${F(vv)}</b>${hay ? `<small class="bi-l">Compras ${Fc(cc)}</small>` : ""}${PC ? `<small class="bi-v">Margen ${o.vv ? Math.round((1 - o.vc / o.vv) * 100) + "%" : "—"}</small>` : ""}</div>`; }).join("")}
-          <div class="bi-mr bi-mt"><span class="bi-mn">Total</span><span></span><b>${F(v)}</b></div></div>`; })()}</div>
+          return `<div class="bi-mr" role="listitem"><span class="bi-mn">${R.lab[i]}</span><span class="bi-mb"><i style="width:${Math.max(vv > 0 ? 3 : 0, Math.round(vv / mx * 100))}%"></i></span><b>${i > R.ultA ? "—" : F(vv)}</b>${R.hA.length ? `<small>${aTx(R, o)}</small>` : ""}${hay && i <= R.ultA ? `<small class="bi-l">Compras ${Fc(cc)}</small>` : ""}${PC && i <= R.ultA ? `<small class="bi-v">Margen ${o.vv ? Math.round((1 - o.vc / o.vv) * 100) + "%" : "—"}</small>` : ""}</div>`; }).join("")}
+          <div class="bi-mr bi-mt"><span class="bi-mn">Total</span><span></span><b>${F(v)}</b>${R.hA.length ? `<small>${aTx(R, t)}</small>` : ""}</div></div>`; })()}${R.hA.length ? `<p class="bi-nota">${R.hA.map(k => E.anio - k).join(" y ")}: ${R.diario || enDias() ? "los mismos días" : "meses completos del período elegido"}.</p>` : ""}</div>
     ${E.un === "v" && E.canal === "d" && !E.vend && R.vend.length > 1 ? (() => { const L = R.vend.filter(o => o.vv || o.vq).sort((a, b) => P ? b.vv - a.vv : b.vq - a.vq), tv = L.reduce((s, o) => s + (P ? o.vv : o.vq), 0);
       return `<div class="card"><h2>Por vendedor <span class="muted">distribuidora · toca un vendedor para filtrar</span></h2><div class="tbl" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>Vendedor</th><th>Ventas</th><th>% venta</th><th>Unidades</th>${PC ? "<th>Margen</th>" : ""}</tr></thead><tbody>
         ${L.map(o => `<tr data-bv="${esc(o.n)}" style="cursor:pointer"><td>${esc(o.n)}</td><td>${F(P ? o.vv : o.vq)}</td><td>${tv ? Math.round((P ? o.vv : o.vq) / tv * 100) + "%" : "—"}</td><td>${fu(o.vq)}</td>${PC ? `<td>${o.vv ? Math.round((1 - o.vc / o.vv) * 100) + "%" : "—"}</td>` : ""}</tr>`).join("")}</tbody></table></div></div>`; })() : ""}
     ${grCards(R, PC)}
     <div class="card"><h2>Por ${NV} <span class="muted">${hayF ? esc(filt) + " · " : ""}${NV === "producto" ? G.length + " productos" : "toca una fila para entrar"}</span></h2>
-      <div class="tbl bi-tmw" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>${NV[0].toUpperCase() + NV.slice(1)}</th><th>Ventas</th><th class="bi-l">Compras${RC && P ? " (u)" : ""}</th><th class="bi-l">Compras − ${PC ? "costo" : "ventas"}${RC && P ? " (u)" : ""}</th><th class="bi-v">% venta</th></tr></thead><tbody>
-        ${G.slice(0, 200).map(o => filaG(o, !E.prod)).join("") || '<tr><td colspan="5" class="muted">Sin movimientos.</td></tr>'}</tbody></table></div>
+      <div class="tbl bi-tmw" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>${NV[0].toUpperCase() + NV.slice(1)}</th><th>Ventas${R.hA.length ? " " + E.anio : ""}</th>${aTh(R)}<th class="bi-l">Compras${RC && P ? " (u)" : ""}</th><th class="bi-l">Compras − ${PC ? "costo" : "ventas"}${RC && P ? " (u)" : ""}</th><th class="bi-v">% venta</th></tr></thead><tbody>
+        ${G.slice(0, 200).map(o => filaG(o, !E.prod)).join("") || '<tr><td colspan="7" class="muted">Sin movimientos.</td></tr>'}</tbody></table></div>
       ${(() => { const L = G.slice(0, 200), mx = Math.max(1, ...L.map(o => Math.abs(P ? o.vv : o.vq)));   /* celular: lista con barras (22-11-2026) */
         return `<div class="bi-ml bi-gl" role="list">${L.map(o => { const vv = P ? o.vv : o.vq, cc = PC ? o.cv : o.cq, st = o.cod != null ? HOST.stock(o.cod) : null, clic = !E.prod;
-          return `<div class="bi-mr" role="listitem"${clic ? ` data-bp="${esc(o.cod != null ? o.cod : o.n)}" tabindex="0"` : ""}><span class="bi-gn">${esc(o.n)}${o.cod != null ? `<small>${esc(o.cod)}${st != null ? " · stock " + fu(st) : ""}</small>` : ""}</span><b>${F(vv)}</b>
+          return `<div class="bi-mr" role="listitem"${clic ? ` data-bp="${esc(o.cod != null ? o.cod : o.n)}" tabindex="0"` : ""}><span class="bi-gn">${esc(o.n)}${o.cod != null ? `<small>${esc(o.cod)}${st != null ? " · stock " + fu(st) : ""}</small>` : ""}${R.hA.length ? `<small>${aTx(R, o)}</small>` : ""}</span><b>${F(vv)}</b>
             <span class="bi-mb"><i style="width:${Math.max(vv > 0 ? 3 : 0, Math.round(vv / mx * 100))}%"></i></span><em>${v ? Math.round(vv / v * 100) + "% de la venta" : ""}${hay ? `<span class="bi-l"> · compras ${Fc(cc)}</span>` : ""}</em>${clic ? '<span class="bi-go" aria-hidden="true">›</span>' : ""}</div>`; }).join("") || '<p class="muted">Sin movimientos.</p>'}</div>`; })()}
       ${hayF ? '<button type="button" class="btn" id="biTodos" style="margin-top:10px">‹ Volver un nivel</button>' : ""}
       <p class="bi-nota">Ventas: facturas − notas de crédito, neto sin IVA (${CAN[E.canal]}).${E.canal ? " En «" + CAN[E.canal] + "» las compras son las ingresadas a su bodega más los traspasos netos recibidos de la otra bodega (la distribuidora los entrega, la tienda los recibe): distribuidora + tienda = total comprado." : ""} Compras: ingresos de mercadería («Parte de entrada») del Mayor Auxiliar de inventario${R.X.C ? ", informe del " + esc(String(R.X.C.fecha || "")) : ""}, ${RC ? "aquí en unidades" : "a costo sin IVA"}; no incluye devoluciones de clientes ni traspasos entre bodegas.${R.X.C ? (hay ? "" : " <b>No hay compras de " + E.anio + " en el informe</b>: para verlas, sube a META un Mayor Auxiliar que incluya ese año.") : " <b>Las compras aparecerán con la próxima actualización de datos</b> (necesita el informe Mayor Auxiliar en la carpeta META)."} Marca = categoría Defontana del producto; formato = tamaño del envase tomado del nombre. Rojo = se compró más de lo que salió; verde = menos.</p></div>`; }
@@ -6085,14 +6098,14 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv;charset=utf-8" })); a.download = `Ventas y compras ${E.anio}${E.prov ? " " + E.prov : ""}${E.marca ? " " + E.marca : ""}${E.fmt ? " " + E.fmt : ""}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   /* ===== análisis avanzado: hallazgos, indicadores por proveedor/marca, Pareto, alertas de producto y pronóstico ===== */
   function avz(R) { const X = R.X, B = X.B, cy = Number(String(B.corte || "").slice(0, 4)) || B.anio, cm = Number(String(B.corte || "").slice(5, 7)) || 12;
-    const lim = Math.min(M2(), E.anio === cy ? cm - 1 : 12), m3 = []; for (let i = 3; i >= 1; i--) { const d = new Date(cy, cm - 1 - i, 1); m3.push(d.getFullYear() * 100 + d.getMonth() + 1); }
+    const abre = E.anio === cy && cm - 1 < M1() && M2() >= cm && (B.rows || []).some(r => r[3] > 0), cdA = Number(String(B.corte || "").slice(8, 10)) || 31, lim = Math.min(M2(), E.anio === cy ? (abre ? cm : cm - 1) : 12), m3 = []; for (let i = 3; i >= 1; i--) { const d = new Date(cy, cm - 1 - i, 1); m3.push(d.getFullYear() * 100 + d.getMonth() + 1); }
     const tv = (B.vend || []).indexOf("Tienda Hellywoof"), DESC = new Set(B.desc || []), ST = B.stockT || HOST.alt().stockT || null;
     /* alcance del inventario: bodega y venta del mismo negocio. Sin el stock de la tienda (datos antiguos) el total usa solo la distribuidora */
     const inv = E.canal === "d" ? "d" : E.canal === "t" ? (ST ? "t" : null) : (ST ? "all" : "d"), stD = c => HOST.stock(c), stT = c => !ST ? null : Object.prototype.hasOwnProperty.call(ST, c) ? ST[c] : 0;   /* el informe de la tienda solo trae productos con existencias: ausente = 0 */
-    const prod = {}, g = i => prod[i] = prod[i] || { i, v: 0, c: 0, q: 0, va: 0, v3: 0, c3: 0, q3: 0, cu: 0, cuF: 0, cq: 0, cv: 0, pm: {} };
+    const prod = {}, g = i => prod[i] = prod[i] || { i, v: 0, c: 0, q: 0, va: 0, vb: 0, v3: 0, c3: 0, q3: 0, cu: 0, cuF: 0, cq: 0, cv: 0, pm: {} };
     (B.rows || []).forEach(r => { const inf = X.info[r[1]]; if (!inf || !pasa(inf) || !vCanal(r, tv)) return; const y = r[8] || B.anio, o = g(r[1]), ym = y * 100 + r[2], f = ym * 100 + (r[3] || 0);
       if (y === E.anio && r[2] >= M1() && r[2] <= lim) { o.v += r[5] || 0; o.c += (r[4] || 0) * (r[6] || 0); o.q += r[4] || 0; }
-      if (y === E.anio - 1 && r[2] >= M1() && r[2] <= lim) o.va += r[5] || 0;
+      if ((y === E.anio - 1 || y === E.anio - 2) && r[2] >= M1() && r[2] <= lim && !(abre && r[2] === lim && r[3] > cdA)) o[y === E.anio - 1 ? "va" : "vb"] += r[5] || 0;
       if (m3.includes(ym) && inv && (inv === "all" || (inv === "t") === (r[7] === tv))) { o.v3 += r[5] || 0; o.c3 += (r[4] || 0) * (r[6] || 0); o.q3 += r[4] || 0; }
       if (r[6] > 0 && f >= o.cuF) { o.cuF = f; o.cu = r[6]; } });
     if (X.C) X.C.rows.forEach(r => { const k = X.porCod[String(r[0])]; if (k == null || Math.floor(r[1] / 100) !== E.anio || r[1] % 100 < M1() || r[1] % 100 > M2()) return; const inf = X.info[k]; if (!pasa(inf)) return; const cc = compra(r); if (!cc) return; const o = g(k); o.cq += cc[0]; o.cv += cc[1]; if (r[2] > 0) o.pm[r[1]] = (r[3] || 0) / r[2]; });
@@ -6103,10 +6116,10 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
       o.st = st == null ? null : Math.max(0, Number(st) || 0); o.sv = (o.st || 0) * o.cu; o.dias = o.c3 > 0 ? o.sv / (o.c3 / 91) : (o.sv > 0 ? Infinity : 0);
       const ks = Object.keys(o.pm).sort(); o.alza = null; if (ks.length >= 2) { const r = o.pm[ks[ks.length - 1]] / o.pm[ks[0]]; if (r > 0.5 && r < 2) o.alza = r - 1; }
       const f = FC && FC[inf.cod]; o.fvd = f && E.canal !== "t" ? (f[1] || 0) * fD : 0; o.fv = o.fvd + (f && E.canal !== "d" ? (f[5] || 0) * 3 : 0); o.fvi = inv === "d" ? o.fvd : inv === "t" ? o.fv - o.fvd : inv ? o.fv : 0; o.desc = DESC.has(inf.cod); o.ina = inf.pv === PROV_OTRO; return o; });
-    const G = {}; L.forEach(o => { const a = G[o.grp] = G[o.grp] || { n: o.grp, v: 0, c: 0, va: 0, v3: 0, c3: 0, sv: 0, cq: 0, cv: 0, an: 0, ad: 0, fv: 0, fvd: 0, fvi: 0, np: 0 };
-      a.v += o.v; a.c += o.c; a.va += o.va; a.v3 += o.v3; a.c3 += o.c3; a.sv += o.sv; a.cq += o.cq; a.cv += o.cv; a.fv += o.fv; a.fvd += o.fvd; a.fvi += o.fvi; if (o.v > 0) a.np++; if (o.alza != null && o.cv > 0) { a.an += o.alza * o.cv; a.ad += o.cv; } });
-    const GL = Object.values(G).filter(a => a.v || a.cv || a.sv).sort((a, b) => b.v - a.v), T = GL.reduce((t, a) => { ["v", "c", "va", "v3", "c3", "sv", "cv", "an", "ad", "fv", "fvd", "fvi"].forEach(k => t[k] = (t[k] || 0) + a[k]); return t; }, { n: "Total" });
-    return { L, GL, T, lim, cy, cm, hayFc: !!FC, hayAnt: T.va > 0, inv, invTxt: inv === "all" ? "distribuidora + tienda" : inv === "t" ? "tienda" : "distribuidora" }; }
+    const G = {}; L.forEach(o => { const a = G[o.grp] = G[o.grp] || { n: o.grp, v: 0, c: 0, va: 0, vb: 0, v3: 0, c3: 0, sv: 0, cq: 0, cv: 0, an: 0, ad: 0, fv: 0, fvd: 0, fvi: 0, np: 0 };
+      a.v += o.v; a.c += o.c; a.va += o.va; a.vb += o.vb; a.v3 += o.v3; a.c3 += o.c3; a.sv += o.sv; a.cq += o.cq; a.cv += o.cv; a.fv += o.fv; a.fvd += o.fvd; a.fvi += o.fvi; if (o.v > 0) a.np++; if (o.alza != null && o.cv > 0) { a.an += o.alza * o.cv; a.ad += o.cv; } });
+    const GL = Object.values(G).filter(a => a.v || a.cv || a.sv || a.va || a.vb).sort((a, b) => b.v - a.v || b.va - a.va || b.vb - a.vb), T = GL.reduce((t, a) => { ["v", "c", "va", "vb", "v3", "c3", "sv", "cv", "an", "ad", "fv", "fvd", "fvi"].forEach(k => t[k] = (t[k] || 0) + a[k]); return t; }, { n: "Total" });
+    return { L, GL, T, lim, cy, cm, hayFc: !!FC, hayAnt: T.va > 0, hayB: T.vb > 0, inv, invTxt: inv === "all" ? "distribuidora + tienda" : inv === "t" ? "tienda" : "distribuidora" }; }
   const pc = (x, d) => (x * 100).toLocaleString("es-CL", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) + "%", sg = x => (x > 0 ? "+" : x < 0 ? "−" : "") + pc(Math.abs(x), 1);
   const ind = a => ({ mg: a.v > 0 ? 1 - a.c / a.v : null, mgP: a.v - a.c, yoy: a.va > 0 ? a.v / a.va - 1 : null, dias: a.c3 > 0 ? a.sv / (a.c3 / 91) : null, rot: a.sv > 0 && a.c3 > 0 ? (a.c3 * 4) / a.sv : null,
     gm: a.sv > 0 ? ((a.v3 - a.c3) * 4) / a.sv : null, cc: a.c > 0 && a.cv > 0 ? a.cv / a.c : null, alza: a.ad > 0 ? a.an / a.ad : null, cob: a.fvi > 0 && a.v > 0 ? a.sv / (a.fvi * (a.c / a.v) / 3) : null });
@@ -6117,7 +6130,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     if (A.GL.length > 1 && T.v > 0) { const a = A.GL[0], b = A.GL[1]; H.push(["◎", `<b>Concentración:</b> ${esc(a.n)} es el ${pc(a.v / T.v)} de la venta${b ? " y con " + esc(b.n) + " suman el " + pc((a.v + b.v) / T.v) : ""}.`]); }
     { const ps = A.L.filter(o => o.v > 0).sort((a, b) => b.v - a.v), t10 = ps.slice(0, 10).reduce((t, o) => t + o.v, 0); if (ps.length > 10 && T.v > 0) H.push(["◎", `<b>Productos:</b> los 10 más vendidos de ${ps.length} hacen el ${pc(t10 / T.v)} de la venta.`]); }
     if (A.hayAnt && IT.yoy != null) { const o = sig.filter(a => a.va > 0).map(a => [a, a.v / a.va - 1]).sort((x, y) => y[1] - x[1]);
-      H.push([IT.yoy >= 0 ? "▲" : "▼", `<b>Crecimiento:</b> la venta va ${sg(IT.yoy)} contra ${per.replace(String(E.anio), String(E.anio - 1))}.` + (o.length > 1 ? ` Mejor: ${esc(o[0][0].n)} (${sg(o[0][1])}); peor: ${esc(o[o.length - 1][0].n)} (${sg(o[o.length - 1][1])}).` : "")]); }
+      H.push([IT.yoy >= 0 ? "▲" : "▼", `<b>Crecimiento:</b> la venta va ${sg(IT.yoy)} contra ${per.replace(String(E.anio), String(E.anio - 1))}${A.hayB ? ` (${E.anio}: ${fm(T.v)}; ${E.anio - 1}: ${fm(T.va)}; ${E.anio - 2}: ${fm(T.vb)})` : ""}.` + (o.length > 1 ? ` Mejor: ${esc(o[0][0].n)} (${sg(o[0][1])}); peor: ${esc(o[o.length - 1][0].n)} (${sg(o[o.length - 1][1])}).` : "")]); }
     if (!RC && sig.length > 1) { const o = sig.filter(a => a.v > 0).map(a => [a, 1 - a.c / a.v]).sort((x, y) => y[1] - x[1]); if (o.length > 1) H.push(["%", `<b>Margen:</b> promedio ${pc(IT.mg || 0)}. Más rentable: ${esc(o[0][0].n)} (${pc(o[0][1])}); menos: ${esc(o[o.length - 1][0].n)} (${pc(o[o.length - 1][1])}).`]); }
     if (!RC && R.hayC && T.c > 0) { const d = T.cv - T.c, o = A.GL.map(a => [a, a.cv - a.c]).sort((x, y) => y[1] - x[1]);
       H.push([d > 0 ? "!" : "✓", `<b>Compras:</b> se compró ${fm(Math.abs(d))} ${d > 0 ? "más" : "menos"} de lo que salió (a costo).` + (o.length > 1 && o[0][1] > 0 ? ` Mayor sobrecompra: ${esc(o[0][0].n)} (${fm(o[0][1])}).` : "")]); }
@@ -6129,7 +6142,7 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     if (IT.dias != null) H.push(["▣", `<b>Inventario (${A.invTxt}):</b> ${RC ? "" : fm(T.sv) + " a costo = "}${Math.round(IT.dias)} días de venta${IT.rot != null ? "; rota " + IT.rot.toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " veces al año" : ""}.` + (sob.length || muerto.length ? (RC ? ` Sobrestock (más de 120 días): ${sob.length} productos; sin venta en 3 meses: ${muerto.length} productos.` : ` Sobrestock (más de 120 días): ${fm(sob.reduce((t, o) => t + o.sv, 0))}; sin venta en 3 meses: ${fm(muerto.reduce((t, o) => t + o.sv, 0))}.`) : "")]);
     /* --- tabla de indicadores --- */
     const cl = (x, bueno) => x == null ? "" : (bueno ? x > 0 : x < 0) ? "bi-pos" : (bueno ? x < 0 : x > 0) ? "bi-neg" : "";
-    const fila = (a, tot) => { const i = ind(a); return `<tr${tot ? ' class="tot"' : ""}><td>${esc(a.n)}${tot ? "" : `<small>${a.np} productos · ${T.v ? pc(a.v / T.v) : "—"} de la venta</small>`}</td><td>${fm(a.v)}</td><td class="bi-c bi-v">${i.mg == null ? "—" : pc(i.mg)}</td><td class="bi-c bi-v">${fm(i.mgP)}</td>
+    const fila = (a, tot) => { const i = ind(a); return `<tr${tot ? ' class="tot"' : ""}><td>${esc(a.n)}${tot ? "" : `<small>${a.np} productos · ${T.v ? pc(a.v / T.v) : "—"} de la venta</small>`}</td><td>${fm(a.v)}</td>${A.hayAnt ? `<td>${fm(a.va)}</td>` : ""}${A.hayB ? `<td>${fm(a.vb)}</td>` : ""}<td class="bi-c bi-v">${i.mg == null ? "—" : pc(i.mg)}</td><td class="bi-c bi-v">${fm(i.mgP)}</td>
       <td class="bi-v ${cl(i.yoy, true)}">${i.yoy == null ? "—" : sg(i.yoy)}</td><td class="bi-c bi-l">${fm(a.sv)}</td><td class="bi-l">${i.dias == null ? "—" : Math.round(i.dias)}</td><td class="bi-l">${i.rot == null ? "—" : i.rot.toLocaleString("es-CL", { maximumFractionDigits: 1 })}</td>
       <td class="bi-c bi-l">${i.gm == null ? "—" : "$" + i.gm.toLocaleString("es-CL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td><td class="bi-c bi-l ${i.cc == null ? "" : i.cc > 1.1 ? "bi-neg" : i.cc < 0.9 ? "bi-pos" : ""}">${i.cc == null ? "—" : pc(i.cc)}</td><td class="bi-c bi-l ${cl(i.alza, false)}">${i.alza == null ? "—" : sg(i.alza)}</td></tr>`; };
     /* --- Pareto --- */
@@ -6143,9 +6156,9 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
     return `<div class="card"><h2>Hallazgos <span class="muted">${per}${hayF && filt ? " · " + esc(filt) : ""}</span></h2>
         ${H.map(([i, t]) => `<p data-u="${/^<b>(Concentración|Productos|Crecimiento|Margen)/.test(t) ? "v" : "l"}" style="margin:7px 0;display:flex;gap:8px;font-size:.9rem"><span aria-hidden="true" style="flex:none;width:22px;height:22px;border-radius:50%;background:${i === "!" || i === "▼" ? "#FDE8E6" : "#EEF2F5"};color:${i === "!" || i === "▼" ? "#B42318" : "#0B3146"};display:grid;place-items:center;font-weight:800;font-size:.78rem">${i}</span><span>${t}</span></p>`).join("") || '<p class="muted">Sin datos suficientes.</p>'}</div>
       <div class="card bi-ancho"><h2>Indicadores <span class="muted">por ${que} · ${per}</span></h2>
-        <div class="tbl" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>${que[0].toUpperCase() + que.slice(1)}</th><th>Venta</th><th class="bi-c bi-v">Margen</th><th class="bi-c bi-v">Margen $</th><th class="bi-v">vs ${E.anio - 1}</th><th class="bi-c bi-l">Stock a costo</th><th class="bi-l">Días inv.</th><th class="bi-l">Rotación</th><th class="bi-c bi-l" title="margen bruto anual por cada $1 de inventario">Rentab. inv.</th><th class="bi-c bi-l">Compras ÷ costo</th><th class="bi-c bi-l">Alza costo</th></tr></thead><tbody>
+        <div class="tbl" style="overflow-x:auto"><table class="bi-t"><thead><tr><th>${que[0].toUpperCase() + que.slice(1)}</th><th>Venta${A.hayAnt || A.hayB ? " " + E.anio : ""}</th>${A.hayAnt ? `<th>${E.anio - 1}</th>` : ""}${A.hayB ? `<th>${E.anio - 2}</th>` : ""}<th class="bi-c bi-v">Margen</th><th class="bi-c bi-v">Margen $</th><th class="bi-v">vs ${E.anio - 1}</th><th class="bi-c bi-l">Stock a costo</th><th class="bi-l">Días inv.</th><th class="bi-l">Rotación</th><th class="bi-c bi-l" title="margen bruto anual por cada $1 de inventario">Rentab. inv.</th><th class="bi-c bi-l">Compras ÷ costo</th><th class="bi-c bi-l">Alza costo</th></tr></thead><tbody>
           ${A.GL.map(a => fila(a)).join("")}${fila(Object.assign({ np: 0 }, T), true)}</tbody></table></div>
-        <p class="bi-nota">${RC ? "" : "Margen = 1 − costo ÷ venta. "}vs ${E.anio - 1} = mismos meses cerrados. Días de inventario = stock ÷ venta diaria de los últimos 3 meses cerrados, siempre bodega y venta del mismo negocio (aquí: ${A.invTxt}); rotación = veces al año.${RC ? "" : " Rentabilidad del inventario = margen bruto anual por cada $1 de stock (sobre $1 es bueno). Compras ÷ costo: 100% = se repone lo que sale. Alza de costo = precio de compra de la última compra contra la primera del año."}${E.canal === "t" && !A.inv ? " <b>Tienda:</b> el stock de su bodega llegará con la próxima actualización de datos; hasta entonces inventario, días, rotación y quiebres salen con «—»." : ""}</p></div>
+        <p class="bi-nota">${RC ? "" : "Margen = 1 − costo ÷ venta. "}${A.hayB ? (E.anio - 1) + " y " + (E.anio - 2) : "vs " + (E.anio - 1)} = ${E.anio === A.cy && A.lim === A.cm ? "el mes en curso a la misma fecha" : "mismos meses cerrados"}. Días de inventario = stock ÷ venta diaria de los últimos 3 meses cerrados, siempre bodega y venta del mismo negocio (aquí: ${A.invTxt}); rotación = veces al año.${RC ? "" : " Rentabilidad del inventario = margen bruto anual por cada $1 de stock (sobre $1 es bueno). Compras ÷ costo: 100% = se repone lo que sale. Alza de costo = precio de compra de la última compra contra la primera del año."}${E.canal === "t" && !A.inv ? " <b>Tienda:</b> el stock de su bodega llegará con la próxima actualización de datos; hasta entonces inventario, días, rotación y quiebres salen con «—»." : ""}</p></div>
       ${pareto ? `<div class="card" data-u="v"><h2>Concentración 80/20</h2>${pareto}
         <div class="bi-k"><div>Clase A · 80 % de la venta<b>${nA} productos</b><small>${pc(nA / ps.length)} del surtido</small></div><div>Clase B · siguiente 15 %<b>${nB - nA} productos</b><small>${pc((nB - nA) / ps.length)} del surtido</small></div>
           <div>Clase C · último 5 %<b>${ps.length - nB} productos</b><small>${pc((ps.length - nB) / ps.length)} del surtido</small></div><div>Productos con venta<b>${ps.length}</b><small>eje horizontal: % de productos · vertical: % de venta acumulada</small></div></div></div>` : ""}
@@ -6162,12 +6175,12 @@ setTimeout(() => { try { if (D && $("s-res") && !$("s-res").hidden && !$("kpCard
   /* ===== exportar la unidad en pantalla: Excel, PDF, correo e imprimir ===== */
   const unidadTxt = () => E.un === "v" ? "Ventas" : "Logística", perTxt = () => enDias() ? dmy(E.d1) + " a " + dmy(E.d2) + " " + E.anio : (M1() > 1 || M2() < 12 ? MES[M1() - 1] + (M2() > M1() ? "–" + MES[M2() - 1] : "") + " " : "") + E.anio, filtroTxt = () => [CAN[E.canal], E.canal === "d" && E.vend ? "vendedor " + E.vend : "", E.marca, E.fmt, E.prod ? "producto " + E.prod : "", perTxt(), E.u === "$" ? "pesos" : "unidades"].filter(Boolean).join(" · ");
   function hojas(R) { const V = E.un === "v", r0 = x => Math.round(x || 0), r1 = x => x == null ? "" : Math.round(x * 1000) / 10, H = [];
-    const cm = ["Mes", "Ventas unidades", "Ventas $ neto"].concat(V ? (RC ? [] : ["Costo vendido $", "Margen %"]) : ["Compras unidades"].concat(RC ? [] : ["Compras $ costo"]));
-    H.push(["Por mes", [["BI " + unidadTxt(), filtroTxt()], [], cm].concat(R.mes.slice(0, R.ult + 1).map((o, i) => [R.lab[i] + " " + E.anio, r0(o.vq), r0(o.vv)].concat(V ? (RC ? [] : [r0(o.vc), o.vv ? r1(1 - o.vc / o.vv) : ""]) : [r0(o.cq)].concat(RC ? [] : [r0(o.cv)]))))]);
-    const cd = ["Producto", "Código", "Marca", "Formato", "Ventas unidades", "Ventas $ neto"].concat(V ? (RC ? [] : ["Costo vendido $"]) : ["Compras unidades"].concat(RC ? [] : ["Compras $ costo"]).concat(["Stock unidades"]));
-    H.push(["Productos", [cd].concat(R.prod.slice().sort((a, b) => b.vv - a.vv).map(o => { const st = o.cod != null ? HOST.stock(o.cod) : null; return [o.n, o.cod || "", o.x || "", o.ft || "", r0(o.vq), r0(o.vv)].concat(V ? (RC ? [] : [r0(o.vc)]) : [r0(o.cq)].concat(RC ? [] : [r0(o.cv)]).concat([st == null ? "" : st])); }))]);
-    const Z = R.avz; if (Z) { const ci = [R.nv[0].toUpperCase() + R.nv.slice(1), "Venta $"].concat(V ? (RC ? [] : ["Margen %", "Margen $"]).concat(["vs año anterior %"]) : (RC ? [] : ["Stock a costo $"]).concat(["Días inventario", "Rotación"]).concat(RC ? [] : ["Rentabilidad inventario", "Compras ÷ costo %", "Alza costo %"]));
-      H.push(["Indicadores", [ci].concat(Z.A.GL.map(a => { const i = ind(a); return [a.n, r0(a.v)].concat(V ? (RC ? [] : [r1(i.mg), r0(i.mgP)]).concat([r1(i.yoy)]) : (RC ? [] : [r0(a.sv)]).concat([i.dias == null ? "" : Math.round(i.dias), i.rot == null ? "" : Math.round(i.rot * 10) / 10]).concat(RC ? [] : [i.gm == null ? "" : Math.round(i.gm * 100) / 100, r1(i.cc), r1(i.alza)])); }))]);
+    const aC = R.hA, aE = aC.map(k => "Ventas " + (E.anio - k) + " $ neto"), aF = o => aC.map(k => r0(o["a" + k])), cm = ["Mes", "Ventas unidades", "Ventas $ neto"].concat(aE, V ? (RC ? [] : ["Costo vendido $", "Margen %"]) : ["Compras unidades"].concat(RC ? [] : ["Compras $ costo"]));
+    H.push(["Por mes", [["BI " + unidadTxt(), filtroTxt()], [], cm].concat(R.mes.slice(0, R.ult + 1).map((o, i) => [R.lab[i] + " " + E.anio, r0(o.vq), r0(o.vv)].concat(aF(o), V ? (RC ? [] : [r0(o.vc), o.vv ? r1(1 - o.vc / o.vv) : ""]) : [r0(o.cq)].concat(RC ? [] : [r0(o.cv)]))))]);
+    const cd = ["Producto", "Código", "Marca", "Formato", "Ventas unidades", "Ventas $ neto"].concat(aE, V ? (RC ? [] : ["Costo vendido $"]) : ["Compras unidades"].concat(RC ? [] : ["Compras $ costo"]).concat(["Stock unidades"]));
+    H.push(["Productos", [cd].concat(R.prod.slice().sort((a, b) => b.vv - a.vv).map(o => { const st = o.cod != null ? HOST.stock(o.cod) : null; return [o.n, o.cod || "", o.x || "", o.ft || "", r0(o.vq), r0(o.vv)].concat(aF(o), V ? (RC ? [] : [r0(o.vc)]) : [r0(o.cq)].concat(RC ? [] : [r0(o.cv)]).concat([st == null ? "" : st])); }))]);
+    const Z = R.avz; if (Z) { const ci = [R.nv[0].toUpperCase() + R.nv.slice(1), "Venta $"].concat(["Venta " + (E.anio - 1) + " $", "Venta " + (E.anio - 2) + " $"], V ? (RC ? [] : ["Margen %", "Margen $"]).concat(["vs año anterior %"]) : (RC ? [] : ["Stock a costo $"]).concat(["Días inventario", "Rotación"]).concat(RC ? [] : ["Rentabilidad inventario", "Compras ÷ costo %", "Alza costo %"]));
+      H.push(["Indicadores", [ci].concat(Z.A.GL.map(a => { const i = ind(a); return [a.n, r0(a.v)].concat([r0(a.va), r0(a.vb)], V ? (RC ? [] : [r1(i.mg), r0(i.mgP)]).concat([r1(i.yoy)]) : (RC ? [] : [r0(a.sv)]).concat([i.dias == null ? "" : Math.round(i.dias), i.rot == null ? "" : Math.round(i.rot * 10) / 10]).concat(RC ? [] : [i.gm == null ? "" : Math.round(i.gm * 100) / 100, r1(i.cc), r1(i.alza)])); }))]);
       if (!V) { const al = [["Alerta", "Producto", "Código", "Grupo", "Valor"]]; [["Sin stock y con venta ($ venta/mes)", Z.qb, o => r0(o.v3 / 3)], ["Sobrestock +120 días (días)", Z.sob, o => Math.round(o.dias)], ["Stock sin venta 3 meses (unidades)", Z.muerto, o => o.st]].concat(RC ? [] : [["Alza de costo (%)", Z.alz, o => r1(o.alza)]]).forEach(([t, l, g]) => l.forEach(o => al.push([t, o.n, o.cod, o.grp, g(o)]))); if (al.length > 1) H.push(["Alertas", al]); } }
     { const hg = grHoja(R); if (hg) H.push(hg); }   /* patch_grupos */
     return H; }
@@ -7197,7 +7210,7 @@ function npVer(n) {
   const rango = () => {
     const c = corte(), y = c.y, m = c.m, h = y * 12 + m;
     if (F.per === "u3") return { a: h - 2, b: h, p: [h - 5, h - 3], nom: "Últimos 3 meses", pn: "3 meses anteriores", y: Math.floor((h - 1) / 12) };
-    if (F.per === "ant") return { a: (y - 1) * 12 + 1, b: (y - 1) * 12 + 12, p: null, nom: "Año " + (y - 1), pn: "", y: y - 1 };
+    if (F.per === "ant" || F.per === "ant2") { const z = y - (F.per === "ant" ? 1 : 2); return { a: z * 12 + 1, b: z * 12 + 12, p: [(z - 1) * 12 + 1, (z - 1) * 12 + 12], nom: "Año " + z, pn: "año " + (z - 1), y: z }; }   /* patch_tres_anios_todo */
     if (/^m\d+$/.test(F.per)) { const n = Number(F.per.slice(1)); return { a: y * 12 + n, b: y * 12 + n, p: [y * 12 + n - 1, y * 12 + n - 1], nom: MN[n] + " " + y, pn: "mes anterior", y }; }
     return { a: y * 12 + 1, b: h, p: [(y - 1) * 12 + 1, (y - 1) * 12 + m], nom: "Enero–" + MN[m] + " " + y, pn: "mismo período " + (y - 1), y };
   };
@@ -7239,12 +7252,12 @@ function npVer(n) {
   };
 
   /* ---------- gráficos ---------- */
-  const meses = X => { const ct = corte(), n = X.R.y === ct.y ? ct.m : 12, l = []; for (let m = 1; m <= n; m++) l.push(m); return l; };
+  const meses = X => { const ct = corte(), n = X.R.y === ct.y && !Object.keys(X.ym).some(t => t > (ct.y - 3) * 12 + 12 && t <= ct.y * 12) ? ct.m : 12, l = []; for (let m = 1; m <= n; m++) l.push(m); return l; };
   function grafMargen(X) {
     const ms = meses(X), W = 640, H = 220, L = 62, Rg = 14, Tp = 22, Bt = 30, n = ms.length, y0 = X.R.y;
     const cur = ms.map(m => { const o = X.ym[y0 * 12 + m]; return o && o.v > 0 ? mgf(o.v, o.c) : null; });
-    const prv = ms.map(m => { const o = X.ym[(y0 - 1) * 12 + m]; return o && o.v > 0 ? mgf(o.v, o.c) : null; });
-    const vals = cur.concat(prv).filter(v => v != null); if (!vals.length) return '<p class="mg-vac">Sin ventas con estos filtros.</p>';
+    const prv = ms.map(m => { const o = X.ym[(y0 - 1) * 12 + m]; return o && o.v > 0 ? mgf(o.v, o.c) : null; }), pr2 = ms.map(m => { const o = X.ym[(y0 - 2) * 12 + m]; return o && o.v > 0 ? mgf(o.v, o.c) : null; });
+    const vals = cur.concat(prv, pr2).filter(v => v != null); if (!vals.length) return '<p class="mg-vac">Sin ventas con estos filtros.</p>';
     let lo = Math.min(0, ...vals), hi = Math.max(0.3, ...vals); const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
     const x = i => L + (n > 1 ? i * (W - L - Rg) / (n - 1) : (W - L - Rg) / 2), y = v => Tp + (H - Tp - Bt) * (1 - (v - lo) / (hi - lo));
     const paso = (hi - lo) > 0.6 ? 0.2 : 0.1; let g = "";
@@ -7255,21 +7268,25 @@ function npVer(n) {
       pts += `<circle cx="${x(i)}" cy="${y(v)}" r="${en ? 5 : 3.5}" fill="${en ? "#0B3146" : "#fff"}" stroke="#0B3146" stroke-width="2"><title>${MN[ms[i]]}: ${pctS(v)}</title></circle>`;
       if (n <= 12) pts += `<text x="${x(i)}" y="${y(v) - 10}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${nv === "bad" ? "#B42318" : nv === "warn" ? "#9A5B00" : "#0B3146"}">${(Math.round(v * 1000) / 10).toString().replace(".", ",")}</text>`; });
     const xl = ms.map((m, i) => `<text x="${x(i)}" y="${H - 9}" text-anchor="middle" font-size="11" fill="#5B6874">${MS[m]}</text>`).join("");
-    return `<svg class="mg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Margen porcentual por mes">${g}${linea(prv, "#9AA7B2", true)}${linea(cur, "#0B3146", false)}${pts}${xl}</svg>
-      <p class="mg-nota" style="margin-top:4px"><b style="color:#0B3146">●</b> ${y0}${prv.some(v => v != null) ? ` · <span style="color:#7B8894">- - ${y0 - 1}</span>` : ""} · punto lleno = mes dentro del período</p>`;
+    return `<svg class="mg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Margen porcentual por mes">${g}${linea(pr2, "#B4BFC8", false)}${linea(prv, "#5E8CA8", false)}${linea(cur, "#0B3146", false)}${pts}${xl}</svg>
+      <p class="mg-nota" style="margin-top:4px"><b style="color:#0B3146">●</b> ${y0}${prv.some(v => v != null) ? ` · <b style="color:#5E8CA8">●</b> ${y0 - 1}` : ""}${pr2.some(v => v != null) ? ` · <b style="color:#B4BFC8">●</b> ${y0 - 2}` : ""} · punto lleno = mes dentro del período</p>`;
   }
   function grafUtil(X) {
     const ms = meses(X), W = 640, H = 220, L = 52, Rg = 14, Tp = 20, Bt = 30, n = ms.length, y0 = X.R.y;
-    const ut = ms.map(m => { const o = X.ym[y0 * 12 + m]; return o ? o.v - o.c : 0; });
-    if (!ut.some(v => v)) return '<p class="mg-vac">Sin ventas con estos filtros.</p>';
-    const hi = Math.max(0, ...ut), lo = Math.min(0, ...ut), rg = (hi - lo) || 1, y = v => Tp + (H - Tp - Bt) * (1 - (v - lo) / rg), bw = Math.min(40, (W - L - Rg) / n * 0.62), cx = i => L + (i + 0.5) * (W - L - Rg) / n;
+    const utA = k => ms.map(m => { const o = X.ym[(y0 - k) * 12 + m]; return o ? o.v - o.c : 0; }), ut = utA(0), an = [1, 2].map(k => [k, utA(k)]).filter(([, l]) => l.some(v => v)), tod = ut.concat(...an.map(x => x[1]));
+    if (!tod.some(v => v)) return '<p class="mg-vac">Sin ventas con estos filtros.</p>';
+    const hi = Math.max(0, ...tod), lo = Math.min(0, ...tod), rg = (hi - lo) || 1, y = v => Tp + (H - Tp - Bt) * (1 - (v - lo) / rg), bt = Math.min(an.length ? 66 : 40, (W - L - Rg) / n * (an.length ? 0.8 : 0.62)), bw = bt / (an.length + 1), cm = i => L + (i + 0.5) * (W - L - Rg) / n, cx = i => cm(i) + bt / 2 - bw / 2;
     let b = `<line x1="${L}" x2="${W - Rg}" y1="${y(0)}" y2="${y(0)}" stroke="#8B98A5"/>`;
+    an.forEach(([k, l]) => l.forEach((v, i) => { if (!v) return; const t = y(Math.max(v, 0)), q = y(Math.min(v, 0)); b += `<rect data-anio="${y0 - k}" x="${cx(i) - bw * k - bw / 2}" y="${t}" width="${Math.max(1, bw - 1)}" height="${Math.max(1, q - t)}" rx="2" fill="${k === 1 ? "#5E8CA8" : "#B4BFC8"}"><title>${MN[ms[i]]} ${y0 - k}: ${money(v)}</title></rect>`; }));
     ut.forEach((v, i) => { const en = (y0 * 12 + ms[i]) >= X.R.a && (y0 * 12 + ms[i]) <= X.R.b, ya = y(Math.max(v, 0)), yb = y(Math.min(v, 0));
       b += `<rect x="${cx(i) - bw / 2}" y="${ya}" width="${bw}" height="${Math.max(1, yb - ya)}" rx="3" fill="${v < 0 ? "#B42318" : en ? "#1C7A4E" : "#A9D3BE"}"><title>${MN[ms[i]]}: ${money(v)}</title></rect>`;
-      if (n <= 12) b += `<text x="${cx(i)}" y="${(v >= 0 ? ya - 5 : yb + 12)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#33414D">${comp(v).replace("$", "")}</text>`;
-      b += `<text x="${cx(i)}" y="${H - 9}" text-anchor="middle" font-size="11" fill="#5B6874">${MS[ms[i]]}</text>`; });
-    return `<svg class="mg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Utilidad bruta por mes">${b}</svg>`;
+      if (v && !(an.length && n > 6)) b += `<text x="${cx(i)}" y="${(v >= 0 ? ya - 5 : yb + 12)}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#33414D">${comp(v).replace("$", "")}</text>`;
+      b += `<text x="${cm(i)}" y="${H - 9}" text-anchor="middle" font-size="11" fill="#5B6874">${MS[ms[i]]}</text>`; });
+    return `<svg class="mg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Utilidad bruta por mes">${b}</svg>${an.length ? `<p class="mg-nota" style="margin-top:4px"><b style="color:#1C7A4E">■</b> ${y0}${an.map(([k]) => ` · <b style="color:${k === 1 ? "#5E8CA8" : "#B4BFC8"}">■</b> ${y0 - k}`).join("")} · toca una barra para ver el monto</p>` : ""}`;
   }
+  /* los tres años con los mismos filtros (el año en curso, a la fecha de los datos) */
+  function tablaAnios(X) { const ct = corte(), L = [0, 1, 2].map(k => { const y = ct.y - k, o = { y, v: 0, c: 0 }; for (let m = 1; m <= 12; m++) { const q = X.ym[y * 12 + m]; if (q) { o.v += q.v; o.c += q.c; } } return o; }); if (!L.slice(1).some(o => o.v)) return "";
+    return `<div class="card" id="mgAnios"><h2>Por año <span class="muted">mismos filtros</span></h2><div class="tbl"><table class="mg-t"><thead><tr><th>Año</th><th class="r">Venta neta</th><th class="r">Costo</th><th class="r">Utilidad</th><th class="r">Margen</th></tr></thead><tbody>${L.map(o => `<tr data-anio="${o.y}"><td>${o.y}${o.y === ct.y ? " a la fecha" : ""}</td><td class="r">${money(o.v)}</td><td class="r">${money(o.c)}</td><td class="r">${money(o.v - o.c)}</td><td class="r"><b>${pctS(mgf(o.v, o.c))}</b></td></tr>`).join("")}</tbody></table></div></div>`; }
 
   /* ---------- tabla y listas ---------- */
   const valOrd = (x, o) => o === "n" ? nrm(x.n) : o === "v" ? x.v : o === "c" ? x.c : o === "g" ? x.gc : o === "mg" ? (mgf(x.v, x.c) == null ? null : mgf(x.v, x.c)) : x.v - x.c;
@@ -7301,7 +7318,7 @@ function npVer(n) {
   function opciones() {
     prepara(); const ct = corte(), I = INFO;
     $m("mgNeg").innerHTML = [["dist", "Distribuidora"], ["tienda", "Tienda"], ["total", "Total"]].map(([v, t]) => opt(v, t, v === F.neg)).join("");
-    let per = [["ytd", "Año " + ct.y + " a la fecha"]]; for (let m = ct.m; m >= 1; m--) per.push(["m" + m, MN[m] + " " + ct.y]); per.push(["u3", "Últimos 3 meses"]); if (hayAnt()) per.push(["ant", "Año " + (ct.y - 1)]);
+    let per = [["ytd", "Año " + ct.y + " a la fecha"]]; for (let m = ct.m; m >= 1; m--) per.push(["m" + m, MN[m] + " " + ct.y]); per.push(["u3", "Últimos 3 meses"]); [1, 2].forEach(k => { if (D.rows.some(r => (r[8] || D.anio) === ct.y - k)) per.push([k === 1 ? "ant" : "ant2", "Año " + (ct.y - k)]); });
     if (!per.some(p => p[0] === F.per)) F.per = "ytd";
     $m("mgPer").innerHTML = per.map(([v, t]) => opt(v, t, v === F.per)).join("");
     const vs = [...new Set(((typeof CARTERAS === "function" ? CARTERAS() : []).concat(F.neg !== "dist" ? [TNOM] : [])))].sort((a, b) => a.localeCompare(b, "es"));
@@ -7337,13 +7354,13 @@ function npVer(n) {
     $m("mgOut").innerHTML = `
       <div class="mg-acc"><span class="mg-sub">${F.neg === "dist" ? "Distribuidora" : F.neg === "tienda" ? "Tienda" : "Distribuidora + tienda"} · ${e2(X.R.nom)}</span>${chips()}</div>
       ${T.n ? `<div class="mg-kp">${kp("Venta neta", comp(T.v), vs)}${kp("Margen", pctS(m), ms, cls(niv(m)))}${kp("Utilidad bruta", comp(ut), us, ut < 0 ? "ba" : "")}${kp("Costo", comp(T.c), "cantidad × costo unitario")}${kp("Entregado sin cobro", T.gq ? comp(T.gc) : "$0", T.gq ? T.gq.toLocaleString("es-CL") + " unidades · " + T.gn + " líneas" : "sin bonificaciones")}${kp("Productos con pérdida", neg.toLocaleString("es-CL"), neg ? "venta menor que el costo" : "ninguno", neg ? "ba" : "ok")}</div>
-      <div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>
+      <div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>${tablaAnios(X)}
       <div class="card"><h2>Detalle</h2><div class="mg-dim" id="mgDim" role="group" aria-label="Ver por">${DIMS.map(([k, t]) => `<button type="button" data-d="${k}" aria-pressed="${k === F.dim}">${t}</button>`).join("")}</div>
         <p class="mg-nota" style="margin:8px 0">Toca una fila para filtrar. Toca el título de una columna para ordenar.</p>${tablaDim(X, L)}
         <div class="mg-acc" style="margin-top:10px"><button type="button" id="mgExp">⬇️ Exportar Excel</button></div></div>
       ${listas(X)}
       <p class="mg-nota">Margen = (venta neta − costo) ÷ venta neta. Venta: facturas − notas de crédito, sin IVA. Costo: cantidad × costo unitario de Defontana; las unidades entregadas sin cobro suman su costo. Vendedor = cartera (última factura). ${ca}${sc}</p>`
-      : `<div class="card"><p class="mg-vac">No hay ventas con estos filtros. Prueba con otro período o quita algún filtro.</p></div>`}`;
+      : `<div class="card"><p class="mg-vac">No hay ventas con estos filtros. Prueba con otro período o quita algún filtro.</p></div><div class="mg-2"><div class="card"><h2>Margen por mes <span class="muted">% sobre la venta neta</span></h2>${grafMargen(X)}</div><div class="card"><h2>Utilidad por mes <span class="muted">venta − costo</span></h2>${grafUtil(X)}</div></div>${tablaAnios(X)}`}`;
     enlaza();
   }
   function enlaza() {
@@ -7353,7 +7370,7 @@ function npVer(n) {
     out.querySelectorAll("th[data-o]").forEach(h => h.onclick = () => { const o = h.dataset.o; if (F.ord === o) F.dir = -F.dir; else { F.ord = o; F.dir = o === "n" ? 1 : -1; } guarda(); pintar(); });
     const td = $m("mgTodos"); if (td) td.onclick = () => { F.todos = !F.todos; guarda(); pintar(); };
     const ex = $m("mgExp"); if (ex) ex.onclick = () => exportar(XC);
-    out.querySelectorAll(".mg-t tbody tr").forEach(tr => tr.onclick = () => { const k = tr.dataset.k, x = XC.dim[F.dim][k]; if (!x) return;
+    out.querySelectorAll(".mg-t tbody tr:not([data-anio])").forEach(tr => tr.onclick = () => { const k = tr.dataset.k, x = XC.dim[F.dim][k]; if (!x) return;
       if (F.dim === "ven") F.ven = x.k; else if (F.dim === "mar") { F.mar = x.k; F.fmt = ""; } else if (F.dim === "fmt") F.fmt = x.k; else if (F.dim === "cli") { F.cli = x.n; $m("mgCli").value = x.n; } else { F.pro = x.n; $m("mgPro").value = x.n; }
       guarda(); opciones(); pintar(); window.scrollTo({ top: $m("s-mar").offsetTop - 70, behavior: "smooth" }); });
     out.querySelectorAll(".mg-li").forEach(li => li.onclick = () => { F.pro = li.dataset.pro; $m("mgPro").value = F.pro; guarda(); opciones(); pintar(); });
@@ -7626,10 +7643,10 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     tab("Venta neta por vendedor " + cy + " (meta del mes " + (B.metaMes ? MES[B.metaMes - 1] : MES[cm - 1]) + ")", ["Vendedor", "Año $", MES[cm - 1] + " $", "Meta del mes $", "Pendiente $", "N° pendientes"].concat(cm > 1 ? [MES[cm - 2] + " $"] : []),
       Object.keys(vk).sort((a, b) => vk[b].a - vk[a].a).map(k => [k, pz(vk[k].a), pz(vk[k].m[cm] || 0), MT[k] ? pz(MT[k]) : "–", pz(pendV[k] || 0), pendN[k] ? pendN[k].size : 0].concat(cm > 1 ? [pz(vk[k].m[cm - 1] || 0)] : [])));
     /* marcas: año en curso vs. mismo período del año anterior */
-    const mk = {}; R.forEach(r => { const y = an(r), i = info[r[1]]; if (!i || (y !== cy && y !== cy - 1) || r[2] > cm || (r[2] === cm && cd && r[3] > cd)) return;
-      const w = mk[i.ma] = mk[i.ma] || { pv: i.pv, a: 0, b: 0, u: 0, c: 0 }, v = Number(r[5]) || 0; if (y === cy) { w.a += v; w.u += Number(r[4]) || 0; w.c += (Number(r[4]) || 0) * (Number(r[6]) || 0); } else w.b += v; });
-    tab("Venta por marca: ene–" + MES[cm - 1] + " " + cy + " vs. mismo período " + (cy - 1), ["Marca", "Proveedor", cy + " $", cy + " unid.", (cy - 1) + " $", "Variación"].concat(RC ? [] : ["Margen %"]),
-      Object.keys(mk).sort((a, b) => mk[b].a - mk[a].a).slice(0, 60).map(k => { const w = mk[k]; return [k, w.pv, pz(w.a), n0(w.u), pz(w.b), w.b ? pc(w.a / w.b - 1) : "nuevo"].concat(RC ? [] : [pc(w.a ? 1 - w.c / w.a : NaN)]); }));
+    const mk = {}; R.forEach(r => { const y = an(r), i = info[r[1]]; if (!i || (y !== cy && y !== cy - 1 && y !== cy - 2) || r[2] > cm || (r[2] === cm && cd && r[3] > cd)) return;
+      const w = mk[i.ma] = mk[i.ma] || { pv: i.pv, a: 0, b: 0, b2: 0, u: 0, c: 0 }, v = Number(r[5]) || 0; if (y === cy) { w.a += v; w.u += Number(r[4]) || 0; w.c += (Number(r[4]) || 0) * (Number(r[6]) || 0); } else if (y === cy - 1) w.b += v; else w.b2 += v; });
+    tab("Venta por marca: ene–" + MES[cm - 1] + " " + cy + " vs. mismo período " + (cy - 1) + " y " + (cy - 2), ["Marca", "Proveedor", cy + " $", cy + " unid.", (cy - 1) + " $", (cy - 2) + " $", "Variación vs " + (cy - 1)].concat(RC ? [] : ["Margen %"]),
+      Object.keys(mk).sort((a, b) => mk[b].a - mk[a].a).slice(0, 60).map(k => { const w = mk[k]; return [k, w.pv, pz(w.a), n0(w.u), pz(w.b), pz(w.b2), w.b ? pc(w.a / w.b - 1) : "nuevo"].concat(RC ? [] : [pc(w.a ? 1 - w.c / w.a : NaN)]); }));
     /* productos */
     const pk = {}, u3 = [1, 2, 3].map(i => { const d = new Date(cy, cm - 1 - i, 1); return d.getFullYear() * 100 + d.getMonth() + 1; });
     R.forEach(r => { const i = info[r[1]]; if (!i) return; const y = an(r), k = y * 100 + r[2], w = pk[i.cod] = pk[i.cod] || { i, a: 0, au: 0, m: {}, cu: 0, cq: 0 }, q = Number(r[4]) || 0;
@@ -7643,11 +7660,11 @@ body.ia-izq #iaBtn{right:auto;left:14px}
         return [c, w.i.n, w.i.ma, w.i.pv, pz(w.a), n0(w.au)].concat(u3.slice().reverse().map(k => n0(w.m[k] || 0)), [n0(w.m[cy * 100 + cm] || 0), stD(c), ...(T === "ventas" ? [] : [stT(c)]), f ? n0(f[0]) : "", dias, f ? f[3] || "" : ""], RC ? [] : [w.cq ? pz(w.cu / w.cq) : ""], [DESC.has(c) ? "descontinuado (no se compra)" : s === 0 && w.au > 0 ? "SIN STOCK" : ""]); }));
     /* clientes (sin RUT ni teléfonos) */
     const CL = B.clientes || [], conCli = CL.length && R.some(r => r[0] > 0);
-    if (conCli) { const ck = {}; R.forEach(r => { if (r[7] === tv) return; const y = an(r), w = ck[r[0]] = ck[r[0]] || { a: 0, b: 0, m: 0, ult: 0, meses: new Set() }, v = Number(r[5]) || 0, f = y * 10000 + r[2] * 100 + (r[3] || 1);
-        if (y === cy) { w.a += v; if (r[2] === cm) w.m += v; } else if (y === cy - 1) w.b += v; if (v > 0) { if (f > w.ult) w.ult = f; w.meses.add(y * 100 + r[2]); } });
+    if (conCli) { const ck = {}; R.forEach(r => { if (r[7] === tv) return; const y = an(r), w = ck[r[0]] = ck[r[0]] || { a: 0, b: 0, b2: 0, m: 0, ult: 0, meses: new Set() }, v = Number(r[5]) || 0, f = y * 10000 + r[2] * 100 + (r[3] || 1);
+        if (y === cy) { w.a += v; if (r[2] === cm) w.m += v; } else if (y === cy - 1) w.b += v; else if (y === cy - 2) w.b2 += v; if (v > 0) { if (f > w.ult) w.ult = f; w.meses.add(y * 100 + r[2]); } });
       const CK = Object.keys(ck).sort((a, b) => ck[b].a - ck[a].a || ck[b].b - ck[a].b).slice(0, 150);
-      tab("Clientes de la distribuidora (" + CK.length + " de " + Object.keys(ck).length + " con compra; ordenados por venta " + cy + ")", ["Cliente", "Comuna", "Vendedor", cy + " $", (cy - 1) + " $", MES[cm - 1] + " $", "Última compra", "Meses con compra"],
-        CK.map(k => { const w = ck[k], c = CL[k] || []; return [c[0] || "?", c[1] || "", c[2] || "", pz(w.a), pz(w.b), pz(w.m), w.ult ? String(w.ult % 100).padStart(2, "0") + "-" + String(Math.floor(w.ult / 100) % 100).padStart(2, "0") + "-" + Math.floor(w.ult / 10000) : "", w.meses.size]; }));
+      tab("Clientes de la distribuidora (" + CK.length + " de " + Object.keys(ck).length + " con compra; ordenados por venta " + cy + ")", ["Cliente", "Comuna", "Vendedor", cy + " $", (cy - 1) + " $", (cy - 2) + " $", MES[cm - 1] + " $", "Última compra", "Meses con compra"],
+        CK.map(k => { const w = ck[k], c = CL[k] || []; return [c[0] || "?", c[1] || "", c[2] || "", pz(w.a), pz(w.b), pz(w.b2), pz(w.m), w.ult ? String(w.ult % 100).padStart(2, "0") + "-" + String(Math.floor(w.ult / 100) % 100).padStart(2, "0") + "-" + Math.floor(w.ult / 10000) : "", w.meses.size]; }));
       L.push("Clientes con compra en " + MES[cm - 1] + " " + cy + ": " + Object.values(ck).filter(w => w.m > 0).length + "."); }
     /* pedidos pendientes */
     if (pend.length) { const pp = {}; pend.forEach(c => { const w = pp[c[0]] = pp[c[0]] || { f: c[1], cl: c[2], v: c[3], t: 0, it: [] }; w.t += Number(c[7]) || 0; w.it.push(n0(c[5]) + " × " + c[6]); });
@@ -7699,7 +7716,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
       X.cy = Number(String(D.corte || "").slice(0, 4)) || D.anio; X.cm = Number(String(D.corte || "").slice(5, 7)) || 12; X.cd = Number(String(D.corte || "").slice(8, 10)) || 0; X.corte = D.corte; X.stockFecha = D.stockFecha;
       const pk = {}; R.forEach(r => { const y = r[6] || D.anio, k = y * 100 + r[1], v = Number(r[4]) || 0, q = Number(r[3]) || 0, o = X.mes[k] = X.mes[k] || { v: 0, u: 0, docs: new Set() }; o.v += v; o.u += q; if (r[7] && v > 0) o.docs.add(r[7]);
         if (k === X.cy * 100 + X.cm) X.dias[r[2]] = (X.dias[r[2]] || 0) + v; const p = P[r[0]]; if (!p) return; const w = pk[r[0]] = pk[r[0]] || { n: p[0], cod: String(p[2] || ""), marca: tc(String(p[1] || "").split(" ")[0]), a: 0, au: 0, ma: 0, mu: 0, m: {} };
-        if (y === X.cy) { w.a += v; w.au += q; } else if (y === X.cy - 1 && (r[1] < X.cm || (r[1] === X.cm && (!X.cd || r[2] <= X.cd)))) w.b = (w.b || 0) + v; if (k === X.cy * 100 + X.cm) { w.ma += v; w.mu += q; } w.m[k] = (w.m[k] || 0) + q; });
+        if (y === X.cy) { w.a += v; w.au += q; } else if (y === X.cy - 1 && (r[1] < X.cm || (r[1] === X.cm && (!X.cd || r[2] <= X.cd)))) w.b = (w.b || 0) + v; else if (y === X.cy - 2 && (r[1] < X.cm || (r[1] === X.cm && (!X.cd || r[2] <= X.cd)))) w.b2 = (w.b2 || 0) + v; if (k === X.cy * 100 + X.cm) { w.ma += v; w.mu += q; } w.m[k] = (w.m[k] || 0) + q; });
       X.prods = Object.values(pk); X.prods.forEach(w => { w.st = w.cod in ST ? ST[w.cod] : null; });
       let PL = []; try { PL = typeof PLAN !== "undefined" ? PLAN : []; } catch (e) {} X.meta = (PL.find(x => x.ym === X.cy * 100 + X.cm) || {}).meta || 0; X.dim = new Date(X.cy, X.cm, 0).getDate(); X.prog = X.cd / X.dim;
       /* 02-12-2026: proyección de la distribuidora con días hábiles (CLAUDE.md); la tienda sigue con días del mes */
@@ -7710,8 +7727,8 @@ body.ia-izq #iaBtn{right:auto;left:14px}
       const info = P.map(p => { const pm = HB.prov(cats[p[1]]); return { n: p[0], cod: String(p[2]), pv: pm[0], marca: pm[1] || pm[0] }; }), pk = {}, ck = {};
       R.forEach(r => { const y = r[8] || B.anio, k = y * 100 + r[2], v = Number(r[5]) || 0, q = Number(r[4]) || 0, t = r[7] === tv, o = X.mes[k] = X.mes[k] || { d: 0, t: 0, du: 0, vend: {} };
         if (t) o.t += v; else { o.d += v; o.du += q; o.vend[V[r[7]]] = (o.vend[V[r[7]]] || 0) + v; if (k === X.cy * 100 + X.cm) X.dias[r[3]] = (X.dias[r[3]] || 0) + v; }
-        const i = info[r[1]]; if (i) { const w = pk[i.cod] = pk[i.cod] || Object.assign({ a: 0, au: 0, b: 0, ma: 0, mu: 0, m: {} }, i); if (y === X.cy) { w.a += v; w.au += q; } else if (y === X.cy - 1 && (r[2] < X.cm || (r[2] === X.cm && (!X.cd || r[3] <= X.cd)))) w.b += v; if (k === X.cy * 100 + X.cm) { w.ma += v; w.mu += q; } if (!t) w.m[k] = (w.m[k] || 0) + q; }
-        if (!t && CL.length && r[0] > 0 && v > 0) { const w = ck[r[0]] = ck[r[0]] || { i: r[0], a: 0, b: 0, ult: 0 }, f = y * 10000 + r[2] * 100 + (r[3] || 1); if (y === X.cy) w.a += v; else if (y === X.cy - 1) w.b += v; if (f > w.ult) w.ult = f; } });
+        const i = info[r[1]]; if (i) { const w = pk[i.cod] = pk[i.cod] || Object.assign({ a: 0, au: 0, b: 0, b2: 0, ma: 0, mu: 0, m: {} }, i); if (y === X.cy) { w.a += v; w.au += q; } else if (y === X.cy - 1 && (r[2] < X.cm || (r[2] === X.cm && (!X.cd || r[3] <= X.cd)))) w.b += v; else if (y === X.cy - 2 && (r[2] < X.cm || (r[2] === X.cm && (!X.cd || r[3] <= X.cd)))) w.b2 += v; if (k === X.cy * 100 + X.cm) { w.ma += v; w.mu += q; } if (!t) w.m[k] = (w.m[k] || 0) + q; }
+        if (!t && CL.length && r[0] > 0 && v > 0) { const w = ck[r[0]] = ck[r[0]] || { i: r[0], a: 0, b: 0, b2: 0, ult: 0 }, f = y * 10000 + r[2] * 100 + (r[3] || 1); if (y === X.cy) w.a += v; else if (y === X.cy - 1) w.b += v; else if (y === X.cy - 2) w.b2 += v; if (f > w.ult) w.ult = f; } });
       const FC = (B.fc && B.fc.p) || {}; X.prods = Object.values(pk); X.prods.forEach(w => { let s = null; try { s = HB.stock(w.cod); } catch (e) {} w.st = s; w.fc = FC[w.cod] ? FC[w.cod][0] : 0; w.cls = FC[w.cod] ? FC[w.cod][3] : ""; });
       X.clis = Object.values(ck).map(w => { const c = CL[w.i] || []; return Object.assign(w, { n: c[0] || "?", comuna: c[1] || "", vend: c[2] || "", dir: c[3] || "" }); });
       X.meta = 0; try { X.meta = HB.meta(X.cy, X.cm) || 0; } catch (e) {} X.cots = B.cots || []; X.metas = B.metas || {}; X.compras = B.compras && B.compras.rows || [];
@@ -7808,21 +7825,21 @@ body.ia-izq #iaBtn{right:auto;left:14px}
       if (fVend && v !== fVend) return false; if (mios && !(nor(v) === nor(me.cart) || nor(v) === nor(me.n))) return false; return true; };
     const clave = r => { const i = info[r[1]] || {}; if (DIM === "marca") return i.marca || "Sin marca"; if (DIM === "prov") return i.pv || "Sin proveedor"; if (DIM === "prod") return i.n || "?";
       if (DIM === "cli") return r[1] != null && CL[r[0]] ? CL[r[0]][0] : r[7] === tv ? "Boletas tienda" : "Sin cliente"; if (DIM === "vend") return V[r[7]] || "?"; if (DIM === "comuna") return CL[r[0]] ? tc(CL[r[0]][1] || "") || "Sin comuna" : "Sin comuna"; if (DIM === "mes") return r[2]; return "Total"; };
-    const acc = (yy) => { const G = {}; R.forEach(r => { const ry = r[8] || B.anio; if (ry !== yy || r[2] < m1 || r[2] > m2) return; if (yy === cy - 1 && y === cy && r[2] === cm && Number(String(B.corte).slice(8, 10)) && r[3] > Number(String(B.corte).slice(8, 10))) return;
+    const acc = (yy) => { const G = {}; R.forEach(r => { const ry = r[8] || B.anio; if (ry !== yy || r[2] < m1 || r[2] > m2) return; if (yy < cy && y === cy && r[2] === cm && Number(String(B.corte).slice(8, 10)) && r[3] > Number(String(B.corte).slice(8, 10))) return;
         if (!okVend(r[7])) return; const i = info[r[1]] || {}; if (fMarca && i.marca !== fMarca) return; if (fProv && i.pv !== fProv) return; if (fCom && !(CL[r[0]] && nor(CL[r[0]][1]) === nor(fCom))) return;
         const k = clave(r), o = G[k] = G[k] || { v: 0, u: 0, c: 0 }; o.v += Number(r[5]) || 0; o.u += Number(r[4]) || 0; o.c += (Number(r[4]) || 0) * (Number(r[6]) || 0); }); return G; };
-    const A = acc(y), Bp = acc(y - 1), tot = o => Object.values(o).reduce((t, x) => ({ v: t.v + x.v, u: t.u + x.u, c: t.c + x.c }), { v: 0, u: 0, c: 0 }), TA = tot(A), TB = tot(Bp);
+    const A = acc(y), Bp = acc(y - 1), B2 = acc(y - 2), tot = o => Object.values(o).reduce((t, x) => ({ v: t.v + x.v, u: t.u + x.u, c: t.c + x.c }), { v: 0, u: 0, c: 0 }), TA = tot(A), TB = tot(Bp), TC = tot(B2);
     const mg = o => o.v > 0 ? 1 - o.c / o.v : null, sg = v => v == null || !isFinite(v) ? "–" : (v >= 0 ? "+" : "") + pc(v), varr = (a, b) => b > 0 ? a / b - 1 : null;
     const filtro = [fMarca && "marca " + fMarca, fProv && "proveedor " + fProv, fVend && "vendedor " + fVend, fCom && "comuna " + tc(fCom), mios && "tu cartera"].filter(Boolean).join(" · ");
     const tit = (MG ? "Margen" : UN ? "Unidades" : "Ventas") + (DIM ? " por " + { marca: "marca", prov: "proveedor", prod: "producto", cli: "cliente", vend: "vendedor", comuna: "comuna", mes: "mes" }[DIM] : "") + " · " + per + " · " + CAN + (filtro ? " · " + filtro : "");
-    const pie2 = "\n\n_Venta neta (facturas − notas de crédito, sin IVA)" + (RC ? "" : "; margen = 1 − costo ÷ venta") + "; comparación con el mismo período de " + (y - 1) + ". Datos al " + String(B.corte || "").split("-").reverse().join("-") + "._";
+    const pie2 = "\n\n_Venta neta (facturas − notas de crédito, sin IVA)" + (RC ? "" : "; margen = 1 − costo ÷ venta") + "; comparación con el mismo período de " + (y - 1) + (TC.v > 0 ? " y " + (y - 2) : "") + ". Datos al " + String(B.corte || "").split("-").reverse().join("-") + "._";
     if (!TA.v && !TA.u) return "**" + tit + "**: no hay ventas con esos filtros." + pie2;
-    const resumen = "**" + tit + "**\n\nTotal: **" + MM(TA.v) + "** (" + n0(TA.u) + " unidades" + (RC ? "" : ", margen " + pc(mg(TA))) + ")" + (TB.v > 0 ? ", " + sg(varr(TA.v, TB.v)) + " vs " + (y - 1) + " (" + MM(TB.v) + ")." : ". Sin ventas de " + (y - 1) + " en los datos para comparar.");
+    const resumen = "**" + tit + "**\n\nTotal: **" + MM(TA.v) + "** (" + n0(TA.u) + " unidades" + (RC ? "" : ", margen " + pc(mg(TA))) + ")" + (TB.v > 0 ? ", " + sg(varr(TA.v, TB.v)) + " vs " + (y - 1) + " (" + MM(TB.v) + ")" + (TC.v > 0 ? "; en " + (y - 2) + ": " + MM(TC.v) : "") + "." : ". Sin ventas de " + (y - 1) + " en los datos para comparar.");
     if (!DIM) return resumen + pie2;
-    let L = Object.entries(A).map(([k, o]) => ({ k, o, b: (Bp[k] || { v: 0 }).v }));
+    let L = Object.entries(A).map(([k, o]) => ({ k, o, b: (Bp[k] || { v: 0 }).v, b2: (B2[k] || { v: 0 }).v }));
     if (DIM === "mes") L.sort((a, b) => a.k - b.k); else L.sort((a, b) => MG ? (b.o.v - b.o.c) - (a.o.v - a.o.c) : UN ? b.o.u - a.o.u : b.o.v - a.o.v);
-    const n = DIM === "mes" ? 12 : 15, cab = [DIM === "mes" ? "Mes" : "Nombre", "Venta", "% del total", "Unid."].concat(RC ? [] : ["Margen %", "Margen $"]).concat(TB.v > 0 ? ["vs " + (y - 1)] : []);
-    const fil = L.slice(0, n).map(x => [DIM === "mes" ? MESL[x.k - 1] : x.k, MM(x.o.v), pc(TA.v ? x.o.v / TA.v : 0), n0(x.o.u)].concat(RC ? [] : [mg(x.o) == null ? "–" : pc(mg(x.o)), MM(x.o.v - x.o.c)]).concat(TB.v > 0 ? [sg(varr(x.o.v, x.b))] : []));
+    const n = DIM === "mes" ? 12 : 15, cab = [DIM === "mes" ? "Mes" : "Nombre", "Venta", "% del total", "Unid."].concat(RC ? [] : ["Margen %", "Margen $"]).concat(TB.v > 0 ? [y - 1, "vs " + (y - 1)] : [], TC.v > 0 ? [y - 2] : []);
+    const fil = L.slice(0, n).map(x => [DIM === "mes" ? MESL[x.k - 1] : x.k, MM(x.o.v), pc(TA.v ? x.o.v / TA.v : 0), n0(x.o.u)].concat(RC ? [] : [mg(x.o) == null ? "–" : pc(mg(x.o)), MM(x.o.v - x.o.c)]).concat(TB.v > 0 ? [MM(x.b), sg(varr(x.o.v, x.b))] : [], TC.v > 0 ? [MM(x.b2)] : []));
     return resumen + "\n\n" + tabla(cab, fil) + (L.length > n ? "\n\ny " + (L.length - n) + " más (en el BI ves la lista completa y puedes exportarla a Excel)." : "") + pie2; }
   /* HWF Admin: cobranza y prospectos de toda la empresa */
   function adminExtra(s, has) {
@@ -7872,10 +7889,10 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     if (has("se acaba", "poco stock", "dias de stock", "quedan sin", "por agotarse", "acabando", "cobertura", "menos de")) { const n = lim || 15, l = X.prods.filter(w => w.dias != null && w.dias > 0 && w.dias < n).sort((a, b) => a.dias - b.dias); return l.length ? "**Productos con menos de " + n + " días de stock**:\n\n" + tabla(["Producto", "Stock", "Venta u/mes", "Días"], l.slice(0, 20).map(w => [w.n, n0(w.st), n0(w.fc || w.q3), w.dias])) + pie : "Ningún producto con venta tiene menos de " + n + " días de stock." + pie; }
     if (has("sin stock", "quiebre", "agot")) { const l = X.prods.filter(w => w.st === 0 && w.q3 > 0).sort((a, b) => b.q3 - a.q3); return l.length ? "**" + l.length + " productos sin stock que se venden** (stock al " + (X.stockFecha || "?") + "):\n\n" + tabla(["Producto", "Venta prom. u/mes"], l.slice(0, 15).map(w => [w.n, n0(w.q3)])) + (l.length > 15 ? "\n\ny " + (l.length - 15) + " más." : "") + pie : "No hay productos con venta que estén sin stock. 👍" + pie; }
     if (has("sobrestock", "mas stock que venta", "exceso", "sobra")) { const l = X.prods.filter(w => w.dias != null && w.dias > 120).sort((a, b) => b.dias - a.dias); return l.length ? "**Productos con más de 120 días de stock**:\n\n" + tabla(["Producto", "Stock", "Venta u/mes", "Días"], l.slice(0, 20).map(w => [w.n, n0(w.st), n0(w.fc || w.q3), w.dias])) + pie : "No hay productos con más de 120 días de stock." + pie; }
-    if (has("marca") && has("crec", "cae", "caen", "suben", "bajan", "subiendo", "bajando", "crecimiento")) { const m = {}; X.prods.forEach(w => { const o = m[w.marca] = m[w.marca] || { a: 0, b: 0 }; o.a += w.a; o.b += w.b; }); const L = Object.entries(m).filter(([, o]) => o.a > 0 || o.b > 0).map(([k, o]) => [k, o.a, o.b, o.b ? o.a / o.b - 1 : null]);
-      const C = L.filter(x => x[3] != null && x[2] >= 1e6), sube = C.slice().sort((a, b) => b[3] - a[3]).filter(x => x[3] > 0).slice(0, 5), baja = C.slice().sort((a, b) => a[3] - b[3]).filter(x => x[3] < 0).slice(0, 5), f = x => [x[0], MM(x[1]), MM(x[2]), (x[3] >= 0 ? "+" : "") + pc(x[3])];
+    if (has("marca") && has("crec", "cae", "caen", "suben", "bajan", "subiendo", "bajando", "crecimiento")) { const m = {}; X.prods.forEach(w => { const o = m[w.marca] = m[w.marca] || { a: 0, b: 0, c: 0 }; o.a += w.a; o.b += w.b; o.c += w.b2 || 0; }); const L = Object.entries(m).filter(([, o]) => o.a > 0 || o.b > 0).map(([k, o]) => [k, o.a, o.b, o.b ? o.a / o.b - 1 : null, o.c]);
+      const C = L.filter(x => x[3] != null && x[2] >= 1e6), sube = C.slice().sort((a, b) => b[3] - a[3]).filter(x => x[3] > 0).slice(0, 5), baja = C.slice().sort((a, b) => a[3] - b[3]).filter(x => x[3] < 0).slice(0, 5), f = x => [x[0], MM(x[1]), MM(x[2]), MM(x[4]), (x[3] >= 0 ? "+" : "") + pc(x[3])];
       if (!C.length) return "**Marcas con más venta en " + X.cy + "** (no hay datos suficientes del año anterior para comparar):\n\n" + tabla(["Marca", "Venta " + X.cy], L.sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => [x[0], MM(x[1])])) + pie;
-      return "**Marcas, ene–" + MES[X.cm - 1] + " " + X.cy + " vs. mismo período " + (X.cy - 1) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, "Var."], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, "Var."], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
+      return "**Marcas, ene–" + MES[X.cm - 1] + " " + X.cy + " vs. mismo período " + (X.cy - 1) + " y " + (X.cy - 2) + "**\n\nCrecen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], sube.map(f)) || "ninguna") + "\n\nCaen:\n\n" + (tabla(["Marca", X.cy, X.cy - 1, X.cy - 2, "Var. vs " + (X.cy - 1)], baja.map(f)) || "ninguna") + "\n\n_Solo marcas que vendieron más de $1 MM el año anterior._" + pie; }
     if (has("mas se vend", "mas vendid", "top", "mejores producto", "se venden mas", "estrella")) { const mes = has("mes"), l = X.prods.slice().sort((a, b) => mes ? b.ma - a.ma : b.a - a.a).slice(0, 10); return "**Productos más vendidos " + (mes ? "en " + mesN : "en " + X.cy) + "**:\n\n" + tabla(["Producto", "Venta", "Unidades"], l.map(w => [w.n, MM(mes ? w.ma : w.a), n0(mes ? w.mu : w.au)])) + pie; }
     if (T !== "tienda" && T !== "log" && has("cliente") && has("no compra", "dormid", "sin compr", "hace", "recuperar", "perdid")) { const n = lim || 60, me = yo(), hoy = new Date(), dd = f => Math.round((hoy - new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, f % 100)) / 864e5);
       const l = X.clis.filter(w => (!me || nor(w.vend) === nor(me.cart) || nor(w.vend) === nor(me.n)) && w.ult && dd(w.ult) > n && w.a + w.b > 0 && !moraGrande(w.n)).sort((a, b) => (b.a + b.b) - (a.a + a.b));
@@ -7895,7 +7912,7 @@ body.ia-izq #iaBtn{right:auto;left:14px}
     const pal = s.split(" ").filter(w => w.length >= 4 && !/^(como|vamos|cuanto|cuantos|cuales|que|productos?|clientes?|stock|venta|ventas|tiene|tienen|este|esta|mes|ano|del|los|las|para|con|mas|menos|hay|quien|donde|cual)$/.test(w));
     const pBus = pal.length ? X.prods.filter(w => { const n = nor(w.n + " " + w.marca + " " + w.cod); return pal.every(p => n.includes(p)); }) : [];
     if (T === "ventas" || T === "admin") { const cBus = pal.length ? X.clis.filter(w => { const n = nor(w.n); return pal.every(p => n.includes(p)); }) : [];
-      if (cBus.length && cBus.length <= 5 && !has("producto")) return cBus.map(w => "**" + w.n + "** (" + (w.dir ? tc(w.dir) + ", " : "") + w.comuna + " · " + w.vend + "): compró " + MM(w.a) + " en " + X.cy + " (" + MM(w.b) + " en " + (X.cy - 1) + "); última compra el " + String(w.ult % 100).padStart(2, "0") + "-" + String(Math.floor(w.ult / 100) % 100).padStart(2, "0") + "-" + Math.floor(w.ult / 10000) + ".").join("\n") + pie; }
+      if (cBus.length && cBus.length <= 5 && !has("producto")) return cBus.map(w => "**" + w.n + "** (" + (w.dir ? tc(w.dir) + ", " : "") + w.comuna + " · " + w.vend + "): compró " + MM(w.a) + " en " + X.cy + " (" + MM(w.b) + " en " + (X.cy - 1) + ", " + MM(w.b2) + " en " + (X.cy - 2) + "); última compra el " + String(w.ult % 100).padStart(2, "0") + "-" + String(Math.floor(w.ult / 100) % 100).padStart(2, "0") + "-" + Math.floor(w.ult / 10000) + ".").join("\n") + pie; }
     if (pBus.length && pBus.length <= 12 && !has("se acaba", "sin stock", "quiebre", "agot", "mas se vend", "top", "mejores")) return "Encontré " + pBus.length + (pBus.length === 1 ? " producto" : " productos") + ":\n\n" + tabla(["Producto", X.cy + " $", X.cy + " u", MES[X.cm - 1] + " u", "Prom. 3 meses u", "Stock", "Días de stock"], pBus.sort((a, b) => b.a - a.a).map(w => [w.n, MM(w.a), n0(w.au), n0(w.mu), n0(w.q3), w.st == null ? "–" : n0(w.st), w.dias == null ? "–" : w.dias])) + pie;
     return "Puedo responderte sin costo sobre: **meta y avance del mes**, " + (T === "tienda" ? "**ticket promedio**, " : T === "log" ? "**compras**, **pedidos pendientes**, " : "**vendedores**, **clientes sin compra** (p. ej. «clientes que no compran hace 90 días»), **pedidos pendientes**, ") + (T === "ventas" ? "**tu ruta de hoy**, **clientes por comuna** (p. ej. «clientes en Rengo»), **dirección de un cliente**, **cobranza vencida**, **prospectos a contactar**, " : T === "log" ? "**despachos por comuna**, **la ruta armada**, **dirección de un cliente**, " : "") + "**ventas, unidades" + (RC ? "" : " y margen") + " por marca, proveedor, producto, cliente, vendedor, comuna o mes** (p. ej. «ventas por marca en octubre», «" + (RC ? "unidades de Poema por cliente" : "margen por vendedor este año") + "»), **productos más vendidos**, **marcas que crecen o caen**, **productos sin stock** o que **se acaban en N días**, **sobrestock**, **venta por día**, y puedes escribir el nombre de un producto" + (T === "ventas" || T === "admin" ? " o de un cliente" : "") + " para ver su detalle.";
   }
@@ -10738,15 +10755,15 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     const d12 = ref - 365 * DIA, d24 = ref - 730 * DIA, d90 = ref - 90 * DIA, d180 = ref - 180 * DIA, R0 = new Date(ref), Y = R0.getUTCFullYear();
     const ini = L.reduce((m, x) => Math.min(m, x[2]), Infinity), cubre12 = ini <= d12 + 31 * DIA, cubre24 = ini <= d24 + 31 * DIA;
     /* --- resumen --- */
-    let v12 = 0, c12 = 0, v12a = 0, ytd = 0, ytdA = 0, v90 = 0, v90a = 0;
-    const iniA = Date.UTC(Y, 0, 1), iniB = Date.UTC(Y - 1, 0, 1), finB = Date.UTC(Y - 1, R0.getUTCMonth(), R0.getUTCDate());
+    let v12 = 0, c12 = 0, v12a = 0, ytd = 0, ytdA = 0, v90 = 0, v90a = 0, ytdB = 0;
+    const iniC = Date.UTC(Y - 2, 0, 1), finC = Date.UTC(Y - 2, R0.getUTCMonth(), R0.getUTCDate()), iniA = Date.UTC(Y, 0, 1), iniB = Date.UTC(Y - 1, 0, 1), finB = Date.UTC(Y - 1, R0.getUTCMonth(), R0.getUTCDate());
     const cli = {}, prod = {}, lin = {}, mes = {};
     const C = i => cli[i] = cli[i] || { i, v12: 0, c12: 0, v90: 0, v90a: 0, fechas: new Set(), pri: Infinity, ult: 0, lin: {}, v24: 0 };
     const P = i => prod[i] = prod[i] || { i, v12: 0, c12: 0, v90: 0, v90a: 0, q: new Array(12).fill(0) };
     L.forEach(([ci, pi, t, q, v, c]) => {
       const k = new Date(t), ym = k.getUTCFullYear() * 100 + k.getUTCMonth() + 1; mes[ym] = (mes[ym] || 0) + v;
       if (t > d12) { v12 += v; c12 += c; } else if (t > d24) v12a += v;
-      if (t >= iniA) ytd += v; else if (t >= iniB && t <= finB) ytdA += v;
+      if (t >= iniA) ytd += v; else if (t >= iniB && t <= finB) ytdA += v; else if (t >= iniC && t <= finC) ytdB += v;
       if (t > d90) v90 += v; else if (t > d180) v90a += v;
       if (t > d24) { const o = C(ci); o.v24 += v; if (v > 0) { o.fechas.add(t); if (t < o.pri) o.pri = t; if (t > o.ult) o.ult = t; }
         if (t > d12) { o.v12 += v; o.c12 += c; const ca = CA[(PR[pi] || [])[1]] || "Sin línea"; o.lin[ca] = (o.lin[ca] || 0) + v;
@@ -10788,7 +10805,7 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     const cambio = Object.values(prod).filter(p => p.v90a >= 500000 || p.v90 >= 500000).map(p => Object.assign(p, { d: p.v90 - p.v90a }));
     const alza = cambio.filter(p => p.d > 0).sort((a, b) => b.d - a.d).slice(0, 8), baja = cambio.filter(p => p.d < 0).sort((a, b) => a.d - b.d).slice(0, 8);
     const lineas = Object.values(lin).filter(l => l.v > 0).sort((a, b) => b.v - a.v), mg = v12 ? (v12 - c12) / v12 : null;
-    const r = { vacio: false, vendedores, ref, Y, cubre12, cubre24, v12, c12, v12a, ytd, ytdA, v90, v90a, mg, top10, hhi, act90, compran, tot, SEG, riesgoMes, caida, abc, reglas, pl, MX, alza, baja, lineas, mes, CL, PR, CA, VE, ini };
+    const r = { vacio: false, vendedores, ref, Y, cubre12, cubre24, v12, c12, v12a, ytd, ytdA, ytdB, v90, v90a, mg, top10, hhi, act90, compran, tot, SEG, riesgoMes, caida, abc, reglas, pl, MX, alza, baja, lineas, mes, CL, PR, CA, VE, ini };
     CACHE = { k: clave, r }; return r; }
 
   const nomC = (X, o) => es(((X.CL[o.i] || [])[0]) || "Cliente " + o.i), venC = (X, o) => es(((X.CL[o.i] || [])[2]) || "");
@@ -10797,18 +10814,18 @@ function vmPoner(cont, VM, antes) { try { if (!cont) return; const v = cont.quer
     nuevo: ["Nuevos", "#EFE9FB", "#4B2A86", "primera compra ≤ 90 días"], riesgo: ["En riesgo", "#FFF3D6", "#6B4600", "atrasados vs su ciclo"],
     dormido: ["Dormidos", "#FDE8E8", "#8E1B12", "> 180 días sin comprar"], perdido: ["Perdidos", "#ECEFF2", "#42505C", "> 1 año sin comprar"] };
 
-  function grafico(X) { const y = X.Y, a = [], b = []; for (let m = 1; m <= 12; m++) { a.push(X.mes[y * 100 + m] || 0); b.push(X.mes[(y - 1) * 100 + m] || 0); }
-    const R0 = new Date(X.ref), mHasta = R0.getUTCMonth() + 1, mx = Math.max(1, ...a, ...b), W = 320, H = 150, px = i => 22 + i * (W - 30) / 11, py = v => H - 18 - v / mx * (H - 30);
+  function grafico(X) { const y = X.Y, a = [], b = [], c = []; for (let m = 1; m <= 12; m++) { a.push(X.mes[y * 100 + m] || 0); b.push(X.mes[(y - 1) * 100 + m] || 0); c.push(X.mes[(y - 2) * 100 + m] || 0); }
+    const R0 = new Date(X.ref), mHasta = R0.getUTCMonth() + 1, mx = Math.max(1, ...a, ...b, ...c), W = 320, H = 150, px = i => 22 + i * (W - 30) / 11, py = v => H - 18 - v / mx * (H - 30);
     const linea = (s, n, col, dash) => { const pts = s.slice(0, n).map((v, i) => px(i).toFixed(1) + "," + py(v).toFixed(1)).join(" "); return `<polyline fill="none" stroke="${col}" stroke-width="2.4" ${dash ? 'stroke-dasharray="5 4"' : ""} points="${pts}"/>`; };
-    const hayB = b.some(v => v > 0);
-    return `<svg class="mi-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta mensual ${y} vs ${y - 1}">${[0, .5, 1].map(f => `<line x1="20" x2="${W - 6}" y1="${py(mx * f)}" y2="${py(mx * f)}" stroke="#EEF2F5"/><text x="0" y="${py(mx * f) + 3}" font-size="8" fill="#5B6874">${(mx * f / 1e6).toFixed(0)}</text>`).join("")}
+    const hayB = b.some(v => v > 0), hayC = c.some(v => v > 0);
+    return `<svg class="mi-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta mensual ${y}, ${y - 1}${hayC ? " y " + (y - 2) : ""}">${[0, .5, 1].map(f => `<line x1="20" x2="${W - 6}" y1="${py(mx * f)}" y2="${py(mx * f)}" stroke="#EEF2F5"/><text x="0" y="${py(mx * f) + 3}" font-size="8" fill="#5B6874">${(mx * f / 1e6).toFixed(0)}</text>`).join("")}
       ${MESES.map((m, i) => `<text x="${px(i)}" y="${H - 4}" font-size="8" text-anchor="middle" fill="#5B6874">${m[0].toUpperCase()}</text>`).join("")}
-      ${hayB ? linea(b, 12, "#9AA8B4", true) : ""}${linea(a, mHasta, "#0B3146")}<circle cx="${px(mHasta - 1)}" cy="${py(a[mHasta - 1])}" r="3.5" fill="#0B3146"/></svg>
-      <div class="mi-lg"><span><i style="background:#0B3146"></i>${y}</span>${hayB ? `<span><i style="background:#9AA8B4"></i>${y - 1}</span>` : ""}<span>millones de $ netos · el mes en curso va hasta el ${fch(X.ref)}</span></div>`; }
+      ${hayC ? linea(c, 12, "#B4BFC8") : ""}${hayB ? linea(b, 12, "#5E8CA8") : ""}${linea(a, mHasta, "#0B3146")}<circle cx="${px(mHasta - 1)}" cy="${py(a[mHasta - 1])}" r="3.5" fill="#0B3146"/></svg>
+      <div class="mi-lg"><span><i style="background:#0B3146"></i>${y}</span>${hayB ? `<span><i style="background:#5E8CA8"></i>${y - 1}</span>` : ""}${hayC ? `<span><i style="background:#B4BFC8"></i>${y - 2}</span>` : ""}<span>millones de $ netos · el mes en curso va hasta el ${fch(X.ref)}</span></div>`; }
 
   function hallazgos(X) { const h = [];
     if (X.cubre24 && X.v12a) h.push(`Venta de los últimos 12 meses: <b>${MM(X.v12)}</b> (${vr(X.v12 / X.v12a - 1)} vs los 12 anteriores).`);
-    if (X.ytdA) h.push(`Año ${X.Y} a la fecha: <b>${MM(X.ytd)}</b>, ${vr(X.ytd / X.ytdA - 1)} vs el mismo tramo de ${X.Y - 1}.`);
+    if (X.ytdA) h.push(`Año ${X.Y} a la fecha: <b>${MM(X.ytd)}</b>, ${vr(X.ytd / X.ytdA - 1)} vs el mismo tramo de ${X.Y - 1} (${MM(X.ytdA)})${X.ytdB ? `; en ${X.Y - 2} fueron ${MM(X.ytdB)}` : ""}.`);
     if (X.SEG.riesgo.length) h.push(`<b>${X.SEG.riesgo.length} clientes en riesgo</b> (atrasados respecto de su ritmo habitual) que compran en promedio <b>${MM(X.riesgoMes)} al mes</b>. Son la prioridad de llamadas.`);
     if (X.caida.length) h.push(`${X.caida.length} clientes compraron menos de la mitad en los últimos 90 días que en los 90 anteriores (−${MM(X.caida.reduce((s, o) => s + o.v90a - o.v90, 0)).replace("−", "")}).`);
     h.push(`Los 10 mayores clientes son el <b>${pc(X.top10)}</b> de la venta (HHI ${Math.round(X.hhi).toLocaleString("es-CL")}: ${X.hhi > 2500 ? "concentración alta, riesgo si se pierde uno" : X.hhi > 1500 ? "concentración moderada" : "cartera diversificada"}).`);
@@ -12942,7 +12959,7 @@ const FCN = (function () {
     const info = P.map(p => { const pm = HB.prov(cats[p[1]]) || []; return { n: p[0], cod: String(p[2]), cat: cats[p[1]] || "", ma: pm[1] || pm[0] || "" }; });
     /* venta mensual de la cartera */
     const mk = {}; MR.forEach(r => { const k = an(r) * 100 + r[2], o = mk[k] = mk[k] || { v: 0, u: 0, cli: {} }; o.v += Number(r[5]) || 0; o.u += Number(r[4]) || 0; o.cli[r[0]] = (o.cli[r[0]] || 0) + (Number(r[5]) || 0); });
-    const KM = Object.keys(mk).map(Number).sort().slice(-14);
+    const KM = Object.keys(mk).map(Number).sort().slice(-36);
     tab("Tu venta neta mensual (cartera " + cart + ")", ["Mes", "Venta neta $", "Unidades", "Clientes con compra"], KM.map(k => [MES[k % 100 - 1] + "-" + Math.floor(k / 100), pz(mk[k].v), n0(mk[k].u), Object.values(mk[k].cli).filter(x => x > 0).length]));
     /* avance vs meta */
     const o = mk[cy * 100 + cm] || { v: 0 }, MT = B.metas || {}, meta = Number(MT[cart] || MT[nomV] || 0) || 0;
@@ -12955,15 +12972,15 @@ const FCN = (function () {
       tab("Pendientes de facturar (NP Defontana)", ["N°", "Fecha", "Cliente", "Neto $"], Object.keys(pp).slice(0, 40).map(k => [k, pp[k].f, pp[k].cl, pz(pp[k].t)])); }
     /* clientes */
     const ck = {}, act = cy * 100 + cm, hace = k => { const a = Math.floor(act / 100) * 12 + act % 100, b = Math.floor(k / 100) * 12 + k % 100; return a - b; };
-    MR.forEach(r => { const y = an(r), k = y * 100 + r[2], w = ck[r[0]] = ck[r[0]] || { a: 0, b: 0, m: 0, m1: 0, u3: 0, ult: 0, sku: {}, skuM: {} }, val = Number(r[5]) || 0, i = info[r[1]], cod = i ? i.cod : r[1];
-      if (y === cy) w.a += val; else if (y === cy - 1) w.b += val; if (k === act) { w.m += val; w.skuM[cod] = (w.skuM[cod] || 0) + val; } if (hace(k) === 1) w.m1 += val; if (hace(k) >= 1 && hace(k) <= 3) w.u3 += val;
+    MR.forEach(r => { const y = an(r), k = y * 100 + r[2], w = ck[r[0]] = ck[r[0]] || { a: 0, b: 0, b2: 0, m: 0, m1: 0, u3: 0, ult: 0, sku: {}, skuM: {} }, val = Number(r[5]) || 0, i = info[r[1]], cod = i ? i.cod : r[1];
+      if (y === cy) w.a += val; else if (y === cy - 1) w.b += val; else if (y === cy - 2) w.b2 += val; if (k === act) { w.m += val; w.skuM[cod] = (w.skuM[cod] || 0) + val; } if (hace(k) === 1) w.m1 += val; if (hace(k) >= 1 && hace(k) <= 3) w.u3 += val;
       if (y === cy) w.sku[cod] = (w.sku[cod] || 0) + val; const f = y * 10000 + r[2] * 100 + (r[3] || 1); if (val > 0 && f > w.ult) w.ult = f; });
-    cliSet.forEach(i => { ck[i] = ck[i] || { a: 0, b: 0, m: 0, m1: 0, u3: 0, ult: 0, sku: {}, skuM: {} }; });
+    cliSet.forEach(i => { ck[i] = ck[i] || { a: 0, b: 0, b2: 0, m: 0, m1: 0, u3: 0, ult: 0, sku: {}, skuM: {} }; });
     const ks = Object.keys(ck), conM = ks.filter(k => ck[k].m > 0), skuN = w => Object.values(w.skuM).filter(x => x > 0).length, skuA = w => Object.values(w.sku).filter(x => x > 0).length;
     const fU = u => u ? String(u % 100).padStart(2, "0") + "-" + String(Math.floor(u / 100) % 100).padStart(2, "0") + "-" + Math.floor(u / 10000) : "nunca";
     L.push("", "## Clientes de tu cartera", "Clientes en cartera: " + ks.length + " · con compra en " + MES[cm - 1] + ": " + conM.length + " · SKU por cliente en " + MES[cm - 1] + ": " + (conM.length ? (conM.reduce((t, k) => t + skuN(ck[k]), 0) / conM.length).toLocaleString("es-CL", { maximumFractionDigits: 1 }) : "–") + ".");
-    tab("Top 40 clientes por venta " + cy, ["Cliente", "Comuna", cy + " $", (cy - 1) + " $", MES[cm - 1] + " $", "Mes anterior $", "SKU " + MES[cm - 1], "SKU " + cy, "Última compra"],
-      ks.sort((a, b) => ck[b].a - ck[a].a).slice(0, 40).map(k => { const w = ck[k], c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(w.a), pz(w.b), pz(w.m), pz(w.m1), skuN(w), skuA(w), fU(w.ult)]; }));
+    tab("Top 40 clientes por venta " + cy, ["Cliente", "Comuna", cy + " $", (cy - 1) + " $", (cy - 2) + " $", MES[cm - 1] + " $", "Mes anterior $", "SKU " + MES[cm - 1], "SKU " + cy, "Última compra"],
+      ks.sort((a, b) => ck[b].a - ck[a].a).slice(0, 40).map(k => { const w = ck[k], c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(w.a), pz(w.b), pz(w.b2), pz(w.m), pz(w.m1), skuN(w), skuA(w), fU(w.ult)]; }));
     tab("Por recuperar: compraron en los 3 meses anteriores y aún no compran en " + MES[cm - 1] + " (mayor venta primero)", ["Cliente", "Comuna", "Venta 3 meses anteriores $", "Última compra"],
       ks.filter(k => ck[k].m <= 0 && ck[k].u3 > 0 && !moraGrande(CL[k])).sort((a, b) => ck[b].u3 - ck[a].u3).slice(0, 40).map(k => { const c = CL[k] || []; return [c[0] || "?", c[1] || "", pz(ck[k].u3), fU(ck[k].ult)]; }));
     const dorm = ks.filter(k => ck[k].m <= 0 && ck[k].u3 <= 0 && !moraGrande(CL[k])); if (dorm.length) L.push("Sin compra hace más de 3 meses (o nunca): " + dorm.length + " clientes: " + dorm.sort((a, b) => ck[b].ult - ck[a].ult).slice(0, 30).map(k => limpio((CL[k] || [])[0] || "?") + " (" + fU(ck[k].ult) + ")").join("; ") + ".");
@@ -14159,12 +14176,15 @@ const CUBON = (function () {
     if (per === "mesant") { const a = masMeses(dia(y, m, 1), -1), [ya, ma] = ymd(a); return [a, dia(ya, ma, finMes(ya, ma))]; }
     if (per === "ytd") return [dia(y, 1, 1), c];
     if (per === "12m") return [masMeses(dia(y, m, 1), -11), c];
+    if (per === "a1" || per === "a2") { const z = y - Number(per[1]); return [dia(z, 1, 1), dia(z, 12, 31)]; }   /* patch_tres_anios_todo */
+    if (per === "3a") return [dia(y - 2, 1, 1), c];
     if (per === "todo") return [F.min, F.max];
     const a = diaIso(d1), b = diaIso(d2); return [a != null ? a : F.min, b != null ? b : F.max]; }
   /* período de comparación: «ant» = período anterior (si empieza el día 1: los mismos días de los meses anteriores; si no, el mismo largo justo antes);
      «yoy» = mismo período del año anterior. Devuelve [a, b] y la función que lleva una fecha de la comparación al período actual (para alinear las claves de tiempo) */
   function rangoCmp(a, b, tipo) { if (!tipo || b < a) return null;
     if (tipo === "yoy") return { a: masMeses(a, -12), b: masMeses(b, -12), mover: d => masMeses(d, 12) };
+    if (tipo === "yoy2") return { a: masMeses(a, -24), b: masMeses(b, -24), mover: d => masMeses(d, 24) };
     const [ya, ma, da] = ymd(a); if (da === 1) { const [yb, mb] = ymd(b), k = (yb * 12 + mb) - (ya * 12 + ma) + 1; return { a: masMeses(a, -k), b: masMeses(b, -k), mover: d => masMeses(d, k) }; }
     const L = b - a + 1; return { a: a - L, b: a - 1, mover: d => d + L }; }
   const TKEY = { anio: d => ymd(d)[0], mes: d => { const [y, m] = ymd(d); return y * 12 + m - 1; }, sem: semIso, dia: d => d };
@@ -14261,6 +14281,8 @@ const CUBON = (function () {
     return DIM[k].tiempo ? L.sort((x, y) => y.k - x.k) : L.sort((x, y) => y.v - x.v); }
   /* 4 vistas predefinidas */
   const PRESETS = {
+    "Marcas: los tres años": { filas: "marca", filas2: "", cols: "anio", med: ["venta"], filtros: {}, per: "3a", cmp: "", top: 20, orden: null, calor: true, graf: "barras" },
+    "Vendedores: los tres años": { filas: "vend", filas2: "", cols: "anio", med: ["venta"], filtros: {}, per: "3a", cmp: "", top: 0, orden: null, calor: true, graf: "barras" },
     "Venta por vendedor y mes": { filas: "vend", filas2: "", cols: "mes", med: ["venta"], filtros: {}, per: "ytd", cmp: "", top: 0, orden: null, calor: true, graf: "lineas" },
     "Marcas por región": { filas: "marca", filas2: "", cols: "reg", med: ["venta", "mgp"], filtros: {}, per: "12m", cmp: "", top: 20, orden: null, calor: true, graf: "barras" },
     "Top clientes con margen": { filas: "cli", filas2: "", cols: "", med: ["venta", "mg", "mgp"], filtros: { neg: [0] }, per: "12m", cmp: "", top: 20, orden: null, calor: true, graf: "barras" },
@@ -14296,7 +14318,7 @@ const CUBON = (function () {
     F = C.prep(B, { info, prov }); FB = B; FN = n; return F; }
   const dimOpts = (sel, vacio) => (vacio ? `<option value="">${vacio}</option>` : "") + C.DIMS.map(d => `<option value="${d.k}"${d.k === sel ? " selected" : ""}>${(d.tiempo ? "Tiempo · " : "") + es(d.t)}</option>`).join("");
   const medOpts = (sel, vacio) => (vacio ? `<option value="">${vacio}</option>` : "") + C.MEDS.map(m => `<option value="${m.k}"${m.k === sel ? " selected" : ""}>${es(m.t)}</option>`).join("");
-  const PER = [["mes", "Este mes"], ["mesant", "Mes anterior"], ["ytd", "Año a la fecha"], ["12m", "Últimos 12 meses"], ["todo", "Todo"], ["pers", "Personalizado"]];
+  const PER = [["mes", "Este mes"], ["mesant", "Mes anterior"], ["ytd", "Año a la fecha"], ["12m", "Últimos 12 meses"], ["a1", "Año anterior completo"], ["a2", "Hace 2 años completo"], ["3a", "Los tres años"], ["todo", "Todo"], ["pers", "Personalizado"]];
   function controles() { const F = cubo(), r = C.rango(F, ST.per, ST.d1, ST.d2), d1 = ST.per === "pers" ? ST.d1 : (r[1] >= r[0] ? C.iso(r[0]) : ""), d2 = ST.per === "pers" ? ST.d2 : (r[1] >= r[0] ? C.iso(r[1]) : "");
     const nv = Object.keys(VIS).sort((a, b) => a.localeCompare(b, "es"));
     const abre = ui.cfgAbre != null ? ui.cfgAbre : !(window.matchMedia && matchMedia("(max-width:600px)").matches);
@@ -14308,7 +14330,7 @@ const CUBON = (function () {
       <label>Medida 1<select data-cb="m0">${medOpts(ST.med[0])}</select></label>
       <label>Medida 2<select data-cb="m1">${medOpts(ST.med[1], "— ninguna —")}</select></label>
       <label>Medida 3<select data-cb="m2">${medOpts(ST.med[2], "— ninguna —")}</select></label>
-      <label>Comparar con<select data-cb="cmp">${[["", "— sin comparación —"], ["ant", "Período anterior"], ["yoy", "Mismo período del año anterior"]].map(([v, t]) => `<option value="${v}"${ST.cmp === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>Comparar con<select data-cb="cmp">${[["", "— sin comparación —"], ["ant", "Período anterior"], ["yoy", "Mismo período del año anterior"], ["yoy2", "Mismo período de hace 2 años"]].map(([v, t]) => `<option value="${v}"${ST.cmp === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Período<select data-cb="per">${PER.map(([v, t]) => `<option value="${v}"${ST.per === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>Desde<input type="date" data-cb="d1" value="${es(d1)}"></label>
       <label>Hasta<input type="date" data-cb="d2" value="${es(d2)}"></label>
@@ -14322,7 +14344,7 @@ const CUBON = (function () {
         <label>Nombre de la vista actual<input type="text" id="cbVnom" maxlength="60" placeholder="Ej.: Ventas por comuna"></label><button type="button" class="cb-bt p" data-cbb="vGuardar">Guardar vista</button></div></details>
     <div class="cb-msg ${ui.ok ? "ok" : "mal"}" id="cbMsg" role="status">${es(ui.msg)}</div>`; }
   function resumen() { const perT = (PER.find(x => x[0] === ST.per) || PER[5])[1];
-    return "Filas: " + C.DIM[ST.filas].t + (ST.filas2 ? " › " + C.DIM[ST.filas2].t : "") + (ST.cols ? " · Columnas: " + C.DIM[ST.cols].t : "") + " · " + ST.med.map(k => C.MED[k].t).join(", ") + " · " + perT + (ST.cmp === "yoy" ? " · vs año anterior" : ST.cmp ? " · vs período anterior" : ""); }
+    return "Filas: " + C.DIM[ST.filas].t + (ST.filas2 ? " › " + C.DIM[ST.filas2].t : "") + (ST.cols ? " · Columnas: " + C.DIM[ST.cols].t : "") + " · " + ST.med.map(k => C.MED[k].t).join(", ") + " · " + perT + (ST.cmp === "yoy" ? " · vs año anterior" : ST.cmp === "yoy2" ? " · vs hace 2 años" : ST.cmp ? " · vs período anterior" : ""); }
   function filtrosHtml() { const F = cubo(), k = Object.keys(ST.filtros).filter(d => C.DIM[d] && ST.filtros[d] && ST.filtros[d].length);
     return `<button type="button" class="cb-bt s" data-cbb="fAdd">+ Filtro</button>` + k.map(d => { const L = ST.filtros[d], t = L.slice(0, 2).map(v => C.etiqueta(F, d, v)).join(", ") + (L.length > 2 ? " y " + (L.length - 2) + " más" : "");
       return `<button type="button" class="cb-chip" data-cbx="${d}" title="Quitar filtro" aria-label="Quitar filtro ${es(C.DIM[d].t)}: ${es(t)}"><span>${es(C.DIM[d].t)}: ${es(t)}</span><b aria-hidden="true">×</b></button>`; }).join("") +
@@ -17553,24 +17575,52 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
     clearInterval(iv); poner(); new MutationObserver(poner).observe(o, { attributes: true, attributeFilter: ["data-n"] }); }, 500);
 })();
 </script>
-<script id="hwfVerJs">/* sello_version: aviso de versión nueva */
-const HWF_VER = "20270101093240";
+<script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
+const HWF_VER = "20270101094738", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
-  let avisado = false;
-  async function revisar() {
-    if (avisado || !navigator.onLine) return;
-    try { const r = await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const j = await r.json();
-      if (j && j.v && String(j.v) > HWF_VER) mostrar(j); } catch (e) {}
+  const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
+  let ult = 0, fuera = 0;
+  const get = k => { try { const v = sessionStorage.getItem(k); if (v) return v; } catch (e) {} return mem[k] || ""; };
+  const set = (k, v) => { mem[k] = v; try { sessionStorage.setItem(k, v); } catch (e) {} };
+  const enInicio = () => { try { return typeof MODO !== "undefined" && MODO === "inicio"; } catch (e) { return false; } };
+  const ocupado = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
+  async function actualizar(nv) {
+    set(KP, String(nv));   // versión ya pedida: tras recargar no se vuelve a avisar la misma
+    try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map(async x => { try { await x.update(); if (x.waiting) x.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} })); } catch (e) {}
+    try { if (window.caches) { const base = location.pathname.replace(/[^/]*$/, ""); for (const k of await caches.keys()) { const c = await caches.open(k); for (const q of await c.keys()) { const p = new URL(q.url).pathname; if (p === base || p === base + "index.html") await c.delete(q); } } } } catch (e) {}
+    location.reload();
   }
-  function mostrar(j) { avisado = true; const d = document.createElement("div"); d.id = "hwfVer";
-    d.innerHTML = `<span style="white-space:nowrap">Nueva versión disponible</span><button type="button">Actualizar</button>`;
-    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(34px + env(safe-area-inset-top));white-space:nowrap;z-index:10000;background:#0B3146;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 .88rem system-ui,sans-serif;max-width:calc(100vw - 24px)";
-    const b = d.querySelector("button"); b.style.cssText = "border:0;border-radius:999px;background:#F0A818;color:#0B3146;font:800 .85rem system-ui,sans-serif;padding:8px 14px;cursor:pointer";
-    b.onclick = async () => { b.textContent = "Actualizando…"; try { const rs = await navigator.serviceWorker?.getRegistrations?.(); if (rs) await Promise.all(rs.map(x => x.update().catch(() => {}))); } catch (e) {} location.reload(); };
-    document.body.appendChild(d); }
+  function mostrar(nv) {
+    if (document.getElementById("hwfVer") || !document.body) return;
+    const d = document.createElement("div"); d.id = "hwfVer"; d.setAttribute("role", "status");
+    d.innerHTML = `<span style="white-space:nowrap">Nueva versión disponible</span><button type="button" data-a>Actualizar</button><button type="button" data-n aria-label="Ahora no" title="Ahora no">×</button>`;
+    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(34px + env(safe-area-inset-top));white-space:nowrap;z-index:10000;background:#0B3146;color:#fff;border-radius:999px;padding:8px 8px 8px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font:600 .88rem system-ui,sans-serif;max-width:calc(100vw - 24px)";
+    const b = d.querySelector("[data-a]"), x = d.querySelector("[data-n]");
+    b.style.cssText = "border:0;border-radius:999px;background:#F0A818;color:#0B3146;font:800 .85rem system-ui,sans-serif;padding:8px 14px;cursor:pointer";
+    x.style.cssText = "border:0;border-radius:999px;background:transparent;color:#fff;font:700 1.1rem/1 system-ui,sans-serif;padding:4px 10px;cursor:pointer;opacity:.8";
+    b.onclick = () => { b.textContent = "Actualizando…"; b.disabled = true; x.remove(); actualizar(nv); };
+    x.onclick = () => { set(KD, nv); d.remove(); };
+    document.body.appendChild(d);
+  }
+  async function revisar(auto) {
+    if (!navigator.onLine || (!auto && Date.now() - ult < 20000)) return;
+    ult = Date.now();
+    try {
+      const r = await fetch(raiz + "version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const j = await r.json();
+      let nv = (j && j.apps && j.apps[HWF_APP]) || (j && j.v); if (!nv || String(nv) <= HWF_VER) return; nv = String(nv);
+      if (get(KP) >= nv) return;   // ya se pidió esta versión (o una más nueva): no se avisa otra vez
+      // recarga sola solo en Inicio, sin escribir ni tocar (regla 03-12-2026); en otras pantallas decide la persona
+      if (auto && enInicio() && !ocupado() && (!window.hwfQuieto || window.hwfQuieto()) && (window.scrollY || 0) < 5) { actualizar(nv); return; }
+      if (get(KD) >= nv) return;   // la descartó: solo vuelve a avisar con una versión posterior
+      mostrar(nv);
+    } catch (e) {}
+  }
   setTimeout(revisar, 4000); setInterval(revisar, 30 * 60 * 1000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) revisar(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { fuera = Date.now(); return; }
+    const largo = !!fuera && Date.now() - fuera >= 600000; fuera = 0; revisar(largo);
+  });
 })();
 </script>
 <script>/* patch_fluidez:pre-fin: el Resumen aparece una sola vez, ya ordenado (tras los DOMContentLoaded de patch_iniciofluido) */(function(){function q(){document.documentElement.classList.remove("hwf-pre")}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",q);else q();setTimeout(q,12000)})();</script>

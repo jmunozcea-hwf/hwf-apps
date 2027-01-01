@@ -678,9 +678,9 @@ function render(anim) {
   const Y = acumAnios(A), y1 = Y.v1 ? (1 - Y.c1 / Y.v1) * 100 : 0, y0 = Y.n0 && Y.v0 ? (1 - Y.c0 / Y.v0) * 100 : null, dy = Y.n0 ? pct(Y.v1, Y.v0) : null, dp = y0 == null ? null : y1 - y0;
   $("kYt").textContent = "Acumulado " + Y.y + (mu ? " a " + MESN[Y.m - 1] : "") + " · venta y margen";
   setNum("nYv", Y.v1, v => "$" + mm(v) + " MM"); setNum("nYm", y1, v => N(v, 1) + "%");
-  setH($("sYv"), dy == null ? "sin " + (Y.y - 1) : `<span class="hd-cp ${clsP(dy)}">${arrow(clsP(dy))} ${sg(dy)}</span> vs ${Y.y - 1}`);
+  setH($("sYv"), (dy == null ? "sin " + (Y.y - 1) : `<span class="hd-cp ${clsP(dy)}">${arrow(clsP(dy))} ${sg(dy)}</span> vs ${Y.y - 1}`) + (Y.n2 ? ` · ${Y.y - 2}: $${mm(Y.v2)}` : ""));
   setH($("sYm"), (dp == null ? "" : `<span class="hd-cp ${Math.abs(dp) < .4 ? "fl" : dp > 0 ? "up" : "dn"}">${Math.abs(dp) < .05 ? "= igual" : (dp > 0 ? "▲ +" : "▼ −") + N(Math.abs(dp), 1) + " pp"}</span> `) + "$" + mm(Y.v1 - Y.c1) + " MM");
-  $("hd-kYt").title = "Desde el 1 de enero hasta el " + Y.cut + " de " + MESN[Y.m - 1] + ", contra los mismos días de " + (Y.y - 1); Object.assign($("hd-kYt").dataset, { v1: Math.round(Y.v1), v0: Math.round(Y.v0), m1: y1.toFixed(3), m0: y0 == null ? "" : y0.toFixed(3) });
+  $("hd-kYt").title = "Desde el 1 de enero hasta el " + Y.cut + " de " + MESN[Y.m - 1] + ", contra los mismos días de " + (Y.y - 1) + ": $" + mm(Y.v0) + " MM" + (Y.n2 ? " y de " + (Y.y - 2) + ": $" + mm(Y.v2) + " MM" : ""); Object.assign($("hd-kYt").dataset, { v1: Math.round(Y.v1), v0: Math.round(Y.v0), v2: Math.round(Y.v2), m1: y1.toFixed(3), m0: y0 == null ? "" : y0.toFixed(3) });
   }
   const dc = pct(A.conCompra, A.conCompraPrev), seen = new Set();
   const cliS = [].concat(...A.porMes.map(x => { const cliDay = {};
@@ -885,30 +885,31 @@ function skuSem() {
   const P = PR, B = P.B, S = ST, key = [P.n, P.nc, S.vs.join(","), S.c].join("|"); if (SKUC && SKUC.P === P && SKUC.key === key) return SKUC.r;
   const cs = P.corte, cd = Date.UTC(cs.y, cs.m - 1, cs.d), dow = (new Date(cd).getUTCDay() + 6) % 7, dom = new Date(cd - dow * 864e5 - 864e5);   /* domingo anterior a la semana del corte */
   const u = isoSem(dom.getUTCFullYear(), dom.getUTCMonth() + 1, dom.getUTCDate()), Y = u[0], wMax = u[1];
-  const mk = () => Array.from({ length: wMax + 1 }, () => ({ cl: new Set(), p: 0, v: 0 })), T = [mk(), mk()], M = new Map();   /* T[1] = año Y, T[0] = año anterior */
+  const mk = () => Array.from({ length: wMax + 1 }, () => ({ cl: new Set(), p: 0, v: 0 })), T = [mk(), mk(), mk()], M = new Map();   /* T[1] = año Y, T[0] = año anterior, T[2] = dos años antes */
   for (const r of B.rows) { const c = P.ci[r[0]]; if (!c || c.tienda || r[7] === P.tv) continue; if (S.v >= 0 && !enV(r[7])) continue; if (S.c != null && c.gk !== S.c) continue;
-    const w = isoSem(r[8] || P.anioB, r[2], r[3] || 1), iy = w[0]; if ((iy !== Y && iy !== Y - 1) || w[1] > wMax || w[1] < 1) continue; const a = iy === Y ? 1 : 0, neto = +r[5] || 0;
+    const w = isoSem(r[8] || P.anioB, r[2], r[3] || 1), iy = w[0]; if (iy > Y || iy < Y - 2 || w[1] > wMax || w[1] < 1) continue; const a = iy === Y ? 1 : iy === Y - 1 ? 0 : 2, neto = +r[5] || 0;
     T[a][w[1]].v += neto; const k = ((a * 64 + w[1]) * 65536 + r[0]) * 65536 + r[1]; M.set(k, (M.get(k) || 0) + neto); }
   M.forEach((q, k) => { if (!(q > 0)) return; const prod = k % 65536; let t = (k - prod) / 65536; const cli = t % 65536; t = (t - cli) / 65536; const w = t % 64, a = (t - w) / 64, c = T[a][w]; c.p++; c.cl.add(cli); });
   /* documentos con venta por semana (ticket = venta neta ÷ documentos): BASE.docsCD o BASE.vdia; con filtro de vendedor solo vdia; comuna solo docsCD (si no se puede, sin ticket) */
-  const D = [new Array(wMax + 1).fill(0), new Array(wMax + 1).fill(0)];
-  const sum = (f, q) => { const w = isoSem(Math.floor(f / 10000), Math.floor(f / 100) % 100, f % 100), iy = w[0]; if ((iy === Y || iy === Y - 1) && w[1] >= 1 && w[1] <= wMax) D[iy === Y ? 1 : 0][w[1]] += q; };
+  const D = [0, 1, 2].map(() => new Array(wMax + 1).fill(0));
+  const sum = (f, q) => { const w = isoSem(Math.floor(f / 10000), Math.floor(f / 100) % 100, f % 100), iy = w[0]; if (iy <= Y && iy >= Y - 2 && w[1] >= 1 && w[1] <= wMax) D[iy === Y ? 1 : iy === Y - 1 ? 0 : 2][w[1]] += q; };
   if (Array.isArray(B.docsCD) && B.docsCD.length && S.v < 0) B.docsCD.forEach(x => { const c = P.ci[x[0]]; if (!c || c.tienda || (S.c != null && c.gk !== S.c)) return; for (let k = 1; k < x.length; k++) sum(+x[k], 1); });
   else if (S.c == null) (B.vdia || []).forEach(x => { if (x[1] === P.tv || (S.v >= 0 && !enV(x[1]))) return; sum(+x[0], +x[2] || 0); });
   const media4 = (w, i, k) => { const win = []; for (let j = i - 3; j <= i; j++) if (j >= 1 && w[j] && w[j][k] != null) win.push(w[j][k]); return i >= 4 && win.length === 4 ? win.reduce((x, y) => x + y, 0) / 4 : null; };
   const ser = a => { const w = [null]; let n = 0, p = 0, v = 0, ss = 0, ns = 0, st = 0, nt = 0, docs = 0; for (let i = 1; i <= wMax; i++) { const c = T[a][i], nc = c.cl.size, s = nc ? c.p / nc : null; n += nc; p += c.p; v += c.v; if (s != null) { ss += s; ns++; } const nd = D[a][i], tk = nd && c.v > 0 ? c.v / nd : null; docs += nd; if (tk != null) { st += tk; nt++; } w.push({ n: nc, p: c.p, v: c.v, s, tk }); }
     w.forEach((c, i) => { if (!c) return; c.ma = media4(w, i, "s"); c.tkma = media4(w, i, "tk"); c.nma = media4(w, i, "n"); });
     return { w, n, p, v, docs, cli: ns ? n / ns : null, media: ns ? ss / ns : null, pond: n ? p / n : null, ticket: nt ? st / nt : null }; };
-  const r = { Y, wMax, a1: ser(1), a0: ser(0), hist: B.histDesde || null }; SKUC = { P, key, r }; return r;
+  const r = { Y, wMax, a1: ser(1), a0: ser(0), a2: ser(2), hist: B.histDesde || null }; SKUC = { P, key, r }; return r;
 }
 function skuDibuja() {
   const box = $("hd-xSkuBox"), R = SKUC && SKUC.r; if (!box || !R) return;
   const w = Math.max(220, Math.floor(box.clientWidth)), h = Math.max(220, Math.floor(box.clientHeight)), ks = R.a1.ticket != null ? ["s", "tk", "n"] : ["s", "n"], h1 = Math.floor(h / ks.length);
   box.innerHTML = U(ks.map(k => skuChart(R, w, h1, k)).join(""));
 }
+const C2A = "color-mix(in srgb,var(--fl) 45%,transparent)";   /* dos años antes */
 function skuChart(R, w, h, k) {
   const tk = k === "tk", cl = k === "n", tit = tk ? "Ticket promedio" : cl ? "Clientes con compra" : "SKU por cliente", kma = tk ? "tkma" : cl ? "nma" : "ma", u = tk ? 1e4 : cl ? 3 : .5, L = 42, Rr = 8, Tp = 16, Bt = 16, iw = Math.max(60, w - L - Rr), ih = h - Tp - Bt, n = R.wMax, vals = [];
-  [R.a1, R.a0].forEach(a => a.w.forEach(c => { if (c && c[k] != null) vals.push(c[k]); }));
+  [R.a1, R.a0, R.a2].forEach(a => a.w.forEach(c => { if (c && c[k] != null) vals.push(c[k]); }));
   let lo = vals.length ? Math.floor(Math.min(...vals) / u) * u : 0, hi = vals.length ? Math.ceil(Math.max(...vals) / u) * u : u; if (!(hi > lo)) hi = lo + u * 2;
   const X = i => L + (n > 1 ? (i - 1) / (n - 1) * iw : iw / 2), Yv = v => Tp + ih - (v - lo) / (hi - lo) * ih;
   const path = (a, k) => { let d = "", on = false; for (let i = 1; i <= n; i++) { const v = a.w[i] && a.w[i][k]; if (v == null) { on = false; continue; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Yv(v).toFixed(1) + " "; on = true; } return d; };
@@ -916,17 +917,17 @@ function skuChart(R, w, h, k) {
   g += `<text class="hd-tx" x="${L}" y="9" font-size="10" font-weight="700">${tit}${tk ? " ($)" : ""}</text>`;
   const st = n > 26 ? 5 : n > 12 ? 2 : 1; for (let i = 1; i <= n; i++) if (i === 1 || i === n || (i % st === 0 && X(n) - X(i) >= 22 && X(i) - X(1) >= 14)) g += `<text class="hd-gx" x="${X(i)}" y="${h - 4}" text-anchor="middle" font-size="9">${i}</text>`;
   const ln = (a, k, col, sw, op, da) => `<path d="${path(a, k)}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-opacity="${op}"${da ? ` stroke-dasharray="${da}"` : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
-  return `<svg id="${tk ? "hd-xTkG" : cl ? "hd-xCliG" : "hd-xSkuG"}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${tit} por semana ISO, ${R.Y} contra ${R.Y - 1}">${g}${ln(R.a0, k, "var(--fl)", 1, .4, "3 3")}${ln(R.a1, k, "var(--t)", 1, .4)}${ln(R.a0, kma, "var(--fl)", 2.2, 1, "5 3")}${ln(R.a1, kma, "var(--t)", 2.4, 1)}</svg>`;
+  return `<svg id="${tk ? "hd-xTkG" : cl ? "hd-xCliG" : "hd-xSkuG"}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${tit} por semana ISO, ${R.Y}, ${R.Y - 1}${R.a2.n ? " y " + (R.Y - 2) : ""}">${g}${R.a2.n ? ln(R.a2, kma, C2A, 2, 1) : ""}${ln(R.a0, k, "var(--fl)", 1, .4, "3 3")}${ln(R.a1, k, "var(--t)", 1, .4)}${ln(R.a0, kma, "var(--fl)", 2.2, 1, "5 3")}${ln(R.a1, kma, "var(--t)", 2.4, 1)}</svg>`;
 }
 function xSku(A, bd, em) {
   if (ST.sc === "tienda") { setH(bd, vacio("La tienda no entra: el SKU por cliente es solo de la distribuidora")); return; }
   const R = skuSem(); if (!R || R.wMax < 4 || R.a1.media == null) { setH(bd, vacio("Aún no hay semanas ISO completas con ventas para este alcance")); return; }
-  const a1 = R.a1, a0 = R.a0, dif = a0.media ? (a1.media / a0.media - 1) * 100 : null, dtk = a1.ticket != null && a0.ticket ? (a1.ticket / a0.ticket - 1) * 100 : null, dcl = a0.cli ? (a1.cli / a0.cli - 1) * 100 : null, P$ = v => "$" + N(v, 0);
+  const a1 = R.a1, a0 = R.a0, a2 = R.a2, otro = (v, f) => v != null ? " · " + (R.Y - 2) + ": " + f(v) : "", dif = a0.media ? (a1.media / a0.media - 1) * 100 : null, dtk = a1.ticket != null && a0.ticket ? (a1.ticket / a0.ticket - 1) * 100 : null, dcl = a0.cli ? (a1.cli / a0.cli - 1) * 100 : null, P$ = v => "$" + N(v, 0);
   em.textContent = "semanas ISO 1–" + R.wMax + " · solo distribuidora" + (ST.v >= 0 ? " · " + vendTxt() : "") + (ST.c != null && A.G[ST.c] ? " · " + A.G[ST.c].lb : "");
   const hist = R.hist ? String(R.hist) : "", histTxt = /^\d{8}$/.test(hist) ? hist.slice(6) + "-" + hist.slice(4, 6) + "-" + hist.slice(0, 4) : "";
-  setH(bd, `<div id="hd-xSku" data-w="${R.wMax}" data-y="${R.Y}" data-m1="${a1.media.toFixed(4)}" data-m0="${a0.media != null ? a0.media.toFixed(4) : ""}" data-n1="${a1.n}" data-p1="${a1.p}" data-v1="${Math.round(a1.v)}" data-n0="${a0.n}" data-p0="${a0.p}" data-v0="${Math.round(a0.v)}" data-tk1="${a1.ticket != null ? Math.round(a1.ticket) : ""}" data-tk0="${a0.ticket != null ? Math.round(a0.ticket) : ""}" data-c1="${a1.cli != null ? a1.cli.toFixed(4) : ""}" data-c0="${a0.cli != null ? a0.cli.toFixed(4) : ""}" data-d1="${a1.docs}" data-d0="${a0.docs}">
-    <div class="hd-xk">${kx("SKU por cliente · promedio semanal " + R.Y, N(a1.media, 2), a0.media != null ? R.Y - 1 + ": " + N(a0.media, 2) + (dif != null ? " · " + sg(dif) : "") : "sin " + (R.Y - 1))}${kx("Ticket promedio · semanal " + R.Y, a1.ticket != null ? P$(a1.ticket) : "—", a1.ticket == null ? "sin documentos para este filtro" : a0.ticket != null ? R.Y - 1 + ": " + P$(a0.ticket) + (dtk != null ? " · " + sg(dtk) : "") : "sin " + (R.Y - 1))}${kx("Clientes con compra · promedio semanal " + R.Y, N(a1.cli, 1), a0.cli != null ? R.Y - 1 + ": " + N(a0.cli, 1) + (dcl != null ? " · " + sg(dcl) : "") : "sin " + (R.Y - 1))}</div>
-    <div class="hd-lg"><span><i style="background:var(--t)"></i>${R.Y} · móvil 4 semanas</span><span><i style="background:var(--fl)"></i>${R.Y - 1} · móvil 4 semanas</span><span>línea tenue = semana a semana</span></div><div class="hd-xg" id="hd-xSkuBox"></div>
+  setH(bd, `<div id="hd-xSku" data-w="${R.wMax}" data-y="${R.Y}" data-m1="${a1.media.toFixed(4)}" data-m0="${a0.media != null ? a0.media.toFixed(4) : ""}" data-n1="${a1.n}" data-p1="${a1.p}" data-v1="${Math.round(a1.v)}" data-n0="${a0.n}" data-p0="${a0.p}" data-v0="${Math.round(a0.v)}" data-tk1="${a1.ticket != null ? Math.round(a1.ticket) : ""}" data-tk0="${a0.ticket != null ? Math.round(a0.ticket) : ""}" data-c1="${a1.cli != null ? a1.cli.toFixed(4) : ""}" data-c0="${a0.cli != null ? a0.cli.toFixed(4) : ""}" data-d1="${a1.docs}" data-d0="${a0.docs}" data-v2="${Math.round(a2.v)}" data-n2="${a2.n}">
+    <div class="hd-xk">${kx("SKU por cliente · promedio semanal " + R.Y, N(a1.media, 2), a0.media != null ? R.Y - 1 + ": " + N(a0.media, 2) + (dif != null ? " · " + sg(dif) : "") + otro(a2.media, v => N(v, 2)) : "sin " + (R.Y - 1))}${kx("Ticket promedio · semanal " + R.Y, a1.ticket != null ? P$(a1.ticket) : "—", a1.ticket == null ? "sin documentos para este filtro" : a0.ticket != null ? R.Y - 1 + ": " + P$(a0.ticket) + (dtk != null ? " · " + sg(dtk) : "") + otro(a2.ticket, P$) : "sin " + (R.Y - 1))}${kx("Clientes con compra · promedio semanal " + R.Y, N(a1.cli, 1), a0.cli != null ? R.Y - 1 + ": " + N(a0.cli, 1) + (dcl != null ? " · " + sg(dcl) : "") + otro(a2.cli, v => N(v, 1)) : "sin " + (R.Y - 1))}</div>
+    <div class="hd-lg"><span><i style="background:var(--t)"></i>${R.Y} · móvil 4 semanas</span><span><i style="background:var(--fl)"></i>${R.Y - 1} · móvil 4 semanas</span>${a2.n ? `<span><i style="background:${C2A}"></i>${R.Y - 2} · móvil 4 semanas</span>` : ""}<span>línea tenue = semana a semana</span></div><div class="hd-xg" id="hd-xSkuBox"></div>
     <p>SKU por cliente = productos con venta neta > 0 por cliente con compra esa semana (${N(a1.p, 0)} pares cliente-producto ÷ ${N(a1.n, 0)} clientes-semana = ${N(a1.pond, 2)} ponderado). Ticket promedio = venta neta ÷ documentos con venta de la semana. Clientes con compra = clientes distintos con venta neta > 0 en algún producto esa semana. Solo semanas ISO completas; la semana del corte no entra.${MV() ? "" : " Sin tienda."}${histTxt ? " Historial 2025 desde el " + histTxt + " (la semana 1 puede estar incompleta)." : ""}</p></div>`);
 }
 /* ---- #6 Cobranza por antigüedad: la misma ventana que la pantalla Cobranza (vence hasta hoy + 31 días y todo lo vencido) en barras por tramo, con días calle ---- */
@@ -948,24 +949,25 @@ function xAnt(A, bd, em) {
 }
 /* ---- #8 Comparativo entre años: acumulado del año hasta el mes (y día de corte) del panel contra el MISMO período del año anterior + enlace al menú «Comparativo» ---- */
 function acumAnios(A) {
-  const P = PR, S = ST, y = A.y, m = A.m, cut = A.cut; let v1 = 0, v0 = 0, n0 = 0, c1 = 0, c0 = 0;
+  const P = PR, S = ST, y = A.y, m = A.m, cut = A.cut; let v1 = 0, v0 = 0, n0 = 0, c1 = 0, c0 = 0, v2 = 0, n2 = 0;   /* v2 = dos años antes */
   const okR = (r, c) => (c.tienda || r[7] === P.tv) ? S.v < 0 && S.c == null : (S.v < 0 || enV(r[7])) && (S.c == null || c.gk === S.c);
-  for (let mes = 1; mes <= m; mes++) for (const yy of [y, y - 1]) { const ym = yy * 100 + mes, rows = S.sc === "dist" ? P.por[ym] : S.sc === "tienda" ? P.porT[ym] : (P.porA[ym] || (P.porA[ym] = (P.por[ym] || []).concat(P.porT[ym] || []))); if (!rows) continue;
-    for (const r of rows) { if (mes === m && (r[3] || 1) > cut) continue; const c = P.ci[r[0]]; if (!c || !okR(r, c)) continue; const v = +r[5] || 0, k = (+r[4] || 0) * (+r[6] || 0); if (yy === y) { v1 += v; c1 += k; } else { v0 += v; c0 += k; n0++; } } }
-  return { y, m, cut, v1, v0, n0, c1, c0 };
+  for (let mes = 1; mes <= m; mes++) for (const yy of [y, y - 1, y - 2]) { const ym = yy * 100 + mes, rows = S.sc === "dist" ? P.por[ym] : S.sc === "tienda" ? P.porT[ym] : (P.porA[ym] || (P.porA[ym] = (P.por[ym] || []).concat(P.porT[ym] || []))); if (!rows) continue;
+    for (const r of rows) { if (mes === m && (r[3] || 1) > cut) continue; const c = P.ci[r[0]]; if (!c || !okR(r, c)) continue; const v = +r[5] || 0, k = (+r[4] || 0) * (+r[6] || 0); if (yy === y) { v1 += v; c1 += k; } else if (yy === y - 1) { v0 += v; c0 += k; n0++; } else { v2 += v; n2++; } } }
+  return { y, m, cut, v1, v0, n0, c1, c0, v2, n2 };
 }
 function irComparativo() { const b = document.querySelector('#masSeg [data-m="cmp"], #lsBar [data-k="cmpa"], .ls-i[data-k="cmpa"]'); if (!b) return false; cerrar(); setTimeout(() => { try { b.click(); } catch (e) {} }, 80); return true; }
 function xCmp(A, bd, em) {
   const R = acumAnios(A), M = v => "$" + mm(v) + " MM", per = "ene–" + MESN[R.m - 1] + (A.act ? " (hasta el " + R.cut + ")" : "");
   em.textContent = alcTxt().replace(" · " + ymTxt(A.ym), "") + " · mismo período";
   const hayLink = !!document.querySelector('#masSeg [data-m="cmp"], #lsBar [data-k="cmpa"], .ls-i[data-k="cmpa"]'), link = hayLink ? `<button type="button" class="hd-xlink" id="hd-xLnk">Ver Comparativo →</button>` : "";
-  if (!R.n0) { setH(bd, `<p>Sin ventas de ${R.y - 1} cargadas para comparar este período.</p>${link}`); const l0 = $("hd-xLnk"); if (l0) l0.onclick = irComparativo; return; }
-  const d = pct(R.v1, R.v0), mx = Math.max(R.v1, R.v0, 1);
-  setH(bd, `<div id="hd-xCmp" data-v1="${Math.round(R.v1)}" data-v0="${Math.round(R.v0)}">
-    <div class="hd-xk">${kx("Acumulado " + R.y, M(R.v1), per)}${kx("Mismo período " + (R.y - 1), M(R.v0), per)}${kx("Variación", `<span class="${clsP(d)}">${sg(d)}</span>`, d == null ? "" : (R.v1 - R.v0 >= 0 ? "+" : "−") + M(Math.abs(R.v1 - R.v0)))}</div>
+  if (!R.n0 && !R.n2) { setH(bd, `<p>Sin ventas de ${R.y - 1} cargadas para comparar este período.</p>${link}`); const l0 = $("hd-xLnk"); if (l0) l0.onclick = irComparativo; return; }
+  const d = pct(R.v1, R.v0), mx = Math.max(R.v1, R.v0, R.v2, 1);
+  setH(bd, `<div id="hd-xCmp" data-v1="${Math.round(R.v1)}" data-v0="${Math.round(R.v0)}" data-v2="${Math.round(R.v2)}">
+    <div class="hd-xk">${kx("Acumulado " + R.y, M(R.v1), per)}${kx("Mismo período " + (R.y - 1), M(R.v0), R.n2 ? R.y - 2 + ": " + M(R.v2) : per)}${kx("Variación sobre " + (R.y - 1), `<span class="${clsP(d)}">${sg(d)}</span>`, d == null ? "" : (R.v1 - R.v0 >= 0 ? "+" : "−") + M(Math.abs(R.v1 - R.v0)))}</div>
     <div class="hd-xf"><div class="hd-xr" style="grid-template-columns:3rem minmax(0,1fr) 5rem"><span class="hd-nm">${R.y}</span><div class="hd-tr" style="--c:var(--t)"><i style="width:${R.v1 / mx * 100}%"></i></div><span class="hd-v">${mm(R.v1)}</span></div>
-    <div class="hd-xr" style="grid-template-columns:3rem minmax(0,1fr) 5rem"><span class="hd-nm">${R.y - 1}</span><div class="hd-tr" style="--c:var(--fl)"><i style="width:${R.v0 / mx * 100}%"></i></div><span class="hd-v">${mm(R.v0)}</span></div></div>
-    <p>Venta neta acumulada ${per} ${R.y} contra el mismo período de ${R.y - 1} (mismos días), sin IVA, con los filtros del panel.</p>${link}</div>`);
+    <div class="hd-xr" style="grid-template-columns:3rem minmax(0,1fr) 5rem"><span class="hd-nm">${R.y - 1}</span><div class="hd-tr" style="--c:var(--fl)"><i style="width:${R.v0 / mx * 100}%"></i></div><span class="hd-v">${mm(R.v0)}</span></div>${R.n2 ? `
+    <div class="hd-xr" style="grid-template-columns:3rem minmax(0,1fr) 5rem"><span class="hd-nm">${R.y - 2}</span><div class="hd-tr" style="--c:${C2A}"><i style="width:${R.v2 / mx * 100}%"></i></div><span class="hd-v">${mm(R.v2)}</span></div>` : ""}</div>
+    <p>Venta neta acumulada ${per} ${R.y} contra el mismo período de ${R.y - 1}${R.n2 ? " y " + (R.y - 2) : ""} (mismos días), sin IVA, con los filtros del panel.</p>${link}</div>`);
   const l = $("hd-xLnk"); if (l) l.onclick = irComparativo;
 }
 /* «última»: días desde la última compra (venta positiva) de la comuna, de los vendedores elegidos, hasta el CORTE del mes elegido; nunca posterior a él. Con varios meses: hasta el corte del
