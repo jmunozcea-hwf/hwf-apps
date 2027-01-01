@@ -7490,7 +7490,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101151729", HWF_APP = "ventas";
+const HWF_VER = "20270101154155", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -7597,7 +7597,7 @@ function av2Html(B, yo, act) {
   let html = `<section class="av2" id="kpCard"><div class="av2-hd"><h3>📊 Avance de ${MES}</h3><span class="av2-fe">datos al ${R.ultDia} · ${R.hPas} de ${R.hTot} días hábiles${fe}</span></div>`;
   const v = yo ? R.L.find(x => av2N(x.v) === av2N(yo)) : null;
   if (v) { const np = K.np[av2N(v.v)] || 0, a = v.meta ? v.venta / v.meta : 0, [sc, st] = est(a, tp), pr = R.hPas ? v.venta / R.hPas * R.hTot : v.venta, falta = Math.max(0, v.meta - v.venta);
-    html += `<div class="av2-blk"><div class="av2-top"><span class="t">Tu avance</span><b>${pmm(v.venta)}</b><span class="de">de ${v.meta ? pmm(v.meta) : "sin meta"}</span>${v.meta ? `<span class="av2-st ${sc}">${st}</span>` : ""}</div>
+    html += `<div class="av2-blk"><div class="av2-top"><span class="t">Tu avance</span><b class="nf-a" data-nf="${Math.round(v.venta)}">${pmm(v.venta)}</b><span class="de">de ${v.meta ? pmm(v.meta) : "sin meta"}</span>${v.meta ? `<span class="av2-st ${sc}">${st}</span>` : ""}</div>
       ${v.meta ? bar(v.venta, np, v.meta, tp) + ley(v.venta, np, v.meta, tp) : ""}
       <div class="av2-g">${k("Proyección de cierre", pmm(pr), v.meta ? pc(pr / v.meta) + " de tu meta" : "al ritmo actual", v.meta ? (pr >= v.meta ? "ok" : pr >= v.meta * .85 ? "wa" : "ba") : "")}
         ${k("Falta facturar", pmm(falta), rest ? pmm(falta / rest) + " por día hábil (" + rest + ")" : "último día")}${k("Tus NP Defontana", pmm(np), "pedidos por facturar")}
@@ -14080,6 +14080,28 @@ const nfEspera = setInterval(() => {
   window.hwfPrecioCliente = { sincronizar, estado: () => ({ k: PCLI.k, n: Object.keys(PCLI.m).length, falla }) };
   try { sincronizar(true); } catch (e) { console.error(e); }
 })();
+</script>
+
+<script type="module">/* patch_numberflow_tuavance: «Tu avance» animado, mismo formato que el texto de la app */
+import "./number-flow.esm.min.js";
+const nfaPoner = b => {
+  const v = +b.dataset.nf || 0, a = Math.abs(v), mm = a >= 1e6, mil = !mm && a >= 1e3;
+  const el = document.createElement("number-flow"), txt = b.textContent, t = document.createElement("span");
+  t.setAttribute("aria-hidden", "true"); t.textContent = txt;
+  t.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+  b.textContent = ""; b.appendChild(el); b.appendChild(t);
+  el.locales = "es-CL";
+  el.format = { maximumFractionDigits: mm ? 1 : 0 };
+  el.numberPrefix = (v < 0 ? "−" : "") + "$";
+  el.numberSuffix = mm ? " MM" : mil ? " mil" : "";
+  el.update(mm ? a / 1e6 : mil ? Math.round(a / 1e3) : Math.round(a));
+};
+const nfaRevisar = () => {
+  if (!customElements.get("number-flow")) return;
+  document.querySelectorAll("b.nf-a[data-nf]:not([data-nfok])").forEach(b => { b.dataset.nfok = 1; try { nfaPoner(b); } catch (e) {} });
+};
+new MutationObserver(nfaRevisar).observe(document.body, { childList: true, subtree: true });
+customElements.whenDefined("number-flow").then(nfaRevisar);
 </script>
 </body>
 </html>
