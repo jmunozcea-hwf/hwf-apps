@@ -685,9 +685,9 @@ function render(anim) {
   setH($("sAv"), hasMeta ? `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · ${sinMetaTxt(A)}`);
   { const kl = $("sAv").parentNode.querySelector(".hd-kl"); if (kl) kl.textContent = "Avance de meta · facturado + por facturar mañana"; }
   setH($("gAv"), ring(hasMeta ? sc.v / A.meta : 0, hasMeta ? A.pend / A.meta : 0, "var(--t2)", hasMeta ? Math.round(av / A.meta * 100) + "%" : "–"));
-  const pr = hasMeta ? A.proy / A.meta : null, pc2 = pr == null ? "nd" : pr >= 1 ? "up" : pr >= .9 ? "fl" : "dn";
+  const pr = hasMeta && !(A.act && !mu && nDias(A.y, A.m, A.cut, conTienda()) === 0) ? A.proy / A.meta : null, pc2 =   /* sin días transcurridos (feriado) no se dice «0% de meta» */ pr == null ? "nd" : pr >= 1 ? "up" : pr >= .9 ? "fl" : "dn";
   setNum("nPr", A.proy, v => "$" + mm(v) + " MM");
-  setH($("sPr"), `${hasMeta ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + mm(A.projD) + " + tienda " + mm(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : mu ? " · meses cerrados" : " · mes cerrado"}`);
+  setH($("sPr"), `${pr != null ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + mm(A.projD) + " + tienda " + mm(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : mu ? " · meses cerrados" : " · mes cerrado"}`);
   setH($("gPr"), ring(pr == null ? 0 : pr, 0, pc2 === "up" ? "var(--up)" : pc2 === "fl" ? "var(--fl)" : pc2 === "dn" ? "var(--dn)" : "var(--nd)", pr == null ? "–" : Math.round(pr * 100) + "%"));
   {   /* margen */
   const mg = sc.v ? (1 - sc.cost / sc.v) * 100 : 0, pmg = sc.pv ? (1 - sc.pcost / sc.pv) * 100 : 0, dm = mg - pmg; let cc = 0, cs = 0;
