@@ -722,7 +722,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101182916", HWF_APP = "logistica";
+const HWF_VER = "20270102014102", HWF_APP = "logistica";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -878,13 +878,17 @@ const HWF_VER = "20270101182916", HWF_APP = "logistica";
     const cy = Number(String(B.corte || "").slice(0, 4)) || B.anio, cm = Number(String(B.corte || "").slice(5, 7)), cd = Number(String(B.corte || "").slice(8, 10)) || new Date(cy, cm, 0).getDate(); if (!cm) return null;
     const tv = (B.vend || []).indexOf("Tienda Hellywoof"), an = r => r[8] || B.anio, conDia = B.rows.some(r => r[3] > 0), conCli = !!(B.clientes && B.clientes.length && conDia), N = [], dim = new Date(cy, cm, 0).getDate();
     /* venta del mes: total, distribuidora y mismo mes del año pasado a la misma fecha */
-    let vMes = 0, vDist = 0, vAnt = 0, vPlan = 0; const porDia = {}, ult = {}, prim = {}, mesCli = {}, marca = {}, marcaAnt = {}; let totA = 0;
+    let vMes = 0, vDist = 0, vAnt = 0, vPlan = 0; const porDia = {}, dia = {}, ult = {}, prim = {}, mesCli = {}, marca = {}, marcaAnt = {}; let totA = 0;
     B.rows.forEach(r => { const y = an(r), m = r[2], v = Number(r[5]) || 0, f = y * 10000 + m * 100 + (r[3] || 0);
       if (y === cy && m === cm) { vMes += v; if (r[7] !== tv) vDist += v; if (conDia && r[7] !== tv) porDia[r[3]] = (porDia[r[3]] || 0) + v; }
       if (y === cy - 1 && m === cm) vAnt += conDia || B.mf ? (r[3] <= cd ? v : 0) : v * cd / dim;
       if (y * 100 + m >= 202701) vPlan += v;
       if (y === cy && m < cm || y === cy - 1 && m < cm) { const p = B.productos[r[1]], k = p ? (HB.prov(B.cats[p[1]])[1] || "") : ""; if (k) { if (y === cy) { marca[k] = (marca[k] || 0) + v; totA += v; } else marcaAnt[k] = (marcaAnt[k] || 0) + v; } }
-      if (conCli && r[7] !== tv && v > 0) { const c = r[0]; if (y === cy && m === cm) { (mesCli[c] = mesCli[c] || { v: 0, vend: r[7], f }).v += v; if (f < mesCli[c].f) mesCli[c].f = f; } else if (f < cy * 10000 + cm * 100 && (!ult[c] || f > ult[c])) ult[c] = f; if (!prim[c] || f < prim[c]) prim[c] = f; } });
+      if (conCli && r[7] !== tv && v > 0) { const c = r[0]; if (y === cy && m === cm) { (mesCli[c] = mesCli[c] || { v: 0, vend: r[7], f }).v += v; if (f < mesCli[c].f) mesCli[c].f = f; } }
+      if (conCli && r[7] !== tv) { const d = dia[r[0]] = dia[r[0]] || {}; d[f] = (d[f] || 0) + v; } });
+    /* patch_noticias_nuevos: cliente nuevo = primera compra en la distribuidora (primD del script, todo el historial); compra = día con venta neta > 0 */
+    const PD = Array.isArray(B.primD) && B.clientes && B.primD.length === B.clientes.length && B.primD.some(x => x > 0) ? B.primD : null, ini = cy * 10000 + cm * 100, compra = {};
+    Object.keys(dia).forEach(c => { Object.keys(dia[c]).forEach(k => { const f = Number(k); if (!(dia[c][k] > 0)) return; if (f >= ini) { if (!compra[c] || f < compra[c]) compra[c] = f; } else if (!ult[c] || f > ult[c]) ult[c] = f; if (!prim[c] || f < prim[c]) prim[c] = f; }); if (PD) prim[c] = Number(PD[c]) || 0; });
     const mesN = MESL[cm - 1], meta = (() => { try { return HB.meta(cy, cm) || 0; } catch (x) { return 0; } })(), tiempo = habiles(cy, cm, cd) / Math.max(1, habiles(cy, cm));
     if (meta > 0 && vDist > 0) { const av = vDist / meta; if (av >= 1) N.push([100, "🏆", "¡Meta de " + mesN + " cumplida!", "La distribuidora ya facturó " + mm(vDist) + ", el " + pc(av) + " de la meta del mes."]);
       else if (av >= tiempo) N.push([90, "🚀", "Vamos adelantados en " + mesN, "Llevamos el " + pc(av) + " de la meta con el " + pc(tiempo) + " del mes transcurrido: " + mm(vDist) + " facturados."]);
@@ -894,7 +898,7 @@ const HWF_VER = "20270101182916", HWF_APP = "logistica";
     let yo = null; try { yo = HB.tipo === "ventas" && typeof SES !== "undefined" && SES && SES.vendedor ? (SES.vendedor.cartera || SES.vendedor.nombre) : null; } catch (x) {}
     const iYo = yo ? (B.vend || []).findIndex(v => String(v).toLowerCase() === String(yo).toLowerCase()) : -1;
     if (conCli) { const fd = f => new Date(Math.floor(f / 10000), Math.floor(f / 100) % 100 - 1, Math.max(1, f % 100)), nom = c => tc((B.clientes[c] || [])[0] || ""), nuevos = [], vuelven = [];
-      Object.keys(mesCli).forEach(c => { const o = mesCli[c]; if (prim[c] >= cy * 10000 + cm * 100) nuevos.push([c, o]); else if (ult[c] && (fd(o.f) - fd(ult[c])) / 864e5 > 60) vuelven.push([c, o]); });
+      Object.keys(mesCli).forEach(c => { const o = mesCli[c]; if (prim[c] >= ini) nuevos.push([c, o]); else if (compra[c] && prim[c] > 0 && (!ult[c] || (fd(compra[c]) - fd(ult[c])) / 864e5 > 60)) vuelven.push([c, o]); });
       const lista = l => l.sort((a, b) => b[1].v - a[1].v).slice(0, 3).map(x => nom(x[0])).filter(Boolean).join(", ") + (l.length > 3 ? " y " + (l.length - 3) + " más" : "");
       if (nuevos.length) N.push([80, "🤝", nuevos.length + (nuevos.length === 1 ? " cliente nuevo" : " clientes nuevos") + " en " + mesN, "Compraron por primera vez: " + lista(nuevos) + "."]);
       if (vuelven.length) N.push([78, "🔄", vuelven.length + (vuelven.length === 1 ? " cliente volvió" : " clientes volvieron") + " a comprar", "Llevaban más de 60 días sin pedir: " + lista(vuelven) + "."]);

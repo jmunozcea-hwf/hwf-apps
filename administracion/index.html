@@ -9555,7 +9555,7 @@ window.hwfEstimRem = (function () {
   const nvCelda = () => { const o = ER.nVend(E, bdER()); return `<input type="number" min="1" step="1" data-nvend="1" value="${o.n}"><div style="font-size:11px;opacity:.8">${o.fuente === "editado" ? "editado" + (o.datos != null ? " · según datos: " + o.datos : "") + ' · <a href="#" data-nvauto="1">usar según datos</a>' : o.fuente === "datos" ? o.n + " según datos" : o.n + " (respaldo: sin ventas en el período)"}</div>`; };
   const arrM = k => { const v = E[k]; return v === undefined || v === "" || isNaN(+v) ? (k === "arrT" ? 1800000 : 1200000) : +v; };   /* arriendo de contrato (dato de gerencia 22-11-2026): tienda $1,8 MM y distribuidora $1,2 MM al mes */
   const ARRG = "Arriendos (contrato tienda y distribuidora)";
-  const tasaImp = () => E.imp === undefined || E.imp === "" || isNaN(+E.imp) ? (E.anio >= 2029 ? 23 : E.anio === 2028 ? 15 : E.anio >= 2025 ? 12.5 : 25) : +E.imp;   /* Pro Pyme General 14 D N°3: 12,5 % años comerciales 2025–2027, 15 % en 2028 (Ley 21.755, Circular SII 53/2025); 23 % desde 2029 (Ley 21.850) */
+  const tasaImp = (y = E.anio) => E.imp === undefined || E.imp === "" || isNaN(+E.imp) ? (y >= 2029 ? 23 : y === 2028 ? 15 : y >= 2025 ? 12.5 : 25) : +E.imp;   /* Pro Pyme General 14 D N°3: 12,5 % años comerciales 2025–2027, 15 % en 2028 (Ley 21.755, Circular SII 53/2025); 23 % desde 2029 (Ley 21.850) */
   const GRP = [[/ARRIENDO|COMUNES|ELECTRIC|AGUA POT|\bGAS\b|PATENTE|CONTRIBUC|ASEO|VIGILANC/, "Local: arriendo, servicios básicos y patentes"], [/COMBUST|FLETE|PEAJE|MANTENC|REPARAC|REPUESTO|VEHIC|SEGURO|ESTACIONAM/, "Vehículos, despacho y mantención"],
     [/HONORARIO|TERCERO|ASESOR|CONTAB|LEGAL/, "Honorarios y servicios de terceros"], [/PUBLICIDAD|MARKETING|PROPAGANDA|PROMOC/, "Marketing y publicidad"], [/INTERNET|TELEFON|CELULAR|SOFTWARE|SISTEMA/, "Comunicaciones y sistemas"]];
   const clase = (k, n) => { const N = String(n || "").toUpperCase(); if (k[0] === "3") return k.startsWith("31") ? "ing" : "noi"; if (k[0] < "4") return "";
@@ -9564,9 +9564,15 @@ window.hwfEstimRem = (function () {
   const grupo = n => { const N = String(n || "").toUpperCase(), g = GRP.find(x => x[0].test(N)); return g ? g[1] : "Oficina y gastos generales"; };
   const CL = ["ing", "cos", "rem", "gao", "dep", "fin", "noi", "noe", "imp"];
   const deriv = o => { o.mb = o.ing - o.cos; o.gav = o.rem + o.remE + o.gao + o.aj + (o.esc || 0); o.ebitda = o.mb - o.gav; o.ebit = o.ebitda - o.dep; o.rai = o.ebit - o.fin + o.noi - o.noe;
-    o.impE = o.impReal ? o.imp : Math.max(0, o.rai) * tasaImp() / 100; o.neto = o.rai - o.impE; return o; };
+    o.impE = o.impReal ? o.imp : Math.max(0, o.rai) * tasaImp(o.anio) / 100; o.neto = o.rai - o.impE; return o; };
+  /* patch_eerr_tres_anios: años cerrados (contab.cer) + libro vigente; los meses del vigente mandan */
+  function conCerrados(C) { const ys = Object.keys(C.cer || {}); if (!ys.length) return C; const o = Object.assign({}, C, { nom: {}, mov: {}, ants: Object.assign({}, C.ants) }), de = C.desde || "9999";
+    Object.keys(C.mov).forEach(k => { const v = o.mov[k] = {}; Object.keys(C.mov[k]).forEach(m => { if (m >= de || !ys.includes(m.slice(0, 4))) v[m] = C.mov[k][m]; }); });
+    ys.forEach(y => { const c = C.cer[y]; Object.assign(o.nom, c.nom); o.ants[y] = c.ant || {}; Object.keys(c.mov || {}).forEach(k => { const v = o.mov[k] = o.mov[k] || {}; Object.keys(c.mov[k]).forEach(m => { if (m < de) v[m] = c.mov[k][m]; }); }); });
+    Object.assign(o.nom, C.nom); return o; }
+  const lblR = L => { const a = L[0], b = L[L.length - 1]; return a === b ? lblYm(a) : MES[+a.slice(5, 7) - 1] + "–" + MES[+b.slice(5, 7) - 1] + " " + a.slice(0, 4); };
   function contable(B, inf) {
-    const CT = B.contab || (typeof BASE !== "undefined" && BASE && BASE.contab) || null; if (!CT || !CT.mov) return null;
+    let CT = B.contab || (typeof BASE !== "undefined" && BASE && BASE.contab) || null; if (!CT || !CT.mov) return null; CT = conCerrados(CT);
     const ks = Object.keys(CT.mov), cl = {}; ks.forEach(k => { cl[k] = clase(k, CT.nom[k]); });
     const todos = [...new Set([].concat(...ks.map(k => Object.keys(CT.mov[k]))))].sort(), ym = (y, m) => y + "-" + String(m).padStart(2, "0");
     const rango = (y, a, b) => { const L = []; for (let m = a; m <= b; m++) L.push(ym(y, m)); return L; };
@@ -9575,17 +9581,20 @@ window.hwfEstimRem = (function () {
       if (c === "ing" || c === "noi") o[c] -= v; else { o[c] += v; if (c === "gao") { const g = grupo(CT.nom[k]); o.grp[g] = (o.grp[g] || 0) + v; } } });
       o.gaoR = o.gao; const vt = ((inf || {})[x] || [])[3] || 0; o.vD = ((inf || {})[x] || [])[2] || 0;
       if (o.ing > 0) { o.gao += arrM("arrT") + arrM("arrD") + GETNET * vt; o.grp[ARRG] = arrM("arrT") + arrM("arrD"); o.gao += vehM(); o.grp[VEH] = vehM(); if (vt > 0) o.grp["Comisión Getnet/POS (estimado)"] = GETNET * vt; } PM[x] = o; });
-    const rat = todos.filter(x => PM[x].ing > 0 && PM[x].gaoR > 0).map(x => PM[x].gaoR / PM[x].ing).sort((a, b) => a - b), med = rat.length ? rat[Math.floor(rat.length / 2)] : 0;
-    const sinC = todos.filter(x => PM[x].ing > 0 && med && PM[x].gaoR < 0.5 * med * PM[x].ing), remReal = todos.some(x => PM[x].rem > 0), impReal = todos.some(x => PM[x].imp !== 0);
-    const suma = L => { const o = { grp: {}, remE: 0, aj: 0, arrC: 0, arr: 0, n: L.length, impReal }; CL.forEach(c => { o[c] = 0; });
+    const rats = L => L.filter(x => PM[x].ing > 0 && PM[x].gaoR > 0).map(x => PM[x].gaoR / PM[x].ing).sort((a, b) => a - b), mdn = r => r.length ? r[Math.floor(r.length / 2)] : 0, yD = {};
+    const deY = y => yD[y] = yD[y] || (() => { const L = todos.filter(x => x.startsWith(y + "-")), r = rats(L); return { med: r.length >= 3 ? mdn(r) : mdn(rats(todos.filter(x => x.slice(0, 4) <= String(y) && +x.slice(0, 4) >= +y - 1))) || mdn(rats(todos)), rem: L.some(x => PM[x].rem > 0), imp: L.some(x => PM[x].imp !== 0) }; })(), dY = x => deY(x.slice(0, 4));
+    const med = deY(String(E.anio)).med, sinC = todos.filter(x => PM[x].ing > 0 && dY(x).med && PM[x].gaoR < 0.5 * dY(x).med * PM[x].ing), remReal = deY(String(E.anio)).rem, impReal = deY(String(E.anio)).imp;
+    const suma = L => { const o = { grp: {}, remE: 0, aj: 0, arrC: 0, arr: 0, n: L.length, impReal: L.length ? dY(L[0]).imp : impReal, anio: L.length ? +L[0].slice(0, 4) : E.anio }; CL.forEach(c => { o[c] = 0; });
       L.forEach(x => { const p = PM[x]; CL.forEach(c => { o[c] += p[c]; }); o.arrC += p.arrC; o.arr += p.grp[ARRG] || 0; Object.entries(p.grp).forEach(([g, v]) => { o.grp[g] = (o.grp[g] || 0) + v; });
-        if (!remReal) o.remE += remMes() + COM * (p.vD || 0); if (E.cmp !== false && sinC.includes(x)) o.aj += Math.max(0, med * p.ing - p.gaoR); }); return deriv(o); };
+        if (!dY(x).rem) o.remE += remMes() + COM * (p.vD || 0); if (E.cmp !== false && sinC.includes(x)) o.aj += Math.max(0, dY(x).med * p.ing - p.gaoR); }); return deriv(o); };
     const M = rango(E.anio, E.m1, E.m2).filter(x => todos.includes(x)); if (!M.length) return { ok: false, todos, fuente: CT.fuente };
     const T = suma(M); let P = null, pl = "";
-    const Ma = rango(E.anio - 1, E.m1, E.m2); if (Ma.every(x => todos.includes(x))) { P = suma(Ma); pl = per(E.anio - 1); }
+    const Ma = M.map(x => ym(E.anio - 1, +x.slice(5, 7))), antY = Ma.every(x => todos.includes(x)); if (antY) { P = suma(Ma); pl = lblR(Ma); }
     else { const n = M.length, i0 = todos.indexOf(M[0]); if (i0 >= n) { const L = todos.slice(i0 - n, i0); P = suma(L); pl = L.length === 1 ? lblYm(L[0]) : lblYm(L[0]) + " a " + lblYm(L[L.length - 1]); } }
-    /* balance al cierre del período: saldo inicial del archivo + movimientos hasta el último mes elegido */
-    const fin = M[M.length - 1], desde = CT.desde || todos[0], sal = k => (CT.ant[k] || 0) + Object.entries(CT.mov[k] || {}).reduce((t, [m, v]) => t + (m >= desde && m <= fin ? v : 0), 0);
+    /* los otros años de la app (activo y 2 anteriores) con los meses elegidos que tengan; sin ventas no se muestran */
+    const yB = +B.anio || E.anio, YX = [yB, yB - 1, yB - 2].filter(y => y !== E.anio && !(antY && y === E.anio - 1)).map(y => { const L = M.map(x => ym(y, +x.slice(5, 7))).filter(x => todos.includes(x) && PM[x].ing > 0); return L.length ? { y, l: lblR(L), n: L.length, T: suma(L) } : null; }).filter(Boolean);
+    /* balance al cierre del período: saldo inicial del archivo (o del año, si ya pasó) + movimientos hasta el último mes elegido */
+    const fin = M[M.length - 1], dV = CT.desde || todos[0], vg = fin >= dV, desde = vg ? dV : fin.slice(0, 4) + "-01", aB = vg ? CT.ant : (CT.ants || {})[fin.slice(0, 4)] || {}, sal = k => (aB[k] || 0) + Object.entries(CT.mov[k] || {}).reduce((t, [m, v]) => t + (m >= desde && m <= fin ? v : 0), 0);
     const SA = {}; Object.keys(CT.nom).forEach(k => { if (k[0] === "1" || k[0] === "2") SA[k] = sal(k); });
     const S = pre => Object.keys(SA).filter(k => k.startsWith(pre)).reduce((t, k) => t + SA[k], 0);
     const bal = { caja: S("11101"), cli: S("11104"), inv: S("11108"), iva: S("11109"), ac: S("11"), anc: S("12"), pc: -S("21"), pnc: -S("22"), prov: -S("21107"), imp: -S("21203"), pat: -S("23") };
@@ -9597,7 +9606,7 @@ window.hwfEstimRem = (function () {
         : /PROVEED/.test(n) ? "proveedores con saldo deudor: hay más pagos que facturas de compra registradas (facturas sin contabilizar o anticipos)" : "pasivo con saldo deudor"]; });
     const sinPat = !Object.keys(CT.nom).some(k => k.startsWith("23")), ivaF = bal.iva > 1e6 && bal.imp > 1e6;
     const sumInf = L => L.reduce((t, x) => t + ((inf || {})[x] || [0, 0])[0], 0), cosInf = L => L.reduce((t, x) => t + ((inf || {})[x] || [0, 0])[1], 0);
-    return { ok: true, M, T, P, pl, PM, suma, sinC: sinC.filter(x => M.includes(x)), med, remReal, impReal, bal, ind, abn, sinPat, ivaF, fuente: CT.fuente, fecha: CT.fecha,
+    return { ok: true, M, T, P, pl, YX, lbl: lblR(M), cerF: Object.keys((CT.cer || {})).filter(y => CT.cer[y].fuente).map(y => y + ": " + CT.cer[y].fuente).join(" · "), PM, suma, sinC: sinC.filter(x => M.includes(x)), med, remReal, impReal, bal, ind, abn, sinPat, ivaF, fuente: CT.fuente, fecha: CT.fecha,
       vInf: sumInf(M), cInf: cosInf(M), tasaG: T.ing > 0 ? T.gav / T.ing : 0, tasaGsin: T.ing > 0 ? (T.gav - T.arr) / T.ing : 0,
       arrD: arrM("arrD") * M.length, arrT: arrM("arrT") * M.length, vD: M.reduce((t, x) => t + (((inf || {})[x] || [])[2] || 0), 0), vT: M.reduce((t, x) => t + (((inf || {})[x] || [])[3] || 0), 0) };
   }
@@ -9655,6 +9664,7 @@ window.hwfEstimRem = (function () {
     const K = X.K, T = K.T, P = K.P, out = [], mbp = pc(T.mb, T.ing), remT = T.rem + T.remE;
     out.push(`Según el Libro Mayor de Defontana, en ${per()} HWF tuvo ingresos por ${mm(T.ing)} netos. El costo de ventas fue ${mm(T.cos)} y el margen bruto ${mm(T.mb)} (${p1(mbp)}). Los gastos de administración y ventas suman ${mm(T.gav)} (${p1(pc(T.gav, T.ing))} de la venta): el EBITDA es ${mm(T.ebitda)} (${p1(pc(T.ebitda, T.ing))}) y el resultado neto ${K.impReal && K.remReal ? "" : "estimado "}${mm(T.neto)} (${p1(pc(T.neto, T.ing))}).`);
     if (P) { const dv = pc(T.ing - P.ing, Math.abs(P.ing)); out.push(`Frente a ${K.pl}: la venta ${dv >= 0 ? "sube" : "baja"} ${p1(Math.abs(dv))}, el margen bruto pasa de ${p1(pc(P.mb, P.ing))} a ${p1(mbp)} (${pts(mbp - pc(P.mb, P.ing))}) y el EBITDA ${T.ebitda >= P.ebitda ? "mejora" : "cae"} ${mm(Math.abs(T.ebitda - P.ebitda))}.`); }
+    if (K.YX.length) out.push(`Por año: ${[[K.lbl, T, E.anio]].concat(P && P.anio === E.anio - 1 ? [[K.pl, P, P.anio]] : [], K.YX.map(z => [z.l, z.T, z.y])).sort((a, b) => b[2] - a[2]).map(([l, o]) => `${l}, venta ${mm(o.ing)}, margen bruto ${p1(pc(o.mb, o.ing))}, EBITDA ${mm(o.ebitda)} y resultado neto ${mm(o.neto)}`).join("; ")}. Lo estimado (sueldos, arriendos y vehículos) usa los supuestos de hoy en todos los años.`);
     const gr = Object.entries(T.grp).sort((a, b) => b[1] - a[1]).slice(0, 3);
     out.push(`Estructura de gastos: remuneraciones ${mm(remT)} (${p1(pc(remT, T.ing))} de la venta${K.remReal ? "" : ", estimadas"})${gr.length ? "; " + gr.map(([g, v]) => `${g.toLowerCase()} ${mm(v)} (${p1(pc(v, T.ing))})`).join("; ") : ""}. Como referencia, una distribuidora de alimento para mascotas sana opera con gastos de 14–18 % de la venta y un EBITDA de 4–8 %${pc(T.ebitda, T.ing) > 10 ? "; un EBITDA sobre 10 % sugiere que aún faltan gastos por registrar" : ""}.`);
     out.push(`${VEH.replace(" (estimado)", "")}: ${mm(vehM())} al mes (supuesto estimado, no está en el Libro Mayor; ${mm(T.grp[VEH] || 0)} en el período, ${p1(pc(T.grp[VEH] || 0, T.ing))} de la venta); editable en «Supuestos».`);
@@ -9702,18 +9712,18 @@ window.hwfEstimRem = (function () {
   const filtroTxt = () => [E.prov && "proveedor " + E.prov, E.marca && "marca " + E.marca, E.prod && "código " + E.prod].filter(Boolean).map(x => ", " + x).join("");
 
   /* ---------- tablas (pantalla y exportes) ---------- */
-  function lineasK(X) { const K = X.K, T = K.T, S = K.S, P = K.P, L = [], add = (lab, fn, c) => L.push([lab, fn(T), S ? fn(S) : null, c || "", P ? fn(P) : null]);
+  function lineasK(X) { const K = X.K, T = K.T, S = K.S, P = K.P, L = [], add = (lab, fn, c) => L.push([lab, fn(T), S ? fn(S) : null, c || "", P ? fn(P) : null, K.YX.map(z => fn(z.T))]);
     add("Ingresos de explotación (ventas netas)", o => o.ing, "s"); add("(−) Costo de ventas", o => -o.cos); add("Margen bruto", o => o.mb, "r"); add("Margen bruto %", o => pc(o.mb, o.ing), "%");
     add("(−) Gastos de administración y ventas", o => -o.gav, "g");
-    if (K.remReal) add("· Remuneraciones", o => -o.rem, "i"); else add("· Remuneraciones (estimado: no contabilizadas)", o => -o.remE, "i");
-    const gs = [...new Set(Object.keys(T.grp).concat(P ? Object.keys(P.grp) : []))].sort((a, b) => (T.grp[b] || 0) - (T.grp[a] || 0)); gs.forEach(g => add("· " + g, o => -(o.grp[g] || 0), "i"));
-    if (T.aj || (P && P.aj)) add("· Meses sin cierre contable (estimado)", o => -o.aj, "i");
+    if (K.remReal) add("· Remuneraciones", o => -o.rem - o.remE, "i"); else add("· Remuneraciones (estimado: no contabilizadas)", o => -o.rem - o.remE, "i");
+    const gs = [...new Set(Object.keys(T.grp).concat(P ? Object.keys(P.grp) : [], ...K.YX.map(z => Object.keys(z.T.grp))))].sort((a, b) => (T.grp[b] || 0) - (T.grp[a] || 0)); gs.forEach(g => add("· " + g, o => -(o.grp[g] || 0), "i"));
+    if (T.aj || (P && P.aj) || K.YX.some(z => z.T.aj)) add("· Meses sin cierre contable (estimado)", o => -o.aj, "i");
     if (S && S.esc) add("· Ajuste del escenario (gastos para el % operacional)", o => -(o.esc || 0), "i");
     add("EBITDA", o => o.ebitda, "r"); add("EBITDA %", o => pc(o.ebitda, o.ing), "%"); add("(−) Depreciación y amortización", o => -o.dep, "i"); add("Resultado operacional (EBIT)", o => o.ebit, "s"); add("Margen operacional %", o => pc(o.ebit, o.ing), "%");
-    add("(−) Gastos financieros", o => -o.fin, "i"); if (T.noi || T.noe || (P && (P.noi || P.noe))) add("(+/−) Otros ingresos y egresos no operacionales", o => o.noi - o.noe, "i");
+    add("(−) Gastos financieros", o => -o.fin, "i"); if (T.noi || T.noe || (P && (P.noi || P.noe)) || K.YX.some(z => z.T.noi || z.T.noe)) add("(+/−) Otros ingresos y egresos no operacionales", o => o.noi - o.noe, "i");
     add("Resultado antes de impuesto", o => o.rai, "s"); add(K.impReal ? "(−) Impuesto a la renta" : "(−) Impuesto a la renta (estimado " + String(tasaImp()).replace(".", ",") + "%)", o => -o.impE, "i");
     add("Resultado neto", o => o.neto, "r"); add("Resultado neto %", o => pc(o.neto, o.ing), "%");
-    return { f: L, hay: !!S, prev: !!P }; }
+    return { f: L, hay: !!S, prev: !!P, yx: S ? [] : K.YX.map(z => z.l) }; }
   function lineas(X) { if (X.K && !segm()) return lineasK(X); const T = X.T, hay = X.SIM.some(s => !s.nulo), m = T.v - T.c, sm = T.sv - T.sc;
     const f = [["Ventas brutas (facturas y boletas)", T.fa, null], ["(−) Notas de crédito", -T.nc, null], ["Ventas netas", T.v, T.sv, "s"], ["(−) Costo de ventas", -T.c, -T.sc], ["Margen bruto", m, sm, "r"], ["Margen bruto %", pc(m, T.v), pc(sm, T.sv), "%"]], G0 = gtot(T), G1 = gtot(T, 1);
     if (X.K) { const K = X.K, r = T.v / (K.T.ing || 1); f.push(["(−) Gastos de adm. y ventas asignados (" + p1(pc(G0, T.v)) + " de la venta)", -G0, -G1, "g"]);
@@ -9755,9 +9765,9 @@ window.hwfEstimRem = (function () {
   /* ---------- pantalla ---------- */
   function pintar() { const box = CONT(); if (!box || !ACT()) return;
     const X = calc(); if (!X) { box.innerHTML = '<div class="card"><h2>Estado de resultados</h2><p class="muted">Aún no hay datos de ventas cargados (se publican desde Drive «HWF META»).</p></div>'; return; }
-    const T = X.T, { f, hay, prev } = lineas(X), K = X.K && !segm() ? X.K : null, KT = K ? (K.S || K.T) : null, sel = (id, lab, val, ops) => `<label>${lab}<select id="${id}">${ops.map(([v, t]) => `<option value="${es(v)}"${String(v) === String(val) ? " selected" : ""}>${es(t)}</option>`).join("")}</select></label>`;
+    const T = X.T, { f, hay, prev, yx = [] } = lineas(X), K = X.K && !segm() ? X.K : null, KT = K ? (K.S || K.T) : null, sel = (id, lab, val, ops) => `<label>${lab}<select id="${id}">${ops.map(([v, t]) => `<option value="${es(v)}"${String(v) === String(val) ? " selected" : ""}>${es(t)}</option>`).join("")}</select></label>`;
     const srt = s => [...s].sort((a, b) => String(a).localeCompare(String(b), "es")), m = T.v - T.c;
-    const ang = hay && window.innerWidth < 700, vfmt = (r, v) => v == null ? "" : r[3] === "%" ? p1(v) : r[3] === "u" ? nu(v) : ang ? mm(v) : $(v);
+    const ang = (hay || yx.length) && window.innerWidth < 700, vfmt = (r, v) => v == null ? "" : r[3] === "%" ? p1(v) : r[3] === "u" ? nu(v) : ang ? mm(v) : $(v);
     const dif = r => r[2] == null ? "" : r[3] === "%" ? (r[2] - r[1] >= 0 ? "+" : "−") + Math.abs(r[2] - r[1]).toFixed(1).replace(".", ",") + " pts" : r[3] === "u" ? (r[2] - r[1] >= 0 ? "+" : "−") + nu(Math.abs(r[2] - r[1])) : sg(r[2] - r[1]);
     const prods = Object.entries(X.opc.prod).sort((a, b) => a[1].localeCompare(b[1], "es"));
     box.innerHTML = `<div class="card"><h2>Estado de resultados <span class="muted">${es(per())} · ${es(alc())}</span></h2>
@@ -9771,12 +9781,12 @@ window.hwfEstimRem = (function () {
         <div>Resultado neto${K.remReal && K.impReal ? "" : " (est.)"}<b>${mm(KT.neto)}</b>${p1(pc(KT.neto, KT.ing))}${hay ? ` · <span class="${cls(KT.neto - K.T.neto)}">${sg(KT.neto - K.T.neto)}</span>` : ""}</div></div>`
       : `<div class="er-k"><div>Ventas netas<b>${mm(T.v)}</b>${nu(T.q)} unidades</div><div>Costo de ventas<b>${mm(T.c)}</b>${p1(pc(T.c, T.v))} de la venta</div><div>Margen bruto<b>${mm(m)}</b>${p1(pc(m, T.v))}</div>
         <div>${hay ? "Margen simulado" : "Notas de crédito"}<b>${hay ? mm(T.sv - T.sc) : mm(T.nc)}</b>${hay ? `<span class="${cls(T.sv - T.sc - m)}">${sg(T.sv - T.sc - m)} vs actual</span>` : p1(pc(T.nc, T.fa)) + " de lo facturado"}</div></div>`}
-      ${X.Kinfo && !X.K ? `<p class="muted" style="font-size:.8rem;margin:8px 0 0">El Libro Mayor cargado no tiene movimientos en ${es(per())}: se muestra el estado con gastos estimados.</p>` : ""}${X.K && segm() ? '<p class="muted" style="font-size:.8rem;margin:8px 0 0">Con filtros de alcance, proveedor, marca o producto se muestra el resultado del segmento: ventas y costo del informe de ventas y gastos reales asignados en proporción a la venta. Sin filtros se ve el Estado de resultados contable completo.</p>' : ""}
+      ${X.Kinfo && !X.K ? `<p class="muted" style="font-size:.8rem;margin:8px 0 0">El Libro Mayor cargado no tiene movimientos en ${es(per())}: se muestra el estado con gastos estimados.${(X.Kinfo.todos || []).some(x => +x.slice(0, 4) === E.anio - 1) ? " Elige " + (E.anio - 1) + " en «Año» para ver el estado contable comparado con los otros años." : ""}</p>` : ""}${X.K && segm() ? '<p class="muted" style="font-size:.8rem;margin:8px 0 0">Con filtros de alcance, proveedor, marca o producto se muestra el resultado del segmento: ventas y costo del informe de ventas y gastos reales asignados en proporción a la venta. Sin filtros se ve el Estado de resultados contable completo.</p>' : ""}
       <div class="er-b"><button type="button" class="btn" id="erXls">⬇ Excel</button><button type="button" class="btn" id="erPdf">⬇ PDF</button><button type="button" class="btn" id="erPpt">⬇ PowerPoint</button><button type="button" class="btn pri" id="erEnv">Enviar PDF</button></div></div>
-      <div class="${hay ? "" : "er-g"}"><div class="card"><h2>Estado <span class="muted">${hay ? "actual · simulado" : "período elegido"}</span></h2><div class="er-w"><table class="er-t"><thead><tr><th></th><th>${es(per())}</th>${hay ? "<th>Simulado</th><th>Diferencia</th>" : "<th>% venta</th>" + (prev ? `<th>${es(K.pl)}</th><th>Var.</th>` : "")}</tr></thead><tbody>
+      <div class="${hay || yx.length ? "" : "er-g"}"><div class="card"><h2>Estado <span class="muted">${hay ? "actual · simulado" : yx.length ? "por año · mismos meses" : "período elegido"}</span></h2><div class="er-w"><table class="er-t"><thead><tr><th></th><th>${es(K ? K.lbl : per())}</th>${hay ? "<th>Simulado</th><th>Diferencia</th>" : "<th>% venta</th>" + (prev ? `<th>${es(K.pl)}</th><th>Var.</th>` : "") + yx.map(l => `<th>${es(l)}</th>`).join("")}</tr></thead><tbody>
         ${f.map(r => { const bv = K ? K.T.ing : T.v, vr = r[4] == null ? "" : r[3] === "%" ? pts(r[1] - r[4]) : r[4] ? (r[1] - r[4] >= 0 ? "+" : "−") + p1(Math.abs(pc(r[1] - r[4], Math.abs(r[4])))) : "";
-          return `<tr class="${r[3] && r[3].length === 1 ? r[3] : ""}"><td>${r[0]}</td><td>${vfmt(r, r[1])}</td>${hay ? `<td>${vfmt(r, r[2] == null ? r[1] : r[2])}</td><td class="${r[2] == null ? "" : cls(r[2] - r[1])}">${dif(r)}</td>` : `<td>${r[3] === "%" || r[3] === "u" ? "" : p1(pc(r[1], bv))}</td>${prev ? `<td>${vfmt(r, r[4])}</td><td class="${r[4] == null || r[3] === "%" ? "" : cls(r[1] - r[4])}">${vr}</td>` : ""}`}</tr>`; }).join("")}
-        </tbody></table></div><p class="muted" style="font-size:.74rem;margin:6px 0 0">${K ? `Fuente: Libro Mayor de Defontana (${es(K.fuente || "")}${K.fecha ? ", " + es(K.fecha) : ""}), cuentas 3 (ingresos) y 4 (costos y gastos). Ingresos netos de IVA. «Estimado» = no está en la contabilidad (ver «Supuestos»).` : X.K ? "Ventas y costo del informe de ventas (facturado neto sin IVA; costo con la regla de bonificados). Gastos reales del Libro Mayor asignados en proporción a la venta." : "Venta = facturado neto sin IVA (facturas − notas de crédito). Costo = unidades × costo unitario, con la regla de bonificados. Gastos de operación estimados como % de la venta (ver «Supuestos de gastos»): no hay Libro Mayor cargado."}</p></div>
+          return `<tr class="${r[3] && r[3].length === 1 ? r[3] : ""}"><td>${r[0]}</td><td>${vfmt(r, r[1])}</td>${hay ? `<td>${vfmt(r, r[2] == null ? r[1] : r[2])}</td><td class="${r[2] == null ? "" : cls(r[2] - r[1])}">${dif(r)}</td>` : `<td>${r[3] === "%" || r[3] === "u" ? "" : p1(pc(r[1], bv))}</td>${prev ? `<td>${vfmt(r, r[4])}</td><td class="${r[4] == null || r[3] === "%" ? "" : cls(r[1] - r[4])}">${vr}</td>` : ""}${yx.map((l, j) => `<td>${vfmt(r, (r[5] || [])[j])}</td>`).join("")}`}</tr>`; }).join("")}
+        </tbody></table></div><p class="muted" style="font-size:.74rem;margin:6px 0 0">${K ? `Fuente: Libro Mayor de Defontana (${es(K.fuente || "")}${K.fecha ? ", " + es(K.fecha) : ""}${K.cerF ? "; " + es(K.cerF) : ""}), cuentas 3 (ingresos) y 4 (costos y gastos). Ingresos netos de IVA. «Estimado» = no está en la contabilidad (ver «Supuestos»).` : X.K ? "Ventas y costo del informe de ventas (facturado neto sin IVA; costo con la regla de bonificados). Gastos reales del Libro Mayor asignados en proporción a la venta." : "Venta = facturado neto sin IVA (facturas − notas de crédito). Costo = unidades × costo unitario, con la regla de bonificados. Gastos de operación estimados como % de la venta (ver «Supuestos de gastos»): no hay Libro Mayor cargado."}</p></div>
         <div class="card"><h2>Explicación <span class="muted">análisis financiero</span></h2><ul class="er-x">${explicar(X).map(t => `<li>${es(t)}</li>`).join("")}</ul></div></div>
       ${K ? evolHtml(K) + indHtml(K) : ""}
       ${K ? `<div class="card er-sim"><h2>Escenario <span class="muted">ingresos y margen bruto</span></h2>
@@ -9832,14 +9842,14 @@ window.hwfEstimRem = (function () {
   /* ---------- exportes ---------- */
   const nombre = () => (XK && !segm() ? `Estado de resultados HWF ${per()}` : `Estado de resultados HWF ${per()} ${alc().replace(/[()]/g, "").replace(/\s*\+\s*/g, " y ")}${E.dim !== "total" ? " por " + cab().toLowerCase() : ""}`).replace(/[\\/:*?"<>|–]/g, "-");
   const aviso = t => { try { toast(t); } catch (e) { alert(t); } };
-  function filasEstado(X) { const { f, hay, prev } = lineas(X), K = X.K, rd = (r, v) => v == null ? null : r[3] === "%" ? +v.toFixed(1) : Math.round(v);
-    return [["Línea", per()].concat(hay ? ["Simulado", "Diferencia"] : prev ? [K.pl, "Variación"] : [])].concat(f.map(r => { const a = rd(r, r[1]);
+  function filasEstado(X) { const { f, hay, prev, yx = [] } = lineas(X), K = X.K, rd = (r, v) => v == null ? null : r[3] === "%" ? +v.toFixed(1) : Math.round(v);
+    return [["Línea", K && !segm() ? K.lbl : per()].concat(hay ? ["Simulado", "Diferencia"] : (prev ? [K.pl, "Variación"] : []).concat(yx))].concat(f.map(r => { const a = rd(r, r[1]);
       if (hay) { const b = r[2] == null ? a : rd(r, r[2]); return [r[0], a, b, r[3] === "%" ? +(b - a).toFixed(1) : b - a]; }
-      if (prev) { const b = rd(r, r[4]); return [r[0], a, b == null ? "" : b, b == null ? "" : r[3] === "%" ? +(a - b).toFixed(1) : a - b]; } return [r[0], a]; })); }
+      if (prev) { const b = rd(r, r[4]); return [r[0], a, b == null ? "" : b, b == null ? "" : r[3] === "%" ? +(a - b).toFixed(1) : a - b].concat(yx.map((l, j) => rd(r, r[5][j]))); } return [r[0], a].concat(yx.map((l, j) => rd(r, r[5][j]))); })); }
   function excel(X) { if (!(window.XLSX && XLSX.utils && XLSX.writeFile)) return aviso("El generador de Excel no está disponible en esta app.");
     const wb = XLSX.utils.book_new(), hoja = (n, a, an) => { const s = XLSX.utils.aoa_to_sheet(a); if (an) s["!cols"] = an.map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, s, n); };
     const KK = X.K && !segm() ? X.K : null;
-    hoja("Estado de resultados", [["Estado de resultados HWF"], ["Período", per()], ["Alcance", KK ? "HWF total (contabilidad)" : alc() + filtroTxt()], ["Fuente", KK ? "Libro Mayor Defontana · " + (KK.fuente || "") + (KK.fecha ? " · " + KK.fecha : "") : X.K ? "Informe de ventas + gastos del Libro Mayor asignados por venta" : "Drive HWF META (procesado por el script)"], []].concat(filasEstado(X)), [52, 16, 16, 16]);
+    hoja("Estado de resultados", [["Estado de resultados HWF"], ["Período", per()], ["Alcance", KK ? "HWF total (contabilidad)" : alc() + filtroTxt()], ["Fuente", KK ? "Libro Mayor Defontana · " + (KK.fuente || "") + (KK.fecha ? " · " + KK.fecha : "") + (KK.cerF ? " · " + KK.cerF : "") : X.K ? "Informe de ventas + gastos del Libro Mayor asignados por venta" : "Drive HWF META (procesado por el script)"], []].concat(filasEstado(X)), [52, 16, 16, 16, 16, 16]);
     if (KK) { hoja("Evolución mensual", evolFilas(KK), [24].concat(KK.M.map(() => 13), [15])); hoja("Indicadores", [["Tipo", "Indicador", "Valor", "Nota"]].concat(indFilas(KK).map(r => [r[0], r[1], r[2], r[3]])).concat(KK.abn.map(([n, v, t]) => ["Revisión contable", n, Math.round(v), t])), [20, 36, 16, 60]); }
     hoja("Detalle", detalle(X), [44, 10, 14, 14, 14, 10, 10, 14, 14, 14]);
     if (X.SIM.some(s => !s.nulo)) hoja("Simulación", simTabla(X).concat([[], ["Sensibilidad de unidades al precio", +E.ela || 0]]), [10, 40, 10, 14, 12, 12, 11, 12, 14, 14, 14]);
@@ -9855,7 +9865,7 @@ window.hwfEstimRem = (function () {
       if (enc) d.rect(M, y, W, 15, K.AZ); else if (neg) d.rect(M, y, W, 14, K.SU); d.texto(M + 4, y + 10, d.corta(String(r[0]), w1 - 6, 8, enc || neg), { sz: 8, b: enc || neg, c: enc ? [255, 255, 255] : undefined });
       r.slice(1).forEach((v, k) => d.texto(M + w1 + wc * (k + 1) - 4, y + 10, enc ? String(v) : num(v, r, k), { sz: 8, b: enc || neg, al: "r", c: enc ? [255, 255, 255] : undefined })); y += 15; }); y += 8; };
     const fv = (v, r) => typeof v !== "number" ? String(v) : /%$/.test(r[0]) ? p1(v) : /Unidades/.test(r[0]) ? nu(v) : $(v);
-    d.texto(M, y + 6, "Estado de resultados", { sz: 12, b: 1, c: K.AZ }); y += 16; tabla(filasEstado(X), W * 0.46, fv);
+    d.texto(M, y + 6, "Estado de resultados", { sz: 12, b: 1, c: K.AZ }); y += 16; { const FE = filasEstado(X); tabla(FE, W * (FE[0].length > 4 ? 0.36 : 0.46), fv); }
     salto(40); d.texto(M, y + 6, "Explicación", { sz: 12, b: 1, c: K.AZ }); y += 16;
     explicar(X).forEach(t => { const ls = d.partir("• " + t, W - 8, 8.5); ls.forEach(l => { salto(12); d.texto(M + 2, y + 8, l, { sz: 8.5 }); y += 11.5; }); y += 3; });
     if (X.K && !segm()) { const KK = X.K, EV = evolFilas(KK), cortes = []; for (let i = 0; i < KK.M.length; i += 6) cortes.push([i, Math.min(KK.M.length, i + 6)]);
@@ -9885,7 +9895,7 @@ window.hwfEstimRem = (function () {
         s.addText(x, { x: xx + 0.2, y: 2.42, w: 2.6, h: 0.35, fontSize: 11, color: GR, margin: 0, isTextBox: true }); });
     const fe = filasEstado(X), fv = (v, r) => typeof v !== "number" ? String(v) : /%$/.test(r[0]) ? p1(v) : /Unidades/.test(r[0]) ? nu(v) : $(v);
     s = p.addSlide(); tit(s, "Estado de resultados");
-    s.addTable(fe.map((r, i) => r.map((v, k) => ({ text: i === 0 ? String(v) : k === 0 ? String(v) : (k === 3 && typeof v === "number" ? (/%$/.test(r[0]) ? pts(v) : /Unidades/.test(r[0]) ? (v >= 0 ? "+" : "−") + nu(Math.abs(v)) : sg(v)) : fv(v, r)),
+    s.addTable(fe.map((r, i) => r.map((v, k) => ({ text: i === 0 ? String(v) : k === 0 ? String(v) : ((fe[0][k] === "Variación" || fe[0][k] === "Diferencia") && typeof v === "number" ? (/%$/.test(r[0]) ? pts(v) : /Unidades/.test(r[0]) ? (v >= 0 ? "+" : "−") + nu(Math.abs(v)) : sg(v)) : fv(v, r)),
       options: { bold: i === 0 || /^(Ventas netas|Ingresos de explotación|Margen bruto$|EBITDA$|Resultado|Total$)/.test(r[0]), color: i === 0 ? "FFFFFF" : "0F1E29", fill: { color: i === 0 ? AZ : /^(Ventas netas|Ingresos de explotación|Margen bruto$|EBITDA$|Resultado|Total$)/.test(r[0]) ? SU : "FFFFFF" }, align: k ? "right" : "left" } }))),
       { x: 0.5, y: 1.15, w: 12.3, colW: [5.1].concat(fe[0].slice(1).map(() => 7.2 / (fe[0].length - 1))), fontSize: fe.length > 16 ? 9 : 11, border: { type: "solid", pt: 0.5, color: "D5DEE5" }, rowH: fe.length > 16 ? Math.min(0.3, 5.9 / fe.length) : 0.3 });
     if (X.K && !segm()) { const KK = X.K, R = KK.M.map(x => KK.suma([x])); s = p.addSlide(); tit(s, "Evolución mensual", "Libro Mayor · " + per());
@@ -17576,7 +17586,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270101223542", HWF_APP = "administracion";
+const HWF_VER = "20270102014102", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
