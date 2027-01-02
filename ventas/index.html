@@ -2182,7 +2182,15 @@ let saveT; function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localSt
 
 /* patch_precio_cliente: PCLI.m = precios del cliente elegido (código → {neto, origen, fecha}); L.pc = precio base propuesto; L.m = cambiado a mano */
 const PCLI = { m: {}, k: "" };
-const pcDe = c => { const x = PCLI.m[c]; return x && x.neto > 0 ? x : null; };
+/* patch_precio_vence: último día (Chile) en que rige un precio; "" = sin término. Sin `vence` se calcula con la fecha: 6 meses, misma regla que b2bPcVence_ del script (B2B_PC_MESES) */
+const PC_MESES = 6, pcFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }), pcHoy = () => pcFmt.format(new Date());
+function pcVence(x) {
+  if (/^\d{4}-\d\d-\d\d$/.test(x.vence || "")) return x.vence;
+  const t = /^\d{4}-\d\d-\d\d$/.test(x.fecha || "") ? Date.parse(x.fecha + "T00:00:00Z") : NaN; if (isNaN(t)) return "";
+  const g = new Date(t + 864e5), a = g.getUTCFullYear(), m = g.getUTCMonth() + PC_MESES;
+  return new Date(Date.UTC(a, m, Math.min(g.getUTCDate() - 1, new Date(Date.UTC(a, m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
+}
+const pcDe = c => { const x = PCLI.m[c]; if (!x || !(x.neto > 0)) return null; const v = pcVence(x); return v && v < pcHoy() ? null : x; };
 const pcDef = c => pcDe(c) ? 0 : byCode[c].dc;
 function pcPoner(L, x) { L.pc = x.neto; L.po = x.origen || ""; L.pf = x.fecha || ""; return L; }
 const pcFecha = f => /^\d{4}-\d\d-\d\d$/.test(f || "") ? f.split("-").reverse().join("-") : "";
@@ -7515,7 +7523,7 @@ function confirmarNota() {
   x.onclick = () => cerrarModal(); card.insertBefore(x, card.firstChild); })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270102152326", HWF_APP = "ventas";
+const HWF_VER = "20270102181826", HWF_APP = "ventas";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
@@ -14127,7 +14135,9 @@ const nfEspera = setInterval(() => {
   const LS = "hwf-pcli", MAX = 150, AVISO = "precio de lista (sin conexión al precio del cliente)";
   let falla = false, turno = 0;
   const clave = () => { const c = S.cli || {}, n = norm(c.razon || "").trim(); if (!n) return ""; const r = cleanRut(c.rut); return r.length >= 7 ? r : "n:" + n; };
-  const limpio = P => { const o = {}; Object.keys(P || {}).forEach(k => { const x = P[k]; if (byCode[k] && x && Number(x.neto) > 0) o[k] = { neto: Math.round(Number(x.neto)), origen: String(x.origen || ""), fecha: String(x.fecha || "") }; }); return o; };
+  const limpio = P => { const o = {}; Object.keys(P || {}).forEach(k => { const x = P[k]; if (byCode[k] && x && Number(x.neto) > 0) o[k] = { neto: Math.round(Number(x.neto)), origen: String(x.origen || ""), fecha: String(x.fecha || ""), ...(typeof x.vence === "string" ? { vence: x.vence } : {}) }; }); return o; };
+  /* patch_precio_vence: copia del equipo sin ninguna fecha (promoción guardada por una versión anterior): no se usa */
+  const deCopia = P => { const o = limpio(P); Object.keys(o).forEach(k => { if (o[k].vence === undefined && !pcVence(o[k])) delete o[k]; }); return o; };
   const leer = () => lsGet(LS, {}) || {};
   const guardar = (k, p) => { const C = leer(); C[k] = { t: Date.now(), p }; const ks = Object.keys(C); if (ks.length > MAX) ks.sort((a, b) => C[a].t - C[b].t).slice(0, ks.length - MAX).forEach(x => delete C[x]); lsSet(LS, C); };
   function aviso() {
@@ -14153,13 +14163,13 @@ const nfEspera = setInterval(() => {
     const k = clave();
     if (k === PCLI.k && !forzar) { aplicar(); aviso(); return; }
     const otro = k !== PCLI.k; PCLI.k = k; const t = ++turno, cfg = syCfg(), copia = k && cfg ? leer()[k] : null;
-    if (otro) { falla = false; poner(copia ? limpio(copia.p) : {}); }
+    if (otro) { falla = false; poner(copia ? deCopia(copia.p) : {}); }
     if (!k || !cfg) return;
     syLlamar(cfg, { accion: "precioCliente", app: "ventas", rut: S.cli.rut || "", cliente: S.cli.razon || "" }).then(r => {
       if (t !== turno || clave() !== k) return;
       if (r && r.ok && r.precios) { const m = limpio(r.precios); guardar(k, m); falla = false; poner(m, r.regalos || {}); }
       else if (r && (r.ocupado || /acci[oó]n desconocida/i.test(r.error || ""))) { falla = false; poner({}); }   /* script anterior (también «ocupado»: solo él toma el bloqueo): como siempre */
-      else if (r && r.red && leer()[k]) { falla = false; poner(limpio(leer()[k].p)); }           /* sin conexión: la copia del equipo */
+      else if (r && r.red && leer()[k]) { falla = false; poner(deCopia(leer()[k].p)); }           /* sin conexión: la copia del equipo */
       else { falla = true; poner({}); toast("Precio de lista (sin conexión al precio del cliente)."); }   /* falla: nunca es «sin historial» ni se guarda */
     }).catch(e => console.error(e));
   }
@@ -14167,6 +14177,7 @@ const nfEspera = setInterval(() => {
   { const _f = fillHeader; fillHeader = function () { const r = _f.apply(this, arguments); try { sincronizar(); } catch (e) { console.error(e); } return r; }; }
   { const _s = seleccionarCliente; seleccionarCliente = function (c) { turno++; PCLI.k = "\u0000"; const r = _s.apply(this, arguments); try { sincronizar(); } catch (e) { console.error(e); } return r; }; }
   addEventListener("online", () => { try { if (clave()) sincronizar(true); } catch (e) { console.error(e); } });
+  document.addEventListener("visibilitychange", () => { try { if (!document.hidden && clave() && clave() === PCLI.k) aplicar(); } catch (e) { console.error(e); } });   /* patch_precio_vence: la app quedó abierta de un día para otro */
   window.hwfPrecioCliente = { sincronizar, estado: () => ({ k: PCLI.k, n: Object.keys(PCLI.m).length, falla }) };
   try { sincronizar(true); } catch (e) { console.error(e); }
 })();
