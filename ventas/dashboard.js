@@ -35,6 +35,8 @@ function geo(raw) {
 const $ = id => document.getElementById(id);
 const N = (v, d = 1) => v.toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d });
 const mm = v => N(v / 1e6, 1), CLP = v => (v < 0 ? "−$" : "$") + Math.round(Math.abs(v)).toLocaleString("es-CL");
+  /* bajo un millón se muestra en miles (02-01-2027): con «$0,0 MM» un día con ventas chicas parecía en cero */
+  const corto = v => v && Math.abs(v) < 1e6 ? N(v / 1e3, 0) + " mil" : mm(v), plata = v => v && Math.abs(v) < 1e6 ? "$" + N(v / 1e3, 0) + " mil" : "$" + mm(v) + " MM";
 const pct = (a, b) => b > 0 ? (a / b - 1) * 100 : null;
 const sg = p => p == null ? "nuevo" : (p >= 0 ? "+" : "−") + N(Math.abs(p), 1) + "%";
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -51,7 +53,10 @@ const lsG = (k, d) => { try { const v = localStorage.getItem(k); return v == nul
 const lsS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const HV = () => window.hwfDashVentas || null, MV = () => !!HV();   /* modo «ventas» (31-12-2026): todo igual que Gerencia menos proveedores y tienda */
   /* «Por facturar mañana» (15-12-2026): los pedidos pendientes (NP) se rotulan así en Ventas, Gerencia y Administración (mismo dashboard.js) */
-  const PEND_T = () => "por facturar mañana";
+  const PEND_T = (h = new Date()) => { const x = new Date(h.getFullYear(), h.getMonth(), h.getDate()); let n = 0;   /* próximo día hábil: «mañana», «el lunes»… (02-01-2027) */
+    do { x.setDate(x.getDate() + 1); n++; } while (n < 15 && !hab(x.getFullYear(), x.getMonth() + 1, x.getDate()));
+    return "por facturar " + (n === 1 ? "mañana" : "el " + ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][x.getDay()]); };
+  const PEND_M = () => { const t = PEND_T(); return t[0].toUpperCase() + t.slice(1); };
 const MOB = () => innerWidth < 1200;   /* teléfono / tablet angosta: una columna con desplazamiento */
 const RM = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 /* ================= datos de la app ================= */
@@ -594,7 +599,7 @@ const CSSF = () => U(pref(CSS)) + CSS_RAW + U(CSS_M) + U(CSS_V) + U(CSS_S) + U(C
 /* ================= estructura ================= */
 /* ================= tarjetas adicionales (Fase 2, 18-12-2026): fila «Más indicadores» bajo el panel (escritorio: se baja con la rueda o «Más ↓»; teléfono: siguen a las demás tarjetas) ================= */
 const XC = [
-  { id: "av", t: "Avance del mes", em: "facturado + por facturar mañana vs meta", f: (A, bd, em) => xAvance(A, bd, em) },
+  { id: "av", t: "Avance del mes", em: "facturado + " + PEND_T() + " vs meta", f: (A, bd, em) => xAvance(A, bd, em) },
   { id: "sku", t: "SKU, ticket y clientes · semanal", em: "distribuidora · semana ISO", f: (A, bd, em) => xSku(A, bd, em) },
   { id: "ant", t: "Cobranza por antigüedad", em: "vence hasta hoy + 31 y vencido", f: (A, bd, em) => xAnt(A, bd, em) },
   { id: "cmp", t: "Comparativo entre años", em: "acumulado del año", f: (A, bd, em) => xCmp(A, bd, em) }
@@ -617,7 +622,7 @@ const HTML = `<div class="hd-app">
   </header>
   <section class="hd-kpis">
     <div class="hd-pn hd-k"><div class="hd-kl">Venta del mes · facturado neto</div><div class="hd-kv"><span id="nVenta">0</span></div><div class="hd-kg" id="gVenta"></div><div class="hd-ks" id="sVenta"></div></div>
-    <div class="hd-pn hd-k"><div class="hd-kl">Avance de meta · facturado + por facturar mañana</div><div class="hd-kv"><span id="nAv">0</span></div><div class="hd-kg" id="gAv"></div><div class="hd-ks" id="sAv"></div></div>
+    <div class="hd-pn hd-k"><div class="hd-kl">Avance de meta · facturado + ${PEND_T()}</div><div class="hd-kv"><span id="nAv">0</span></div><div class="hd-kg" id="gAv"></div><div class="hd-ks" id="sAv"></div></div>
     <div class="hd-pn hd-k"><div class="hd-kl">Proyección de cierre · solo facturado</div><div class="hd-kv"><span id="nPr">0</span></div><div class="hd-kg" id="gPr"></div><div class="hd-ks" id="sPr"></div></div>
     <div class="hd-pn hd-k"><div class="hd-kl">Margen bruto</div><div class="hd-kv"><span id="nMg">0</span></div><div class="hd-kg" id="gMg"></div><div class="hd-ks" id="sMg"></div></div>
     <div class="hd-pn hd-k"><div class="hd-kl" id="kCl">Clientes con compra</div><div class="hd-kv"><span id="nCl">0</span></div><div class="hd-kg" id="gCl"></div><div class="hd-ks" id="sCl"></div></div>
@@ -678,16 +683,16 @@ function render(anim) {
   /* KPIs */
   let cum = 0; const cumA = A.serie.map(x => cum += x.v), dv = pct(sc.v, sc.pv);
   { const kl = $("sVenta").parentNode.querySelector(".hd-kl"); kl.textContent = mu ? "Venta de " + mesesTxt() + " · facturado neto" : "Venta del mes · facturado neto"; }
-  setNum("nVenta", sc.v, v => "$" + mm(v) + " MM");
-  setH($("sVenta"), A.sinS ? "" : !A.cmpOk ? `${sinCmp} falta venta de los ${ptag}` : `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptagC}${sc.pv ? `<span class="hd-pvm" id="hd-pvm"> · ${mu ? (A.act ? "a la misma fecha" : "en esos meses") : "mes anterior a la misma fecha"}: $${mm(sc.pv)} MM</span>` : ""}`); setH($("gVenta"), spark(cumA, "var(--t)"));
+  setNum("nVenta", sc.v, plata);
+  setH($("sVenta"), A.sinS ? "" : !A.cmpOk ? `${sinCmp} falta venta de los ${ptag}` : `<span class="hd-cp ${clsP(dv)}">${arrow(clsP(dv))} ${sg(dv)}</span> vs ${ptagC}${sc.pv ? `<span class="hd-pvm" id="hd-pvm"> · ${mu ? (A.act ? "a la misma fecha" : "en esos meses") : "mes anterior a la misma fecha"}: ${plata(sc.pv)}</span>` : ""}`); setH($("gVenta"), spark(cumA, "var(--t)"));
   const av = sc.v + A.pend, hasMeta = A.meta > 0;
-  setNum("nAv", av, v => "$" + mm(v) + " MM");
-  setH($("sAv"), hasMeta ? `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${mm(sc.v)} fact. + ${mm(A.pend)} ${PEND_T()} · ${sinMetaTxt(A)}`);
-  { const kl = $("sAv").parentNode.querySelector(".hd-kl"); if (kl) kl.textContent = "Avance de meta · facturado + por facturar mañana"; }
+  setNum("nAv", av, plata);
+  setH($("sAv"), hasMeta ? `${corto(sc.v)} fact. + ${corto(A.pend)} ${PEND_T()} · meta ${mm(A.meta)}${S.sc === "total" && S.v < 0 && S.c == null ? " (" + mm(A.metaD) + " + " + (A.metaT > 0 ? mm(A.metaT) : "tienda sin meta") + ")" : ""}` : `${corto(sc.v)} fact. + ${corto(A.pend)} ${PEND_T()} · ${sinMetaTxt(A)}`);
+  { const kl = $("sAv").parentNode.querySelector(".hd-kl"); if (kl) kl.textContent = "Avance de meta · facturado + " + PEND_T() + ""; }
   setH($("gAv"), ring(hasMeta ? sc.v / A.meta : 0, hasMeta ? A.pend / A.meta : 0, "var(--t2)", hasMeta ? Math.round(av / A.meta * 100) + "%" : "–"));
   const pr = hasMeta && !(A.act && !mu && nDias(A.y, A.m, A.cut, conTienda()) === 0) ? A.proy / A.meta : null, pc2 =   /* sin días transcurridos (feriado) no se dice «0% de meta» */ pr == null ? "nd" : pr >= 1 ? "up" : pr >= .9 ? "fl" : "dn";
-  setNum("nPr", A.proy, v => "$" + mm(v) + " MM");
-  setH($("sPr"), `${pr != null ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + mm(A.projD) + " + tienda " + mm(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : mu ? " · meses cerrados" : " · mes cerrado"}`);
+  setNum("nPr", A.proy, plata);
+  setH($("sPr"), `${pr != null ? `<span class="hd-cp ${pc2}">${Math.round(pr * 100)}% de meta</span> ` : ""}${S.sc === "total" && A.projT > 0 ? "distribuidora " + corto(A.projD) + " + tienda " + corto(A.projT) : dMM(A.ritmo) + "/día · " + A.tr + "/" + A.tot + (S.sc === "tienda" ? " días de apertura" : " hábiles")}${A.act ? "" : mu ? " · meses cerrados" : " · mes cerrado"}`);
   setH($("gPr"), ring(pr == null ? 0 : pr, 0, pc2 === "up" ? "var(--up)" : pc2 === "fl" ? "var(--fl)" : pc2 === "dn" ? "var(--dn)" : "var(--nd)", pr == null ? "–" : Math.round(pr * 100) + "%"));
   {   /* margen */
   const mg = sc.v ? (1 - sc.cost / sc.v) * 100 : 0, pmg = sc.pv ? (1 - sc.pcost / sc.pv) * 100 : 0, dm = mg - pmg; let cc = 0, cs = 0;
@@ -698,7 +703,7 @@ function render(anim) {
   /* acumulado del año (YTD): venta neta y margen desde el 1-ene hasta el día de corte del mes elegido, contra los mismos días del año anterior; mismos filtros y alcance del panel (Total = distribuidora + tienda) */
   const Y = acumAnios(A), y1 = Y.v1 ? (1 - Y.c1 / Y.v1) * 100 : 0, y0 = Y.n0 && Y.v0 ? (1 - Y.c0 / Y.v0) * 100 : null, dy = Y.n0 ? pct(Y.v1, Y.v0) : null, dp = y0 == null ? null : y1 - y0;
   $("kYt").textContent = "Acumulado " + Y.y + (mu ? " a " + MESN[Y.m - 1] : "") + " · venta y margen";
-  setNum("nYv", Y.v1, v => "$" + mm(v) + " MM"); setNum("nYm", y1, v => N(v, 1) + "%");
+  setNum("nYv", Y.v1, plata); setNum("nYm", y1, v => N(v, 1) + "%");
   const yOk = ytdOk(Y);
   setH($("sYv"), !yOk ? "" : (dy == null ? "sin " + (Y.y - 1) : `<span class="hd-cp ${clsP(dy)}">${arrow(clsP(dy))} ${sg(dy)}</span> vs ${Y.y - 1}`) + (Y.n2 ? ` · ${Y.y - 2}: $${mm(Y.v2)}` : ""));
   setH($("sYm"), (!yOk || dp == null ? "" : `<span class="hd-cp ${Math.abs(dp) < .4 ? "fl" : dp > 0 ? "up" : "dn"}">${Math.abs(dp) < .05 ? "= igual" : (dp > 0 ? "▲ +" : "▼ −") + N(Math.abs(dp), 1) + " pp"}</span> `) + "$" + mm(Y.v1 - Y.c1) + " MM");
@@ -737,9 +742,9 @@ function render(anim) {
   const otros = (A.vend[-1] || 0) + Object.keys(A.vend).filter(k => !vl.some(x => String(x.i) === k) && +k !== PR.tv).reduce((a, k) => a + A.vend[k], 0);
   const mxv = Math.max(1, ...vl.map(x => Math.max(x.m, x.f + x.p))) * 1.06;
   const nV = S.sc === "total" ? Math.max(1, fitN(bV, 1.45, 8.6)) : vl.length;
-  setH(bV, ap + `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>por facturar mañana</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>` +
+  setH(bV, ap + `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>${PEND_T()}</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>` +
     (vl.slice(0, nV).map(x => { const a = x.m ? (x.f + x.p) / x.m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= A.espV(x.i) * 100 ? "t" : "fl";
-      return `<div class="hd-row hd-vd ${enV(x.i) ? "sel" : S.v >= 0 ? "dim" : ""}"data-v="${x.i}" title="${a == null ? (mu ? "sin meta para todos los meses" : "sin meta cargada para este mes") : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
+      return `<div class="hd-row hd-vd ${enV(x.i) ? "sel" : S.v >= 0 ? "dim" : ""}"data-v="${x.i}" title="${a == null ? (mu ? "sin meta para todos los meses" : "sin meta cargada para este mes") : N(a, 0) + "% de la meta (facturado + " + PEND_T() + ")"}"><span class="hd-nm">${esc(x.n)}</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(x.f + x.p) / mxv * 100}%"></u><i style="width:${x.f / mxv * 100}%"></i>${x.m ? `<b style="left:${x.m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(x.f + x.p)}<small class="hd-hint">${x.m ? " / " + mm(x.m) : ""}</small></span></div>`; }).join("") || vacio("Sin ventas por vendedor")) +
     (otros > 0 ? `<div class="hd-hint" style="padding:.1rem .25rem">Otros (sin vendedor propio): ${mm(otros)} MM</div>` : ""));
   }
   /* marcas / proveedores */
@@ -768,8 +773,8 @@ function rankSemana(A) {
 function panelTienda(A) {
   const f = A.sc.v, p = A.pendT, m = A.metaT, mxv = Math.max(1, m, f + p) * 1.06, a = m ? (f + p) / m * 100 : null, c = a == null ? "t" : a >= 100 ? "up" : a >= (A.multi ? A.esp : A.tr / Math.max(1, A.tot)) * 100 ? "t" : "fl";
   const dias = diasVenta(A)[0], sinM = A.multi ? "sin meta para todos los meses" : "sin meta cargada para este mes";
-  setH($("hd-bVend"), `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>por facturar mañana</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>
-   <div class="hd-row hd-vd" style="cursor:default" title="${a == null ? sinM : N(a, 0) + "% de la meta (facturado + por facturar mañana)"}"><span class="hd-nm">Tienda Hellywoof</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(f + p) / mxv * 100}%"></u><i style="width:${f / mxv * 100}%"></i>${m ? `<b style="left:${m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(f + p)}<small class="hd-hint">${m ? " / " + mm(m) : ""}</small></span></div>
+  setH($("hd-bVend"), `<div class="hd-lg"><span><i style="background:var(--t)"></i>facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>${PEND_T()}</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>
+   <div class="hd-row hd-vd" style="cursor:default" title="${a == null ? sinM : N(a, 0) + "% de la meta (facturado + " + PEND_T() + ")"}"><span class="hd-nm">Tienda Hellywoof</span><div class="hd-tr" style="--c:var(--${c});height:.65rem"><u style="width:${(f + p) / mxv * 100}%"></u><i style="width:${f / mxv * 100}%"></i>${m ? `<b style="left:${m / mxv * 100}%"></b>` : ""}</div><span class="hd-v">${mm(f + p)}<small class="hd-hint">${m ? " / " + mm(m) : ""}</small></span></div>
    <div class="hd-hint" style="padding:.2rem .25rem;line-height:1.5">${m ? "" : (A.multi ? "La tienda no tiene meta para todos los meses elegidos." : "Sin meta de la tienda cargada para este mes.") + "<br>"}Abierta ${A.tr} de ${A.tot} días ${A.multi ? "de " + mesesTxt() : "del mes"} (todos salvo irrenunciables) · ${dMM(A.ritmo)} por día abierto${dias ? "<br>Mejor día: " + dias[0] + " · " + mm(dias[1]) + " MM" : ""}<br>No hay venta por hora en los datos de la app.</div>`);
 }
 /* [«día mes», venta] de los meses elegidos, de mayor a menor */
@@ -885,12 +890,12 @@ function xAvance(A, bd, em) {
   em.textContent = alcTxt() + " · " + mesesTxt();
   const falta = (!A.metaD && !A.metaT ? "ni la distribuidora ni la tienda tienen" : !A.metaT ? "la tienda no tiene" : "la distribuidora no tiene") + (A.multi ? " (en todos los meses)" : "");
   let h = `<div id="hd-xAv" data-fact="${Math.round(fact)}" data-pend="${Math.round(pend)}" data-meta="${metaOk ? Math.round(meta) : 0}" data-esp="${esp.toFixed(4)}" data-proy="${Math.round(A.proy)}" data-pd="${tot && fact > 0 ? Math.round(sc.vD / fact * 100) : ""}" data-pt="${tot && fact > 0 ? 100 - Math.round(sc.vD / fact * 100) : ""}">`;
-  h += `<div class="hd-xk">${kx("Facturado", M(fact), metaOk ? pc(fact / meta) + " de la meta" : "")}${kx("Por facturar mañana", M(pend), tot ? "distribuidora " + M(A.pendD) + " · tienda " + M(A.pendT) : "")}${kx(tot ? "Meta total" : "Meta", metaOk ? M(meta) : "incompleta", metaOk ? (tot ? "distribuidora " + M(A.metaD) + " + tienda " + M(A.metaT) : "") : (tot ? "falta la meta: " + falta : sinMetaTxt(A)))}${kx("Proyección de cierre", M(A.proy), metaOk ? pc(A.proy / meta) + " de la meta · solo facturado" : "solo facturado, al ritmo de cada canal")}</div>`;
+  h += `<div class="hd-xk">${kx("Facturado", M(fact), metaOk ? pc(fact / meta) + " de la meta" : "")}${kx("" + PEND_M() + "", M(pend), tot ? "distribuidora " + M(A.pendD) + " · tienda " + M(A.pendT) : "")}${kx(tot ? "Meta total" : "Meta", metaOk ? M(meta) : "incompleta", metaOk ? (tot ? "distribuidora " + M(A.metaD) + " + tienda " + M(A.metaT) : "") : (tot ? "falta la meta: " + falta : sinMetaTxt(A)))}${kx("Proyección de cierre", M(A.proy), metaOk ? pc(A.proy / meta) + " de la meta · solo facturado" : "solo facturado, al ritmo de cada canal")}</div>`;
   if (metaOk) {
     const mx = Math.max(meta, av) * 1.04, W = v => Math.max(0, Math.min(100, v / mx * 100)).toFixed(1) + "%";
-    h += `<div class="hd-xbar" role="img" aria-label="facturado ${pc(fact / meta)} de la meta, con lo por facturar mañana ${pc(av / meta)}, esperado a la fecha ${pc(esp)}"><i class="p" style="width:${W(av)}"></i><i class="f" style="width:${W(fact)}"></i><s style="left:${W(meta)}" title="meta"></s><s class="e" style="left:${W(meta * esp)}" title="esperado a la fecha"></s></div>
-      <div class="hd-lg"><span><i style="background:var(--t)"></i>${pc(fact / meta)} facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>${pc(av / meta)} con lo por facturar mañana (${M(pend)})</span><span><i style="background:var(--fl);width:3px"></i>esperado a la fecha ${pc(esp)}</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>`;
-  } else h += `<p>${tot ? "Meta total incompleta: " + falta + " meta cargada. Se muestra lo facturado, lo por facturar mañana y la proyección; no se calcula % de meta." : "Sin meta para este alcance: se muestra lo facturado, lo por facturar mañana y la proyección."}</p>`;
+    h += `<div class="hd-xbar" role="img" aria-label="facturado ${pc(fact / meta)} de la meta, con lo ${PEND_T()} ${pc(av / meta)}, esperado a la fecha ${pc(esp)}"><i class="p" style="width:${W(av)}"></i><i class="f" style="width:${W(fact)}"></i><s style="left:${W(meta)}" title="meta"></s><s class="e" style="left:${W(meta * esp)}" title="esperado a la fecha"></s></div>
+      <div class="hd-lg"><span><i style="background:var(--t)"></i>${pc(fact / meta)} facturado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(128,198,201,.7) 0 2px,transparent 2px 4px)"></i>${pc(av / meta)} con lo ${PEND_T()} (${M(pend)})</span><span><i style="background:var(--fl);width:3px"></i>esperado a la fecha ${pc(esp)}</span><span><i style="background:var(--tx);width:2px"></i>meta</span></div>`;
+  } else h += `<p>${tot ? "Meta total incompleta: " + falta + " meta cargada. Se muestra lo facturado, lo " + PEND_T() + " y la proyección; no se calcula % de meta." : "Sin meta para este alcance: se muestra lo facturado, lo " + PEND_T() + " y la proyección."}</p>`;
   if (tot) {
     const pD = fact > 0 ? Math.round(sc.vD / fact * 100) : 0, pT = fact > 0 ? 100 - pD : 0;
     h += `<div class="hd-xsub">Aporte de cada canal</div>` + (fact > 0 ? `<div class="hd-xbar xap" id="hd-xAp" role="img" aria-label="distribuidora ${pD} %, tienda ${pT} %"><i class="d" style="width:${pD}%"></i><i class="t" style="width:${pT}%"></i></div>
