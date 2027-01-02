@@ -2884,6 +2884,7 @@ sySync = async function (manual) { await _sySyncCx(manual); const n = await cxAs
 
 /* ---------- Margen de las notas de la app ---------- */
 const COSTO = __dvGet("COSTO") || {}, COSTO_FECHA = __dvGet("COSTO_FECHA") || "";
+const COSTO_U = __dvGet("COSTO_U") || COSTO; /* patch_costo_unidad: costo por UNIDAD (igual que el stock); COSTO es por caja */
 /* ---------- Margen de la nota (costo PMP del Mayor Auxiliar de Inventario de Defontana) ----------
    Venta neta y costo de las líneas con costo conocido. Las unidades gratis con aporte del proveedor no suman
    costo (el margen real se mantiene); las de aporte propio sí lo suman y bajan el margen. */
@@ -5450,7 +5451,7 @@ function abDatos() {
   let vtaMes = 0; B.rows.forEach(r => { if (r[7] !== tv && ymOf(r) === cy * 100 + cm) vtaMes += r[5] || 0; });
   const R = rkdCalc(B, cy, cm), resto = R ? Math.max(0, 1 - R.hPas / R.hTot) : 0.5;
   const meses = PLAN14.filter(p => p.ym >= cy * 100 + cm).slice(0, 14).map(p => Object.assign({}, p, { meta: metaCompra(p.ym, p.meta, base) }));
-  const cuCod = cod => { const c = (typeof COSTO !== "undefined" && COSTO) ? Number(COSTO[cod]) : 0; return c > 0 ? c : 0; };
+  const cuCod = cod => { const c = (typeof COSTO_U !== "undefined" && COSTO_U) ? Number(COSTO_U[cod]) : 0; return c > 0 ? c : 0; };
   const DESC = new Set(B.desc || []); /* descontinuados (hoja «Descontinuados»): no se compran */
   const L = Object.values(pr).filter(o => (FC ? o.fc && o.fc[0] > 0 : o.q > 0) && !DESC.has(o.cod)).map(o => { const s = stockDe(o.cod); return Object.assign(o, { qm: FC ? o.fc[0] : o.q / 3, cu: o.q ? o.c / o.q : cuCod(o.cod),
     cls: FC ? o.fc[3] || "C" : "", sg: FC ? o.fc[2] : 0, stock: s == null ? 0 : Math.max(0, Number(s) || 0), sinDato: s == null, compras: [] }); });
@@ -9180,7 +9181,7 @@ window.hwfContCambio = function () { try { if (typeof praPintar === "function" &
   function costos() { const [cy, cm] = String(D.corte || "").split("-").map(Number), lim = new Date(cy, cm - 7, 1), C = {};
     (D.rows || []).forEach(r => { const y = r[8] || D.anio; if (new Date(y, r[2] - 1, 1) < lim || !(r[4] > 0) || !(r[6] > 0)) return; const cod = ck((D.productos[r[1]] || [])[2]); if (!cod) return;
       const o = C[cod] = C[cod] || { q: 0, c: 0 }; o.q += r[4]; o.c += r[4] * r[6]; });
-    const PMP = typeof COSTO !== "undefined" && COSTO ? COSTO : {}; return cod => { const o = C[cod]; return o && o.q ? o.c / o.q : Number(PMP[cod]) || 0; }; }
+    const PMP = typeof COSTO_U !== "undefined" && COSTO_U ? COSTO_U : {}; return cod => { const o = C[cod]; return o && o.q ? o.c / o.q : Number(PMP[cod]) || 0; }; }
   function datos() {
     const [cy, cm, cd] = String(D.corte || "").split("-").map(Number); if (!cy) return null;
     const cu = costos(), ST = D.stockT || {}, SD = D.stock || {}, FC = (D.fc && D.fc.p) || {}, NOM = {};
@@ -14645,7 +14646,7 @@ const DEMN = (function () {
     const f1 = X.tot[1] ? X.tot[1].meta / X.base : X.tot[0] ? X.tot[0].meta / X.base : 1, en = new Set(), DESC = new Set(B.desc || []), nomDe = {}, provDe = {};
     (B.productos || []).forEach(x => { const c = String(x[2] == null ? "" : x[2]).replace(/'/g, "").trim(); if (c) { nomDe[c] = x[0] || c; provDe[c] = provN((B.cats || [])[x[1]]); } });
     const items = X.L.map(o => { en.add(o.cod); return { cod: o.cod, nombre: o.nombre, prov: provDe[o.cod] || provN(o.prov), cls: o.cls || "", hist: Hh[o.cod] || Ms.map(() => 0), fcMes: o.qm * f1, stock: o.stock, ss: o.ss || 0, compra: o.compras[0] ? o.compras[0].q : 0, monto: o.compras[0] ? o.compras[0].monto : 0, cu: o.cu }; });
-    const cuDe = c => { const v = cuV[c]; if (v && v[1]) return v[0] / v[1]; const k = typeof COSTO !== "undefined" && COSTO ? Number(COSTO[c]) : 0; return k > 0 ? k : 0; };
+    const cuDe = c => { const v = cuV[c]; if (v && v[1]) return v[0] / v[1]; const k = typeof COSTO_U !== "undefined" && COSTO_U ? Number(COSTO_U[c]) : 0; return k > 0 ? k : 0; };
     const sinVenta = [], desc = [];
     Object.keys(B.stock || {}).forEach(c => { const s = Number(typeof stockDe === "function" ? stockDe(c) : B.stock[c]) || 0; if (!(s > 0)) return;
       if (DESC.has(c)) desc.push({ cod: c, nombre: nomDe[c] || c, prov: provDe[c] || "", stock: s });
@@ -17586,7 +17587,7 @@ window.hwfMarcaCol = function (F) { try { if (!Array.isArray(F) || typeof window
 })();
 </script>
 <script id="hwfVerJs">/* sello_version: UN solo aviso de versión nueva (patch_aviso_unico, 14-12-2026) */
-const HWF_VER = "20270102014102", HWF_APP = "administracion";
+const HWF_VER = "20270102134428", HWF_APP = "administracion";
 (function () {
   const raiz = location.pathname.replace(/\/(ventas|administracion|admin|tienda|logistica|chofer)\/[^/]*$/, "/");
   const KP = "hwf-ver-pedida:" + HWF_APP, KD = "hwf-ver-no:" + HWF_APP, mem = {};
